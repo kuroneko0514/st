@@ -6,296 +6,326 @@
 <title>大师决斗 · 决斗状态栏</title>
 <style>
   :root {
-    --md-bg: #050a18;
-    --md-panel: #0a1326;
-    --md-panel-2: #0f1b34;
-    --md-border: rgba(114, 174, 255, 0.24);
-    --md-gold: #e8c56b;
-    --md-gold-dim: rgba(232, 197, 107, 0.34);
-    --md-cyan: #48b3ff;
-    --md-crimson: #e6395a;
-    --md-text: #eef4ff;
-    --md-sub: #9cb0d4;
-    --md-muted: #6c80a8;
+    --bg-0: #070a12;
+    --bg-1: rgba(14, 19, 32, 0.94);
+    --bg-2: rgba(20, 27, 45, 0.86);
+    --bg-card: rgba(255, 255, 255, 0.035);
+    --bg-card-hover: rgba(255, 255, 255, 0.065);
+    --hairline: rgba(255, 255, 255, 0.085);
+    --hairline-strong: rgba(255, 255, 255, 0.16);
+    --gold: #e7c873;
+    --gold-soft: rgba(231, 200, 115, 0.16);
+    --gold-line: rgba(231, 200, 115, 0.42);
+    --blue: #5eb2ff;
+    --blue-soft: rgba(94, 178, 255, 0.14);
+    --rose: #fb7185;
+    --mint: #5eead4;
+    --text: #f3f6fc;
+    --sub: #9aa7c0;
+    --muted: #68758f;
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 7px;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     background: transparent;
-    color: var(--md-text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     font-size: 13px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
   }
 
   .md-hud {
     position: relative;
-    border: 1px solid var(--md-border);
-    border-radius: 8px;
-    background: linear-gradient(160deg, rgba(10, 19, 38, 0.97), rgba(5, 10, 24, 0.99));
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(232, 197, 107, 0.14);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--hairline-strong);
+    background: radial-gradient(120% 140% at 0% 0%, rgba(36, 56, 102, 0.24), transparent 55%),
+                linear-gradient(180deg, rgba(13, 18, 30, 0.96), rgba(8, 11, 20, 0.98));
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.09);
     overflow: hidden;
   }
-  .md-hud::before {
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent 0%, var(--md-cyan) 22%, var(--md-gold) 50%, var(--md-cyan) 78%, transparent 100%);
-    opacity: 0.72;
-    pointer-events: none;
-    z-index: 3;
-  }
 
-  /* Collapsed header bar */
+  /* Collapsed sleek bar */
   .md-bar {
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     border: 0;
     margin: 0;
-    padding: 9px 14px;
-    background: linear-gradient(90deg, rgba(24, 52, 108, 0.34), rgba(10, 19, 38, 0.2) 55%, rgba(232, 197, 107, 0.1));
-    color: var(--md-text);
+    padding: 10px 16px;
+    background: transparent;
+    color: var(--text);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     cursor: pointer;
     text-align: left;
     transition: background 0.18s ease;
   }
-  .md-bar:hover {
-    background: linear-gradient(90deg, rgba(38, 82, 164, 0.42), rgba(14, 28, 56, 0.32) 55%, rgba(232, 197, 107, 0.16));
-  }
-  .md-bar:focus-visible {
-    outline: 2px solid var(--md-gold);
-    outline-offset: -2px;
-  }
+  .md-bar:hover { background: rgba(255, 255, 255, 0.03); }
+  .md-bar:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
   .md-bar-left, .md-bar-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
     flex-wrap: wrap;
   }
-  .md-bar-right { justify-content: flex-end; }
-  .md-diamond {
-    width: 10px;
-    height: 10px;
-    flex: 0 0 10px;
-    transform: rotate(45deg);
-    background: linear-gradient(135deg, #fff1ba, var(--md-gold));
-    box-shadow: 0 0 8px rgba(232, 197, 107, 0.6);
+  .md-bar-right { justify-content: flex-end; gap: 7px; }
+  .md-pulse {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 99px;
+    background: var(--gold);
+    box-shadow: 0 0 0 3px rgba(231, 200, 115, 0.18), 0 0 10px rgba(231, 200, 115, 0.65);
   }
   .md-loc {
     font-weight: 700;
     font-size: 13.5px;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.01em;
     color: #fff;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 260px;
   }
-  .md-sep { color: var(--md-muted); font-size: 11px; }
-  .md-time { color: var(--md-sub); font-size: 12px; white-space: nowrap; }
-  .md-pill {
+  .md-dot-sep { color: var(--muted); font-size: 11px; }
+  .md-time { color: var(--sub); font-size: 12px; white-space: nowrap; }
+  .md-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 3px;
-    font-size: 11px;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: 0.03em;
     white-space: nowrap;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--hairline);
+    color: #d6e2f8;
   }
-  .md-pill-deck {
-    background: rgba(72, 179, 255, 0.14);
-    color: #a8dcff;
-    border: 1px solid rgba(72, 179, 255, 0.32);
+  .md-chip-deck {
+    background: var(--blue-soft);
+    border-color: rgba(94, 178, 255, 0.28);
+    color: #b7e0ff;
     max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .md-pill-rec {
-    background: rgba(232, 197, 107, 0.12);
-    color: var(--md-gold);
-    border: 1px solid rgba(232, 197, 107, 0.28);
+  .md-chip-rec {
+    background: var(--gold-soft);
+    border-color: rgba(231, 200, 115, 0.3);
+    color: #f6df9b;
   }
-  .md-pill-chars {
-    background: rgba(230, 57, 90, 0.16);
-    color: #ff9db1;
-    border: 1px solid rgba(230, 57, 90, 0.34);
+  .md-chip-chars {
+    background: rgba(251, 113, 133, 0.13);
+    border-color: rgba(251, 113, 133, 0.28);
+    color: #ffb3c0;
   }
   .md-chev {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
-    color: var(--md-gold);
-    font-size: 11px;
-    transition: transform 0.2s ease;
+    width: 22px;
+    height: 22px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--sub);
+    font-size: 10px;
+    transition: transform 0.22s ease, color 0.18s ease;
   }
-  .md-hud.open .md-chev { transform: rotate(180deg); }
+  .md-hud.open .md-chev { transform: rotate(180deg); color: var(--gold); }
 
   /* Body */
   .md-body {
     display: none;
-    border-top: 1px solid rgba(114, 174, 255, 0.18);
+    border-top: 1px solid var(--hairline);
   }
   .md-hud.open .md-body { display: block; }
 
-  /* Scenic district banner */
-  .md-scene {
+  /* Hero scenic banner */
+  .md-hero {
     position: relative;
-    min-height: 92px;
-    padding: 14px 16px;
+    min-height: 112px;
+    padding: 16px 18px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 12px;
-    background-color: #071124;
+    background-color: #0b1222;
     background-size: cover;
     background-position: center;
     overflow: hidden;
   }
-  .md-scene::before {
+  .md-hero::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(90deg, rgba(5, 10, 24, 0.90) 0%, rgba(5, 10, 24, 0.62) 55%, rgba(5, 10, 24, 0.30) 100%),
-      linear-gradient(180deg, rgba(5, 10, 24, 0.12) 0%, rgba(5, 10, 24, 0.85) 100%);
+      linear-gradient(90deg, rgba(7, 10, 18, 0.88) 0%, rgba(7, 10, 18, 0.48) 58%, rgba(7, 10, 18, 0.22) 100%),
+      linear-gradient(180deg, rgba(7, 10, 18, 0.14) 0%, rgba(7, 10, 18, 0.90) 100%);
     pointer-events: none;
   }
-  .md-scene-info {
-    position: relative;
-    z-index: 1;
-    min-width: 0;
-  }
-  .md-scene-kicker {
-    font-size: 10.5px;
-    letter-spacing: 0.14em;
-    color: var(--md-gold);
-    margin-bottom: 2px;
-  }
-  .md-scene-loc {
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: #fff;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
-    word-break: break-word;
-  }
-  .md-scene-meta {
-    margin-top: 3px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #cbd9f5;
-  }
-
-  /* Quick action bar */
-  .md-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 14px;
-    background: rgba(7, 14, 30, 0.92);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    border-bottom: 1px solid rgba(114, 174, 255, 0.16);
-  }
-  .md-btn {
-    position: relative;
-    flex: 1 1 140px;
-    min-height: 38px;
-    padding: 7px 12px;
-    border-radius: 5px;
-    border: 1px solid rgba(114, 174, 255, 0.34);
-    background: linear-gradient(180deg, rgba(24, 48, 96, 0.72), rgba(12, 24, 52, 0.88));
-    color: #eef5ff;
-    font-size: 12.5px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    cursor: pointer;
+  .md-hero-info { position: relative; z-index: 1; min-width: 0; }
+  .md-hero-kicker {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 7px;
-    transition: border-color 0.16s ease, transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+    margin-bottom: 4px;
   }
-  .md-btn:hover {
-    border-color: var(--md-gold);
-    background: linear-gradient(180deg, rgba(35, 68, 134, 0.85), rgba(16, 32, 68, 0.94));
-    box-shadow: 0 0 14px rgba(72, 179, 255, 0.22);
+  .md-hero-loc {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: #fff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+    word-break: break-word;
+  }
+  .md-hero-time {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: rgba(226, 236, 255, 0.84);
+  }
+  .md-map-fab {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(10, 15, 28, 0.68);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+  }
+  .md-map-fab:hover {
+    border-color: var(--gold);
+    background: rgba(18, 26, 46, 0.88);
     transform: translateY(-1px);
   }
-  .md-btn:active { transform: translateY(0); }
-  .md-btn:focus-visible { outline: 2px solid var(--md-gold); outline-offset: 1px; }
-  .md-btn-gold {
-    border-color: rgba(232, 197, 107, 0.48);
-    background: linear-gradient(180deg, rgba(96, 74, 24, 0.56), rgba(42, 31, 10, 0.86));
-    color: #fff2c4;
+
+  /* Main content container */
+  .md-content {
+    padding: 14px 16px 16px;
+    display: grid;
+    gap: 16px;
   }
-  .md-btn-gold:hover {
-    border-color: #ffe28c;
-    background: linear-gradient(180deg, rgba(124, 96, 32, 0.72), rgba(56, 42, 14, 0.92));
-    box-shadow: 0 0 14px rgba(232, 197, 107, 0.26);
+
+  /* Modern Bento Action Dock */
+  .md-dock {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  .md-btn-ico { font-size: 14px; line-height: 1; }
+  .md-dock-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--hairline);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+  }
+  .md-dock-card:hover {
+    border-color: var(--gold-line);
+    background: linear-gradient(135deg, rgba(231, 200, 115, 0.1), rgba(94, 178, 255, 0.05));
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+    transform: translateY(-1px);
+  }
+  .md-dock-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .md-dock-text { min-width: 0; }
+  .md-dock-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .md-dock-sub {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--sub);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .md-dock-thumbs {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  .md-mini-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(8, 13, 24, 0.9);
+    object-fit: cover;
+    display: block;
+  }
+  .md-dock-arrow {
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    transition: transform 0.16s ease, color 0.16s ease;
+  }
+  .md-dock-card:hover .md-dock-arrow { color: var(--gold); transform: translateX(2px); }
+
   .md-toast {
     display: none;
-    width: 100%;
-    padding: 6px 10px;
-    border-radius: 4px;
-    background: rgba(72, 179, 255, 0.12);
-    border: 1px solid rgba(72, 179, 255, 0.28);
-    color: #bce4ff;
-    font-size: 11.5px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(94, 178, 255, 0.12);
+    border: 1px solid rgba(94, 178, 255, 0.28);
+    color: #c2e5ff;
+    font-size: 12px;
     text-align: center;
   }
   .md-toast.show { display: block; }
 
-  /* Inner content */
-  .md-content {
-    padding: 12px 14px 14px;
-    display: grid;
-    gap: 14px;
-  }
+  /* Section header */
   .md-sec-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 8px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid rgba(114, 174, 255, 0.14);
+    margin-bottom: 10px;
   }
   .md-sec-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
     font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: var(--md-gold);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--sub);
+    text-transform: uppercase;
   }
-  .md-sec-title::before {
-    content: "";
-    width: 3px;
-    height: 12px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, var(--md-gold), var(--md-cyan));
-  }
-  .md-sec-sub { font-size: 11px; color: var(--md-muted); }
+  .md-sec-sub { font-size: 11.5px; color: var(--muted); }
 
-  /* Player dossier */
+  /* Player Bento */
   .md-player-box {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -304,72 +334,57 @@
   }
   .md-kv-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
     gap: 8px;
     min-width: 0;
   }
   .md-kv {
-    background: linear-gradient(180deg, rgba(16, 29, 58, 0.78), rgba(10, 19, 38, 0.9));
-    border: 1px solid rgba(114, 174, 255, 0.14);
-    border-radius: 6px;
-    padding: 8px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
     min-width: 0;
   }
-  .md-kv-k {
-    font-size: 10.5px;
-    color: var(--md-muted);
-    letter-spacing: 0.06em;
-    margin-bottom: 3px;
-  }
-  .md-kv-v {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: #fff;
-    word-break: break-word;
-  }
+  .md-kv-k { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .md-kv-v { font-size: 14px; font-weight: 700; color: #fff; word-break: break-word; }
   .md-wr-track {
-    margin-top: 6px;
-    height: 5px;
+    margin-top: 7px;
+    height: 4px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.08);
     overflow: hidden;
   }
   .md-wr-fill {
     height: 100%;
     border-radius: 99px;
-    background: linear-gradient(90deg, var(--md-cyan), var(--md-gold));
+    background: linear-gradient(90deg, var(--blue), var(--gold));
   }
   .md-pack-thumb {
-    width: 72px;
-    min-height: 98px;
-    border-radius: 6px;
-    border: 1px solid rgba(232, 197, 107, 0.36);
-    background: radial-gradient(circle at 50% 30%, rgba(45, 92, 178, 0.32), rgba(7, 14, 30, 0.96));
-    padding: 4px;
+    width: 78px;
+    min-height: 102px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--hairline-strong);
+    background: radial-gradient(circle at 50% 35%, rgba(94, 178, 255, 0.14), rgba(10, 14, 24, 0.92));
+    padding: 6px 5px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     cursor: pointer;
     transition: border-color 0.16s ease, transform 0.14s ease;
   }
-  .md-pack-thumb:hover {
-    border-color: #ffe28c;
-    transform: translateY(-2px);
-  }
+  .md-pack-thumb:hover { border-color: var(--gold); transform: translateY(-2px); }
   .md-pack-thumb img {
     width: 100%;
-    height: 78px;
+    height: 76px;
     object-fit: contain;
     display: block;
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
   }
   .md-pack-thumb span {
-    font-size: 10px;
-    color: var(--md-gold);
-    text-align: center;
-    line-height: 1.15;
+    font-size: 10.5px;
+    color: var(--gold);
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -377,171 +392,127 @@
   }
 
   /* Duelist roster */
-  .md-sort-group {
+  .md-seg {
     display: inline-flex;
-    gap: 4px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--hairline);
+    gap: 2px;
   }
   .md-sort-btn {
-    border: 1px solid rgba(114, 174, 255, 0.22);
-    background: rgba(12, 24, 48, 0.7);
-    color: var(--md-sub);
+    border: 0;
+    background: transparent;
+    color: var(--sub);
     font-size: 11px;
-    padding: 2px 7px;
-    border-radius: 3px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
     cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
   }
   .md-sort-btn.active {
-    border-color: var(--md-gold);
-    color: #fff2c4;
-    background: rgba(232, 197, 107, 0.16);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
   }
   .md-char-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
     gap: 9px;
   }
   .md-char-card {
-    background: linear-gradient(155deg, rgba(16, 30, 60, 0.84), rgba(9, 17, 36, 0.94));
-    border: 1px solid rgba(114, 174, 255, 0.2);
-    border-radius: 7px;
-    padding: 10px 11px;
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    padding: 11px 13px;
     display: grid;
-    gap: 6px;
+    gap: 7px;
     min-width: 0;
+    transition: border-color 0.16s ease, background 0.16s ease;
   }
-  .md-char-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .md-char-name {
-    font-size: 14px;
-    font-weight: 800;
-    color: #fff;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .md-char-card:hover { border-color: var(--hairline-strong); background: var(--bg-card-hover); }
+  .md-char-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .md-char-name { font-size: 14px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .md-stage {
-    padding: 1px 7px;
-    border-radius: 3px;
+    padding: 2px 8px;
+    border-radius: 999px;
     font-size: 10.5px;
     font-weight: 700;
     white-space: nowrap;
   }
-  .st-hostile { background: rgba(230, 57, 90, 0.2); color: #ff9cb0; border: 1px solid rgba(230, 57, 90, 0.42); }
-  .st-cold    { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.34); }
-  .st-neutral { background: rgba(72, 179, 255, 0.16); color: #9cd7ff; border: 1px solid rgba(72, 179, 255, 0.36); }
-  .st-warm    { background: rgba(52, 211, 153, 0.16); color: #8ff0c9; border: 1px solid rgba(52, 211, 153, 0.36); }
-  .st-trust   { background: rgba(232, 197, 107, 0.18); color: #ffe69c; border: 1px solid rgba(232, 197, 107, 0.42); }
-  .st-bond    { background: rgba(244, 114, 182, 0.2); color: #ffc0e1; border: 1px solid rgba(244, 114, 182, 0.48); }
-
-  .md-char-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-  }
-  .md-char-deck {
-    color: #b7d6ff;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-  .md-char-rec {
-    color: var(--md-gold);
-    font-weight: 700;
-    font-size: 11.5px;
-    white-space: nowrap;
-  }
-  .md-aff-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 11px;
-    color: var(--md-sub);
-  }
-  .md-aff-track {
-    flex: 1;
-    height: 6px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.08);
-    overflow: hidden;
-  }
-  .md-aff-fill {
-    height: 100%;
-    border-radius: 99px;
-    background: linear-gradient(90deg, var(--md-cyan), #ff6ea9);
-  }
+  .st-hostile { background: rgba(251, 113, 133, 0.16); color: #fda4af; }
+  .st-cold    { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+  .st-neutral { background: rgba(94, 178, 255, 0.16); color: #93c5fd; }
+  .st-warm    { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
+  .st-trust   { background: rgba(231, 200, 115, 0.18); color: #fde68a; }
+  .st-bond    { background: rgba(244, 114, 182, 0.2); color: #fbcfe8; }
+  .md-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .md-char-deck { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .md-char-rec { color: var(--gold); font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+  .md-aff-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .md-aff-track { flex: 1; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .md-aff-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--blue), #f472b6); }
   .md-empty {
-    padding: 14px 12px;
-    border-radius: 6px;
-    border: 1px dashed rgba(114, 174, 255, 0.22);
-    background: rgba(255, 255, 255, 0.02);
-    color: var(--md-muted);
-    font-size: 12px;
+    padding: 18px 14px;
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--hairline-strong);
+    color: var(--muted);
+    font-size: 12.5px;
     text-align: center;
   }
 
-  /* Map modal */
-  .md-map-overlay {
+  /* Shared Modern Modal Overlay */
+  .md-overlay {
     display: none;
     position: fixed;
     inset: 0;
     z-index: 99;
-    background: rgba(3, 7, 18, 0.88);
-    padding: 12px;
+    background: rgba(4, 7, 14, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 14px;
     align-items: center;
     justify-content: center;
   }
-  .md-map-overlay.open { display: flex; }
-  .md-map-modal {
-    width: min(680px, 100%);
+  .md-overlay.open { display: flex; }
+  .md-modal {
+    width: min(720px, 100%);
     max-height: 92%;
-    background: #071024;
-    border: 1px solid rgba(232, 197, 107, 0.44);
-    border-radius: 8px;
+    background: linear-gradient(180deg, #0e1424, #080c17);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     display: flex;
     flex-direction: column;
   }
-  .md-map-head {
+  .md-modal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 14px;
-    background: linear-gradient(90deg, rgba(24, 52, 108, 0.52), rgba(232, 197, 107, 0.14));
-    border-bottom: 1px solid rgba(114, 174, 255, 0.22);
-    font-size: 13px;
-    font-weight: 700;
-    color: #fff2c4;
+    gap: 10px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--hairline);
+    background: rgba(255, 255, 255, 0.02);
   }
-  .md-map-close {
-    border: 1px solid rgba(232, 197, 107, 0.4);
-    background: rgba(10, 19, 38, 0.8);
-    color: #fff;
-    border-radius: 4px;
-    padding: 3px 10px;
+  .md-modal-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .md-modal-title { font-size: 14.5px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .md-pill-btn {
+    border: 1px solid var(--hairline-strong);
+    background: rgba(255, 255, 255, 0.06);
+    color: #eef4ff;
+    border-radius: 999px;
+    padding: 5px 12px;
     font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
   }
-  .md-map-stage {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 3 / 2;
-    background: #040915;
-    overflow: hidden;
-  }
-  .md-map-stage img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
+  .md-pill-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--gold-line); }
+
+  /* Map modal */
+  .md-map-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; background: #040915; overflow: hidden; }
+  .md-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .md-map-pin {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -552,178 +523,292 @@
     pointer-events: none;
   }
   .md-map-pin-dot {
-    width: 10px;
-    height: 10px;
-    transform: rotate(45deg);
-    background: rgba(148, 197, 255, 0.75);
-    border: 1.5px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 0 8px rgba(72, 179, 255, 0.65);
+    width: 9px; height: 9px; transform: rotate(45deg);
+    background: rgba(148, 197, 255, 0.85);
+    border: 1.5px solid #fff;
+    box-shadow: 0 0 8px rgba(94, 178, 255, 0.7);
   }
   .md-map-pin-label {
-    padding: 1px 6px;
-    border-radius: 3px;
-    background: rgba(5, 10, 24, 0.82);
-    border: 1px solid rgba(114, 174, 255, 0.36);
-    color: #cfe0ff;
-    font-size: 10px;
-    font-weight: 600;
-    white-space: nowrap;
+    padding: 2px 7px; border-radius: 999px;
+    background: rgba(7, 10, 18, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #d6e2f8; font-size: 10px; font-weight: 600; white-space: nowrap;
   }
   .md-map-pin.current { z-index: 4; }
   .md-map-pin.current .md-map-pin-dot {
-    width: 14px;
-    height: 14px;
-    background: linear-gradient(135deg, #fff5c8, var(--md-gold));
+    width: 13px; height: 13px;
+    background: linear-gradient(135deg, #fff5c8, var(--gold));
     border: 2px solid #fff;
-    box-shadow: 0 0 16px rgba(232, 197, 107, 0.98);
+    box-shadow: 0 0 16px rgba(231, 200, 115, 0.95);
   }
   .md-map-pin.current .md-map-pin-label {
-    padding: 2px 8px;
-    background: rgba(5, 10, 24, 0.94);
-    border: 1px solid var(--md-gold);
-    color: #fff2c4;
-    font-size: 11px;
-    font-weight: 700;
+    padding: 2px 9px;
+    background: rgba(7, 10, 18, 0.94);
+    border: 1px solid var(--gold);
+    color: #fff2c4; font-size: 11px; font-weight: 700;
   }
 
-  /* Appearance settings modal (standalone, zero WebGL) */
-  .md-app-modal {
-    width: min(640px, 100%);
-    max-height: 92%;
-    background: #071024;
-    border: 1px solid rgba(232, 197, 107, 0.48);
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.78);
-    display: flex;
-    flex-direction: column;
-  }
+  /* Appearance Studio (2-Level Visual Picker) */
   .md-app-body {
-    padding: 12px 14px 14px;
+    padding: 14px 16px 16px;
     overflow-y: auto;
     display: grid;
-    gap: 12px;
+    gap: 14px;
+    min-height: 360px;
   }
-  .md-app-tabs {
-    display: flex;
-    gap: 6px;
-    border-bottom: 1px solid rgba(114, 174, 255, 0.18);
-    padding-bottom: 8px;
-  }
-  .md-app-tab {
-    flex: 1;
-    padding: 6px 10px;
-    border-radius: 5px;
-    border: 1px solid rgba(114, 174, 255, 0.24);
-    background: rgba(12, 24, 52, 0.72);
-    color: var(--md-sub);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .md-app-tab.active {
-    border-color: var(--md-gold);
-    background: linear-gradient(180deg, rgba(96, 74, 24, 0.56), rgba(42, 31, 10, 0.86));
-    color: #fff2c4;
-  }
-  .md-app-search {
-    width: 100%;
-    padding: 7px 10px;
-    border-radius: 5px;
-    border: 1px solid rgba(114, 174, 255, 0.3);
-    background: rgba(6, 13, 28, 0.92);
-    color: #fff;
-    font-size: 12.5px;
-  }
-  .md-app-search::placeholder { color: var(--md-muted); }
-  .md-app-grid {
+  .md-tabs-pill {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 10px;
-  }
-  .md-app-field {
-    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
-    background: rgba(12, 24, 52, 0.65);
-    border: 1px solid rgba(114, 174, 255, 0.16);
-    border-radius: 6px;
-    padding: 8px 10px;
+    padding: 4px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--hairline);
   }
-  .md-app-field label {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--md-gold);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .md-app-field select {
-    width: 100%;
-    min-height: 34px;
-    padding: 5px 8px;
-    border-radius: 4px;
-    border: 1px solid rgba(114, 174, 255, 0.32);
-    background: #0a162e;
-    color: #eef5ff;
+  .md-tab-btn {
+    border: 0;
+    background: transparent;
+    color: var(--sub);
     font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
   }
-  .md-app-checks {
+  .md-tab-btn.active {
+    background: rgba(255, 255, 255, 0.11);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Level 1: 5 Visual Equipment Slots */
+  .md-slot-grid {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 10px;
+  }
+  .md-slot-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-card);
+    overflow: hidden;
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+    color: var(--text);
+    transition: border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+  }
+  .md-slot-card:hover {
+    border-color: var(--gold-line);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  }
+  .md-slot-media {
+    position: relative;
+    width: 100%;
+    height: 108px;
+    background: radial-gradient(circle at 50% 45%, rgba(46, 72, 130, 0.28), rgba(7, 10, 18, 0.96));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .md-slot-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .md-slot-media.contain img {
+    width: auto;
+    max-width: 86%;
+    max-height: 90%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+  }
+  .md-slot-badge {
+    position: absolute;
+    top: 8px; left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(7, 10, 18, 0.74);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--gold);
+  }
+  .md-slot-info {
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
   }
-  .md-app-check {
+  .md-slot-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .md-slot-cta { font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+  .md-slot-card:hover .md-slot-cta { color: var(--gold); }
+
+  /* Level 2: Visual Thumbnail Picker Grid */
+  .md-search-bar {
+    width: 100%;
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--hairline-strong);
+    background: rgba(255, 255, 255, 0.04);
+    color: #fff;
+    font-size: 13px;
+  }
+  .md-search-bar::placeholder { color: var(--muted); }
+  .md-search-bar:focus { outline: none; border-color: var(--gold-line); background: rgba(255, 255, 255, 0.06); }
+
+  .md-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 10px;
+  }
+  .md-picker-grid.wide {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  }
+  .md-item-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 10px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-card);
+    overflow: hidden;
+    cursor: pointer;
+    padding: 0;
+    color: var(--text);
+    text-align: left;
+    transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+  }
+  .md-item-tile:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    transform: translateY(-2px);
+  }
+  .md-item-tile.selected {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px var(--gold), 0 8px 20px rgba(231, 200, 115, 0.18);
+    background: rgba(231, 200, 115, 0.08);
+  }
+  .md-item-imgbox {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: radial-gradient(circle at 50% 45%, rgba(44, 68, 122, 0.26), rgba(7, 10, 18, 0.95));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .md-picker-grid.wide .md-item-imgbox { aspect-ratio: 16 / 10; }
+  .md-picker-grid.portrait .md-item-imgbox { aspect-ratio: 3 / 4; }
+  .md-item-imgbox img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .md-item-imgbox.contain img {
+    width: auto;
+    max-width: 86%;
+    max-height: 88%;
+    object-fit: contain;
+  }
+  .md-item-fallback {
+    font-size: 22px;
+    font-weight: 800;
+    color: rgba(231, 200, 115, 0.42);
+    letter-spacing: 0.06em;
+  }
+  .md-item-check {
+    position: absolute;
+    top: 6px; right: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #090d18;
+    font-size: 10px;
+    font-weight: 800;
+    display: none;
+  }
+  .md-item-tile.selected .md-item-check { display: inline-block; }
+  .md-item-label {
+    padding: 7px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #e6eefc;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* FX toggles */
+  .md-fx-list { display: grid; gap: 8px; }
+  .md-fx-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    font-size: 13px;
+  }
+  .md-fx-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--gold); }
+  .md-fx-row input[type="range"] { width: 140px; accent-color: var(--gold); }
+
+  .md-modal-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    background: rgba(12, 24, 52, 0.65);
-    border: 1px solid rgba(114, 174, 255, 0.16);
-    font-size: 12.5px;
-    color: #e4eeff;
+    padding: 10px 16px;
+    border-top: 1px solid var(--hairline);
+    background: rgba(5, 8, 16, 0.94);
+    font-size: 12px;
+    color: var(--mint);
   }
-  .md-app-check input[type="range"] { width: 130px; accent-color: var(--md-gold); }
-  .md-app-check input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--md-gold); }
-  .md-app-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 9px 14px;
-    background: rgba(6, 12, 26, 0.96);
-    border-top: 1px solid rgba(114, 174, 255, 0.18);
+  .md-reset-btn {
+    border: 1px solid rgba(251, 113, 133, 0.36);
+    background: rgba(251, 113, 133, 0.1);
+    color: #fda4af;
+    border-radius: 999px;
+    padding: 4px 11px;
     font-size: 11.5px;
-    color: #8ff0c9;
-  }
-  .md-app-reset {
-    border: 1px solid rgba(230, 57, 90, 0.42);
-    background: rgba(230, 57, 90, 0.14);
-    color: #ffadc0;
-    border-radius: 4px;
-    padding: 4px 10px;
-    font-size: 11.5px;
+    font-weight: 600;
     cursor: pointer;
   }
 
-  @media (max-width: 520px) {
-    .md-bar { padding: 8px 10px; }
-    .md-loc { max-width: 155px; font-size: 13px; }
+  @media (max-width: 540px) {
+    .md-bar { padding: 9px 12px; }
+    .md-loc { max-width: 150px; }
+    .md-dock { grid-template-columns: 1fr; }
     .md-player-box { grid-template-columns: 1fr; }
     .md-pack-thumb {
-      width: 100%;
-      min-height: 0;
-      flex-direction: row;
-      justify-content: flex-start;
-      padding: 6px 10px;
-      gap: 10px;
+      width: 100%; min-height: 0; flex-direction: row; justify-content: flex-start; padding: 8px 12px; gap: 10px;
     }
     .md-pack-thumb img { width: 42px; height: 56px; }
-    .md-btn { flex: 1 1 100%; }
-    .md-map-pin-label { font-size: 9px; padding: 1px 4px; }
+    .md-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .md-picker-grid, .md-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .md-map-pin-label { font-size: 9px; padding: 1px 5px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .md-chev, .md-btn, .md-pack-thumb, .md-bar { transition: none; }
+    *, *::before, *::after { transition: none !important; }
   }
 </style>
 </head>
@@ -731,47 +816,55 @@
 <div class="md-hud" id="mdHud">
   <button class="md-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
     <div class="md-bar-left">
-      <span class="md-diamond" aria-hidden="true"></span>
+      <span class="md-pulse" aria-hidden="true"></span>
       <span class="md-loc" id="sumLoc">决斗港 · 中央广场</span>
-      <span class="md-sep" aria-hidden="true">/</span>
+      <span class="md-dot-sep" aria-hidden="true">·</span>
       <span class="md-time" id="sumTime">2026年5月16日 14:30</span>
     </div>
     <div class="md-bar-right">
-      <span class="md-pill md-pill-deck" id="sumDeck">待定卡组</span>
-      <span class="md-pill md-pill-rec" id="sumRecord">0胜 · 0负</span>
-      <span class="md-pill md-pill-chars" id="sumChars">0 人</span>
+      <span class="md-chip md-chip-deck" id="sumDeck">待定卡组</span>
+      <span class="md-chip md-chip-rec" id="sumRecord">0胜 · 0负</span>
+      <span class="md-chip md-chip-chars" id="sumChars">0 人</span>
       <span class="md-chev" aria-hidden="true">▼</span>
     </div>
   </button>
 
   <div class="md-body" id="mdBody">
-    <div class="md-scene" id="sceneBanner">
-      <div class="md-scene-info">
-        <div class="md-scene-kicker">决斗都市 · 实时态势</div>
-        <div class="md-scene-loc" id="sceneLoc">决斗港 · 中央广场</div>
-        <div class="md-scene-meta">
-          <span id="sceneTime">2026年5月16日 14:30</span>
-        </div>
+    <div class="md-hero" id="sceneBanner">
+      <div class="md-hero-info">
+        <div class="md-hero-kicker">MASTER DUEL · 决斗都市</div>
+        <div class="md-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
+        <div class="md-hero-time" id="sceneTime">2026年5月16日 14:30</div>
       </div>
-    </div>
-
-    <div class="md-actions">
-      <button class="md-btn md-btn-gold" id="btnDeckEditor" type="button">
-        <span class="md-btn-ico" aria-hidden="true">🃏</span>
-        <span>卡组编辑器</span>
+      <button class="md-map-fab" id="btnWorldMap" type="button">
+        <span aria-hidden="true">🗺</span>
+        <span>全岛地图</span>
       </button>
-      <button class="md-btn" id="btnAppearance" type="button">
-        <span class="md-btn-ico" aria-hidden="true">✦</span>
-        <span>场地 · 卡套 · 桌宠</span>
-      </button>
-      <button class="md-btn" id="btnWorldMap" type="button">
-        <span class="md-btn-ico" aria-hidden="true">🗺</span>
-        <span>决斗都市全图</span>
-      </button>
-      <div class="md-toast" id="actionToast" role="status" aria-live="polite"></div>
     </div>
 
     <div class="md-content">
+      <div class="md-dock">
+        <button class="md-dock-card" id="btnDeckEditor" type="button">
+          <div class="md-dock-text">
+            <div class="md-dock-title">卡组编辑器</div>
+            <div class="md-dock-sub">独立构筑与更换卡组 · 无需开局</div>
+          </div>
+          <span class="md-dock-arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="md-dock-card" id="btnAppearance" type="button">
+          <div class="md-dock-text">
+            <div class="md-dock-title">场地 · 卡套 · 桌宠</div>
+            <div class="md-dock-sub" id="dockAppSummary">可视化选图 · 本地即时保存</div>
+          </div>
+          <div class="md-dock-thumbs">
+            <img class="md-mini-thumb" id="dockFieldThumb" alt="" style="display:none" />
+            <img class="md-mini-thumb" id="dockMateThumb" alt="" style="display:none" />
+            <span class="md-dock-arrow" aria-hidden="true">›</span>
+          </div>
+        </button>
+      </div>
+      <div class="md-toast" id="actionToast" role="status" aria-live="polite"></div>
+
       <section aria-label="决斗者档案">
         <div class="md-sec-head">
           <span class="md-sec-title">决斗者档案</span>
@@ -789,7 +882,7 @@
       <section aria-label="已结识决斗者">
         <div class="md-sec-head">
           <span class="md-sec-title">已结识决斗者</span>
-          <div class="md-sort-group" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
+          <div class="md-seg" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
             <button class="md-sort-btn active" type="button" data-sort="default">默认</button>
             <button class="md-sort-btn" type="button" data-sort="aff">好感</button>
             <button class="md-sort-btn" type="button" data-sort="wins">胜场</button>
@@ -801,37 +894,44 @@
   </div>
 </div>
 
-<div class="md-map-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
-  <div class="md-map-modal">
-    <div class="md-map-head">
-      <span id="mapTitle">决斗都市 · 全岛态势图</span>
-      <button class="md-map-close" id="btnCloseMap" type="button">关闭</button>
+<!-- Full-Island Map Modal -->
+<div class="md-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
+  <div class="md-modal">
+    <div class="md-modal-head">
+      <div class="md-modal-title-wrap">
+        <span class="md-modal-title">决斗都市 · 全岛态势图</span>
+      </div>
+      <button class="md-pill-btn" id="btnCloseMap" type="button">关闭</button>
     </div>
-    <div class="md-map-stage" id="mapStage">
+    <div class="md-map-stage">
       <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
       <div id="mapPinsLayer"></div>
     </div>
   </div>
 </div>
 
-<div class="md-map-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观本地配置">
-  <div class="md-app-modal">
-    <div class="md-map-head">
-      <span>决斗外观配置 · 场地 / 卡套 / 桌宠</span>
-      <button class="md-map-close" id="btnCloseAppearance" type="button">关闭</button>
-    </div>
-    <div class="md-app-body">
-      <div class="md-app-tabs" role="tablist">
-        <button class="md-app-tab active" type="button" data-apptab="near">我方外观</button>
-        <button class="md-app-tab" type="button" data-apptab="far">对方外观</button>
-        <button class="md-app-tab" type="button" data-apptab="fx">演出与速度</button>
+<!-- 2-Level Visual Appearance Studio Modal -->
+<div class="md-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观可视化配置">
+  <div class="md-modal">
+    <div class="md-modal-head">
+      <div class="md-modal-title-wrap">
+        <button class="md-pill-btn" id="btnAppBack" type="button" style="display:none">‹ 返回</button>
+        <span class="md-modal-title" id="appModalTitle">决斗外观整备</span>
       </div>
-      <input class="md-app-search" id="appSearch" type="search" placeholder="筛选名称（如：青眼、闪刀、黑魔导、魔导书、龙女仆…）" />
-      <div id="appPanelContent">正在加载外观目录…</div>
+      <button class="md-pill-btn" id="btnCloseAppearance" type="button">关闭</button>
     </div>
-    <div class="md-app-foot">
+    <div class="md-app-body" id="appBody">
+      <div class="md-tabs-pill" id="appTabs" role="tablist">
+        <button class="md-tab-btn active" type="button" data-apptab="near">我方外观</button>
+        <button class="md-tab-btn" type="button" data-apptab="far">对方外观</button>
+        <button class="md-tab-btn" type="button" data-apptab="fx">演出与速度</button>
+      </div>
+      <input class="md-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
+      <div id="appPanelContent"><div class="md-empty">正在加载外观图库…</div></div>
+    </div>
+    <div class="md-modal-foot">
       <span id="appSaveStatus">参数直存本地浏览器，下次开启决斗自动生效</span>
-      <button class="md-app-reset" id="btnResetAppearance" type="button">恢复默认</button>
+      <button class="md-reset-btn" id="btnResetAppearance" type="button">恢复默认</button>
     </div>
   </div>
 </div>
@@ -845,7 +945,6 @@
   var sortMode = 'default';
   var toastTimer = null;
 
-  /* Exact calibrated coordinates matching opening_page.html */
   var REGIONS = [
     { key: 'plaza',   title: '决斗港中央广场', img: 'assets/regions/plaza.webp',   x: 45, y: 26, kws: ['决斗港', '中央广场', '商业街', '女仆', '魔女', '白银', '虫惑', '甜点', '闪刀', '卡店', '牌店', '喷泉', '迷宫洋馆'] },
     { key: 'dm',      title: '童实野旧城区',   img: 'assets/regions/dm.webp',      x: 19, y: 36, kws: ['童实野', '龟游戏屋', '龟记', '海马', '千年', '幻想岛', '老城'] },
@@ -893,41 +992,29 @@
 
   function esc(v) {
     return String(v == null ? '' : v)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-
-  function num(v, d) {
-    var n = Number(v);
-    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : d;
-  }
-
+  function num(v, d) { var n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : d; }
   function matchRegion(loc) {
     var s = String(loc || '').toLowerCase();
     for (var i = 0; i < REGIONS.length; i++) {
-      var r = REGIONS[i];
-      for (var j = 0; j < r.kws.length; j++) {
-        if (s.indexOf(r.kws[j].toLowerCase()) !== -1) return r;
+      for (var j = 0; j < REGIONS[i].kws.length; j++) {
+        if (s.indexOf(REGIONS[i].kws[j].toLowerCase()) !== -1) return REGIONS[i];
       }
     }
     return REGIONS[0];
   }
-
   function matchPack(deckName) {
     var s = String(deckName || '').toLowerCase();
     if (!s) return null;
     for (var i = 0; i < PACK_MAP.length; i++) {
-      var p = PACK_MAP[i];
-      for (var j = 0; j < p.kws.length; j++) {
-        if (s.indexOf(p.kws[j].toLowerCase()) !== -1) return p.id;
+      for (var j = 0; j < PACK_MAP[i].kws.length; j++) {
+        if (s.indexOf(PACK_MAP[i].kws[j].toLowerCase()) !== -1) return PACK_MAP[i].id;
       }
     }
     return null;
   }
-
   function affinityStage(aff) {
     if (aff < 20) return { label: '敌视', cls: 'st-hostile' };
     if (aff < 40) return { label: '疏离', cls: 'st-cold' };
@@ -936,26 +1023,19 @@
     if (aff < 85) return { label: '信赖', cls: 'st-trust' };
     return { label: '羁绊', cls: 'st-bond' };
   }
-
   function showToast(msg) {
-    if (!toast) return;
     toast.textContent = msg;
     toast.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3200);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3000);
   }
-
   function postToDuelHost(type, label) {
-    var sent = false;
-    var targets = [];
+    var sent = false, targets = [];
     try { if (window.top && window.top !== window) targets.push(window.top); } catch (_e) {}
     try { if (window.parent && window.parent !== window && targets.indexOf(window.parent) === -1) targets.push(window.parent); } catch (_e) {}
     targets.push(window);
     for (var i = 0; i < targets.length; i++) {
-      try {
-        targets[i].postMessage({ type: type }, '*');
-        sent = true;
-      } catch (_e) {}
+      try { targets[i].postMessage({ type: type }, '*'); sent = true; } catch (_e) {}
     }
     showToast(sent ? ('已请求打开「' + label + '」') : ('未能连接决斗扩展，请确认酒馆已启用 MDPro3 扩展'));
   }
@@ -969,9 +1049,7 @@
         vars = getVariables({ type: 'message', message_id: msgId });
       }
       var stat = (vars && vars.stat_data) ? vars.stat_data : vars;
-      if (stat && typeof stat === 'object' && (stat['世界'] || stat['玩家'] || stat['角色'])) {
-        return stat;
-      }
+      if (stat && typeof stat === 'object' && (stat['世界'] || stat['玩家'] || stat['角色'])) return stat;
     } catch (_err) {}
     return {
       '世界': { '时间': '2026年5月16日 14:30', '地点': '决斗港 · 中央广场' },
@@ -981,18 +1059,253 @@
   }
 
   function renderMapPins(activeRegion, locText) {
-    var layer = document.getElementById('mapPinsLayer');
-    if (!layer) return;
-    layer.innerHTML = REGIONS.map(function (r) {
+    document.getElementById('mapPinsLayer').innerHTML = REGIONS.map(function (r) {
       var isCur = r.key === activeRegion.key;
-      var label = isCur ? ('当前 · ' + locText) : r.title;
       return (
         '<div class="md-map-pin' + (isCur ? ' current' : '') + '" style="left:' + r.x + '%;top:' + r.y + '%">' +
           '<div class="md-map-pin-dot"></div>' +
-          '<div class="md-map-pin-label">' + esc(label) + '</div>' +
+          '<div class="md-map-pin-label">' + esc(isCur ? ('当前 · ' + locText) : r.title) + '</div>' +
         '</div>'
       );
     }).join('');
+  }
+
+  /* ===== Standalone 2-Level Visual Appearance Studio ===== */
+  var appOverlay = document.getElementById('appearanceOverlay');
+  var appModalTitle = document.getElementById('appModalTitle');
+  var btnAppBack = document.getElementById('btnAppBack');
+  var appTabs = document.getElementById('appTabs');
+  var appSearch = document.getElementById('appSearch');
+  var appContent = document.getElementById('appPanelContent');
+  var appSaveStatus = document.getElementById('appSaveStatus');
+  var appTab = 'near';       // 'near' | 'far' | 'fx'
+  var appCategory = null;    // null (Level 1) | 'fields' | 'graves' | 'protectors' | 'mates' | 'stands'
+  var appCatalog = null;
+
+  var CAT_META = {
+    fields:     { title: '决斗场地',   gridCls: 'wide',     contain: false, allowNone: false },
+    graves:     { title: '墓地套件',   gridCls: '',         contain: true,  allowNone: false },
+    protectors: { title: '卡套（卡背）', gridCls: 'portrait', contain: true,  allowNone: false },
+    mates:      { title: '决斗桌宠',   gridCls: '',         contain: true,  allowNone: true },
+    stands:     { title: '伴侣台',     gridCls: '',         contain: true,  allowNone: true }
+  };
+
+  function lsRead(key, fallback) {
+    try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (_e) { return fallback; }
+  }
+  function lsWrite(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+      appSaveStatus.textContent = '✓ 已保存到本地，下次决斗自动生效';
+      refreshDockThumbs();
+    } catch (_e) {
+      appSaveStatus.textContent = '本地存储写入受限';
+    }
+  }
+  function getFieldPref() {
+    var d = { near: 'Mat_001', far: 'Mat_001', nearGrave: 'Grave_002', farGrave: 'Grave_002' };
+    var v = lsRead('mdpro3-field-appearance', null);
+    return (v && typeof v === 'object') ? Object.assign(d, v) : d;
+  }
+  function getProtectorPref() {
+    var v = lsRead('mdpro3-protector-appearance', null);
+    return (Array.isArray(v) && v.length >= 2) ? [Number(v[0]) || 1070001, Number(v[1]) || 1070001] : [1070001, 1070001];
+  }
+  function getMatePref() {
+    var d = [{ mate: 1000001, stand: 1110001 }, { mate: 1000001, stand: 1110001 }];
+    var v = lsRead('mdpro3-mate-appearance', null);
+    if (Array.isArray(v) && v.length >= 2) {
+      return [
+        { mate: Number(v[0] && v[0].mate != null ? v[0].mate : 1000001), stand: Number(v[0] && v[0].stand != null ? v[0].stand : 1110001) },
+        { mate: Number(v[1] && v[1].mate != null ? v[1].mate : 1000001), stand: Number(v[1] && v[1].stand != null ? v[1].stand : 1110001) }
+      ];
+    }
+    return d;
+  }
+  function getCurrentValue(cat, isNear) {
+    var idx = isNear ? 0 : 1;
+    if (cat === 'fields') return getFieldPref()[isNear ? 'near' : 'far'];
+    if (cat === 'graves') return getFieldPref()[isNear ? 'nearGrave' : 'farGrave'];
+    if (cat === 'protectors') return getProtectorPref()[idx];
+    if (cat === 'mates') return getMatePref()[idx].mate;
+    if (cat === 'stands') return getMatePref()[idx].stand;
+    return '';
+  }
+  function setCurrentValue(cat, isNear, val) {
+    var idx = isNear ? 0 : 1;
+    if (cat === 'fields') { var c = getFieldPref(); c[isNear ? 'near' : 'far'] = String(val); lsWrite('mdpro3-field-appearance', c); }
+    else if (cat === 'graves') { var c = getFieldPref(); c[isNear ? 'nearGrave' : 'farGrave'] = String(val); lsWrite('mdpro3-field-appearance', c); }
+    else if (cat === 'protectors') { var c = getProtectorPref(); c[idx] = Number(val); lsWrite('mdpro3-protector-appearance', c); }
+    else if (cat === 'mates') { var c = getMatePref(); c[idx].mate = Number(val); lsWrite('mdpro3-mate-appearance', c); }
+    else if (cat === 'stands') { var c = getMatePref(); c[idx].stand = Number(val); lsWrite('mdpro3-mate-appearance', c); }
+  }
+  function findItem(cat, val) {
+    if (String(val) === '0') return [0, '无', 0];
+    var list = (appCatalog && appCatalog[cat]) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i][0]) === String(val)) return list[i];
+    }
+    return [val, String(val), 0];
+  }
+  function thumbUrl(cat, id) {
+    return 'assets/cosmetics/' + cat + '/' + encodeURIComponent(String(id)) + '.webp';
+  }
+
+  function refreshDockThumbs() {
+    var fId = getCurrentValue('fields', true);
+    var mId = getCurrentValue('mates', true);
+    var fEl = document.getElementById('dockFieldThumb');
+    var mEl = document.getElementById('dockMateThumb');
+    if (fId) {
+      fEl.src = thumbUrl('fields', fId);
+      fEl.onerror = function () { fEl.style.display = 'none'; };
+      fEl.onload = function () { fEl.style.display = 'block'; };
+    }
+    if (mId && Number(mId) !== 0) {
+      mEl.src = thumbUrl('mates', mId);
+      mEl.onerror = function () { mEl.style.display = 'none'; };
+      mEl.onload = function () { mEl.style.display = 'block'; };
+    } else {
+      mEl.style.display = 'none';
+    }
+  }
+
+  function renderAppearanceView() {
+    if (!appCatalog) {
+      appContent.innerHTML = '<div class="md-empty">正在加载外观图库…</div>';
+      return;
+    }
+
+    /* Level 2: Visual Thumbnail Grid */
+    if (appCategory) {
+      var meta = CAT_META[appCategory];
+      var isNear = appTab === 'near';
+      var sideTag = isNear ? '我方' : '对方';
+      var curVal = getCurrentValue(appCategory, isNear);
+      var kw = String(appSearch.value || '').trim().toLowerCase();
+
+      btnAppBack.style.display = 'inline-block';
+      appTabs.style.display = 'none';
+      appSearch.style.display = 'block';
+
+      var rawList = appCatalog[appCategory] || [];
+      var list = meta.allowNone ? [[0, '无', 0]].concat(rawList) : rawList.slice();
+      /* Keep current selected first or sort items with thumbnails before text-only */
+      list.sort(function (a, b) {
+        var aSel = String(a[0]) === String(curVal) ? 1 : 0;
+        var bSel = String(b[0]) === String(curVal) ? 1 : 0;
+        if (aSel !== bSel) return bSel - aSel;
+        if (meta.allowNone) {
+          if (a[0] === 0) return -1;
+          if (b[0] === 0) return 1;
+        }
+        return (b[2] || 0) - (a[2] || 0);
+      });
+      if (kw) {
+        list = list.filter(function (it) {
+          return String(it[1]).toLowerCase().indexOf(kw) !== -1 || String(it[0]).toLowerCase().indexOf(kw) !== -1;
+        });
+      }
+
+      appModalTitle.textContent = '选择' + sideTag + meta.title + '（' + list.length + '）';
+
+      if (list.length === 0) {
+        appContent.innerHTML = '<div class="md-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
+        return;
+      }
+
+      appContent.innerHTML =
+        '<div class="md-picker-grid ' + meta.gridCls + '">' +
+        list.map(function (it) {
+          var id = it[0], name = it[1], hasThumb = it[2];
+          var isSel = String(id) === String(curVal);
+          var imgHtml = hasThumb
+            ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="md-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
+            : ('<span class="md-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
+          return (
+            '<button type="button" class="md-item-tile' + (isSel ? ' selected' : '') + '" data-pick-id="' + esc(id) + '">' +
+              '<div class="md-item-imgbox' + (meta.contain ? ' contain' : '') + '">' +
+                imgHtml +
+                '<span class="md-item-check">已装备</span>' +
+              '</div>' +
+              '<div class="md-item-label" title="' + esc(name) + '">' + esc(name) + '</div>' +
+            '</button>'
+          );
+        }).join('') +
+        '</div>';
+      return;
+    }
+
+    /* Level 1: Overview */
+    btnAppBack.style.display = 'none';
+    appTabs.style.display = 'grid';
+    appSearch.style.display = 'none';
+    appModalTitle.textContent = '决斗外观整备';
+
+    if (appTab === 'fx') {
+      var closeup = lsRead('mdpro3-duel-closeup', true) !== false;
+      var coin = lsRead('mdpro3-duel-coin', true) !== false;
+      var dice = lsRead('mdpro3-duel-dice', true) !== false;
+      var acc = Number(lsRead('mdpro3-DuelAcc', 2));
+      if (!Number.isFinite(acc) || acc < 1 || acc > 5) acc = 2;
+      var autoAcc = lsRead('mdpro3-DuelAutoAcc', false) === true;
+      appContent.innerHTML =
+        '<div class="md-fx-list">' +
+          '<label class="md-fx-row"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
+          '<label class="md-fx-row"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
+          '<label class="md-fx-row"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
+          '<label class="md-fx-row"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
+          '<label class="md-fx-row"><span>决斗加速倍率（<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>）</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
+        '</div>';
+      document.getElementById('fxCloseup').onchange = function (e) { lsWrite('mdpro3-duel-closeup', e.target.checked); };
+      document.getElementById('fxCoin').onchange = function (e) { lsWrite('mdpro3-duel-coin', e.target.checked); };
+      document.getElementById('fxDice').onchange = function (e) { lsWrite('mdpro3-duel-dice', e.target.checked); };
+      document.getElementById('fxAutoAcc').onchange = function (e) { lsWrite('mdpro3-DuelAutoAcc', e.target.checked); };
+      document.getElementById('fxAcc').oninput = function (e) {
+        var v = Number(e.target.value);
+        document.getElementById('fxAccVal').textContent = v.toFixed(1) + 'x';
+        lsWrite('mdpro3-DuelAcc', v);
+      };
+      return;
+    }
+
+    var isNear = appTab === 'near';
+    var order = ['fields', 'protectors', 'mates', 'graves', 'stands'];
+    appContent.innerHTML =
+      '<div class="md-slot-grid">' +
+      order.map(function (cat) {
+        var meta = CAT_META[cat];
+        var val = getCurrentValue(cat, isNear);
+        var item = findItem(cat, val);
+        var hasThumb = item[2];
+        var imgHtml = hasThumb
+          ? ('<img src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
+          : ('<span class="md-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
+        return (
+          '<button type="button" class="md-slot-card" data-open-cat="' + cat + '">' +
+            '<div class="md-slot-media' + (meta.contain ? ' contain' : '') + '">' +
+              imgHtml +
+              '<span class="md-slot-badge">' + meta.title + '</span>' +
+            '</div>' +
+            '<div class="md-slot-info">' +
+              '<span class="md-slot-name" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span>' +
+              '<span class="md-slot-cta">更换 ›</span>' +
+            '</div>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>';
+  }
+
+  function openAppearanceModal() {
+    appCategory = null;
+    appSearch.value = '';
+    appOverlay.classList.add('open');
+    if (appCatalog) { renderAppearanceView(); return; }
+    fetch('assets/appearance_catalog.json', { cache: 'default' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) { appCatalog = data; renderAppearanceView(); })
+      .catch(function () { appContent.innerHTML = '<div class="md-empty">外观图库加载失败，请检查网络连接。</div>'; });
   }
 
   function render() {
@@ -1021,6 +1334,7 @@
     document.getElementById('sceneLoc').textContent = loc;
     document.getElementById('sceneTime').textContent = time;
     renderMapPins(region, loc);
+    refreshDockThumbs();
 
     document.getElementById('playerWinRate').textContent = pWr !== null ? ('生涯胜率 ' + pWr + '%') : '尚未开战';
 
@@ -1042,9 +1356,7 @@
       packThumb.style.display = 'none';
     }
 
-    var sortGroup = document.getElementById('sortGroup');
-    sortGroup.style.display = names.length >= 2 ? 'inline-flex' : 'none';
-
+    document.getElementById('sortGroup').style.display = names.length >= 2 ? 'inline-flex' : 'none';
     var charGrid = document.getElementById('charGrid');
     if (names.length === 0) {
       charGrid.innerHTML = '<div class="md-empty">尚未结识具名决斗者——去街上逛逛，或者直接找人来一局决斗吧。</div>';
@@ -1052,19 +1364,14 @@
     }
 
     var sorted = names.slice();
-    if (sortMode === 'aff') {
-      sorted.sort(function (a, b) { return (Number(chars[b]['好感度']) || 0) - (Number(chars[a]['好感度']) || 0); });
-    } else if (sortMode === 'wins') {
-      sorted.sort(function (a, b) { return num(chars[b]['胜场'], 0) - num(chars[a]['胜场'], 0); });
-    }
+    if (sortMode === 'aff') sorted.sort(function (a, b) { return (Number(chars[b]['好感度']) || 0) - (Number(chars[a]['好感度']) || 0); });
+    else if (sortMode === 'wins') sorted.sort(function (a, b) { return num(chars[b]['胜场'], 0) - num(chars[a]['胜场'], 0); });
 
     charGrid.innerHTML = sorted.map(function (name) {
       var c = chars[name] || {};
       var aff = Math.max(0, Math.min(100, Math.round(Number(c['好感度']) || 0)));
       var stg = affinityStage(aff);
-      var cw = num(c['胜场'], 0);
-      var cl = num(c['败场'], 0);
-      var ct = cw + cl;
+      var cw = num(c['胜场'], 0), cl = num(c['败场'], 0), ct = cw + cl;
       var cwr = ct > 0 ? (' · ' + Math.round((cw / ct) * 100) + '%') : '';
       return (
         '<div class="md-char-card">' +
@@ -1073,7 +1380,7 @@
             '<span class="md-stage ' + stg.cls + '">' + stg.label + '</span>' +
           '</div>' +
           '<div class="md-char-meta">' +
-            '<span class="md-char-deck">卡组：' + esc(c['卡组'] || '未知卡组') + '</span>' +
+            '<span class="md-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
             '<span class="md-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
           '</div>' +
           '<div class="md-aff-row">' +
@@ -1087,7 +1394,6 @@
   }
 
   window.__DO_STATUS_RENDER__ = render;
-
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!d || typeof d !== 'object') return;
@@ -1105,220 +1411,69 @@
     var open = hud.classList.toggle('open');
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
-
-  document.getElementById('btnDeckEditor').addEventListener('click', function () {
-    postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器');
-  });
-  document.getElementById('packThumb').addEventListener('click', function () {
-    postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器');
-  });
-  /* ===== Standalone Appearance Settings (direct localStorage, zero WebGL) ===== */
-  var appOverlay = document.getElementById('appearanceOverlay');
-  var appSearch = document.getElementById('appSearch');
-  var appContent = document.getElementById('appPanelContent');
-  var appSaveStatus = document.getElementById('appSaveStatus');
-  var appTab = 'near';
-  var appCatalog = null;
-
-  function lsRead(key, fallback) {
-    try {
-      var raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (_e) { return fallback; }
-  }
-  function lsWrite(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-      appSaveStatus.textContent = '✓ 已保存到本地，下次决斗自动生效';
-    } catch (_e) {
-      appSaveStatus.textContent = '本地存储写入受限';
-    }
-  }
-  function getFieldPref() {
-    var d = { near: 'Mat_001', far: 'Mat_001', nearGrave: 'Grave_001', farGrave: 'Grave_001' };
-    var v = lsRead('mdpro3-field-appearance', null);
-    return (v && typeof v === 'object') ? Object.assign(d, v) : d;
-  }
-  function getProtectorPref() {
-    var v = lsRead('mdpro3-protector-appearance', null);
-    return (Array.isArray(v) && v.length >= 2) ? [Number(v[0]) || 1070001, Number(v[1]) || 1070001] : [1070001, 1070001];
-  }
-  function getMatePref() {
-    var d = [{ mate: 1000001, stand: 1110001 }, { mate: 1000001, stand: 1110001 }];
-    var v = lsRead('mdpro3-mate-appearance', null);
-    if (Array.isArray(v) && v.length >= 2) {
-      return [
-        { mate: Number(v[0] && v[0].mate != null ? v[0].mate : 1000001), stand: Number(v[0] && v[0].stand != null ? v[0].stand : 1110001) },
-        { mate: Number(v[1] && v[1].mate != null ? v[1].mate : 1000001), stand: Number(v[1] && v[1].stand != null ? v[1].stand : 1110001) }
-      ];
-    }
-    return d;
-  }
-
-  function filterList(list, kw, currentVal) {
-    if (!kw) return list;
-    var q = kw.toLowerCase();
-    return list.filter(function (item) {
-      return String(item[0]) === String(currentVal) || String(item[1]).toLowerCase().indexOf(q) !== -1;
-    });
-  }
-
-  function renderSelect(id, label, items, curVal, kw, allowNone) {
-    var opts = allowNone ? [[0, '无']].concat(items) : items;
-    var filtered = filterList(opts, kw, curVal);
-    var html = '<div class="md-app-field"><label for="' + id + '"><span>' + label + '</span><span style="color:#6c80a8;font-weight:400">' + filtered.length + ' 项</span></label><select id="' + id + '">';
-    for (var i = 0; i < filtered.length; i++) {
-      var sel = String(filtered[i][0]) === String(curVal) ? ' selected' : '';
-      html += '<option value="' + esc(filtered[i][0]) + '"' + sel + '>' + esc(filtered[i][1]) + '</option>';
-    }
-    html += '</select></div>';
-    return html;
-  }
-
-  function renderAppearancePanel() {
-    if (!appCatalog) {
-      appContent.innerHTML = '<div class="md-empty">正在加载外观目录…</div>';
-      return;
-    }
-    var kw = String(appSearch.value || '').trim();
-    if (appTab === 'fx') {
-      appSearch.style.display = 'none';
-      var closeup = lsRead('mdpro3-duel-closeup', true) !== false;
-      var coin = lsRead('mdpro3-duel-coin', true) !== false;
-      var dice = lsRead('mdpro3-duel-dice', true) !== false;
-      var acc = Number(lsRead('mdpro3-DuelAcc', 2));
-      if (!Number.isFinite(acc) || acc < 1 || acc > 5) acc = 2;
-      var autoAcc = lsRead('mdpro3-DuelAutoAcc', false) === true;
-      appContent.innerHTML =
-        '<div class="md-app-checks">' +
-          '<label class="md-app-check"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
-          '<label class="md-app-check"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
-          '<label class="md-app-check"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
-          '<label class="md-app-check"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
-          '<label class="md-app-check"><span>加速倍率 (<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>)</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
-        '</div>';
-      document.getElementById('fxCloseup').onchange = function (e) { lsWrite('mdpro3-duel-closeup', e.target.checked); };
-      document.getElementById('fxCoin').onchange = function (e) { lsWrite('mdpro3-duel-coin', e.target.checked); };
-      document.getElementById('fxDice').onchange = function (e) { lsWrite('mdpro3-duel-dice', e.target.checked); };
-      document.getElementById('fxAutoAcc').onchange = function (e) { lsWrite('mdpro3-DuelAutoAcc', e.target.checked); };
-      document.getElementById('fxAcc').oninput = function (e) {
-        var v = Number(e.target.value);
-        document.getElementById('fxAccVal').textContent = v.toFixed(1) + 'x';
-        lsWrite('mdpro3-DuelAcc', v);
-      };
-      return;
-    }
-
-    appSearch.style.display = 'block';
-    var isNear = appTab === 'near';
-    var sideIdx = isNear ? 0 : 1;
-    var fPref = getFieldPref();
-    var pPref = getProtectorPref();
-    var mPref = getMatePref();
-    var sideTag = isNear ? '我方' : '对方';
-    appContent.innerHTML =
-      '<div class="md-app-grid">' +
-        renderSelect('selField', sideTag + '场地', appCatalog.fields, isNear ? fPref.near : fPref.far, kw, false) +
-        renderSelect('selGrave', sideTag + '墓地套件', appCatalog.graves, isNear ? fPref.nearGrave : fPref.farGrave, kw, false) +
-        renderSelect('selProtector', sideTag + '卡套（卡背）', appCatalog.protectors, pPref[sideIdx], kw, false) +
-        renderSelect('selMate', sideTag + '桌宠', appCatalog.mates, mPref[sideIdx].mate, kw, true) +
-        renderSelect('selStand', sideTag + '伴侣台', appCatalog.stands, mPref[sideIdx].stand, kw, true) +
-      '</div>';
-
-    document.getElementById('selField').onchange = function (e) {
-      var cur = getFieldPref();
-      cur[isNear ? 'near' : 'far'] = e.target.value;
-      lsWrite('mdpro3-field-appearance', cur);
-    };
-    document.getElementById('selGrave').onchange = function (e) {
-      var cur = getFieldPref();
-      cur[isNear ? 'nearGrave' : 'farGrave'] = e.target.value;
-      lsWrite('mdpro3-field-appearance', cur);
-    };
-    document.getElementById('selProtector').onchange = function (e) {
-      var cur = getProtectorPref();
-      cur[sideIdx] = Number(e.target.value);
-      lsWrite('mdpro3-protector-appearance', cur);
-    };
-    document.getElementById('selMate').onchange = function (e) {
-      var cur = getMatePref();
-      cur[sideIdx].mate = Number(e.target.value);
-      lsWrite('mdpro3-mate-appearance', cur);
-    };
-    document.getElementById('selStand').onchange = function (e) {
-      var cur = getMatePref();
-      cur[sideIdx].stand = Number(e.target.value);
-      lsWrite('mdpro3-mate-appearance', cur);
-    };
-  }
-
-  function openAppearanceModal() {
-    appOverlay.classList.add('open');
-    if (appCatalog) {
-      renderAppearancePanel();
-      return;
-    }
-    fetch('assets/appearance_catalog.json', { cache: 'default' })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        appCatalog = data;
-        renderAppearancePanel();
-      })
-      .catch(function () {
-        appContent.innerHTML = '<div class="md-empty">外观目录加载失败，请检查网络连接。</div>';
-      });
-  }
-
+  document.getElementById('btnDeckEditor').addEventListener('click', function () { postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器'); });
+  document.getElementById('packThumb').addEventListener('click', function () { postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器'); });
   document.getElementById('btnAppearance').addEventListener('click', openAppearanceModal);
-  document.getElementById('btnCloseAppearance').addEventListener('click', function () {
-    appOverlay.classList.remove('open');
+  document.getElementById('btnWorldMap').addEventListener('click', function () { mapOverlay.classList.add('open'); });
+  document.getElementById('btnCloseMap').addEventListener('click', function () { mapOverlay.classList.remove('open'); });
+  mapOverlay.addEventListener('click', function (e) { if (e.target === mapOverlay) mapOverlay.classList.remove('open'); });
+
+  document.getElementById('btnCloseAppearance').addEventListener('click', function () { appOverlay.classList.remove('open'); });
+  appOverlay.addEventListener('click', function (e) { if (e.target === appOverlay) appOverlay.classList.remove('open'); });
+  btnAppBack.addEventListener('click', function () { appCategory = null; appSearch.value = ''; renderAppearanceView(); });
+  appSearch.addEventListener('input', renderAppearanceView);
+
+  appTabs.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.md-tab-btn') : null;
+    if (!btn) return;
+    appTab = btn.getAttribute('data-apptab') || 'near';
+    appTabs.querySelectorAll('.md-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    renderAppearanceView();
   });
-  appOverlay.addEventListener('click', function (e) {
-    if (e.target === appOverlay) appOverlay.classList.remove('open');
+
+  appContent.addEventListener('click', function (e) {
+    var slot = e.target && e.target.closest ? e.target.closest('[data-open-cat]') : null;
+    if (slot) {
+      appCategory = slot.getAttribute('data-open-cat');
+      appSearch.value = '';
+      renderAppearanceView();
+      return;
+    }
+    var tile = e.target && e.target.closest ? e.target.closest('[data-pick-id]') : null;
+    if (tile && appCategory) {
+      var val = tile.getAttribute('data-pick-id');
+      setCurrentValue(appCategory, appTab === 'near', val);
+      renderAppearanceView();
+    }
   });
-  appSearch.addEventListener('input', renderAppearancePanel);
-  document.querySelectorAll('.md-app-tab').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      appTab = btn.getAttribute('data-apptab') || 'near';
-      document.querySelectorAll('.md-app-tab').forEach(function (b) { b.classList.toggle('active', b === btn); });
-      renderAppearancePanel();
-    });
-  });
+
   document.getElementById('btnResetAppearance').addEventListener('click', function () {
     try {
       ['mdpro3-field-appearance', 'mdpro3-protector-appearance', 'mdpro3-mate-appearance',
        'mdpro3-duel-closeup', 'mdpro3-duel-coin', 'mdpro3-duel-dice', 'mdpro3-DuelAcc', 'mdpro3-DuelAutoAcc'
       ].forEach(function (k) { localStorage.removeItem(k); });
       appSaveStatus.textContent = '✓ 已恢复默认外观设置';
-      renderAppearancePanel();
+      refreshDockThumbs();
+      renderAppearanceView();
     } catch (_e) {}
   });
+
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && appOverlay.classList.contains('open')) {
-      appOverlay.classList.remove('open');
+    if (e.key === 'Escape') {
+      if (appOverlay.classList.contains('open')) {
+        if (appCategory) { appCategory = null; appSearch.value = ''; renderAppearanceView(); }
+        else appOverlay.classList.remove('open');
+      } else if (mapOverlay.classList.contains('open')) {
+        mapOverlay.classList.remove('open');
+      }
     }
   });
-  document.getElementById('btnWorldMap').addEventListener('click', function () {
-    mapOverlay.classList.add('open');
-  });
-  document.getElementById('btnCloseMap').addEventListener('click', function () {
-    mapOverlay.classList.remove('open');
-  });
-  mapOverlay.addEventListener('click', function (e) {
-    if (e.target === mapOverlay) mapOverlay.classList.remove('open');
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && mapOverlay.classList.contains('open')) {
-      mapOverlay.classList.remove('open');
-    }
-  });
+
   document.getElementById('sortGroup').addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('.md-sort-btn') : null;
     if (!btn) return;
     sortMode = btn.getAttribute('data-sort') || 'default';
-    document.querySelectorAll('.md-sort-btn').forEach(function (b) {
-      b.classList.toggle('active', b === btn);
-    });
+    document.querySelectorAll('.md-sort-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     render();
   });
 
@@ -1331,12 +1486,7 @@
     } catch (_err) {}
     setTimeout(render, 350);
   }
-
-  if (typeof $ === 'function') {
-    $(boot);
-  } else {
-    boot();
-  }
+  if (typeof $ === 'function') $(boot); else boot();
 })();
 </script>
 </body>

@@ -202,20 +202,40 @@ function build() {
   const statusBarHtml = readText('ui/status_bar.html');
   fs.writeFileSync(path.join(WEB_DIR, 'status_bar.html'), statusBarHtml + '\n', 'utf8');
 
-  // Generate lightweight appearance catalog JSON (fields, graves, protectors, mates, stands)
+  // Generate lightweight appearance catalog JSON + publish cosmetic preview thumbnails
   try {
+    const cosSrcRoot = path.join(SRC_DIR, 'ui', 'assets', 'cosmetics');
+    const cosDstRoot = path.join(WEB_ASSETS_DIR, 'cosmetics');
+    const thumbSets = {};
+    for (const sub of ['fields', 'graves', 'mates', 'stands', 'protectors']) {
+      thumbSets[sub] = new Set();
+      const sdir = path.join(cosSrcRoot, sub);
+      const ddir = path.join(cosDstRoot, sub);
+      if (fs.existsSync(sdir)) {
+        fs.mkdirSync(ddir, { recursive: true });
+        for (const f of fs.readdirSync(sdir)) {
+          if (!f.endsWith('.webp')) continue;
+          fs.copyFileSync(path.join(sdir, f), path.join(ddir, f));
+          thumbSets[sub].add(f.slice(0, -5));
+        }
+      }
+    }
     const ftTxt = fs.readFileSync(path.join(YGO_ROOT, 'src', 'core', 'field', 'FieldThemes.ts'), 'utf8');
     const fields = [];
     for (const m of ftTxt.matchAll(/"id":\s*"([^"]+)",\s*"name":\s*"([^"]+)"/g)) {
-      fields.push([m[1], m[2]]);
+      fields.push([m[1], m[2], thumbSets.fields.has(m[1]) ? 1 : 0]);
     }
     const gkRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'grave-kits', 'catalog.json'), 'utf8'));
-    const graves = gkRaw.map(x => [x.id, x.name]);
+    const graves = gkRaw.map(x => [x.id, x.name, thumbSets.graves.has(String(x.id)) ? 1 : 0]);
     const prRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'protectors', 'materials.json'), 'utf8'));
-    const protectors = (prRaw.items || []).map(x => [x.id, x.name]);
+    const protectors = (prRaw.items || []).map(x => [x.id, x.name, thumbSets.protectors.has(String(x.id)) ? 1 : 0]);
     const mtRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'mates', 'catalog.json'), 'utf8'));
-    const mates = (mtRaw.mates || []).filter(x => x.available && !x.secondFace).map(x => [x.id, x.name]);
-    const stands = (mtRaw.stands || []).filter(x => x.available).map(x => [x.id, x.name]);
+    const mates = (mtRaw.mates || [])
+      .filter(x => x.available && !x.secondFace)
+      .map(x => [x.id, x.name, thumbSets.mates.has(String(x.id)) ? 1 : 0]);
+    const stands = (mtRaw.stands || [])
+      .filter(x => x.available)
+      .map(x => [x.id, x.name, thumbSets.stands.has(String(x.id)) ? 1 : 0]);
     fs.writeFileSync(
       path.join(WEB_ASSETS_DIR, 'appearance_catalog.json'),
       JSON.stringify({ fields, graves, protectors, mates, stands }),
