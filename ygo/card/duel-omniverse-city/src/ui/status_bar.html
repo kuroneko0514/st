@@ -63,6 +63,58 @@
     background-size: 20% 72px;
     background-position: 10% 0;
   }
+  /* Ambient moonlight caustic shimmer & cursor glow */
+  .fer-caustic {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(320px circle at var(--mx, 50%) var(--my, 15%), rgba(164, 246, 255, 0.13), transparent 65%);
+    opacity: var(--hovering, 0);
+    transition: opacity 0.45s ease;
+  }
+  .fer-moon-breath {
+    position: absolute;
+    top: -60px; left: 50%;
+    width: 72%; height: 180px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at 50% 30%, rgba(180, 248, 255, 0.24), rgba(40, 166, 214, 0.08) 52%, transparent 74%);
+    pointer-events: none;
+    z-index: 0;
+    animation: ferMoonBreath 7.5s ease-in-out infinite;
+  }
+  @keyframes ferMoonBreath {
+    0%, 100% { opacity: 0.72; transform: translateX(-50%) scale(1); }
+    50%      { opacity: 1;    transform: translateX(-50%) scale(1.06); }
+  }
+  /* Delicate Fate/EXTRA Record rising underwater bubbles */
+  .fer-bubbles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+  }
+  .fer-bubbles i {
+    position: absolute;
+    bottom: -18px;
+    left: var(--bx, 50%);
+    width: var(--bs, 6px);
+    height: var(--bs, 6px);
+    border-radius: 50%;
+    border: 1px solid rgba(196, 246, 255, 0.36);
+    background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.28), rgba(164, 246, 255, 0.04) 65%, transparent);
+    opacity: 0;
+    animation: ferBubbleRise var(--bd, 14s) linear var(--bdelay, 0s) infinite;
+  }
+  @keyframes ferBubbleRise {
+    0%   { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0; }
+    12%  { opacity: var(--bo, 0.34); }
+    50%  { transform: translate3d(var(--bdrift, 10px), -260px, 0) scale(1); opacity: var(--bo, 0.34); }
+    88%  { opacity: 0.14; }
+    100% { transform: translate3d(calc(var(--bdrift, 10px) * -0.6), -540px, 0) scale(1.12); opacity: 0; }
+  }
 
   /* ===== Collapsed Airy Header Bar ===== */
   .fer-bar {
@@ -96,14 +148,28 @@
   }
   .fer-bar-right { justify-content: flex-end; gap: 14px; }
 
-  /* Signature hollow circle endpoint */
+  /* Signature hollow circle endpoint with soft pulse */
   .fer-ring {
+    position: relative;
     width: 7px;
     height: 7px;
     flex: 0 0 7px;
     border-radius: 50%;
     border: 1.4px solid var(--aqua);
     box-shadow: 0 0 8px rgba(184, 243, 255, 0.7);
+  }
+  .fer-bar .fer-ring::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 1px solid rgba(184, 243, 255, 0.45);
+    animation: ferRingPulse 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  @keyframes ferRingPulse {
+    0%   { transform: scale(0.75); opacity: 0.7; }
+    70%  { transform: scale(1.9);  opacity: 0; }
+    100% { transform: scale(1.9);  opacity: 0; }
   }
   .fer-loc {
     font-family: var(--font-serif);
@@ -151,14 +217,42 @@
   }
   .fer-hud.open .fer-chev { transform: rotate(180deg); opacity: 1; }
 
-  /* ===== Expanded Body ===== */
-  .fer-body {
+  /* ===== Expanded Body (Smooth Grid-Row Accordion + Staggered Reveal) ===== */
+  .fer-body-wrap {
     position: relative;
     z-index: 2;
-    display: none;
-    border-top: 1px solid var(--aqua-line);
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .fer-hud.open .fer-body { display: block; }
+  .fer-hud.open .fer-body-wrap {
+    grid-template-rows: 1fr;
+  }
+  .fer-body {
+    overflow: hidden;
+    border-top: 1px solid transparent;
+    transition: border-top-color 0.3s ease;
+  }
+  .fer-hud.open .fer-body {
+    border-top-color: var(--aqua-line);
+  }
+  .fer-reveal {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-hud.open .fer-reveal { opacity: 1; transform: translateY(0); }
+  .fer-hud.open .fer-reveal.d1 { transition-delay: 0.06s; }
+  .fer-hud.open .fer-reveal.d2 { transition-delay: 0.13s; }
+  .fer-hud.open .fer-reveal.d3 { transition-delay: 0.20s; }
+  .fer-hud.open .fer-reveal.d4 { transition-delay: 0.26s; }
+
+  .fer-sec-rule {
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
+  }
+  .fer-hud.open .fer-sec-rule { transform: scaleX(1); }
 
   /* ===== Hero Scenic Strip (Seamless Blend into Ocean Light) ===== */
   .fer-hero {
@@ -277,15 +371,27 @@
     justify-content: space-between;
     gap: 12px;
     cursor: pointer;
+    overflow: hidden;
     font-family: var(--font-serif);
     font-size: 13.5px;
     font-weight: 600;
     letter-spacing: 0.14em;
-    transition: filter 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+    transition: filter 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
   }
+  .fer-btn-gold::after, .fer-btn-glass::after {
+    content: "";
+    position: absolute;
+    top: -30%; left: -55%;
+    width: 38%; height: 160%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+    transform: skewX(-22deg);
+    transition: left 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .fer-btn-gold:hover::after, .fer-btn-glass:hover::after { left: 130%; }
   .fer-btn-gold:hover {
-    filter: brightness(1.07);
-    box-shadow: 0 8px 24px rgba(229, 209, 120, 0.28);
+    filter: brightness(1.06);
+    box-shadow: 0 10px 26px rgba(229, 209, 120, 0.30);
     transform: translateY(-1px);
   }
   .fer-btn-label {
@@ -298,6 +404,17 @@
     height: 1px;
     background: currentColor;
     opacity: 0.72;
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+  .fer-btn-gold:hover .fer-btn-dash, .fer-btn-glass:hover .fer-btn-dash {
+    width: 28px;
+    opacity: 1;
+  }
+  .fer-btn-gold svg, .fer-btn-glass svg {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-btn-gold:hover svg, .fer-btn-glass:hover svg {
+    transform: translateX(3px);
   }
 
   .fer-btn-glass {
@@ -312,15 +429,17 @@
     justify-content: space-between;
     gap: 12px;
     cursor: pointer;
+    overflow: hidden;
     font-family: var(--font-serif);
     font-size: 13.5px;
     font-weight: 500;
     letter-spacing: 0.12em;
-    transition: border-color 0.2s ease, background 0.2s ease, transform 0.16s ease;
+    transition: border-color 0.22s ease, background 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
   }
   .fer-btn-glass:hover {
     border-color: var(--aqua);
     background: rgba(184, 243, 255, 0.15);
+    box-shadow: 0 8px 24px rgba(10, 140, 210, 0.24);
     transform: translateY(-1px);
   }
   .fer-mini-stack { display: flex; align-items: center; gap: 6px; }
@@ -505,11 +624,23 @@
     gap: 8px;
     min-width: 0;
     overflow: hidden;
-    transition: background 0.2s ease, border-top-color 0.2s ease;
+    transition: background 0.24s ease, border-top-color 0.24s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
   }
+  .fer-char-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(160px circle at var(--cmx, 50%) var(--cmy, 50%), rgba(184, 243, 255, 0.14), transparent 68%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+  .fer-char-card:hover::before { opacity: 1; }
   .fer-char-card:hover {
-    background: rgba(184, 243, 255, 0.09);
-    border-top-color: var(--aqua);
+    background: rgba(184, 243, 255, 0.085);
+    border-top-color: var(--gold-text);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(2, 14, 42, 0.42);
   }
   .fer-char-wm {
     position: absolute;
@@ -520,9 +651,11 @@
     object-fit: contain;
     opacity: 0.12;
     pointer-events: none;
+    transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     -webkit-mask-image: linear-gradient(135deg, transparent 12%, #000 80%);
     mask-image: linear-gradient(135deg, transparent 12%, #000 80%);
   }
+  .fer-char-card:hover .fer-char-wm { opacity: 0.22; transform: translateY(-2px) scale(1.04); }
   .fer-char-top, .fer-char-meta, .fer-aff-row { position: relative; z-index: 1; }
   .fer-char-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .fer-char-name {
@@ -567,7 +700,7 @@
 
   /* ===== Luminous Deep-Sea Modal Overlay ===== */
   .fer-overlay {
-    display: none;
+    display: flex;
     position: fixed;
     inset: 0;
     z-index: 99;
@@ -577,8 +710,16 @@
     padding: 14px;
     align-items: center;
     justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.26s ease, visibility 0.26s ease;
   }
-  .fer-overlay.open { display: flex; }
+  .fer-overlay.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
   .fer-modal {
     position: relative;
     width: min(760px, 100%);
@@ -591,7 +732,17 @@
     box-shadow: 0 28px 72px rgba(1, 8, 24, 0.72);
     display: flex;
     flex-direction: column;
+    transform: translateY(14px) scale(0.985);
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .fer-overlay.open .fer-modal {
+    transform: translateY(0) scale(1);
+  }
+  @keyframes ferViewSlide {
+    from { opacity: 0; transform: translateX(12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .fer-slide-in { animation: ferViewSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
   .fer-modal-head {
     display: flex;
     align-items: center;
@@ -848,13 +999,23 @@
     .fer-map-pin-label { font-size: 9px; padding: 1px 5px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
 <body>
 <div class="fer-hud" id="mdHud">
   <div class="fer-grid" aria-hidden="true"></div>
+  <div class="fer-moon-breath" aria-hidden="true"></div>
+  <div class="fer-caustic" id="ferCaustic" aria-hidden="true"></div>
+  <div class="fer-bubbles" aria-hidden="true">
+    <i style="--bx:12%;--bs:5px;--bd:15s;--bdelay:0s;--bdrift:12px;--bo:0.28"></i>
+    <i style="--bx:28%;--bs:8px;--bd:19s;--bdelay:-4s;--bdrift:-14px;--bo:0.22"></i>
+    <i style="--bx:46%;--bs:4px;--bd:13s;--bdelay:-7s;--bdrift:9px;--bo:0.32"></i>
+    <i style="--bx:63%;--bs:7px;--bd:17s;--bdelay:-2s;--bdrift:-11px;--bo:0.24"></i>
+    <i style="--bx:79%;--bs:5px;--bd:14s;--bdelay:-9s;--bdrift:13px;--bo:0.30"></i>
+    <i style="--bx:91%;--bs:6px;--bd:18s;--bdelay:-5s;--bdrift:-8px;--bo:0.22"></i>
+  </div>
 
   <button class="fer-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
     <div class="fer-bar-left">
@@ -875,8 +1036,9 @@
     </div>
   </button>
 
+  <div class="fer-body-wrap">
   <div class="fer-body" id="mdBody">
-    <div class="fer-hero" id="sceneBanner">
+    <div class="fer-hero fer-reveal d1" id="sceneBanner">
       <div class="fer-hero-info">
         <div class="fer-hero-eyebrow"><span class="fer-hero-eyebrow-line"></span><span>MASTER DUEL / RECORD</span></div>
         <div class="fer-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
@@ -889,7 +1051,7 @@
     </div>
 
     <div class="fer-content">
-      <div class="fer-actions">
+      <div class="fer-actions fer-reveal d2">
         <button class="fer-btn-gold" id="btnDeckEditor" type="button">
           <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>卡组编辑器</span></span>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -906,7 +1068,7 @@
       </div>
       <div class="fer-toast" id="actionToast" role="status" aria-live="polite"></div>
 
-      <section aria-label="决斗者档案">
+      <section class="fer-reveal d3" aria-label="决斗者档案">
         <div class="fer-sec-head">
           <div class="fer-sec-left">
             <span class="fer-ring" aria-hidden="true"></span>
@@ -925,7 +1087,7 @@
         </div>
       </section>
 
-      <section aria-label="已结识决斗者">
+      <section class="fer-reveal d4" aria-label="已结识决斗者">
         <div class="fer-sec-head">
           <div class="fer-sec-left">
             <span class="fer-ring" aria-hidden="true"></span>
@@ -942,6 +1104,7 @@
         <div class="fer-char-grid" id="charGrid"></div>
       </section>
     </div>
+  </div>
   </div>
 </div>
 
@@ -1267,7 +1430,7 @@
       }
 
       appContent.innerHTML =
-        '<div class="fer-picker-grid ' + meta.gridCls + '">' +
+        '<div class="fer-picker-grid fer-slide-in ' + meta.gridCls + '">' +
         list.map(function (it) {
           var id = it[0], name = it[1], hasThumb = it[2];
           var isSel = String(id) === String(curVal);
@@ -1324,7 +1487,7 @@
     var isNear = appTab === 'near';
     var order = ['fields', 'protectors', 'mates', 'graves', 'stands'];
     appContent.innerHTML =
-      '<div class="fer-slot-grid">' +
+      '<div class="fer-slot-grid fer-slide-in">' +
       order.map(function (cat) {
         var meta = CAT_META[cat];
         var val = getCurrentValue(cat, isNear);
@@ -1530,6 +1693,23 @@
     sortMode = btn.getAttribute('data-sort') || 'default';
     document.querySelectorAll('.fer-sort-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     render();
+  });
+
+  /* Interactive underwater caustic cursor tracking */
+  hud.addEventListener('pointermove', function (e) {
+    var rect = hud.getBoundingClientRect();
+    hud.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+    hud.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+    hud.style.setProperty('--hovering', '1');
+    var card = e.target && e.target.closest ? e.target.closest('.fer-char-card') : null;
+    if (card) {
+      var cr = card.getBoundingClientRect();
+      card.style.setProperty('--cmx', (e.clientX - cr.left) + 'px');
+      card.style.setProperty('--cmy', (e.clientY - cr.top) + 'px');
+    }
+  });
+  hud.addEventListener('pointerleave', function () {
+    hud.style.setProperty('--hovering', '0');
   });
 
   function boot() {
