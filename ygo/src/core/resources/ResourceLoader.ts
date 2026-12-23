@@ -1,0 +1,322 @@
+import { scheduleResourceTrim, setActiveResourceHashes, openResourceCache, readVerifiedResource, type ResourceFile } from './ResourceIO';
+
+type Catalog = Record<string, [number, string]>;
+type State = { active: number; queued: number; loaded: number; hits: number; network: number; retries: number; corrupt: number; storageWarning: string; failures: Record<string, string> };
+let roots: { assets: string; runtime: string } | undefined;
+let catalogs: { assets: () => Promise<Catalog>; runtime: () => Promise<Catalog> } | undefined;
+let assetPacks: Array<{ prefix: string; root: string }> = [];
+const pending = new Map<string, Promise<Response>>(), failures = new Map<string, ResourceFile>();
+const MiB = 1024 * 1024;
+const preparedLimit = 64 * MiB, flightLimit = 32 * MiB, objectLimit = 64 * MiB;
+let preparedBytes = 0, flightBytes = 0, objectBytes = 0;
+type Prepared = { blob: Blob; owners?: Set<Set<string>> };
+const prepared = new Map<string, Prepared>();
+function sharePrepared(entry: Prepared, hash: string, added?: Set<string>) {
+  if (!added) entry.owners = undefined;
+  else if (entry.owners) {
+    entry.owners.add(added);
+    added.add(hash);
+  }
+}
+export function commitPrepared(added: Set<string>) {
+  for (const hash of added) {
+    const entry = prepared.get(hash);
+    if (entry?.owners?.has(added)) entry.owners = undefined;
+  }
+  added.clear();
+}
+export function resourceMemoryUsage() { return { preparedBytes, flightBytes, objectBytes }; }
+export function rollbackPrepared(added: Set<string>) {
+  for (const hash of added) {
+    const entry = prepared.get(hash);
+    if (!entry || !entry.owners?.delete(added) || entry.owners.size) continue;
+    prepared.delete(hash);
+    preparedBytes -= entry.blob.size;
+  }
+  added.clear();
+}
+type Waiter = { bytes: number; start(): void };
+function drain() {
+  while (waiting.length && active < 6 && flightBytes + waiting[0].bytes <= flightLimit) {
+    const next = waiting.shift()!;
+    active++;
+    flightBytes += next.bytes;
+    next.start();
+  }
+  emit();
+}
+async function withBudget<T>(file: ResourceFile, signal: AbortSignal, read: () => Promise<T>) {
+  signal.throwIfAborted();
+  // Large or unknown bodies occupy the whole budget; FIFO avoids starving them.
+  const bytes = file.bytes !== undefined && file.bytes >= 0 && file.bytes < flightLimit / 2
+    ? Math.max(1, file.bytes) : flightLimit;
+  await new Promise<void>((resolve, reject) => {
+    const cancel = () => {
+      waiting.splice(waiting.indexOf(waiter), 1);
+      reject(signal.reason);
+      drain();
+    };
+    const waiter = { bytes, start() { signal.removeEventListener('abort', cancel); resolve(); } };
+    signal.addEventListener('abort', cancel, { once: true });
+    waiting.push(waiter);
+    drain();
+  });
+  try {
+    signal.throwIfAborted();
+    return await read();
+  } finally { active--; flightBytes -= bytes; drain(); }
+}
+const listeners = new Set<() => void>(), waiting: Waiter[] = [];
+const disposeHooks = new Set<() => void>();
+let workerState: ReturnType<typeof resourceProgress> | undefined;
+let active = 0, disposed = false;
+let runtimeCatalog: Catalog | undefined, lifetime = new AbortController();
+const state: State = { active: 0, queued: 0, loaded: 0, hits: 0, network: 0, retries: 0, corrupt: 0, storageWarning: '', failures: {} };
+function emit() { state.active = active; state.queued = waiting.length; for (const listener of listeners) listener(); }
+function readNotice(event: string, detail?: unknown) {
+  if (event === 'hit') state.hits++;
+  else if (event === 'network') state.network++;
+  else if (event === 'retry') state.retries++;
+  else if (event === 'corrupt') state.corrupt++;
+  else if (event === 'storage') state.storageWarning = String(detail);
+  else return;
+  emit();
+}
+export function resourceProgress(): State {
+  return { ...state, active: state.active + (workerState?.active ?? 0), queued: state.queued + (workerState?.queued ?? 0),
+    loaded: state.loaded + (workerState?.loaded ?? 0), hits: state.hits + (workerState?.hits ?? 0),
+    network: state.network + (workerState?.network ?? 0), retries: state.retries + (workerState?.retries ?? 0),
+    corrupt: state.corrupt + (workerState?.corrupt ?? 0), storageWarning: state.storageWarning || workerState?.storageWarning || '',
+    failures: { ...workerState?.failures, ...state.failures } };
+}
+export function setWorkerResourceProgress(value?: State) { workerState = value ? { ...value, failures: { ...value.failures } } : undefined; emit(); }
+export function endWorkerResourceProgress() { if (workerState) { workerState.active = 0; workerState.queued = 0; emit(); } }
+export function onResourceProgress(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
+export function onResourceLoaderDispose(hook: () => void) { disposeHooks.add(hook); return () => { disposeHooks.delete(hook); }; }
+export function registerResourceCatalogs(nextRoots: { assets: string; runtime: string }, next: NonNullable<typeof catalogs>, packs: typeof assetPacks = []) {
+  roots = nextRoots; catalogs = next; disposed = false;
+  assetPacks = packs.map(pack => ({ ...pack }));
+  runtimeCatalog = undefined; lifetime = new AbortController();
+  failures.clear(); state.failures = {};
+}
+export async function warmRuntimeCatalog() { if (catalogs) runtimeCatalog = await catalogs.runtime(); }
+export async function resourceCatalog(kind: 'assets' | 'runtime') { return catalogs ? catalogs[kind]() : undefined; }
+/** Record already-persisted duel files verified on write without re-reading their bodies on warm start. */
+export function recordPreparedCacheHits(urls: readonly string[]) {
+  if (!urls.length) return;
+  state.hits += urls.length;
+  state.loaded += urls.length;
+  for (const url of urls) {
+    failures.delete(url);
+    delete state.failures[url];
+  }
+  emit();
+}
+/** Keep verified duel bytes usable even if persistent storage is unavailable or evicted. */
+export async function prepareResource(file: ResourceFile, signal: AbortSignal, retain = true, options?: { cache?: Cache; added?: Set<string> }) {
+  signal = AbortSignal.any([signal, lifetime.signal]);
+  signal.throwIfAborted();
+  const hash = file.sha256;
+  const previous = hash && prepared.get(hash);
+  if (previous) {
+    sharePrepared(previous, hash!, options?.added);
+    return;
+  }
+  await withBudget(file, signal, async () => {
+    let persisted = false;
+    const cache = options?.cache ?? await openResourceCache();
+    const response = await readVerifiedResource(file, { signal, cache, trustCache: true }, (event, detail) => {
+      if (event === 'hit' || event === 'stored') persisted = true;
+      if (cache && event === 'stored') scheduleResourceTrim(cache);
+      readNotice(event, detail);
+    });
+    signal.throwIfAborted();
+    if (retain && hash && !persisted && (file.bytes ?? 0) <= preparedLimit - preparedBytes) {
+      const blob = await response.blob();
+      signal.throwIfAborted();
+      const existing = prepared.get(hash);
+      if (existing) sharePrepared(existing, hash, options?.added);
+      else if (blob.size <= preparedLimit - preparedBytes) {
+        prepared.set(hash, { blob, owners: options?.added && new Set([options.added]) });
+        preparedBytes += blob.size;
+        options?.added?.add(hash);
+      }
+    }
+    state.loaded++; failures.delete(file.url); delete state.failures[file.url]; emit();
+  });
+}
+export function knownRuntimeFile(url: string): ResourceFile | undefined {
+  if (!roots || !url.startsWith(roots.runtime) || !runtimeCatalog) return undefined;
+  const entry = runtimeCatalog[decodeURIComponent(url.slice(roots.runtime.length))];
+  return entry ? { url, bytes: entry[0], sha256: entry[1] } : undefined;
+}
+export function managedResourceURL(url: string) {
+  if (!roots || /^(blob:|data:)/.test(url)) return false;
+  url = new URL(url, typeof location !== 'undefined' ? location.href : 'http://localhost/').href;
+  return [...Object.values(roots), ...assetPacks.map(pack => pack.root)].some(root => url.startsWith(root));
+}
+export async function resourceFile(url: string): Promise<ResourceFile | undefined> {
+  if (!roots || !catalogs) return undefined;
+  url = new URL(url, typeof location !== 'undefined' ? location.href : 'http://localhost/').href;
+  for (const pack of assetPacks) {
+    if (!url.startsWith(pack.root)) continue;
+    const relative = pack.prefix+decodeURIComponent(url.slice(pack.root.length).split(/[?#]/)[0]);
+    const entry = (await catalogs.assets())[relative];
+    if (!entry) throw Error('资源未列入当前版本清单：' + relative);
+    return { url, bytes: entry[0], sha256: entry[1] };
+  }
+  for (const kind of ['assets', 'runtime'] as const) {
+    if (!url.startsWith(roots[kind])) continue;
+    const relative = decodeURIComponent(url.slice(roots[kind].length).split(/[?#]/)[0]);
+    const entry = (await catalogs[kind]())[relative];
+    if (!entry) throw Error('资源未列入当前版本清单：' + relative);
+    return { url, bytes: entry[0], sha256: entry[1] };
+  }
+  return undefined;
+}
+async function limited(file: ResourceFile) {
+  const signal = lifetime.signal;
+  return withBudget(file, signal, async () => {
+    try {
+      const cache = await openResourceCache();
+      const result = await readVerifiedResource(file, { signal, cache, trustCache: true }, (event, detail) => {
+        if (cache && event === 'stored') scheduleResourceTrim(cache);
+        readNotice(event, detail);
+      });
+      signal.throwIfAborted();
+      state.loaded++; failures.delete(file.url); delete state.failures[file.url];
+      if (workerState) delete workerState.failures[file.url];
+      return result;
+    } catch (error) {
+      if (!signal.aborted) { failures.set(file.url, file); state.failures[file.url] = String(error); }
+      throw error;
+    }
+  });
+}
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new DOMException('资源请求已取消', 'AbortError'));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('资源请求已取消', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      value => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      error => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+export async function resourceFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+    typeof location !== 'undefined' && /^https?:/.test(location.href) ? location.href : 'http://localhost/').href;
+  if (init?.method && init.method.toUpperCase() !== 'GET') return fetch(input, init);
+  let file: ResourceFile | undefined;
+  try { file = await raceAbort(resourceFile(url), init?.signal); }
+  catch (error) {
+    if (!(error instanceof DOMException && error.name === 'AbortError')) {
+      failures.set(url, { url }); state.failures[url] = String(error); emit();
+    }
+    throw error;
+  }
+  if (!file) return fetch(input, init);
+  if (init?.signal?.aborted) throw new DOMException('资源请求已取消', 'AbortError');
+  const ready = prepared.get(file.sha256!);
+  if (ready) { ready.owners = undefined; state.hits++; state.loaded++; emit(); return new Response(ready.blob); }
+  let read = pending.get(file.sha256!);
+  if (!read) { read = limited(file); pending.set(file.sha256!, read); void read.finally(() => { if (pending.get(file.sha256!) === read) pending.delete(file.sha256!); }).catch(() => {}); }
+  const result = await raceAbort(read, init?.signal);
+  if (init?.signal?.aborted) throw new DOMException('资源请求已取消', 'AbortError');
+  return result.clone();
+}
+type ObjectEntry = { pending: Promise<string>; refs: number; pinned: boolean; bytes: number; url?: string };
+const blobs = new Map<string, ObjectEntry>();
+export function trimResourceObjectURLs(limit = objectLimit) {
+  for (const [hash, entry] of blobs) {
+    if (objectBytes <= limit) break;
+    if (entry.refs || entry.pinned || !entry.url) continue;
+    blobs.delete(hash);
+    objectBytes -= entry.bytes;
+    URL.revokeObjectURL(entry.url);
+  }
+}
+const modules = new Map<string, Promise<string>>();
+/** Restore each verified glue module's owning URL when executing it from a local Blob. */
+export function resourceModuleURL(url: string) {
+  if (!managedResourceURL(url)) return Promise.resolve(url);
+  let pending = modules.get(url);
+  if (!pending) {
+    pending = resourceFetch(url).then(r => r.text()).then(source => {
+      const resolved = source.replaceAll('import.meta.url', JSON.stringify(url));
+      const object = URL.createObjectURL(new Blob([resolved], { type: 'text/javascript' }));
+      if (disposed) { URL.revokeObjectURL(object); throw Error('运行资源已卸载'); }
+      return object;
+    }).catch(error => { modules.delete(url); throw error; });
+    modules.set(url, pending);
+  }
+  return pending;
+}
+/** Legacy string callers cannot signal end of use. Pin their URLs until teardown. */
+export async function resourceObjectURL(url: string) {
+  return (await acquireResourceObjectURL(url, true)).url;
+}
+export async function acquireResourceObjectURL(url: string, pin = false) {
+  if (!managedResourceURL(url)) return { url, release() {} };
+  const signal = lifetime.signal;
+  const file = await resourceFile(url);
+  signal.throwIfAborted();
+  const hash = file!.sha256!;
+  let entry = blobs.get(hash);
+  if (!entry) {
+    const pending = resourceFetch(file!.url).then(r => r.blob()).then(blob => {
+      signal.throwIfAborted();
+      entry!.url = URL.createObjectURL(blob);
+      entry!.bytes = blob.size;
+      objectBytes += blob.size;
+      trimResourceObjectURLs();
+      return entry!.url;
+    }).catch(error => {
+      if (blobs.get(hash) === entry) blobs.delete(hash);
+      throw error;
+    });
+    entry = { pending, refs: 0, pinned: false, bytes: 0 };
+  }
+  blobs.delete(hash);
+  blobs.set(hash, entry);
+  entry.pinned ||= pin;
+  if (!pin) entry.refs++;
+  const object = await entry.pending;
+  signal.throwIfAborted();
+  let released = false;
+  return { url: object, release() {
+    if (released || pin) return;
+    released = true;
+    entry.refs--;
+    trimResourceObjectURLs();
+  } };
+}
+export async function retryResourceFailures() {
+  const urls = [...new Set([...failures.keys(), ...Object.keys(workerState?.failures ?? {})])];
+  const results = await Promise.allSettled(urls.map(url => resourceFetch(url)));
+  return { total: urls.length, failed: results.filter(r => r.status === 'rejected').length };
+}
+export function disposeResourceLoader() {
+  disposed = true;
+  lifetime.abort();
+  for (const entry of blobs.values()) if (entry.url) URL.revokeObjectURL(entry.url);
+  pending.clear();
+  objectBytes = preparedBytes = 0;
+  setActiveResourceHashes([]);
+  for (const object of modules.values()) void object.then(url => URL.revokeObjectURL(url), () => {});
+  modules.clear();
+  prepared.clear();
+  blobs.clear();
+  listeners.clear();
+  for (const hook of disposeHooks) {
+    try { hook(); } catch { /* ignore hook error */ }
+  }
+}

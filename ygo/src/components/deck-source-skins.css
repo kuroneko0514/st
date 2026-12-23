@@ -1,0 +1,42 @@
+/* Generated from TextureImporter.spriteBorder by prepare_deck_editor.mjs. */
+.md-deck-editor {
+  --skin-GUI_Blank8: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_Blank8.png') 12.5% 12.5% 12.5% 12.5% fill / 1px 1px 1px 1px / 0 stretch;
+  --skin-GUI_CommonSelectCursor: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonSelectCursor.png') 40% 40% 40% 40% / 4px 4px 4px 4px / 0 stretch;
+  --skin-GUI_CommonSelectCursor_CornerAll: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonSelectCursor_CornerAll.png') 47.22222222222222% 47.22222222222222% 47.22222222222222% 47.22222222222222% / 17px 17px 17px 17px / 0 stretch;
+  --skin-GUI_CommonButtonS: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonS.png') 48.333333333333336% 48.333333333333336% 48.333333333333336% 48.333333333333336% fill / 15px 15px 15px 15px / 0 stretch;
+  --skin-GUI_CommonButtonToggleS: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonToggleS.png') 49.137931034482754% 49.193548387096776% 49.137931034482754% 49.193548387096776% fill / 29px 31px 29px 31px / 0 stretch;
+  --skin-GUI_CommonInputField_Over: url('mdpro3-asset:deck-editor/ui/GUI/GUI_CommonInputField_Over.png') 24.137931034482758% 48.333333333333336% 24.137931034482758% 48.333333333333336% fill / 14px 15px 14px 15px / 0 stretch;
+  --skin-GUI_CommonScrollBar: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonScrollBar.png') 46.875% 46.42857142857143% 46.875% 46.42857142857143% fill / 8px 7px 8px 7px / 0 stretch;
+  --skin-GUI_CommonButtonToggleS_Select: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonToggleS_Select.png') 49.137931034482754% 49.193548387096776% 49.137931034482754% 49.193548387096776% fill / 29px 31px 29px 31px / 0 stretch;
+  --skin-GUI_HeaderGemPlate: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_HeaderGemPlate.png') 46.875% 46.875% 46.875% 46.875% fill / 8px 8px 8px 8px / 0 stretch;
+  --skin-GUI_CommonButtonToggleS_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonToggleS_Over.png') 49.137931034482754% 49.193548387096776% 49.137931034482754% 49.193548387096776% fill / 29px 31px 29px 31px / 0 stretch;
+  --skin-GUI_CommonButtonListS: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonListS.png') 45% 45% 45% 45% fill / 5px 5px 5px 5px / 0 stretch;
+  --skin-GUI_Global_Window_Frame_NoCorner: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_Global_Window_Frame_NoCorner.png') 45.83333333333333% 45.83333333333333% 45.83333333333333% 45.83333333333333% / 6px 6px 6px 6px / 0 stretch;
+  --skin-GUI_CommonButtonTab_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonTab_Over.png') 33.33333333333333% 10.416666666666668% 10% 85.41666666666666% fill / 20px 3px 6px 21px / 0 stretch;
+  --skin-GUI_CommonButtonTab: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonTab.png') 75% 10.416666666666668% 21.153846153846153% 85.41666666666666% fill / 20px 3px 6px 21px / 0 stretch;
+  --skin-GUI_CommonButtonS_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonS_Over.png') 48.91304347826087% 48.91304347826087% 48.91304347826087% 48.91304347826087% fill / 23px 23px 23px 23px / 0 stretch;
+  --skin-GUI_CommonInputField_Base: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonInputField_Base.png') 10.344827586206897% 46.42857142857143% 8.620689655172415% 46.42857142857143% fill / 6px 7px 5px 7px / 0 stretch;
+  --skin-GUI_CommonButtonListS_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonListS_Over.png') 48.4375% 48.4375% 48.4375% 48.4375% fill / 16px 16px 16px 16px / 0 stretch;
+  --skin-GUI_CommonCardNumBase2: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonCardNumBase2.png') 84.375% 84.375% 9.375% 9.375% fill / 14px 14px 2px 2px / 0 stretch;
+  --skin-GUI_CommonButtonTab_On: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonTab_On.png') 41.66666666666667% 48.95833333333333% 20.833333333333336% 48.95833333333333% fill / 20px 24px 10px 24px / 0 stretch;
+  --skin-GUI_Frame4pix: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_Frame4pix.png') 46.875% 46.875% 46.875% 46.875% fill / 8px 8px 8px 8px / 0 stretch;
+  --skin-GUI_CommonInputField_Edit_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonInputField_Edit_Over.png') 46.42857142857143% 46.42857142857143% 46.42857142857143% 46.42857142857143% fill / 7px 7px 7px 7px / 0 stretch;
+  --skin-GUI_CommonCardNumBase: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonCardNumBase.png') 81.25% 0% 0% 81.25% fill / 13px 0px 0px 13px / 0 stretch;
+  --skin-GUI_CommonButtonToggleL_On: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonToggleL_On.png') 49.375% 49.404761904761905% 49.375% 49.404761904761905% fill / 40px 42px 40px 42px / 0 stretch;
+  --skin-GUI_CommonButtonToggleL_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonToggleL_Over.png') 0% 49.404761904761905% 0% 49.404761904761905% fill / 0px 42px 0px 42px / 0 stretch;
+  --skin-GUI_CommonButtonToggleL: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonToggleL.png') 0% 49.404761904761905% 0% 49.404761904761905% fill / 0px 42px 0px 42px / 0 stretch;
+  --skin-GUI_CardInfo_NameBase: url('mdpro3-asset:deck-editor/ui/Texture_Other/GUI_CardInfo_NameBase.png') 5.769230769230769% 0.75% 5.769230769230769% 0.75% fill / 3px 3px 3px 3px / 0 stretch;
+  --skin-GUI_Global_Window_Frame: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_Global_Window_Frame.png') 49% 49% 49% 49% / 49px 49px 49px 49px / 0 stretch;
+  --skin-GUI_DeckEdit_ButtonS_Destractive: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_ButtonS_Destractive.png') 49.34210526315789% 48.4375% 49.34210526315789% 48.4375% fill / 38px 16px 38px 16px / 0 stretch;
+  --skin-GUI_CommonButtonM_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonM_Over.png') 48.38709677419355% 48.38709677419355% 48.38709677419355% 48.38709677419355% fill / 30px 30px 30px 30px / 0 stretch;
+  --skin-GUI_CommonButtonM: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonM.png') 47.82608695652174% 47.82608695652174% 47.82608695652174% 47.82608695652174% fill / 22px 22px 22px 22px / 0 stretch;
+  --skin-GUI_DeckEdit_ButtonS_Craft: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_ButtonS_Craft.png') 49.34210526315789% 48.4375% 49.34210526315789% 48.4375% fill / 38px 16px 38px 16px / 0 stretch;
+  --skin-GUI_DeckEdit_ButtonS_Destractive_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_ButtonS_Destractive_Over.png') 49.34210526315789% 48.95833333333333% 49.34210526315789% 48.95833333333333% fill / 38px 24px 38px 24px / 0 stretch;
+  --skin-GUI_CommonButtonM_Destractive: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonM_Destractive.png') 47.368421052631575% 50% 47.368421052631575% 47.91666666666667% fill / 36px 24px 36px 23px / 0 stretch;
+  --skin-GUI_DeckEdit_ButtonM_Craft: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_ButtonM_Craft.png') 31.57894736842105% 47.91666666666667% 30.263157894736842% 50% fill / 24px 23px 23px 24px / 0 stretch;
+  --skin-GUI_DeckEdit_ButtonM_Craft_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_ButtonM_Craft_Over.png') 48.68421052631579% 44.11764705882353% 48.68421052631579% 44.11764705882353% fill / 37px 30px 37px 30px / 0 stretch;
+  --skin-GUI_DeckEdit_CardActionMenu_CardNumBase: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_CardActionMenu_CardNumBase.png') 91.66666666666666% 0% 0% 91.66666666666666% fill / 22px 0px 0px 22px / 0 stretch;
+  --skin-GUI_CommonButtonM_Destractive_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_CommonButtonM_Destractive_Over.png') 48.68421052631579% 48.529411764705884% 48.68421052631579% 48.529411764705884% fill / 37px 33px 37px 33px / 0 stretch;
+  --skin-GUI_DeckEdit_ButtonS_Craft_Over: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_ButtonS_Craft_Over.png') 49.34210526315789% 48.95833333333333% 49.34210526315789% 48.95833333333333% fill / 38px 24px 38px 24px / 0 stretch;
+  --skin-GUI_DeckEdit_CardInfoDetailFrame_Card: url('mdpro3-asset:deck-editor/ui/GUI_Used/GUI_DeckEdit_CardInfoDetailFrame_Card.png') 48.07692307692308% 48.07692307692308% 48.07692307692308% 48.07692307692308% fill / 25px 25px 25px 25px / 0 stretch;
+}

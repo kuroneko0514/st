@@ -1,0 +1,705 @@
+import { resourceFetch } from '../resources/ResourceLoader';
+import { assetURL } from "../resources/ResourceConfig";
+import { resourceObjectURL } from '../resources/ResourceLoader';
+/**
+ * MDPro3 决斗场高保真原生音频驱动器 (FieldSoundPlayer)
+ * 严格 1:1 对齐 MDPro3 原厂 AudioManager.cs 架构逻辑：
+ * 1. 移植原厂 lastSE 0.1s 同名音效去重防重叠机制，彻底消除双重回声与相位梳状滤波
+ * 2. 采用现代 Web Audio API (AudioContext) 提供 0ms 零延迟原生混音与满格动力声场
+ * 3. 对齐原厂 SettingServant.cs 默认 SE 音量 0.7f (70%)，支持本地持久化与实时动态调节
+ * 4. 内置 AudioBuffer 内存池与已失效资源 (404) 探测拦截表，杜绝无效网络轰炸
+ * 5. 具备手势初次解锁与 HTMLAudioElement 降级保障
+ */
+
+import soundNames from '../../../assets/audio/se_field/manifest.json' with { type: 'json' };
+import graveSounds from '../../../assets/audio/se_grave/manifest.json' with { type: 'json' };
+import duelSounds from '../../../assets/audio/se_duel/manifest.json' with { type: 'json' };
+import interactionSounds from '../../../assets/audio/se_interaction/manifest.json' with { type: 'json' };
+import tossSounds from '../../../assets/audio/se_toss/manifest.json' with { type: 'json' };
+import chainSpotSounds from '../../../assets/audio/se_chain_spots/manifest.json' with { type: 'json' };
+import xyzSounds from '../../../assets/audio/se_xyz/manifest.json' with { type: 'json' };
+import attackSounds from '../../../assets/audio/se_attack/manifest.json' with { type: 'json' };
+import positionSounds from '../../../assets/audio/se_position/manifest.json' with { type: 'json' };
+import cardEffectSounds from '../../../assets/audio/se_card_effect/manifest.json' with { type: 'json' };
+import phaseSounds from '../../../assets/audio/se_phase/manifest.json' with { type: 'json' };
+import breakReleaseSounds from '../../../assets/audio/se_break_release/manifest.json' with { type: 'json' };
+import tokenOverlaySounds from '../../../assets/audio/se_token_overlay/manifest.json' with { type: 'json' };
+import materialFinalSounds from '../../../assets/audio/se_material_final/manifest.json' with { type: 'json' };
+import cardStatusSounds from '../../../assets/card-status/audio/manifest.json' with { type: 'json' };
+import peripheralSounds from '../../../assets/field-peripherals/audio/manifest.json' with { type: 'json' };
+import mateSounds from '../../../assets/mates/audio/manifest.json' with { type: 'json' };
+const packagedSounds = new Set([
+  ...Object.keys(mateSounds),
+  ...Object.keys(peripheralSounds),
+  ...Object.keys(cardStatusSounds),
+  ...soundNames,
+  ...Object.keys(graveSounds),
+  ...Object.keys(duelSounds),
+  ...Object.keys(interactionSounds),
+  ...Object.keys(tossSounds),
+  ...Object.keys(chainSpotSounds),
+  ...Object.keys(xyzSounds),
+  ...Object.keys(attackSounds),
+  ...Object.keys(positionSounds),
+  ...Object.keys(cardEffectSounds),
+  ...Object.keys(phaseSounds),
+  ...Object.keys(breakReleaseSounds),
+  ...Object.keys(tokenOverlaySounds),
+  ...Object.keys(materialFinalSounds),
+]);
+
+function sourceSoundAssetPath(soundName: string): string | null {
+  if (!packagedSounds.has(soundName)) return null;
+  const peripheral = (peripheralSounds as Record<string, { file: string }>)[soundName];
+  if (peripheral) return `field-peripherals/audio/${peripheral.file}`;
+  const mate = (mateSounds as Record<string, { file: string }>)[soundName];
+  if (mate) return `mates/audio/${mate.file}`;
+  const cardStatus = (cardStatusSounds as Record<string, { file: string }>)[soundName];
+  if (cardStatus) return `card-status/audio/${cardStatus.file}`;
+  const materialFinal = (materialFinalSounds as Record<string, { file: string }>)[soundName];
+  if (materialFinal) return `audio/se_material_final/${materialFinal.file}`;
+  const breakRelease = (breakReleaseSounds as Record<string, { file: string }>)[soundName];
+  if (breakRelease) return `audio/se_break_release/${breakRelease.file}`;
+  const tokenOverlay = (tokenOverlaySounds as Record<string, { file: string }>)[soundName];
+  if (tokenOverlay) return `audio/se_token_overlay/${tokenOverlay.file}`;
+  const phase = (phaseSounds as Record<string, { file: string }>)[soundName];
+  if (phase) return `audio/se_phase/${phase.file}`;
+  const cardEffect = (cardEffectSounds as Record<string, { file: string }>)[soundName];
+  if (cardEffect) return `audio/se_card_effect/${cardEffect.file}`;
+  const position = (positionSounds as Record<string, { file: string }>)[soundName];
+  if (position) return `audio/se_position/${position.file}`;
+  const attack = (attackSounds as Record<string, { file: string }>)[soundName];
+  if (attack) return `audio/se_attack/${attack.file}`;
+  const xyz = (xyzSounds as Record<string, { file: string }>)[soundName];
+  if (xyz) return `audio/se_xyz/${xyz.file}`;
+  const chainSpot = (chainSpotSounds as Record<string, { file: string }>)[soundName];
+  if (chainSpot) return `audio/se_chain_spots/${chainSpot.file}`;
+  const toss = (tossSounds as Record<string, { file: string }>)[soundName];
+  if (toss) return `audio/se_toss/${toss.file}`;
+  const interaction = (interactionSounds as Record<string, { file: string }>)[soundName];
+  if (interaction) return `audio/se_interaction/${interaction.file}`;
+  const duel = (duelSounds as Record<string, { file: string }>)[soundName];
+  if (duel) return `audio/se_duel/${duel.file}`;
+  const grave = (graveSounds as Record<string, { file: string }>)[soundName];
+  return grave ? `audio/se_grave/${grave.file}` : `audio/se_field/${soundName}.ogg`;
+}
+
+export function sourceSoundURL(basePath: string, soundName: string): string | null {
+  const rel = sourceSoundAssetPath(soundName);
+  if (!rel) return null;
+  const cleanBase = basePath.replace(/\/+$/, '');
+  const defaultBase = assetURL('audio/se_field').replace(/\/+$/, '');
+  if (!cleanBase || cleanBase === defaultBase) return assetURL(rel);
+  if (/\/audio\/se_field$/.test(cleanBase)) {
+    return `${cleanBase.replace(/\/audio\/se_field$/, '')}/${rel}`;
+  }
+  if (/\/se_field$/.test(cleanBase) && rel.startsWith('audio/')) {
+    return `${cleanBase.replace(/\/se_field$/, '')}/${rel.slice('audio/'.length)}`;
+  }
+  return rel.startsWith('audio/se_field/')
+    ? `${cleanBase}/${rel.slice('audio/se_field/'.length)}`
+    : `${cleanBase}/${rel}`;
+}
+
+let soundNamesByAssetPath: Map<string, string[]> | undefined;
+function buildSoundAssetPathIndex(): Map<string, string[]> {
+  if (!soundNamesByAssetPath) {
+    soundNamesByAssetPath = new Map();
+    for (const name of packagedSounds) {
+      const rel = sourceSoundAssetPath(name);
+      if (!rel) continue;
+      const list = soundNamesByAssetPath.get(rel);
+      if (list) list.push(name);
+      else soundNamesByAssetPath.set(rel, [name]);
+    }
+  }
+  return soundNamesByAssetPath;
+}
+
+const CORE_PRELOAD_SE_RE = /^SE_(?:DUEL_|COST_DAMAGE|PHASE_|SYS_|INTERACTION_|CARD_|ATTACK_)/i;
+
+function isPermanentFetchStatus(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+function isPermanentSoundFailure(error: unknown): boolean {
+  const name = (error as { name?: string })?.name ?? '';
+  if (name === 'NotAllowedError' || name === 'AbortError' || name === 'TimeoutError') return false;
+  return name === 'EncodingError' || name === 'NotSupportedError' || isMissingSoundResource(error);
+}
+
+function isMissingSoundResource(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  if (msg.includes('资源未列入当前版本清单')) return true;
+  const statusMatch = msg.match(/(?:资源加载失败\s*\(|HTTP\s+)(\d{3})\b/i);
+  if (statusMatch) return isPermanentFetchStatus(Number(statusMatch[1]));
+  return false;
+}
+
+/** Map asset catalog paths (e.g. .ogg/.wav, including multi-alias files) to all packaged sound names. */
+export function soundNamesForAssetPaths(paths: Iterable<string>): string[] {
+  const index = buildSoundAssetPathIndex();
+  const names = new Set<string>();
+  for (const path of paths) {
+    const matched = index.get(path);
+    if (matched) for (const name of matched) names.add(name);
+  }
+  return [...names];
+}
+
+export class FieldSoundPlayer {
+  private static instance: FieldSoundPlayer;
+  private static readonly MAX_PCM_BYTES = 24 * 1024 * 1024;
+  private static readonly MAX_CONCURRENT_DECODES = 4;
+  private static readonly MAX_PRELOAD_SOUNDS = 24;
+  private customBasePath: string | null = null;
+
+  // 原厂 SettingServant.cs: SEVol 默认 0.7f
+  private masterVolume = 0.7;
+  private isMuted = false;
+
+  // 原厂 AudioManager.cs 0.1s 去重节流记录
+  private lastSeName = '';
+  private lastSeTime = 0;
+
+  // Web Audio 上下文与缓存
+  private audioCtx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private bufferCache: Map<string, AudioBuffer> = new Map();
+  private loadingPromises: Map<string, Promise<AudioBuffer | null>> = new Map();
+  private urlBuffers: Map<string, AudioBuffer> = new Map();
+  private urlLoading: Map<string, Promise<{ buffer: AudioBuffer | null; permanent: boolean }>> = new Map();
+  private invalidSounds: Set<string> = new Set();
+  private unsupportedDecodes = new Set<string>();
+  private pcmBytes = 0;
+  private activeDecodes = 0;
+  private decodeQueue: Array<() => void> = [];
+
+  // 降级 HTMLAudio 缓存池
+  private audioPool: Map<string, HTMLAudioElement[]> = new Map();
+  private fallbackRequests = new WeakMap<HTMLAudioElement, symbol>();
+  private activeSources = new Set<AudioBufferSourceNode>();
+  private seEpoch = 0;
+  private lifetime = 0;
+  private static readonly MAX_FALLBACK_SOURCES = 16;
+  private get hidden() { return typeof document !== 'undefined' && document.hidden; }
+  private maxPoolSizePerSound = 4;
+  private isUnlocked = false;
+  private suspendedByVisibility = false;
+  private unlockHandler: (() => void) | null = null;
+  private visibilityHandler: (() => void) | null = null;
+
+  private constructor() {
+    this.restoreStoredSettings();
+    this.initAudioContext();
+    this.setupGestureUnlock();
+    this.setupVisibilityLifecycle();
+  }
+
+  public static getInstance(): FieldSoundPlayer {
+    if (!this.instance) {
+      this.instance = new FieldSoundPlayer();
+    }
+    return this.instance;
+  }
+
+  /**
+   * 恢复本地保存的音效音量与静音偏好
+   */
+  private restoreStoredSettings(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const storedVol = localStorage.getItem('mdpro3_se_volume');
+      if (storedVol !== null) {
+        const val = parseFloat(storedVol);
+        if (!isNaN(val) && val >= 0 && val <= 1) {
+          this.masterVolume = val;
+        }
+      }
+      const storedMute = localStorage.getItem('mdpro3_se_muted');
+      if (storedMute !== null) {
+        this.isMuted = storedMute === 'true';
+      }
+    } catch (error) {
+      console.warn('[FieldSoundPlayer] Could not read preferences', error);
+    }
+  }
+
+  private initAudioContext(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        this.audioCtx = new AudioContextClass();
+        this.masterGain = this.audioCtx.createGain();
+        this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
+        this.masterGain.connect(this.audioCtx.destination);
+      }
+    } catch (e) {
+      console.warn('[FieldSoundPlayer] Web Audio API init failed, falling back to HTMLAudio:', e);
+    }
+  }
+
+  private removeUnlockListeners(): void {
+    if (!this.unlockHandler || typeof window === 'undefined' || typeof window.removeEventListener !== 'function') return;
+    window.removeEventListener('pointerdown', this.unlockHandler);
+    window.removeEventListener('keydown', this.unlockHandler);
+    window.removeEventListener('click', this.unlockHandler);
+    this.unlockHandler = null;
+  }
+
+  private setupGestureUnlock(): void {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const unlock = () => {
+      this.isUnlocked = true;
+      if (this.audioCtx && this.audioCtx.state === 'suspended' && !this.hidden && !this.suspendedByVisibility) {
+        void this.audioCtx.resume().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
+      }
+      this.removeUnlockListeners();
+    };
+    this.unlockHandler = unlock;
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    window.addEventListener('click', unlock, { once: true, passive: true });
+  }
+
+  private setupVisibilityLifecycle(): void {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        this.resetSESource();
+        this.clearFallback();
+        if (this.audioCtx?.state === 'running') {
+          this.suspendedByVisibility = true;
+          void this.audioCtx.suspend().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
+        }
+      } else if (this.suspendedByVisibility) {
+        this.suspendedByVisibility = false;
+        if (this.audioCtx?.state === 'suspended' && this.isUnlocked && !this.isMuted) {
+          void this.audioCtx.resume().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
+        }
+      }
+    };
+    this.visibilityHandler = onVisibilityChange;
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (document.hidden) onVisibilityChange();
+  }
+
+  public setBasePath(path: string): void {
+    this.customBasePath = path ? path.replace(/\/+$/, '') : null;
+  }
+
+  public getBasePath(): string {
+    return this.customBasePath ?? assetURL('audio/se_field').replace(/\/+$/, '');
+  }
+
+  private resolveSoundUrl(soundName: string): string | null {
+    const rel = sourceSoundAssetPath(soundName);
+    if (!rel) return null;
+    return this.customBasePath ? sourceSoundURL(this.customBasePath, soundName) : assetURL(rel);
+  }
+
+  public getIsUnlocked(): boolean {
+    return this.isUnlocked;
+  }
+
+  /**
+   * 设置主音效音量 (0.0 ~ 1.0) 并持久化
+   */
+  public setVolume(vol: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('mdpro3_se_volume', this.masterVolume.toFixed(2));
+      } catch (error) {
+        console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
+      }
+    }
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
+    }
+  }
+
+  public getVolume(): number {
+    return this.masterVolume;
+  }
+
+  public toggleMute(): boolean {
+    this.isMuted = !this.isMuted;
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('mdpro3_se_muted', String(this.isMuted));
+      } catch (error) {
+        console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
+      }
+    }
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
+    }
+    return this.isMuted;
+  }
+
+  public getIsMuted(): boolean {
+    return this.isMuted;
+  }
+
+  private estimateBufferBytes(buf: AudioBuffer): number {
+    const len = Number.isFinite(buf.length) && buf.length > 0 ? buf.length : 0;
+    const ch = Number.isFinite(buf.numberOfChannels) && buf.numberOfChannels > 0 ? buf.numberOfChannels : 2;
+    return len * ch * 4;
+  }
+
+  private touchUrlBuffer(url: string, buf: AudioBuffer): void {
+    if (this.urlBuffers.has(url)) {
+      this.urlBuffers.delete(url);
+      this.urlBuffers.set(url, buf);
+    }
+  }
+
+  private rememberBuffer(url: string, soundName: string, buf: AudioBuffer): void {
+    const bytes = this.estimateBufferBytes(buf);
+    if (bytes > FieldSoundPlayer.MAX_PCM_BYTES) return;
+    const prev = this.urlBuffers.get(url);
+    if (prev) {
+      this.pcmBytes = Math.max(0, this.pcmBytes - this.estimateBufferBytes(prev));
+      this.urlBuffers.delete(url);
+    }
+    this.urlBuffers.set(url, buf);
+    this.pcmBytes += bytes;
+    while (this.pcmBytes > FieldSoundPlayer.MAX_PCM_BYTES && this.urlBuffers.size > 1) {
+      const oldestUrl = this.urlBuffers.keys().next().value;
+      if (oldestUrl === undefined) break;
+      const evicted = this.urlBuffers.get(oldestUrl);
+      this.urlBuffers.delete(oldestUrl);
+      if (evicted) {
+        this.pcmBytes = Math.max(0, this.pcmBytes - this.estimateBufferBytes(evicted));
+        for (const [k, v] of this.bufferCache) {
+          if (v === evicted) this.bufferCache.delete(k);
+        }
+      }
+    }
+    this.bufferCache.set(soundName, buf);
+  }
+
+  private async acquireDecodeSlot(): Promise<void> {
+    if (this.activeDecodes >= FieldSoundPlayer.MAX_CONCURRENT_DECODES) {
+      await new Promise<void>(resolve => this.decodeQueue.push(resolve));
+    } else {
+      this.activeDecodes++;
+    }
+  }
+
+  private releaseDecodeSlot(): void {
+    const next = this.decodeQueue.shift();
+    if (next) next();
+    else this.activeDecodes = Math.max(0, this.activeDecodes - 1);
+  }
+
+  /**
+   * 加载并解码指定音效为 AudioBuffer
+   */
+  private async loadBuffer(soundName: string): Promise<AudioBuffer | null> {
+    if (!packagedSounds.has(soundName)) return null;
+    if (this.invalidSounds.has(soundName)) {
+      return null;
+    }
+    const url = this.resolveSoundUrl(soundName);
+    if (!url || this.unsupportedDecodes.has(url)) return null;
+
+    if (this.bufferCache.has(soundName)) {
+      const hit = this.bufferCache.get(soundName)!;
+      this.touchUrlBuffer(url, hit);
+      return hit;
+    }
+    if (this.loadingPromises.has(soundName)) {
+      return this.loadingPromises.get(soundName)!;
+    }
+
+    const cachedByUrl = this.urlBuffers.get(url);
+    if (cachedByUrl) {
+      this.touchUrlBuffer(url, cachedByUrl);
+      this.bufferCache.set(soundName, cachedByUrl);
+      return cachedByUrl;
+    }
+
+    const ctx = this.audioCtx, lifetime = this.lifetime;
+    if (!ctx) return null;
+    const stale = () => ctx !== this.audioCtx || lifetime !== this.lifetime || ctx.state === 'closed';
+    const loadPromise = (async () => {
+      try {
+        let decodePromise = this.urlLoading.get(url);
+        if (!decodePromise) {
+          decodePromise = (async () => {
+            await this.acquireDecodeSlot();
+            try {
+              if (stale()) return { buffer: null, permanent: false };
+              const res = await resourceFetch(url);
+              if (!res.ok) return { buffer: null, permanent: isPermanentFetchStatus(res.status) };
+              const arrayBuf = await res.arrayBuffer();
+              if (stale()) return { buffer: null, permanent: false };
+              try {
+                const decoded = await ctx.decodeAudioData(arrayBuf);
+                return { buffer: decoded, permanent: false };
+              } catch (error) {
+                if (!stale() && isPermanentSoundFailure(error)) this.unsupportedDecodes.add(url);
+                console.warn('[FieldSoundPlayer] Web Audio decode failed', soundName, error);
+                return { buffer: null, permanent: false };
+              }
+            } finally {
+              this.releaseDecodeSlot();
+            }
+          })()
+            .catch(error => {
+              console.warn('[FieldSoundPlayer] Sound resource load failed', soundName, error);
+              return { buffer: null, permanent: isMissingSoundResource(error) };
+            })
+            .finally(() => {
+              this.urlLoading.delete(url);
+            });
+          this.urlLoading.set(url, decodePromise);
+        }
+        const { buffer: decoded, permanent } = await decodePromise;
+        if (stale()) return null;
+        if (!decoded) {
+          if (permanent) this.invalidSounds.add(soundName);
+          return null;
+        }
+        this.rememberBuffer(url, soundName, decoded);
+        return decoded;
+      } finally {
+        this.loadingPromises.delete(soundName);
+      }
+    })();
+
+    this.loadingPromises.set(soundName, loadPromise);
+    return loadPromise;
+  }
+
+  /**
+   * 播放场地原版音效
+   * 严格 1:1 遵循 MDPro3 AudioManager.PlaySE:
+   * - 0.1s 同名音效拦截
+   * - 遵循 masterVolume 与 volumeScale 调节
+   * - 支持多音轨微秒级零延迟混音
+   */
+  public async playSound(
+    soundName: string,
+    volumeScale: number = 1.0,
+    isCurrent: () => boolean = () => true,
+  ): Promise<boolean> {
+    const epoch = this.seEpoch, current = isCurrent;
+    isCurrent = () => !this.hidden && !this.lifetime && epoch === this.seEpoch && current();
+    if (typeof window === 'undefined' || !soundName) return false;
+    if (!packagedSounds.has(soundName) || !isCurrent()) return false;
+    if (this.isMuted || this.masterVolume <= 0) return false;
+
+    const now = performance.now();
+    // 1:1 原厂 AudioManager.cs 0.1s 防重复拦截
+    if (this.lastSeName === soundName && now - this.lastSeTime < 100) {
+      return false;
+    }
+    this.lastSeName = soundName;
+    this.lastSeTime = now;
+
+    // 已知无效文件 (404) 直接快速跳过
+    if (this.invalidSounds.has(soundName)) {
+      return false;
+    }
+
+    // 优先采用 Web Audio API (无延迟、无实例池限制、零爆音)
+    if (this.audioCtx && this.masterGain) {
+      try {
+        if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
+        if (!isCurrent()) return false;
+        const buffer = await this.loadBuffer(soundName);
+        if (!isCurrent() || this.invalidSounds.has(soundName)) return false;
+        if (buffer && this.audioCtx && this.masterGain) {
+          const source = this.audioCtx.createBufferSource();
+          source.buffer = buffer;
+          const gainNode = this.audioCtx.createGain();
+          gainNode.gain.value = Math.max(0, Math.min(1, volumeScale));
+          source.connect(gainNode);
+          gainNode.connect(this.masterGain);
+          source.start(0);
+          this.activeSources.add(source);
+          source.onended = () => {
+            this.activeSources.delete(source);
+            source.disconnect();
+            gainNode.disconnect();
+          };
+          return true;
+        }
+      } catch (error) {
+        console.warn('[FieldSoundPlayer] Web Audio playback failed, trying HTMLAudio', soundName, error);
+      }
+    }
+
+    // 降级方案：HTMLAudioElement
+    if (!isCurrent()) return false;
+    return this.playFallback(soundName, volumeScale, isCurrent);
+  }
+
+  public async preload(names: string[]): Promise<void> {
+    if (!this.audioCtx || this.audioCtx.state === 'closed') return;
+    const unique = [...new Set(names.filter(name => packagedSounds.has(name) && !this.invalidSounds.has(name)))];
+    let selected = unique;
+    if (unique.length > FieldSoundPlayer.MAX_PRELOAD_SOUNDS) {
+      const priority = unique.filter(name => CORE_PRELOAD_SE_RE.test(name));
+      const rest = unique.filter(name => !CORE_PRELOAD_SE_RE.test(name));
+      selected = [...priority, ...rest].slice(0, FieldSoundPlayer.MAX_PRELOAD_SOUNDS);
+    }
+    let cursor = 0;
+    const workers = Math.min(FieldSoundPlayer.MAX_CONCURRENT_DECODES, selected.length);
+    await Promise.all(
+      Array.from({ length: workers }, async () => {
+        for (;;) {
+          const next = selected[cursor++];
+          if (!next) return;
+          await this.loadBuffer(next);
+        }
+      }),
+    );
+  }
+
+  /** AudioManager.ResetSESource toggles the SE source; BGM has its own player. */
+  public resetSESource(): void {
+    this.seEpoch++;
+    this.lastSeName = '';
+    for (const source of this.activeSources) {
+      try {
+        source.stop();
+      } catch (error) {
+        console.debug('[FieldSoundPlayer] Could not stop audio source', error);
+      }
+    }
+    this.activeSources.clear();
+    for (const pool of this.audioPool.values()) for (const audio of pool) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }
+
+  private releaseFallback(audio: HTMLAudioElement) {
+    this.fallbackRequests.delete(audio);
+    audio.pause();
+    // Object URLs are shared and revoked by ResourceLoader.
+    audio.removeAttribute?.('src');
+    audio.load?.();
+  }
+
+  private clearFallback() {
+    for (const pool of this.audioPool.values()) for (const audio of pool) this.releaseFallback(audio);
+    this.audioPool.clear();
+  }
+
+  public dispose(): void {
+    this.lifetime++;
+    this.resetSESource();
+    this.removeUnlockListeners();
+    if (this.visibilityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
+    while (this.decodeQueue.length) {
+      this.decodeQueue.shift()?.();
+    }
+    this.activeDecodes = 0;
+    this.suspendedByVisibility = false;
+    this.clearFallback();
+    this.bufferCache.clear();
+    this.urlBuffers.clear();
+    this.loadingPromises.clear();
+    this.urlLoading.clear();
+    this.unsupportedDecodes.clear();
+    this.pcmBytes = 0;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch (error) {
+        console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
+      }
+      this.masterGain = null;
+    }
+    if (this.audioCtx) {
+      const ctx = this.audioCtx;
+      this.audioCtx = null;
+      if (ctx.state !== 'closed') {
+        if (typeof ctx.close === 'function') void ctx.close().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
+        else if (typeof ctx.suspend === 'function') void ctx.suspend().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
+      }
+    }
+  }
+
+  private async playFallback(soundName: string, volumeScale: number, isCurrent: () => boolean): Promise<boolean> {
+    const url = this.resolveSoundUrl(soundName);
+    if (!url || typeof Audio === 'undefined') return false;
+    if (this.hidden || !isCurrent()) return false;
+    const idle = (a: HTMLAudioElement) => !this.fallbackRequests.has(a) && (a.paused || a.ended);
+    const pool = this.audioPool.get(soundName) ?? [];
+    let audio = pool.find(idle);
+    // Reserve synchronously before resolving the shared URL.
+    if (!audio && pool.length >= this.maxPoolSizePerSound) {
+      audio = pool.find(a => !this.fallbackRequests.has(a));
+      if (!audio) return false;
+    }
+    let fresh = false;
+    if (!audio) {
+      let count = 0;
+      for (const entries of this.audioPool.values()) count += entries.length;
+      if (count >= FieldSoundPlayer.MAX_FALLBACK_SOURCES) {
+        let evicted = false;
+        for (const [key, entries] of this.audioPool) {
+          const index = entries.findIndex(idle);
+          if (index < 0) continue;
+          this.releaseFallback(entries.splice(index, 1)[0]);
+          if (!entries.length) this.audioPool.delete(key);
+          evicted = true;
+          break;
+        }
+        if (!evicted) return false;
+      }
+      audio = new Audio();
+      pool.push(audio);
+      this.audioPool.set(soundName, pool);
+      fresh = true;
+    }
+
+    const request = Symbol(soundName);
+    this.fallbackRequests.set(audio, request);
+    try {
+      if (fresh) {
+        const resolved = await resourceObjectURL(url);
+        if (!isCurrent() || this.hidden || this.fallbackRequests.get(audio) !== request) return false;
+        audio.preload = 'auto';
+        audio.src = resolved;
+        fresh = false;
+      }
+      if (!isCurrent() || this.hidden) return false;
+      const finalVol = this.isMuted ? 0 : Math.max(0, Math.min(1, volumeScale * this.masterVolume));
+      audio.volume = finalVol;
+      audio.currentTime = 0;
+      await audio.play();
+      if (this.hidden || !isCurrent() || this.fallbackRequests.get(audio) !== request) {
+        if (this.fallbackRequests.get(audio) === request) audio.pause();
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.warn('[FieldSoundPlayer] HTMLAudio playback failed', soundName, err);
+      const mediaCode = audio.error?.code;
+      if (isCurrent() && (isPermanentSoundFailure(err) || mediaCode === 3 || mediaCode === 4)) {
+        this.invalidSounds.add(soundName);
+      }
+      return false;
+    } finally {
+      if (this.fallbackRequests.get(audio) === request) this.fallbackRequests.delete(audio);
+      if (fresh && this.audioPool.get(soundName) === pool && pool.includes(audio)) {
+        pool.splice(pool.indexOf(audio), 1);
+        if (!pool.length) this.audioPool.delete(soundName);
+        this.releaseFallback(audio);
+      }
+    }
+  }
+}
+
+export const fieldSoundPlayer = FieldSoundPlayer.getInstance();

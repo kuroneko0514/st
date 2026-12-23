@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>大师决斗 · 开场大怪轮播选图台</title>
+<style>
+  :root {
+    --bg: #050812;
+    --panel: #0c1324;
+    --panel-2: #111b33;
+    --line: rgba(103, 184, 255, 0.26);
+    --gold: #ffe184;
+    --blue: #3b82ff;
+    --text: #eef3ff;
+    --muted: #94a6ca;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(60% 40% at 50% 0%, rgba(37, 99, 235, 0.18), transparent 65%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+  }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(5, 8, 18, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .title-wrap h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+  .title-wrap p {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn:hover { border-color: var(--gold); }
+  .btn-primary {
+    border-color: rgba(255, 225, 132, 0.72);
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    box-shadow: 0 0 18px rgba(59, 130, 255, 0.45);
+  }
+  .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+  .bar {
+    padding: 12px 20px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .filters {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: rgba(59, 130, 255, 0.22);
+    border-color: #67b8ff;
+    color: #fff;
+  }
+  .selected-strip {
+    margin: 6px 20px 10px;
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 225, 132, 0.35);
+    background: rgba(12, 19, 36, 0.9);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+  }
+  .sel-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 225, 132, 0.14);
+    border: 1px solid rgba(255, 225, 132, 0.42);
+    color: var(--gold);
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .sel-chip button {
+    border: 0;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 0 2px;
+  }
+  .status {
+    margin: 0 20px 10px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    display: none;
+    background: rgba(37, 99, 235, 0.18);
+    border: 1px solid rgba(103, 184, 255, 0.42);
+  }
+  .status.show { display: block; }
+  .status.err { background: rgba(217, 38, 56, 0.18); border-color: rgba(217, 38, 56, 0.55); color: #ffd4da; }
+  .grid {
+    padding: 8px 20px 36px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background:
+      radial-gradient(72% 62% at 50% 42%, var(--aura, rgba(59, 130, 255, 0.32)), transparent 75%),
+      linear-gradient(180deg, #090f22 0%, #050814 100%);
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: #67b8ff;
+  }
+  .card.selected {
+    border-color: var(--gold);
+    box-shadow: 0 0 22px rgba(255, 225, 132, 0.28), inset 0 0 18px rgba(255, 225, 132, 0.16);
+  }
+  .order-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 900;
+    background: rgba(5, 8, 18, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--muted);
+  }
+  .card.selected .order-badge {
+    background: linear-gradient(180deg, #ffe184, #d4961a);
+    color: #191204;
+    border-color: #fff3c4;
+  }
+  .era-tag {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(5, 8, 18, 0.78);
+    border: 1px solid rgba(103, 184, 255, 0.35);
+    color: #b8d8ff;
+  }
+  .img-box {
+    height: 210px;
+    padding: 14px 10px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .img-box img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 14px var(--aura, rgba(59, 130, 255, 0.45)));
+    -webkit-mask-image: radial-gradient(ellipse 49% 49% at 50% 48%, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%);
+    mask-image: radial-gradient(ellipse 49% 49% at 50% 48%, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%);
+  }
+  .info {
+    padding: 10px 12px 12px;
+    background: rgba(4, 7, 16, 0.85);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .name {
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+  }
+  .sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="title-wrap">
+      <h1>大师决斗 · 开场大怪透明立绘选图台</h1>
+      <p>直接点击卡片勾选 / 取消勾选（按点击顺序决定轮播顺序），选完点右侧按钮立刻写入并重打角色卡</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/">← 返回世界书编辑器</a>
+      <button class="btn" id="btn-clear">清空重选</button>
+      <button class="btn btn-primary" id="btn-save">保存所选大怪并重打角色卡</button>
+      <a class="btn" href="/api/download" target="_blank">下载最新角色卡</a>
+    </div>
+  </header>
+
+  <div class="bar">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1">
+      <input id="search-box" type="search" placeholder="搜索中文或英文卡名（如：青眼 / 黑魔 / 闪刀 / 珠泪 / 烙印 / 码丽丝 / 白银）..." style="min-width:260px;flex:1;max-width:440px;padding:7px 11px;border-radius:7px;border:1px solid var(--line);background:#070c1a;color:#eef3ff;font-size:13px;" />
+      <div class="filters" id="filters"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted)" id="count-info"></div>
+  </div>
+
+  <div class="selected-strip" id="selected-strip"></div>
+  <div class="status" id="status"></div>
+  <main class="grid" id="grid"></main>
+
+<script>
+(function () {
+  let pool = [];
+  let selected = [];
+  let currentEra = '全部';
+  let searchQuery = '';
+
+  const grid = document.getElementById('grid');
+  const filtersEl = document.getElementById('filters');
+  const searchBox = document.getElementById('search-box');
+  const stripEl = document.getElementById('selected-strip');
+  const countEl = document.getElementById('count-info');
+  const statusEl = document.getElementById('status');
+  const btnSave = document.getElementById('btn-save');
+  const btnClear = document.getElementById('btn-clear');
+
+  function showStatus(msg, isErr) {
+    statusEl.textContent = msg;
+    statusEl.className = 'status show' + (isErr ? ' err' : '');
+  }
+
+  function renderFilters() {
+    const eras = ['全部', ...Array.from(new Set(pool.map(x => x.era)))];
+    filtersEl.textContent = '';
+    eras.forEach(era => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill' + (era === currentEra ? ' active' : '');
+      b.textContent = era;
+      b.addEventListener('click', () => {
+        currentEra = era;
+        renderFilters();
+        renderGrid();
+      });
+      filtersEl.appendChild(b);
+    });
+  }
+
+  function renderStrip() {
+    stripEl.textContent = '';
+    const lbl = document.createElement('span');
+    lbl.style.color = '#94a6ca';
+    lbl.textContent = '当前轮播顺序（' + selected.length + ' 只）：';
+    stripEl.appendChild(lbl);
+    if (!selected.length) {
+      const empty = document.createElement('span');
+      empty.style.color = '#fca5a5';
+      empty.textContent = '至少勾选 1 只大怪';
+      stripEl.appendChild(empty);
+      return;
+    }
+    selected.forEach((id, idx) => {
+      const item = pool.find(x => x.id === id);
+      if (!item) return;
+      const chip = document.createElement('span');
+      chip.className = 'sel-chip';
+      chip.textContent = '#' + (idx + 1) + ' ' + item.name;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '×';
+      rm.title = '移除';
+      rm.addEventListener('click', () => {
+        selected = selected.filter(x => x !== id);
+        renderStrip();
+        renderGrid();
+      });
+      chip.appendChild(rm);
+      stripEl.appendChild(chip);
+    });
+  }
+
+  function renderGrid() {
+    grid.textContent = '';
+    const q = searchQuery.trim().toLowerCase();
+    const list = pool.filter(x => {
+      if (currentEra !== '全部' && x.era !== currentEra) return false;
+      if (q && !(x.name.toLowerCase().includes(q) || x.id.toLowerCase().includes(q) || (x.en || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+    countEl.textContent = '素材池共 ' + pool.length + ' 张官方透明立绘 · 当前显示 ' + list.length + ' 张';
+    list.forEach(item => {
+      const idx = selected.indexOf(item.id);
+      const card = document.createElement('article');
+      card.className = 'card' + (idx >= 0 ? ' selected' : '');
+      card.style.setProperty('--aura', item.aura);
+
+      const era = document.createElement('span');
+      era.className = 'era-tag';
+      era.textContent = item.era;
+
+      const badge = document.createElement('span');
+      badge.className = 'order-badge';
+      badge.textContent = idx >= 0 ? '#' + (idx + 1) : '+';
+
+      const imgBox = document.createElement('div');
+      imgBox.className = 'img-box';
+      const img = document.createElement('img');
+      img.src = '/assets/pool/' + encodeURIComponent(item.id + '.webp');
+      img.alt = item.name;
+      img.loading = 'lazy';
+      imgBox.appendChild(img);
+
+      const info = document.createElement('div');
+      info.className = 'info';
+      const nm = document.createElement('div');
+      nm.className = 'name';
+      nm.textContent = item.name;
+      const sub = document.createElement('div');
+      sub.className = 'sub';
+      sub.textContent = 'ID: ' + item.id;
+      info.appendChild(nm);
+      info.appendChild(sub);
+
+      card.appendChild(era);
+      card.appendChild(badge);
+      card.appendChild(imgBox);
+      card.appendChild(info);
+
+      card.addEventListener('click', () => {
+        const pos = selected.indexOf(item.id);
+        if (pos >= 0) selected.splice(pos, 1);
+        else selected.push(item.id);
+        renderStrip();
+        renderGrid();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  searchBox.addEventListener('input', () => {
+    searchQuery = searchBox.value;
+    renderGrid();
+  });
+
+  btnClear.addEventListener('click', () => {
+    selected = [];
+    renderStrip();
+    renderGrid();
+  });
+
+  btnSave.addEventListener('click', async () => {
+    if (!selected.length) {
+      showStatus('请至少勾选 1 只大怪再保存。', true);
+      return;
+    }
+    btnSave.disabled = true;
+    showStatus('正在保存所选轮播池并自动重新打包角色卡...', false);
+    try {
+      const res = await fetch('/api/aces/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-local-csrf': '1'
+        },
+        body: JSON.stringify({ selected })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showStatus('保存或打包失败：' + (data.error || data.stderr || res.status), true);
+      } else {
+        showStatus('已保存 ' + selected.length + ' 只大怪并完成重打与校验！你可以直接点右上角下载最新角色卡。', false);
+      }
+    } catch (e) {
+      showStatus('请求失败：' + e.message, true);
+    } finally {
+      btnSave.disabled = false;
+    }
+  });
+
+  async function init() {
+    const res = await fetch('/api/aces');
+    const data = await res.json();
+    pool = data.pool || [];
+    selected = (data.selected || []).filter(id => pool.some(x => x.id === id));
+    renderFilters();
+    renderStrip();
+    renderGrid();
+  }
+  init();
+})();
+</script>
+</body>
+</html>

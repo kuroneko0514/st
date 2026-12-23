@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>大师决斗 · 世界书与角色卡工坊</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --sidebar: #101624;
+    --panel: #141c2d;
+    --input: #0e1421;
+    --line: rgba(135, 169, 255, 0.2);
+    --blue: #2f74ff;
+    --red: #e02d4c;
+    --gold: #f1c862;
+    --green: #38c97a;
+    --text: #eef3ff;
+    --muted: #8ea0c3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; }
+  .app { display: grid; grid-template-columns: 310px 1fr; grid-template-rows: 54px 1fr; height: 100vh; }
+  .topbar {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: linear-gradient(90deg, #111829, #151c2e);
+    border-bottom: 1px solid var(--line); gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.04em; }
+  .brand-tag { background: rgba(47, 116, 255, 0.2); color: #9fc2ff; border: 1px solid rgba(47, 116, 255, 0.45); padding: 2px 8px; border-radius: 5px; font-size: 11px; }
+  .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button, .btn-link {
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  button:hover, .btn-link:hover { border-color: rgba(135, 169, 255, 0.55); background: #1a2439; }
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn-primary:hover { background: #2264eb; }
+  .btn-gold { background: rgba(241, 200, 98, 0.16); border-color: rgba(241, 200, 98, 0.45); color: var(--gold); }
+  .btn-danger { background: rgba(224, 45, 76, 0.14); border-color: rgba(224, 45, 76, 0.4); color: #ff99ab; }
+  .sidebar {
+    background: var(--sidebar); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+  .tab { border: 0; border-radius: 0; background: transparent; padding: 10px 6px; color: var(--muted); font-size: 12.5px; justify-content: center; }
+  .tab.active { color: #fff; background: rgba(47, 116, 255, 0.16); border-bottom: 2px solid var(--blue); }
+  .side-tools { padding: 10px; display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+  .side-tools input { flex: 1; min-width: 0; }
+  .list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .item {
+    padding: 9px 10px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+    background: rgba(255, 255, 255, 0.02); display: flex; flex-direction: column; gap: 4px;
+  }
+  .item:hover { background: rgba(255, 255, 255, 0.05); }
+  .item.active { background: rgba(47, 116, 255, 0.18); border-color: rgba(47, 116, 255, 0.45); }
+  .item-title { font-weight: 600; font-size: 13px; color: #fff; word-break: break-word; }
+  .item-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+  .pill { padding: 1px 6px; border-radius: 4px; font-size: 10.5px; }
+  .pill-const { background: rgba(241, 200, 98, 0.16); color: var(--gold); }
+  .pill-off { background: rgba(224, 45, 76, 0.18); color: #ff99ab; }
+  .pill-key { background: rgba(47, 116, 255, 0.18); color: #9fc2ff; }
+  .main { display: flex; flex-direction: column; overflow: hidden; padding: 14px 18px; gap: 12px; }
+  .meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.wide { grid-column: 1 / -1; }
+  .field label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  input[type="text"], input[type="number"], select, textarea {
+    background: var(--input); border: 1px solid var(--line); color: var(--text);
+    border-radius: 7px; padding: 7px 9px; font-family: inherit; font-size: 13px;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+  .checks { display: flex; align-items: center; gap: 14px; padding-top: 18px; flex-wrap: wrap; }
+  .checks label { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; cursor: pointer; }
+  .editor-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+  .editor-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  #editor {
+    flex: 1; width: 100%; resize: none; padding: 12px 14px; line-height: 1.6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", monospace;
+    font-size: 13.5px;
+  }
+  .statusbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12px; color: var(--muted); padding: 6px 10px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  .status-ok { color: var(--green); font-weight: 600; }
+  .status-err { color: #ff8097; font-weight: 600; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 240px 1fr; height: auto; min-height: 100vh; }
+    .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+    #editor { min-height: 360px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span>大师决斗 · 世界书工坊</span>
+      <span class="brand-tag" id="buildInfo">加载中...</span>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" id="btnSave">💾 保存 (Ctrl+S)</button>
+      <button class="btn-gold" id="btnBuild">⚡ 打包并校验</button>
+      <a class="btn-link" href="/api/download">⬇ 下载角色卡 JSON</a>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="tabs">
+      <button class="tab active" data-tab="lorebook">世界书</button>
+      <button class="tab" data-tab="greetings">开场白</button>
+      <button class="tab" data-tab="core">主设定/脚本</button>
+    </div>
+    <div class="side-tools">
+      <input type="text" id="searchInput" placeholder="搜索标题、关键词或文件名..." />
+      <button id="btnNew" title="新建条目">＋新建</button>
+    </div>
+    <div class="list" id="itemList"></div>
+  </aside>
+
+  <main class="main">
+    <div class="meta-grid" id="metaBox"></div>
+    <div class="editor-wrap">
+      <div class="editor-head">
+        <span id="currentPath">请选择左侧条目</span>
+        <span id="charCount">0 字</span>
+      </div>
+      <textarea id="editor" spellcheck="false" placeholder="在此编辑正文内容..."></textarea>
+    </div>
+    <div class="statusbar">
+      <span id="statusText">就绪</span>
+      <span id="dirtyFlag"></span>
+    </div>
+  </main>
+</div>
+
+<script>
+
+function localFetch(url, init = {}) {
+  const u = new URL(url, location.href);
+  const method = (init.method || 'GET').toUpperCase();
+
+  if (
+    u.origin !== location.origin ||
+    !u.pathname.startsWith('/api/') ||
+    (
+      ['GET', 'HEAD'].includes(method) &&
+      u.pathname !== '/api/generate/status'
+    )
+  ) {
+    return fetch(url, init);
+  }
+
+  const headers = new Headers(init.headers);
+  headers.set('X-Local-CSRF', '1');
+
+  return fetch(url, {
+    ...init,
+    headers,
+    mode: 'same-origin',
+  });
+}
+
+const state = {
+  tab: 'lorebook',
+  search: '',
+  workspace: { lorebook: [], greetings: [], core: [], buildManifest: null },
+  selectedId: null,
+  dirty: false,
+};
+
+const $ = id => document.getElementById(id);
+
+function setStatus(msg, kind = '') {
+  const el = $('statusText');
+  el.textContent = msg;
+  el.className = kind === 'ok' ? 'status-ok' : kind === 'err' ? 'status-err' : '';
+}
+
+function setDirty(flag) {
+  state.dirty = flag;
+  $('dirtyFlag').textContent = flag ? '● 有未保存修改' : '已同步磁盘';
+}
+
+function currentList() {
+  return state.workspace[state.tab] || [];
+}
+
+function getSelected() {
+  const list = currentList();
+  return list.find(x => (x.file || x.key) === state.selectedId) || list[0] || null;
+}
+
+function renderList() {
+  const q = state.search.trim().toLowerCase();
+  const list = currentList().filter(item => {
+    if (!q) return true;
+    const hay = [item.comment, item.title, item.label, item.file, ...(item.keys || [])].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  $('btnNew').style.display = state.tab === 'core' ? 'none' : '';
+  const container = $('itemList');
+  container.innerHTML = '';
+  for (const item of list) {
+    const id = item.file || item.key;
+    const div = document.createElement('div');
+    div.className = 'item' + (id === state.selectedId ? ' active' : '');
+    const title = item.comment || item.title || item.label || id;
+    let pills = '';
+    if (state.tab === 'lorebook') {
+      if (item.enabled === false) pills += '<span class="pill pill-off">停用</span>';
+      if (item.constant) pills += '<span class="pill pill-const">常驻</span>';
+      else if (item.keys && item.keys.length) pills += `<span class="pill pill-key">${item.keys.length} 词</span>`;
+      pills += `<span>#${item.insertion_order}</span>`;
+    } else if (state.tab === 'greetings') {
+      pills = `<span>${item.file}</span>`;
+    } else {
+      pills = `<span>${item.rel}</span>`;
+    }
+    div.innerHTML = `<div class="item-title"></div><div class="item-meta">${pills}</div>`;
+    div.querySelector('.item-title').textContent = title;
+    div.onclick = () => {
+      if (state.dirty && !confirm('当前有未保存修改，确定切换条目吗？')) return;
+      state.selectedId = id;
+      setDirty(false);
+      renderAll();
+    };
+    container.appendChild(div);
+  }
+}
+
+function renderEditor() {
+  const item = getSelected();
+  const metaBox = $('metaBox');
+  const editor = $('editor');
+  if (!item) {
+    metaBox.innerHTML = '<div class="field wide">当前分类暂无条目</div>';
+    editor.value = '';
+    $('currentPath').textContent = '无选中项';
+    $('charCount').textContent = '0 字';
+    return;
+  }
+  state.selectedId = item.file || item.key;
+
+  if (state.tab === 'lorebook') {
+    metaBox.innerHTML = `
+      <div class="field" style="grid-column: span 2;">
+        <label>条目标题 (comment)</label>
+        <input type="text" id="f_comment" />
+      </div>
+      <div class="field">
+        <label>文件名</label>
+        <input type="text" id="f_file" readonly />
+      </div>
+      <div class="field">
+        <label>排序 (order)</label>
+        <input type="number" id="f_order" />
+      </div>
+      <div class="field">
+        <label>插入位置</label>
+        <select id="f_extpos">
+          <option value="0">角色定义前 (before_char)</option>
+          <option value="1">角色定义后 (after_char)</option>
+          <option value="4">指定深度 (atDepth)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>深度 (depth)</label>
+        <input type="number" id="f_depth" min="0" max="99" />
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="f_enabled" /> 启用</label>
+        <label><input type="checkbox" id="f_constant" /> 常驻</label>
+        <button class="btn-danger" id="btnDelete" type="button">🗑 删除条目</button>
+      </div>
+      <div class="field wide">
+        <label>触发关键词（逗号分隔，常驻条目可留空）</label>
+        <input type="text" id="f_keys" />
+      </div>
+    `;
+    $('f_comment').value = item.comment || '';
+    $('f_file').value = item.file || '';
+    $('f_order').value = item.insertion_order ?? 100;
+    $('f_extpos').value = String(item.extPosition ?? 1);
+    $('f_depth').value = item.depth ?? 4;
+    $('f_enabled').checked = item.enabled !== false;
+    $('f_constant').checked = Boolean(item.constant);
+    $('f_keys').value = (item.keys || []).join(', ');
+    $('btnDelete').onclick = deleteCurrent;
+    metaBox.querySelectorAll('input, select').forEach(el => el.oninput = () => setDirty(true));
+    $('currentPath').textContent = `src/lorebook/${item.file}`;
+  } else if (state.tab === 'greetings') {
+    metaBox.innerHTML = `
+      <div class="field" style="grid-column: span 2;">
+        <label>开场白名称</label>
+        <input type="text" id="f_title" />
+      </div>
+      <div class="field">
+        <label>文件名</label>
+        <input type="text" id="f_file" readonly />
+      </div>
+      <div class="checks">
+        <button class="btn-danger" id="btnDelete" type="button">🗑 删除开场白</button>
+      </div>
+    `;
+    $('f_title').value = item.title || '';
+    $('f_file').value = item.file || '';
+    $('btnDelete').onclick = deleteCurrent;
+    metaBox.querySelectorAll('input').forEach(el => el.oninput = () => setDirty(true));
+    $('currentPath').textContent = `src/greetings/${item.file}`;
+  } else {
+    metaBox.innerHTML = `
+      <div class="field wide">
+        <label>核心配置文件</label>
+        <input type="text" value="${item.label}" readonly />
+      </div>
+    `;
+    $('currentPath').textContent = `src/${item.rel}`;
+  }
+
+  editor.value = item.content || '';
+  $('charCount').textContent = `${editor.value.length} 字`;
+}
+
+function renderBuildBadge() {
+  const m = state.workspace.buildManifest;
+  $('buildInfo').textContent = m
+    ? `v${m.version} · ${m.counts.lorebookEntries} 条世界书 · ${(m.bytes / 1024).toFixed(1)} KB`
+    : '未打包';
+}
+
+function renderAll() {
+  renderBuildBadge();
+  renderList();
+  renderEditor();
+}
+
+async function loadWorkspace(keepId = true) {
+  const res = await localFetch('/api/workspace');
+  state.workspace = await res.json();
+  if (!keepId || !currentList().some(x => (x.file || x.key) === state.selectedId)) {
+    const first = currentList()[0];
+    state.selectedId = first ? (first.file || first.key) : null;
+  }
+  setDirty(false);
+  renderAll();
+}
+
+async function saveCurrent() {
+  const item = getSelected();
+  if (!item) return;
+  const content = $('editor').value;
+  setStatus('正在保存...');
+  let resp;
+  if (state.tab === 'lorebook') {
+    const extPos = Number($('f_extpos').value);
+    resp = await localFetch('/api/lorebook/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: item.id,
+        file: item.file,
+        comment: $('f_comment').value.trim(),
+        insertion_order: Number($('f_order').value),
+        extPosition: extPos,
+        position: extPos === 1 ? 'after_char' : 'before_char',
+        depth: Number($('f_depth').value),
+        enabled: $('f_enabled').checked,
+        constant: $('f_constant').checked,
+        keys: $('f_keys').value,
+        content,
+      }),
+    });
+  } else if (state.tab === 'greetings') {
+    resp = await localFetch('/api/greetings/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        file: item.file,
+        title: $('f_title').value.trim(),
+        content,
+      }),
+    });
+  } else {
+    resp = await localFetch('/api/core/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: item.key, content }),
+    });
+  }
+  const data = await resp.json();
+  if (!resp.ok || !data.ok) {
+    setStatus('保存失败: ' + (data.error || resp.status), 'err');
+    return;
+  }
+  await loadWorkspace(true);
+  setStatus('已保存到磁盘 ✓（记得点击「打包并校验」刷新角色卡 JSON）', 'ok');
+}
+
+async function deleteCurrent() {
+  const item = getSelected();
+  if (!item) return;
+  if (!confirm(`确定删除「${item.comment || item.title || item.file}」吗？磁盘文件也会一并删除。`)) return;
+  const endpoint = state.tab === 'lorebook' ? '/api/lorebook/delete' : '/api/greetings/delete';
+  const resp = await localFetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file: item.file }),
+  });
+  const data = await resp.json();
+  if (!resp.ok || !data.ok) {
+    setStatus('删除失败: ' + (data.error || resp.status), 'err');
+    return;
+  }
+  state.selectedId = null;
+  await loadWorkspace(false);
+  setStatus('已删除条目 ✓', 'ok');
+}
+
+async function createNew() {
+  if (state.tab === 'lorebook') {
+    const raw = prompt('输入新世界书文件名（英文/数字，例如 19_new_zone.md）：');
+    if (!raw) return;
+    const file = raw.endsWith('.md') || raw.endsWith('.yaml') ? raw.trim() : raw.trim() + '.md';
+    const comment = prompt('输入条目标题：', '新设定条目') || file;
+    const resp = await localFetch('/api/lorebook/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        file,
+        comment,
+        keys: [],
+        constant: false,
+        enabled: true,
+        insertion_order: 150,
+        position: 'after_char',
+        extPosition: 1,
+        depth: 4,
+        content: `# ${comment}\n\n在此编写设定内容……\n`,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      setStatus('新建失败: ' + (data.error || resp.status), 'err');
+      return;
+    }
+    state.selectedId = file;
+    await loadWorkspace(true);
+    setStatus(`已新建世界书条目 ${file} ✓`, 'ok');
+  } else if (state.tab === 'greetings') {
+    const raw = prompt('输入新开场白文件名（例如 05_new_scene.md）：');
+    if (!raw) return;
+    const file = raw.endsWith('.md') ? raw.trim() : raw.trim() + '.md';
+    const title = prompt('输入开场白名称：', '新开场场景') || file;
+    const resp = await localFetch('/api/greetings/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        file,
+        title,
+        content: '在此编写开场剧情……\n\n<StatusPlaceHolderImpl/>\n',
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      setStatus('新建失败: ' + (data.error || resp.status), 'err');
+      return;
+    }
+    state.selectedId = file;
+    await loadWorkspace(true);
+    setStatus(`已新建开场白 ${file} ✓`, 'ok');
+  }
+}
+
+async function buildAndValidate() {
+  if (state.dirty) await saveCurrent();
+  setStatus('正在打包角色卡并校验全部卡组匹配...');
+  const resp = await localFetch('/api/build', { method: 'POST' });
+  const data = await resp.json();
+  if (!resp.ok || !data.ok) {
+    const errText = data.validate?.stderr || data.build?.stderr || data.error || '未知错误';
+    setStatus('打包或校验失败: ' + errText.slice(0, 180), 'err');
+    return;
+  }
+  await loadWorkspace(true);
+  setStatus('打包并校验全绿 ✓（可点击右上角下载最新 大师决斗.json）', 'ok');
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    if (state.dirty && !confirm('当前有未保存修改，确定切换分类吗？')) return;
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tab = btn.dataset.tab;
+    state.selectedId = null;
+    setDirty(false);
+    renderAll();
+  };
+});
+
+$('searchInput').oninput = e => { state.search = e.target.value; renderList(); };
+$('editor').oninput = e => { $('charCount').textContent = `${e.target.value.length} 字`; setDirty(true); };
+$('btnSave').onclick = saveCurrent;
+$('btnBuild').onclick = buildAndValidate;
+$('btnNew').onclick = createNew;
+
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveCurrent();
+  }
+});
+
+loadWorkspace(false);
+</script>
+</body>
+</html>

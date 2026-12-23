@@ -1,0 +1,542 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SRC_DIR = path.join(__dirname, 'src');
+const DIST_DIR = path.join(__dirname, 'dist');
+
+function cardPathFor(name) {
+  const reject = () => { throw Object.assign(new Error('Invalid card filename'), { status: 400 }); };
+  if (typeof name !== 'string' || !name.trim() || name === '.' || name.includes('..')
+      || /[\\/\p{Cc}\p{Cs}]/u.test(name) || name.toLowerCase() === 'build-manifest'
+      || Buffer.byteLength(name + '.json') > 255) reject();
+  const root = path.resolve(DIST_DIR);
+  const file = path.resolve(root, name + '.json');
+  if (path.dirname(file) !== root || path.relative(root, file) !== name + '.json') reject();
+  const dir = fs.lstatSync(root, { throwIfNoEntry: false });
+  const entry = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (dir && (!dir.isDirectory() || fs.realpathSync.native(root) !== root)) reject();
+  if (entry && (!entry.isFile() || entry.nlink !== 1)) reject();
+  return file;
+}
+
+const YGO_ROOT = path.resolve(__dirname, '..', '..');
+const DUEL_CARD_REGEX_PATH = path.join(YGO_ROOT, 'src', 'extension', 'ygo-duel-card.regex.json');
+
+function readText(relPath) {
+  return fs.readFileSync(path.join(SRC_DIR, relPath), 'utf8').replace(/\r\n/g, '\n').trim();
+}
+
+function makeEntry({
+  id,
+  comment,
+  content,
+  keys = [],
+  constant = false,
+  enabled = true,
+  insertion_order = 100,
+  position = 'before_char',
+  extPosition = 0,
+  depth = 4,
+  role = 0,
+}) {
+  return {
+    id,
+    keys,
+    secondary_keys: [],
+    comment,
+    content,
+    constant,
+    selective: false,
+    insertion_order,
+    enabled,
+    position,
+    use_regex: false,
+    extensions: {
+      position: extPosition,
+      exclude_recursion: true,
+      display_index: id,
+      probability: 100,
+      useProbability: true,
+      depth,
+      selectiveLogic: 0,
+      outlet_name: '',
+      group: '',
+      group_override: false,
+      group_weight: 100,
+      prevent_recursion: false,
+      delay_until_recursion: false,
+      scan_depth: null,
+      match_whole_words: null,
+      use_group_scoring: false,
+      case_sensitive: null,
+      automation_id: '',
+      role,
+      vectorized: false,
+      sticky: 0,
+      cooldown: 0,
+      delay: 0,
+      match_persona_description: false,
+      match_character_description: false,
+      match_character_personality: false,
+      match_character_depth_prompt: false,
+      match_scenario: false,
+      match_creator_notes: false,
+      triggers: [],
+      ignore_budget: false,
+    },
+  };
+}
+
+function build() {
+  const meta = JSON.parse(readText('meta.json'));
+  cardPathFor(meta?.name);
+  const description = readText('description.md');
+  const systemPrompt = readText('system_prompt.md');
+  const postHistory = readText('post_history_instructions.md');
+
+  const greetingManifest = JSON.parse(readText('greetings/manifest.json'));
+  const greetings = greetingManifest.map(g => readText(`greetings/${g.file}`));
+  if (greetings.length === 0) throw new Error('至少需要 1 个开场白');
+  const firstMes = '<DuelOmniverseOpening/>';
+  const altGreetings = greetings;
+
+  const WEB_DIR = path.join(DIST_DIR, 'web');
+  const WEB_ASSETS_DIR = path.join(WEB_DIR, 'assets');
+  fs.rmSync(WEB_DIR, { recursive: true, force: true });
+  fs.mkdirSync(WEB_ASSETS_DIR, { recursive: true });
+
+  function publishAsset(srcRelPath, webRelPath) {
+    const srcAbs = path.join(SRC_DIR, srcRelPath);
+    const dstAbs = path.join(WEB_DIR, webRelPath);
+    fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
+    fs.copyFileSync(srcAbs, dstAbs);
+    return webRelPath.replace(/\\/g, '/');
+  }
+
+  const GITHUB_REPO_PATH = 'kuroneko0514/st@main/ygo/card/duel-omniverse-city/dist/web/';
+  const GITHUB_RAW_PATH = 'kuroneko0514/st/main/ygo/card/duel-omniverse-city/dist/web/';
+
+  function buildRemoteLoaderHtml(pageFile, titleText) {
+    return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${titleText}</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; color: #dbe8ff; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .do-remote-loading {
+    min-height: 120px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+    padding: 24px 16px; border-radius: 10px; background: linear-gradient(180deg, #050a18, #081126);
+    border: 1px solid rgba(103, 184, 255, 0.28); font-size: 13px; letter-spacing: 0.08em; text-align: center;
+  }
+  .do-remote-sub { font-size: 11px; color: #8fa6cf; }
+</style>
+</head>
+<body>
+<div class="do-remote-loading" id="do-remote-loading">
+  <div>正在从云端加载「${titleText}」界面...</div>
+  <div class="do-remote-sub" id="do-remote-sub">优先连接国内加速镜像</div>
+</div>
+<script>
+(async function () {
+  var BASES = [
+    'https://testingcf.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
+    'https://fastly.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
+    'https://cdn.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
+    'https://raw.githubusercontent.com/${GITHUB_RAW_PATH}'
+  ];
+  var sub = document.getElementById('do-remote-sub');
+  var html = '';
+  var hitBase = '';
+  for (var i = 0; i < BASES.length; i++) {
+    try {
+      var res = await fetch(BASES[i] + '${pageFile}', { cache: 'default' });
+      if (res.ok) {
+        var txt = await res.text();
+        if (txt && txt.indexOf('<body') !== -1) {
+          html = txt;
+          hitBase = BASES[i];
+          break;
+        }
+      }
+    } catch (_e) {}
+  }
+  if (!html) {
+    if (sub) sub.textContent = '远端界面加载失败，请检查网络或确认 GitHub 仓库已推送 dist/web/${pageFile}。';
+    return;
+  }
+  var baseEl = document.querySelector('base') || document.createElement('base');
+  baseEl.href = hitBase;
+  document.head.prepend(baseEl);
+
+  var parsed = new DOMParser().parseFromString(html, 'text/html');
+  parsed.head.querySelectorAll('link[rel="stylesheet"], style').forEach(function (node) {
+    document.head.appendChild(document.importNode(node, true));
+  });
+  var scripts = [];
+  document.body.innerHTML = '';
+  Array.from(parsed.body.childNodes).forEach(function (node) {
+    if (node.nodeName === 'SCRIPT') {
+      scripts.push(node);
+    } else {
+      document.body.appendChild(document.importNode(node, true));
+    }
+  });
+  scripts.forEach(function (oldScript) {
+    var s = document.createElement('script');
+    Array.from(oldScript.attributes).forEach(function (a) { s.setAttribute(a.name, a.value); });
+    s.textContent = oldScript.textContent || '';
+    document.body.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>`;
+  }
+
+  const statusBarHtml = readText('ui/status_bar.html');
+  fs.writeFileSync(path.join(WEB_DIR, 'status_bar.html'), statusBarHtml + '\n', 'utf8');
+
+  const acesPool = JSON.parse(readText('ui/opening_aces_pool.json'));
+  const acesSel = JSON.parse(readText('ui/opening_aces.json'));
+  const selectedIds = Array.isArray(acesSel.selected) && acesSel.selected.length > 0
+    ? acesSel.selected
+    : acesPool.slice(0, 5).map(x => x.id);
+  const selectedAceItems = selectedIds
+    .map(id => acesPool.find(x => x.id === id))
+    .filter(Boolean);
+  const selectedAces = selectedAceItems.map(item => ({
+    name: item.name,
+    aura: item.aura,
+    art: publishAsset(item.file, `assets/pool/${path.basename(item.file)}`),
+  }));
+  if (selectedAces.length === 0) throw new Error('开场轮播至少需要 1 只大怪');
+
+  const DECK_LIBRARY_PATH = path.join(YGO_ROOT, 'src', 'core', 'duel', 'browser', 'DeckLibrary.json');
+  const deckLibrary = fs.existsSync(DECK_LIBRARY_PATH)
+    ? JSON.parse(fs.readFileSync(DECK_LIBRARY_PATH, 'utf8'))
+    : [];
+  function parseYdkText(ydkText) {
+    const main = [];
+    const extra = [];
+    const side = [];
+    let sec = '';
+    for (const raw of String(ydkText || '').split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line === '#main') { sec = 'main'; continue; }
+      if (line === '#extra') { sec = 'extra'; continue; }
+      if (line === '!side') { sec = 'side'; continue; }
+      if (/^\d+$/.test(line)) {
+        const id = Number(line);
+        if (sec === 'main') main.push(id);
+        else if (sec === 'extra') extra.push(id);
+        else if (sec === 'side') side.push(id);
+      }
+    }
+    return { main, extra, side };
+  }
+  function resolveDeckCards(matchKw) {
+    if (!matchKw) return { main: [], extra: [], side: [] };
+    const found = deckLibrary.find(item =>
+      item.id === matchKw ||
+      String(item.name || '').includes(matchKw) ||
+      String(item.archetype || '').includes(matchKw)
+    );
+    return found && found.ydk ? parseYdkText(found.ydk) : { main: [], extra: [], side: [] };
+  }
+
+  const FEATURED_DECKS = [
+    { id: 'maliss', name: '码丽丝', jp: 'Ｍ∀ＬＩＣＥ', color: '#e11d48', match: '码丽丝 · 标准轴' },
+    { id: 'tearlaments', name: '珠泪哀歌族', jp: 'ティアラメンツ', color: '#0ea5e9', match: '珠泪哀歌族 · 经典原版轴' },
+    { id: 'skystriker', name: '闪刀姬', jp: '閃刀姫', color: '#e11d48', match: '闪刀姬 · 经典原版轴' },
+    { id: 'labrynth', name: '白银城', jp: 'ラビュリンス', color: '#9333ea', match: '拉比林斯 · 经典原版轴' },
+    { id: 'blueeyes', name: '青眼白龙', jp: 'ブルーアイズ', color: '#2563eb', match: '青眼 · 经典原版轴' },
+    { id: 'darkmagician', name: '黑魔术师', jp: 'ブラック・マジシャン', color: '#7c3aed', match: '黑魔术师 · 经典原版轴' },
+    { id: 'redeyes', name: '真红眼黑龙', jp: 'レッドアイズ', color: '#dc2626', match: '真红眼龙骑士 · 经典原版轴' },
+    { id: 'hero', name: '英雄 HERO', jp: 'Ｅ・ＨＥＲＯ', color: '#ea580c', match: '英雄 · 基准主力轴' },
+    { id: 'stardust', name: '星尘同调', jp: 'スターダスト', color: '#0284c7', match: 'speedroid/speedroid_quasar' },
+    { id: 'utopia', name: '希望皇霍普', jp: 'ホープ', color: '#d97706', match: '希望皇 霍普 · 上位竞技轴' },
+    { id: 'oddeyes', name: '异色眼灵摆', jp: 'オッドアイズ', color: '#059669', match: '异色眼 · 纯本家轴' },
+    { id: 'code_talker', name: '码语者', jp: 'コード・トーカー', color: '#2563eb', match: '码语者 · 纯本家轴' },
+    { id: 'tenpai', name: '天杯龙', jp: '天盃龍', color: '#ea580c', match: '天杯龙 · 天杯龙轴' },
+    { id: 'snakeeye', name: '蛇眼', jp: 'スネークアイ', color: '#0284c7', match: '蛇眼 · 纯本家轴' },
+    { id: 'yubel', name: '尤贝尔', jp: 'ユベル', color: '#9333ea', match: '尤贝尔 · 经典原版轴' },
+    { id: 'branded', name: '烙印', jp: '烙印', color: '#b91c1c', match: '烙印／阿不思 · 经典原版轴' },
+    { id: 'whiteforest', name: '白森林', jp: '白き森', color: '#38bdf8', match: '白森林 · wf toy' },
+    { id: 'voiceless', name: '肃声', jp: '粛声', color: '#60a5fa', match: '肃声 · 纯本家轴' },
+    { id: 'kashtira', name: '俱舍怒威族', jp: 'クシャトリラ', color: '#be123c', match: '俱舍怒威族 · 经典原版轴' },
+    { id: 'dragonmaid', name: '半龙女仆', jp: 'ドラゴンメイド', color: '#0d9488', match: '半龙女仆 · 纯本家轴' },
+    { id: 'eviltwin', name: '邪恶★双子', jp: 'Evil★Twin', color: '#db2777', match: '直播双子 · 纯本家轴' },
+    { id: 'exosister', name: '驱魔姐妹', jp: 'エクソシスター', color: '#c026d3', match: '驱魔姐妹 · 经典原版轴' },
+    { id: 'traptrix', name: '虫惑魔', jp: '蟲惑魔', color: '#16a34a', match: '虫惑魔 · 纯本家轴' },
+    { id: 'witchcrafter', name: '魔女术', jp: 'ウィッチクラフト', color: '#8b5cf6', match: '' },
+    { id: 'madolche', name: '魔偶甜点', jp: 'マドルチェ', color: '#ec4899', match: 'madolche/madolche_pure' },
+    { id: 'dinomorphia', name: '恐啡肽狂龙', jp: 'ダイノルフィア', color: '#dc2626', match: '' },
+    { id: 'weather', name: '天气', jp: '天気', color: '#0891b2', match: '' },
+    { id: 'eldlich', name: '黄金国', jp: 'エルドリッチ', color: '#ca8a04', match: '阿匹卜 · 黄金国红坑轴' },
+    { id: 'dogmatika', name: '教导 / 相剑', jp: 'ドラグマ・相剣', color: '#0284c7', match: '教导 · 纯本家轴' },
+    { id: 'crusadia', name: '圣像 / 机界骑士', jp: '星遺物・ジャックナイツ', color: '#4f46e5', match: '' },
+  ];
+  const featuredDecks = FEATURED_DECKS.map(d => {
+    const cards = resolveDeckCards(d.match);
+    return {
+      id: d.id,
+      name: d.name,
+      jp: d.jp,
+      color: d.color,
+      pack: publishAsset(`ui/assets/packs/${d.id}.webp`, `assets/packs/${d.id}.webp`),
+      main: cards.main,
+      extra: cards.extra,
+      side: cards.side,
+    };
+  });
+  const customPackPath = publishAsset('ui/assets/packs/custom.webp', 'assets/packs/custom.webp');
+
+  const REGION_IDS = ['plaza', 'dm', 'arena', 'mist', 'gx', 'five_ds', 'zexal', 'arcv', 'vrains'];
+  const regionsArt = Object.fromEntries(
+    REGION_IDS.map(id => [id, publishAsset(`ui/assets/regions/${id}.webp`, `assets/regions/${id}.webp`)])
+  );
+
+  const logoPath = publishAsset('ui/assets/yugioh_logo.webp', 'assets/yugioh_logo.webp');
+  const worldMapPath = publishAsset('ui/assets/duel_city_map.webp', 'assets/duel_city_map.webp');
+
+  const openingPageFullHtml = readText('ui/opening_page.html')
+    .replaceAll('{{LOGO_YUGIOH}}', logoPath)
+    .replaceAll('{{CUSTOM_PACK}}', customPackPath)
+    .replaceAll('{{WORLD_MAP}}', worldMapPath)
+    .replace('{{REGIONS_ART_JSON}}', JSON.stringify(regionsArt))
+    .replace('{{ACES_JSON}}', JSON.stringify(selectedAces))
+    .replace('{{DECKS_JSON}}', JSON.stringify(featuredDecks));
+  fs.writeFileSync(path.join(WEB_DIR, 'opening.html'), openingPageFullHtml + '\n', 'utf8');
+
+  const openingPageHtml = buildRemoteLoaderHtml('opening.html', '大师决斗 · 开场界面');
+  const statusBarRemoteHtml = buildRemoteLoaderHtml('status_bar.html', '大师决斗 · 状态栏');
+  const mvuLoaderCode = readText('scripts/mvu_loader.js');
+  const mvuZodCode = readText('scripts/mvu_zod_schema.js');
+
+  const duelCardRegex = JSON.parse(fs.readFileSync(DUEL_CARD_REGEX_PATH, 'utf8'));
+
+  const lorebookSpecs = JSON.parse(readText('lorebook/manifest.json'));
+
+  const entries = lorebookSpecs.map(spec =>
+    makeEntry({
+      ...spec,
+      content: readText(`lorebook/${spec.file}`),
+    })
+  );
+
+  const regexScripts = [
+    duelCardRegex,
+    {
+      id: 'duel-omniverse-no-send-mvu-update',
+      scriptName: '[不发送]去除变量更新',
+      findRegex: '/<update(?:variable)?>(?:(?!.*<\\/update(?:variable)?>).*$|.*<\\/update(?:variable)?>)/gsi',
+      replaceString: '',
+      trimStrings: [],
+      placement: [2],
+      disabled: false,
+      markdownOnly: false,
+      promptOnly: true,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: null,
+      maxDepth: null,
+    },
+    {
+      id: 'duel-omniverse-hide-mvu-update',
+      scriptName: '[不显示]去除变量更新',
+      findRegex: '/<update(?:variable)?>(?:(?!.*<\\/update(?:variable)?>).*$|.*<\\/update(?:variable)?>)/gsi',
+      replaceString: '',
+      trimStrings: [],
+      placement: [2],
+      disabled: false,
+      markdownOnly: true,
+      promptOnly: false,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: null,
+      maxDepth: null,
+    },
+    {
+      id: 'duel-omniverse-no-send-status-hud',
+      scriptName: '[不发送]状态栏',
+      findRegex: '/<StatusPlaceHolderImpl\\s*\\/>/gi',
+      replaceString: '',
+      trimStrings: [],
+      placement: [2],
+      disabled: false,
+      markdownOnly: false,
+      promptOnly: true,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: null,
+      maxDepth: null,
+    },
+    {
+      id: 'duel-omniverse-no-send-opening-ui',
+      scriptName: '[不发送]开场前端占位',
+      findRegex: '/<DuelOmniverseOpening\\s*\\/>/gi',
+      replaceString: '',
+      trimStrings: [],
+      placement: [2],
+      disabled: false,
+      markdownOnly: false,
+      promptOnly: true,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: null,
+      maxDepth: null,
+    },
+    {
+      id: 'duel-omniverse-opening-ui',
+      scriptName: '[大师决斗] 开场前端美化界面',
+      findRegex: '/<DuelOmniverseOpening\\s*\\/>/gi',
+      replaceString: '```html\n' + openingPageHtml + '\n```\n',
+      trimStrings: [],
+      placement: [2],
+      disabled: false,
+      markdownOnly: true,
+      promptOnly: false,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: null,
+      maxDepth: null,
+    },
+    {
+      id: 'duel-omniverse-status-hud',
+      scriptName: '[大师决斗] 可折叠决斗状态栏 HUD',
+      findRegex: '/<StatusPlaceHolderImpl\\s*\\/>/gi',
+      replaceString: '```html\n' + statusBarRemoteHtml + '\n```\n',
+      trimStrings: [],
+      placement: [2],
+      disabled: false,
+      markdownOnly: true,
+      promptOnly: false,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: null,
+      maxDepth: null,
+    },
+  ];
+
+  const tavernHelperScripts = [
+    {
+      type: 'script',
+      enabled: true,
+      name: '[大师决斗] MVU 框架加载器',
+      id: 'duel-omniverse-mvu-loader',
+      content: mvuLoaderCode,
+      info: '按需加载 MagVarUpdate (MVU) 框架，支持双 CDN 镜像自动回退。',
+      button: { enabled: false, buttons: [] },
+      data: {},
+      export_with: { data: false, button: false },
+    },
+    {
+      type: 'script',
+      enabled: true,
+      name: '[大师决斗] MVU Zod 变量校验 Schema',
+      id: 'duel-omniverse-mvu-zod-schema',
+      content: mvuZodCode,
+      info: '注册全中文动态变量结构（世界 / 玩家 / 角色），确保好感度 0-100 与战绩非负。',
+      button: { enabled: false, buttons: [] },
+      data: {},
+      export_with: { data: false, button: false },
+    },
+  ];
+
+  const createDate = '2026-12-12';
+  const scenario = '决斗都市——DM 至 VRAINS 全世代街区与现代竞技湾无缝拼合的海湾都市。一切恩怨与日常皆由决斗裁决；远处雾海流传着可怕人鱼的传说。';
+
+  const cardData = {
+    name: meta.name,
+    description,
+    personality: '全世代群像大世界主持：热血、鲜活、讲究决斗礼仪与“来一把”的荒诞喜剧张力。',
+    scenario,
+    first_mes: firstMes,
+    mes_example: '',
+    creator_notes: meta.creator_notes,
+    system_prompt: systemPrompt,
+    post_history_instructions: postHistory,
+    tags: meta.tags,
+    creator: meta.creator,
+    character_version: meta.version,
+    alternate_greetings: altGreetings,
+    group_only_greetings: [],
+    character_book: {
+      name: `${meta.name} · 世界书`,
+      description: '全世代分区、人类妹卡代表、哀歌雾海传说与中文 MVU 规则世界书',
+      scan_depth: 4,
+      token_budget: 2048,
+      recursive_scanning: false,
+      extensions: {},
+      entries,
+    },
+    extensions: {
+      talkativeness: '0.5',
+      fav: false,
+      world: `${meta.name} · 世界书`,
+      depth_prompt: {
+        prompt: '',
+        depth: 4,
+        role: 'system',
+      },
+      regex_scripts: regexScripts,
+      tavern_helper: {
+        scripts: tavernHelperScripts,
+        variables: {},
+      },
+    },
+  };
+
+  const card = {
+    name: cardData.name,
+    description: cardData.description,
+    personality: cardData.personality,
+    scenario: cardData.scenario,
+    first_mes: cardData.first_mes,
+    mes_example: cardData.mes_example,
+    creatorcomment: cardData.creator_notes,
+    avatar: 'none',
+    talkativeness: '0.5',
+    fav: false,
+    tags: cardData.tags,
+    spec: 'chara_card_v3',
+    spec_version: '3.0',
+    create_date: createDate,
+    data: cardData,
+  };
+
+  fs.mkdirSync(DIST_DIR, { recursive: true });
+  const outPath = cardPathFor(meta.name);
+  const jsonText = JSON.stringify(card, null, 2) + '\n';
+  const writeOptions = {
+    encoding: 'utf8', flag: fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW,
+  };
+  fs.writeFileSync(outPath, jsonText, writeOptions);
+
+  const sha256 = crypto.createHash('sha256').update(jsonText).digest('hex');
+  const manifest = {
+    name: meta.name,
+    version: meta.version,
+    builtAt: new Date().toISOString(),
+    output: path.relative(__dirname, outPath),
+    bytes: Buffer.byteLength(jsonText, 'utf8'),
+    sha256,
+    counts: {
+      greetings: 1 + cardData.alternate_greetings.length,
+      lorebookEntries: entries.length,
+      regexScripts: regexScripts.length,
+      tavernHelperScripts: tavernHelperScripts.length,
+    },
+  };
+  fs.writeFileSync(path.join(DIST_DIR, 'build-manifest.json'), JSON.stringify(manifest, null, 2) + '\n', writeOptions);
+  console.log(JSON.stringify(manifest, null, 2));
+}
+
+build();

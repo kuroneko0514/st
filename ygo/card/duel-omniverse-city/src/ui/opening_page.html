@@ -1,0 +1,2446 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>大师决斗 · MASTER DUEL</title>
+<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@900&family=Cinzel:wght@700;900&display=swap" />
+<style>
+  :root {
+    --md-void: #04060d;
+    --md-deep: #080d1c;
+    --md-panel: #0d1428;
+    --md-blue: #3b82ff;
+    --md-cyan: #67b8ff;
+    --md-gold: #e8b948;
+    --md-gold-bright: #ffe184;
+    --md-red: #d92638;
+    --md-line: rgba(103, 184, 255, 0.28);
+    --md-text: #f2f6ff;
+    --md-muted: #98aacd;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--md-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .md-root {
+    position: relative;
+    min-height: 560px;
+    background:
+      radial-gradient(68% 52% at 50% 24%, rgba(44, 78, 178, 0.28), transparent 68%),
+      radial-gradient(50% 42% at 50% 78%, rgba(232, 185, 72, 0.10), transparent 72%),
+      linear-gradient(180deg, #040710 0%, #070d1f 52%, #050914 100%);
+    border: 1px solid rgba(103, 184, 255, 0.28);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .md-root::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(2px 2px at 16% 20%, rgba(255, 214, 102, 0.78), transparent 60%),
+      radial-gradient(2px 2px at 84% 18%, rgba(255, 198, 92, 0.68), transparent 60%),
+      radial-gradient(1.6px 1.6px at 26% 62%, rgba(103, 184, 255, 0.8), transparent 60%),
+      radial-gradient(1.6px 1.6px at 78% 58%, rgba(103, 184, 255, 0.75), transparent 60%),
+      radial-gradient(2px 2px at 42% 12%, rgba(255, 225, 132, 0.55), transparent 60%),
+      radial-gradient(1.5px 1.5px at 66% 36%, rgba(167, 139, 250, 0.6), transparent 60%),
+      radial-gradient(1.8px 1.8px at 12% 84%, rgba(103, 184, 255, 0.55), transparent 60%),
+      radial-gradient(1.8px 1.8px at 90% 82%, rgba(255, 214, 102, 0.5), transparent 60%);
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .md-step {
+    position: relative;
+    z-index: 2;
+    display: none;
+    animation: md-step-in 0.3s ease;
+  }
+  .md-step.active { display: block; }
+  @keyframes md-step-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* =========================================================
+     STEP 1: AAA-GRADE 3D ORBITING ACE MONSTER TITLE SCREEN
+     ========================================================= */
+  .md-hero {
+    position: relative;
+    padding: 14px 0 38px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+    min-height: 610px;
+    background:
+      radial-gradient(95% 55% at 50% -8%, rgba(56, 108, 214, 0.22) 0%, rgba(16, 32, 74, 0.14) 48%, transparent 76%),
+      radial-gradient(70% 42% at 50% 108%, rgba(28, 58, 132, 0.18) 0%, transparent 70%),
+      linear-gradient(180deg, #02050c 0%, #050b1a 52%, #02040a 100%);
+  }
+  /* Subtle cinema corner brackets for AAA studio polish */
+  .md-hero::after {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    pointer-events: none;
+    z-index: 4;
+    background:
+      linear-gradient(90deg, rgba(255,225,132,0.30) 18px, transparent 18px) top left / 100% 1px no-repeat,
+      linear-gradient(180deg, rgba(255,225,132,0.30) 18px, transparent 18px) top left / 1px 100% no-repeat,
+      linear-gradient(270deg, rgba(255,225,132,0.30) 18px, transparent 18px) top right / 100% 1px no-repeat,
+      linear-gradient(180deg, rgba(255,225,132,0.30) 18px, transparent 18px) top right / 1px 100% no-repeat,
+      linear-gradient(90deg, rgba(148,197,255,0.22) 18px, transparent 18px) bottom left / 100% 1px no-repeat,
+      linear-gradient(0deg, rgba(148,197,255,0.22) 18px, transparent 18px) bottom left / 1px 100% no-repeat,
+      linear-gradient(270deg, rgba(148,197,255,0.22) 18px, transparent 18px) bottom right / 100% 1px no-repeat,
+      linear-gradient(0deg, rgba(148,197,255,0.22) 18px, transparent 18px) bottom right / 1px 100% no-repeat;
+  }
+  .md-hero-bg-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  /* Restrained cathedral-like cool volumetric light shafts (no neon blotches) */
+  .md-hero-rays {
+    position: absolute;
+    inset: -20%;
+    background:
+      linear-gradient(112deg, transparent 34%, rgba(186, 220, 255, 0.055) 41%, rgba(255, 255, 255, 0.025) 44%, transparent 51%),
+      linear-gradient(68deg, transparent 48%, rgba(147, 197, 253, 0.05) 55%, transparent 63%),
+      radial-gradient(62% 38% at 50% 42%, rgba(125, 178, 255, 0.11) 0%, transparent 72%);
+    animation: md-aura-breathe 8s ease-in-out infinite;
+  }
+  /* Refined ultra-crisp holographic magic circle behind the orbiting aces */
+  .md-hero-circle-svg {
+    position: absolute;
+    top: 40%;
+    left: 50%;
+    width: min(600px, 126vw);
+    height: min(600px, 126vw);
+    transform: translate(-50%, -50%);
+    opacity: 0.30;
+    filter: drop-shadow(0 0 10px rgba(59, 130, 255, 0.45));
+    -webkit-mask-image: radial-gradient(circle, #000 42%, rgba(0,0,0,0.45) 72%, transparent 98%);
+    mask-image: radial-gradient(circle, #000 42%, rgba(0,0,0,0.45) 72%, transparent 98%);
+  }
+  .md-ring-cw {
+    transform-origin: 250px 250px;
+    animation: md-spin-cw 110s linear infinite;
+  }
+  .md-ring-ccw {
+    transform-origin: 250px 250px;
+    animation: md-spin-ccw 150s linear infinite;
+  }
+  @keyframes md-spin-cw {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes md-spin-ccw {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+  }
+  .md-carousel-stage {
+    position: relative;
+    width: 100%;
+    height: 430px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    cursor: pointer;
+    user-select: none;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  }
+  .md-ace-aura {
+    position: absolute;
+    width: min(520px, 84vw);
+    height: 370px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--hero-aura, rgba(56, 189, 248, 0.34)) 0%, rgba(232, 185, 72, 0.12) 46%, transparent 76%);
+    filter: blur(32px);
+    transition: background 0.9s ease;
+    animation: md-aura-breathe 4.8s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .md-orbit-ring {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+  .md-orbit-slot {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 400px;
+    height: 416px;
+    margin-left: -200px;
+    margin-top: -208px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform, opacity, filter;
+    pointer-events: none;
+    -webkit-mask-image:
+      radial-gradient(ellipse 48% 49% at 50% 46%, #000 56%, rgba(0, 0, 0, 0.72) 76%, rgba(0, 0, 0, 0.16) 91%, transparent 100%);
+    mask-image:
+      radial-gradient(ellipse 48% 49% at 50% 46%, #000 56%, rgba(0, 0, 0, 0.72) 76%, rgba(0, 0, 0, 0.16) 91%, transparent 100%);
+  }
+  .md-orbit-slot img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 8px rgba(200, 228, 255, 0.22));
+    pointer-events: none;
+  }
+  @keyframes md-aura-breathe {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+  @keyframes md-glow-breathe {
+    0%, 100% { opacity: 0.56; filter: drop-shadow(0 0 6px rgba(103, 184, 255, 0.52)); }
+    50% { opacity: 0.96; filter: drop-shadow(0 0 15px rgba(103, 184, 255, 0.95)); }
+  }
+  @keyframes md-cta-breathe {
+    0%, 100% { box-shadow: 0 0 14px rgba(59, 130, 255, 0.38); }
+    50% { box-shadow: 0 0 28px rgba(103, 184, 255, 0.82), 0 0 12px rgba(255, 225, 132, 0.36); }
+  }
+  .md-hero-vignette {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, transparent 0%, rgba(4, 6, 13, 0.06) 68%, rgba(5, 8, 18, 0.72) 94%, #060a16 100%);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .md-logo-lockup {
+    position: relative;
+    z-index: 3;
+    margin-top: -146px;
+    padding: 8px 20px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .md-triangle-svg {
+    position: absolute;
+    top: 54%;
+    left: 50%;
+    transform: translate(-50%, -44%);
+    width: 186px;
+    height: 162px;
+    pointer-events: none;
+    opacity: 0.82;
+    filter: drop-shadow(0 0 10px rgba(103, 184, 255, 0.78));
+    animation: md-glow-breathe 4.4s ease-in-out infinite;
+  }
+  .md-ygo-logo {
+    position: relative;
+    display: block;
+    width: clamp(134px, 28vw, 178px);
+    height: auto;
+    margin-bottom: 3px;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(59, 130, 255, 0.45));
+  }
+  .md-title {
+    position: relative;
+    margin: 2px 0 0;
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    font-size: clamp(36px, 7.6vw, 54px);
+    font-weight: 900;
+    letter-spacing: 0.28em;
+    padding-left: 0.28em;
+    line-height: 1.1;
+    background: linear-gradient(180deg, #ffffff 0%, #eef6ff 46%, #98c6ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter:
+      drop-shadow(0 2px 3px rgba(2, 6, 18, 0.96))
+      drop-shadow(0 0 12px rgba(59, 130, 255, 0.92))
+      drop-shadow(0 0 28px rgba(37, 99, 235, 0.72));
+  }
+  .md-sub-en {
+    position: relative;
+    margin-top: 5px;
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.42em;
+    padding-left: 0.42em;
+    color: #c8e0ff;
+    text-shadow: 0 0 14px rgba(59, 130, 255, 0.85);
+    text-transform: uppercase;
+  }
+  .md-title-cta-wrap {
+    position: relative;
+    z-index: 4;
+    margin-top: 26px;
+  }
+
+  /* =========================================================
+     SHARED CEREMONIAL CTA & HEADERS
+     ========================================================= */
+  .md-cta {
+    position: relative;
+    appearance: none;
+    border: 1px solid rgba(255, 225, 132, 0.78);
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 48%, #152b69 100%);
+    color: #ffffff;
+    min-width: min(290px, 100%);
+    padding: 13px 38px;
+    min-height: 48px;
+    cursor: pointer;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+    box-shadow: 0 0 22px rgba(59, 130, 255, 0.55);
+    animation: md-cta-breathe 3.6s ease-in-out infinite;
+    transition: filter 0.18s ease, border-color 0.18s ease;
+  }
+  .md-cta::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 65%;
+    height: 100%;
+    background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.24) 50%, transparent 80%);
+    transition: left 0.55s ease;
+    pointer-events: none;
+  }
+  .md-cta:hover { filter: brightness(1.16); border-color: #fff3c4; }
+  .md-cta:hover::after { left: 140%; }
+  .md-cta:disabled { opacity: 0.55; cursor: not-allowed; }
+  .md-cta-en {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    color: var(--md-gold-bright);
+  }
+  .md-cta-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.32); }
+  .md-cta-zh {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: #ffffff;
+  }
+
+  .md-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 26px 22px 28px;
+  }
+  .md-step-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .md-step-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #6b80a8;
+    border: 0;
+    background: transparent;
+    padding: 4px 2px;
+    cursor: default;
+  }
+  .md-step-crumb.clickable { cursor: pointer; }
+  .md-step-crumb.clickable:hover { color: #c8e0ff; }
+  .md-step-crumb.current { color: var(--md-gold-bright); }
+  .md-step-crumb-num {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border: 1px solid currentColor;
+  }
+  .md-step-line {
+    width: 36px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(103, 184, 255, 0.35), rgba(232, 185, 72, 0.35));
+  }
+  .md-page-head {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .md-page-title {
+    margin: 0;
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    font-size: clamp(22px, 4.5vw, 28px);
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    padding-left: 0.2em;
+    color: #ffffff;
+    text-shadow: 0 0 18px rgba(59, 130, 255, 0.65);
+  }
+  .md-page-sub {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #93a9d1;
+    letter-spacing: 0.08em;
+  }
+
+  /* =========================================================
+     STEP 2: CLEAN DUELIST PROFILE + LUXURY DECK EQUIP SLOT
+     ========================================================= */
+  .md-glass-panel {
+    position: relative;
+    padding: 22px 22px 20px;
+    background: linear-gradient(150deg, rgba(16, 27, 56, 0.84) 0%, rgba(7, 12, 26, 0.92) 100%);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(103, 184, 255, 0.28);
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .md-form-row2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .md-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .md-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #cfe0ff;
+  }
+  .md-input {
+    width: 100%;
+    border: 1px solid rgba(103, 184, 255, 0.30);
+    background: rgba(4, 7, 16, 0.86);
+    color: var(--md-text);
+    font: inherit;
+    font-size: 14px;
+    padding: 10px 13px;
+    min-height: 44px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .md-input:focus {
+    outline: none;
+    border-color: var(--md-gold-bright);
+    box-shadow: 0 0 14px rgba(232, 185, 72, 0.22);
+  }
+
+  /* Luxury Equipped Deck Slot (Click to open MD Deck Case Gallery) */
+  .md-deck-slot {
+    position: relative;
+    width: 100%;
+    appearance: none;
+    border: 0;
+    text-align: left;
+    padding: 14px 18px;
+    background:
+      radial-gradient(60% 120% at 15% 50%, var(--slot-color, rgba(59, 130, 255, 0.24)), transparent 70%),
+      linear-gradient(125deg, rgba(19, 32, 68, 0.9) 0%, rgba(8, 13, 28, 0.96) 100%);
+    color: var(--md-text);
+    cursor: pointer;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    transition: filter 0.18s ease;
+  }
+  .md-deck-slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgba(255, 225, 132, 0.42);
+    pointer-events: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .md-deck-slot:hover::before {
+    border-color: var(--md-gold-bright);
+    box-shadow: inset 0 0 22px rgba(232, 185, 72, 0.2);
+  }
+  .md-slot-case {
+    position: relative;
+    flex: 0 0 74px;
+    height: 118px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+  }
+  .md-slot-case img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 3px;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 12px var(--slot-color, rgba(59, 130, 255, 0.55)));
+  }
+  .md-slot-jp {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--md-gold-bright);
+    margin-bottom: 3px;
+  }
+  .md-slot-name {
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+  .md-slot-sub {
+    margin-top: 5px;
+    font-size: 11.5px;
+    color: #8fa6cf;
+  }
+  .md-slot-btn {
+    flex: 0 0 auto;
+    padding: 9px 16px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #161004;
+    background: linear-gradient(180deg, #ffe58f 0%, #d89b1e 100%);
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    box-shadow: 0 0 14px rgba(232, 185, 72, 0.45);
+    white-space: nowrap;
+  }
+
+  /* =========================================================
+     DECK PACK GALLERY PAGE (OFFICIAL MD BOOSTER PACK WALL)
+     ========================================================= */
+  .md-deck-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .md-deck-title-group h2 {
+    margin: 0;
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    color: #ffffff;
+    text-shadow: 0 0 14px rgba(59, 130, 255, 0.65);
+  }
+  .md-deck-top-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .md-deck-search {
+    border: 1px solid rgba(103, 184, 255, 0.30);
+    background: rgba(4, 7, 16, 0.86);
+    color: #ffffff;
+    font: inherit;
+    font-size: 12.5px;
+    padding: 7px 12px;
+    width: 190px;
+  }
+  .md-deck-search:focus { outline: none; border-color: var(--md-gold-bright); }
+  .md-back-pill {
+    appearance: none;
+    border: 1px solid rgba(103, 184, 255, 0.42);
+    background: rgba(12, 21, 44, 0.88);
+    color: #d6e6ff;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .md-back-pill:hover {
+    border-color: var(--md-gold-bright);
+    color: var(--md-gold-bright);
+  }
+
+  .md-pack-scroll {
+    max-height: 490px;
+    overflow-y: auto;
+    padding: 2px 6px 8px 2px;
+  }
+  .md-pack-scroll::-webkit-scrollbar { width: 6px; }
+  .md-pack-scroll::-webkit-scrollbar-track { background: rgba(5, 9, 20, 0.6); }
+  .md-pack-scroll::-webkit-scrollbar-thumb { background: rgba(103, 184, 255, 0.35); border-radius: 3px; }
+
+  .md-pack-sec-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 12px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: var(--md-gold-bright);
+  }
+  .md-pack-sec-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(232, 185, 72, 0.45), transparent);
+  }
+  .md-pack-sec-label.official {
+    margin-top: 20px;
+    color: #9ac7ff;
+  }
+  .md-pack-sec-label.official::after {
+    background: linear-gradient(90deg, rgba(103, 184, 255, 0.4), transparent);
+  }
+
+  /* Custom Deck Row (Row 1: Create New + All Browser-Saved Custom Decks) */
+  .md-custom-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  /* Official Pack Grid */
+  .md-pack-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  /* Official Booster Pack Card */
+  .md-pack-card {
+    position: relative;
+    appearance: none;
+    border: 1px solid rgba(103, 184, 255, 0.18);
+    border-radius: 8px;
+    padding: 12px 10px 10px;
+    text-align: center;
+    background:
+      radial-gradient(85% 65% at 50% 42%, var(--pk-glow, rgba(59, 130, 255, 0.24)), transparent 74%),
+      linear-gradient(180deg, rgba(16, 26, 54, 0.72) 0%, rgba(7, 11, 24, 0.92) 100%);
+    color: #ffffff;
+    cursor: pointer;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  }
+  .md-pack-card:hover {
+    border-color: rgba(140, 201, 255, 0.72);
+    box-shadow: 0 0 22px var(--pk-glow, rgba(59, 130, 255, 0.35));
+    background:
+      radial-gradient(85% 65% at 50% 42%, var(--pk-glow, rgba(59, 130, 255, 0.38)), transparent 74%),
+      linear-gradient(180deg, rgba(22, 36, 74, 0.85) 0%, rgba(9, 14, 30, 0.96) 100%);
+  }
+  .md-pack-card.selected {
+    border-color: var(--md-gold-bright);
+    box-shadow: 0 0 22px rgba(232, 185, 72, 0.42), inset 0 0 18px rgba(232, 185, 72, 0.16);
+  }
+  .md-pk-equipped {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 4;
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    padding: 2px 6px;
+    background: linear-gradient(180deg, #ffe58f, #d4961a);
+    color: #191204;
+    display: none;
+  }
+  .md-pack-card.selected .md-pk-equipped { display: block; }
+
+  .md-pk-img-wrap {
+    position: relative;
+    width: 100%;
+    height: 162px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .md-pk-img-wrap img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.72));
+  }
+  .md-pk-plus-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .md-pk-plus-ring {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: rgba(6, 10, 22, 0.78);
+    border: 2px solid var(--md-gold-bright);
+    color: var(--md-gold-bright);
+    font-size: 28px;
+    font-weight: 300;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(232, 185, 72, 0.55);
+  }
+  .md-pk-jp {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--md-gold-bright);
+    opacity: 0.9;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .md-pk-name {
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    font-size: 14.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .md-pk-meta {
+    font-size: 10px;
+    color: #8fa6cf;
+  }
+  .md-pk-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 2px;
+  }
+  .md-pk-mini {
+    appearance: none;
+    border: 1px solid rgba(103, 184, 255, 0.35);
+    background: rgba(8, 14, 30, 0.85);
+    color: #c9dcff;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .md-pk-mini:hover {
+    border-color: var(--md-gold-bright);
+    color: var(--md-gold-bright);
+  }
+  .md-pk-mini.del:hover {
+    border-color: #f87171;
+    color: #fca5a5;
+  }
+
+  /* =========================================================
+     STEP 3: INTERACTIVE LAYERED-CUTOUT DUEL CITY WORLD MAP
+     ========================================================= */
+  .md-map-viewport {
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(103, 184, 255, 0.36);
+    background: #040814;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+  .md-map-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    background: #040814;
+  }
+  .md-map-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    user-select: none;
+    pointer-events: none;
+  }
+  .md-map-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background:
+      linear-gradient(180deg, rgba(2, 5, 14, 0.16) 0%, transparent 14%, transparent 86%, rgba(2, 5, 14, 0.36) 100%);
+  }
+
+  /* Invisible SVG Region Hitmap (zero blurry overlay, zero dashed circles) */
+  .md-region-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 6;
+    pointer-events: none;
+  }
+  .md-region-poly {
+    fill: transparent;
+    stroke: none;
+    pointer-events: all;
+    cursor: pointer;
+  }
+
+  /* Interactive Spawn Point Pins (all 9 Duel City districts playable!) */
+  .md-pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .md-pin.is-hover,
+  .md-pin:hover,
+  .md-pin[aria-pressed="true"] {
+    transform: translate(-50%, calc(-50% - 5px));
+    z-index: 14;
+  }
+  .md-pin-core {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .md-pin-diamond {
+    width: 10px;
+    height: 10px;
+    transform: rotate(45deg);
+    background: var(--pin-color, #3b82ff);
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 0 10px var(--pin-color, #3b82ff);
+    transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  }
+  .md-pin.is-hover .md-pin-diamond,
+  .md-pin:hover .md-pin-diamond {
+    transform: rotate(45deg) scale(1.22);
+    box-shadow: 0 0 16px var(--pin-color, #3b82ff), 0 0 6px #ffffff;
+  }
+  .md-pin-pulse {
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 1.2px solid var(--pin-color, #3b82ff);
+    opacity: 0;
+    animation: md-pin-ripple 2.8s ease-out infinite;
+  }
+  @keyframes md-pin-ripple {
+    0% { transform: scale(0.55); opacity: 0.75; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+  .md-pin-label {
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: rgba(4, 8, 20, 0.84);
+    border: 1px solid rgba(103, 184, 255, 0.42);
+    color: #eaf2ff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  }
+  .md-pin.is-hover .md-pin-label,
+  .md-pin:hover .md-pin-label {
+    border-color: #ffffff;
+    color: #ffffff;
+    background: rgba(14, 24, 52, 0.94);
+    box-shadow: 0 0 12px var(--pin-color, rgba(103, 184, 255, 0.55));
+  }
+  .md-pin[aria-pressed="true"] .md-pin-diamond {
+    background: var(--md-gold-bright);
+    border-color: #ffffff;
+    box-shadow: 0 0 16px rgba(255, 225, 132, 0.95), 0 0 28px rgba(232, 185, 72, 0.72);
+  }
+  .md-pin[aria-pressed="true"] .md-pin-pulse {
+    border-color: var(--md-gold-bright);
+  }
+  .md-pin[aria-pressed="true"] .md-pin-label {
+    background: linear-gradient(180deg, rgba(30, 44, 82, 0.96), rgba(10, 16, 36, 0.98));
+    border-color: var(--md-gold-bright);
+    color: var(--md-gold-bright);
+    box-shadow: 0 0 14px rgba(232, 185, 72, 0.45);
+  }
+
+  /* Slide-in Translucent Glass Region Info Panel (auto slides from left or right opposite the clicked pin) */
+  .md-map-drawer {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    width: min(300px, 46%);
+    z-index: 18;
+    padding: 18px 18px 16px;
+    background: linear-gradient(155deg, rgba(8, 15, 34, 0.84) 0%, rgba(4, 8, 20, 0.90) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(103, 184, 255, 0.36);
+    border-top: 2px solid var(--spawn-accent, var(--md-gold-bright));
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  }
+  .md-map-drawer.side-left {
+    left: 12px;
+    right: auto;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+    transform: translateX(-115%);
+  }
+  .md-map-drawer.side-right {
+    right: 12px;
+    left: auto;
+    clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+    transform: translateX(115%);
+  }
+  .md-map-drawer.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+  }
+  .md-drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .md-drawer-close {
+    appearance: none;
+    border: 1px solid rgba(103, 184, 255, 0.32);
+    background: rgba(5, 10, 24, 0.7);
+    color: #9cb4dc;
+    width: 26px;
+    height: 26px;
+    border-radius: 4px;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .md-drawer-close:hover {
+    border-color: var(--md-gold-bright);
+    color: var(--md-gold-bright);
+  }
+  .md-spawn-tag {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--md-gold-bright);
+  }
+  .md-spawn-title {
+    margin-top: 4px;
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+    line-height: 1.2;
+    text-shadow: 0 0 14px rgba(59, 130, 255, 0.45);
+  }
+  .md-spawn-zone {
+    margin-top: 3px;
+    font-size: 11px;
+    color: #8fa6cf;
+  }
+  .md-drawer-body {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    min-height: 0;
+  }
+  .md-spawn-desc {
+    margin: 0;
+    font-size: 12px;
+    color: #ccdaf4;
+    line-height: 1.62;
+  }
+  .md-spawn-thumb-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid rgba(103, 184, 255, 0.34);
+    background: #040814;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+  }
+  .md-spawn-thumb-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .md-drawer-cta {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 16px;
+    min-height: 42px;
+  }
+  @media (max-width: 560px) {
+    .md-map-drawer,
+    .md-map-drawer.side-left,
+    .md-map-drawer.side-right {
+      top: auto;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      width: auto;
+      clip-path: none;
+      border-radius: 6px;
+      padding: 12px 13px;
+      gap: 10px;
+      transform: translateY(115%);
+    }
+    .md-map-drawer.open {
+      transform: translateY(0);
+    }
+    .md-drawer-body {
+      flex-direction: row;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .md-spawn-desc {
+      flex: 1 1 56%;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .md-spawn-thumb-wrap {
+      flex: 0 0 42%;
+      width: auto;
+      aspect-ratio: 4 / 3;
+      align-self: center;
+    }
+  }
+
+  .md-action-deck {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+  }
+  .md-sub-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .md-link-btn {
+    appearance: none;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    color: #8fa6cf;
+    padding: 4px 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+  .md-link-btn:hover { color: #e6f0ff; border-bottom-color: rgba(103, 184, 255, 0.65); }
+  .md-link-btn[aria-expanded="true"] { color: var(--md-gold-bright); border-bottom-color: var(--md-gold-bright); }
+  .md-sub-dot { color: rgba(103, 184, 255, 0.35); font-size: 10px; user-select: none; }
+
+  .md-drawer {
+    display: none;
+    margin-top: 14px;
+    padding: 16px;
+    background: linear-gradient(160deg, rgba(11, 18, 38, 0.92), rgba(6, 10, 22, 0.96));
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(103, 184, 255, 0.28);
+  }
+  .md-drawer.open { display: block; }
+  .md-zone-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 8px;
+  }
+  .md-zone {
+    padding: 9px 10px;
+    background: rgba(13, 20, 40, 0.86);
+    border: 1px solid rgba(103, 184, 255, 0.16);
+  }
+  .md-zone-name { font-size: 12.5px; font-weight: 800; color: var(--md-gold-bright); margin-bottom: 3px; }
+  .md-zone-desc { margin: 0; font-size: 11.5px; color: #a7b8d9; }
+
+  .md-status {
+    display: none;
+    margin-top: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    border: 1px solid rgba(103, 184, 255, 0.4);
+    background: rgba(37, 99, 235, 0.18);
+    color: #e4eeff;
+    text-align: center;
+  }
+  .md-status.show { display: block; }
+  .md-status.warn {
+    border-color: rgba(217, 38, 56, 0.55);
+    background: rgba(217, 38, 56, 0.18);
+    color: #ffd6db;
+  }
+
+  .md-card:focus-visible,
+  .md-cta:focus-visible,
+  .md-link-btn:focus-visible,
+  .md-deck-slot:focus-visible,
+  .md-deck-case:focus-visible,
+  .md-input:focus-visible {
+    outline: 2px solid var(--md-gold-bright);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .md-custom-row, .md-pack-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .md-form-row2 { grid-template-columns: 1fr; }
+    .md-custom-row, .md-pack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .md-cards { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .md-root { min-height: 500px; }
+    .md-hero { min-height: 500px; padding: 20px 14px 30px; }
+    .md-carousel-stage { height: 330px; }
+    .md-orbit-slot { width: 310px; height: 320px; margin-left: -155px; margin-top: -160px; }
+    .md-logo-lockup { margin-top: -116px; }
+    .md-page { padding: 18px 14px 22px; }
+    .md-deck-slot { flex-wrap: wrap; }
+    .md-slot-btn { width: 100%; text-align: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="md-root" id="do-opening-root" data-opening="duel-omniverse-md">
+
+  <!-- ==================== STEP 1: COVER ==================== -->
+  <section class="md-step active" id="md-step-1" aria-label="大师决斗封面">
+    <div class="md-hero" id="md-hero">
+      <div class="md-hero-bg-fx" aria-hidden="true">
+        <div class="md-hero-rays"></div>
+        <svg class="md-hero-circle-svg" viewBox="0 0 500 500" fill="none">
+          <g class="md-ring-cw">
+            <circle cx="250" cy="250" r="234" stroke="rgba(103,184,255,0.42)" stroke-width="0.9" stroke-dasharray="10 8" />
+            <circle cx="250" cy="250" r="218" stroke="rgba(232,185,72,0.34)" stroke-width="0.8" />
+            <polygon points="250,32 439,359 61,359" stroke="rgba(103,184,255,0.22)" stroke-width="0.8" />
+            <polygon points="250,468 439,141 61,141" stroke="rgba(232,185,72,0.20)" stroke-width="0.8" />
+          </g>
+          <g class="md-ring-ccw">
+            <circle cx="250" cy="250" r="172" stroke="rgba(103,184,255,0.48)" stroke-width="1.1" stroke-dasharray="28 14 4 14" />
+            <circle cx="250" cy="250" r="140" stroke="rgba(255,225,132,0.28)" stroke-width="0.7" stroke-dasharray="3 9" />
+            <rect x="148" y="148" width="204" height="204" transform="rotate(45 250 250)" stroke="rgba(103,184,255,0.22)" stroke-width="0.8" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="md-carousel-stage" id="md-carousel-stage">
+        <div class="md-orbit-ring" id="md-orbit-ring"></div>
+      </div>
+      <div class="md-hero-vignette" aria-hidden="true"></div>
+
+      <div class="md-logo-lockup" id="md-logo-lockup">
+        <svg class="md-triangle-svg" viewBox="0 0 180 156" fill="none" aria-hidden="true">
+          <polygon points="10,12 170,12 90,146" stroke="rgba(220,238,255,0.88)" stroke-width="1.6" />
+          <polygon points="26,22 154,22 90,130" stroke="rgba(103,184,255,0.38)" stroke-width="1" />
+        </svg>
+        <img class="md-ygo-logo" src="{{LOGO_YUGIOH}}" alt="Yu-Gi-Oh!" />
+        <h1 class="md-title">大师决斗</h1>
+        <div class="md-sub-en">MASTER DUEL</div>
+      </div>
+
+      <div class="md-title-cta-wrap">
+        <button type="button" class="md-cta" id="md-go-step2">
+          <span class="md-cta-en">GAME START</span>
+          <span class="md-cta-sep" aria-hidden="true"></span>
+          <span class="md-cta-zh">开始决斗</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 2: DUELIST PROFILE ==================== -->
+  <section class="md-step" id="md-step-2" aria-label="决斗者档案登记">
+    <div class="md-page">
+      <div class="md-step-nav">
+        <span class="md-step-crumb current"><span class="md-step-crumb-num">01</span> 决斗者登记</span>
+        <span class="md-step-line" aria-hidden="true"></span>
+        <button type="button" class="md-step-crumb clickable" id="md-crumb-to3"><span class="md-step-crumb-num">02</span> 选择开场</button>
+      </div>
+
+      <header class="md-page-head">
+        <h2 class="md-page-title">决斗者档案登记</h2>
+        <p class="md-page-sub">登记你的姓名、身份与主力卡组，留空则由剧情中自由决定</p>
+      </header>
+
+      <div class="md-glass-panel">
+        <div class="md-form-row2">
+          <div class="md-field">
+            <label class="md-label" for="do-name">决斗者姓名</label>
+            <input class="md-input" id="do-name" type="text" maxlength="24" />
+          </div>
+          <div class="md-field">
+            <label class="md-label" for="do-role">初始身份</label>
+            <input class="md-input" id="do-role" type="text" maxlength="32" />
+          </div>
+        </div>
+
+        <div class="md-field">
+          <span class="md-label">主力卡组</span>
+          <button type="button" class="md-deck-slot" id="md-open-decks">
+            <div class="md-slot-case" id="md-slot-case"></div>
+            <div class="md-slot-info">
+              <div class="md-slot-jp" id="md-slot-jp">デッキ選択</div>
+              <div class="md-slot-name" id="md-slot-name">尚未装备卡组</div>
+              <div class="md-slot-sub" id="md-slot-sub">点击打开卡包库挑选，或使用卡组编辑器自组</div>
+            </div>
+            <span class="md-slot-btn" id="md-slot-btn">选择卡组</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="md-action-deck">
+        <button type="button" class="md-cta" id="md-save-mvu-next">
+          <span class="md-cta-en">NEXT</span>
+          <span class="md-cta-sep" aria-hidden="true"></span>
+          <span class="md-cta-zh">确认档案 · 选择开场</span>
+        </button>
+
+        <div class="md-sub-links">
+          <button type="button" class="md-link-btn" id="md-back-step1">← 返回封面</button>
+          <span class="md-sub-dot" aria-hidden="true">◆</span>
+          <button type="button" class="md-link-btn" id="md-skip-step2">暂不填写，直接选开场 →</button>
+        </div>
+      </div>
+
+      <div class="md-status" id="do-status-2" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 2B: OFFICIAL MD PACK GALLERY ==================== -->
+  <section class="md-step" id="md-step-deck" aria-label="大师决斗卡包库">
+    <div class="md-page">
+      <div class="md-deck-top">
+        <div class="md-deck-title-group">
+          <h2>选择你的主力卡组</h2>
+        </div>
+        <div class="md-deck-top-right">
+          <input class="md-deck-search" id="md-deck-search" type="search" placeholder="搜索卡组..." />
+          <button type="button" class="md-back-pill" id="md-deck-back">← 返回档案</button>
+        </div>
+      </div>
+
+      <div class="md-pack-scroll">
+        <div class="md-pack-sec-label">自定义卡组 · カスタムデッキ</div>
+        <div class="md-custom-row" id="md-custom-row"></div>
+
+        <div class="md-pack-sec-label official">主题卡包 · シークレットパック</div>
+        <div class="md-pack-grid" id="md-pack-grid"></div>
+      </div>
+
+      <div class="md-status" id="do-status-deck" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 3: WORLD MAP SPAWN SELECT ==================== -->
+  <section class="md-step" id="md-step-3" aria-label="选择出生地点">
+    <div class="md-page" style="max-width:840px">
+      <div class="md-step-nav">
+        <button type="button" class="md-step-crumb clickable" id="md-crumb-to2"><span class="md-step-crumb-num">01</span> 决斗者登记</button>
+        <span class="md-step-line" aria-hidden="true"></span>
+        <span class="md-step-crumb current"><span class="md-step-crumb-num">02</span> 选择出生地</span>
+      </div>
+
+      <header class="md-page-head">
+        <h2 class="md-page-title">决斗都市 · 选择你的出生地</h2>
+        <p class="md-page-sub">移动鼠标预览各区领地，点击发光出生地选定开局舞台</p>
+      </header>
+
+      <div class="md-map-viewport">
+        <div class="md-map-frame" id="md-map-frame">
+          <img class="md-map-img" src="{{WORLD_MAP}}" alt="决斗都市全岛世界大地图" />
+          <div class="md-map-vignette" aria-hidden="true"></div>
+          <svg class="md-region-svg" id="md-region-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+          <div id="md-map-pins"></div>
+
+          <aside class="md-map-drawer side-right" id="md-map-drawer" aria-live="polite">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div class="md-drawer-head">
+                <div>
+                  <div class="md-spawn-tag" id="md-spawn-tag"></div>
+                  <div class="md-spawn-title" id="md-spawn-title"></div>
+                  <div class="md-spawn-zone" id="md-spawn-zone"></div>
+                </div>
+                <button type="button" class="md-drawer-close" id="md-drawer-close" aria-label="关闭介绍">×</button>
+              </div>
+              <div class="md-drawer-body">
+                <p class="md-spawn-desc" id="md-spawn-desc"></p>
+                <div class="md-spawn-thumb-wrap">
+                  <img id="md-spawn-thumb" src="" alt="" />
+                </div>
+              </div>
+            </div>
+            <button type="button" class="md-cta md-drawer-cta" id="md-start-btn">
+              <span class="md-cta-en">DUEL START</span>
+              <span class="md-cta-sep" aria-hidden="true"></span>
+              <span class="md-cta-zh" id="md-start-label">降临此处</span>
+            </button>
+          </aside>
+        </div>
+      </div>
+
+      <div class="md-action-deck" style="margin-top:16px">
+        <div class="md-sub-links">
+          <button type="button" class="md-link-btn" id="md-back-step2">← 修改登记档案</button>
+          <span class="md-sub-dot" aria-hidden="true">◆</span>
+          <button type="button" class="md-link-btn" id="md-toggle-zones" aria-expanded="false" aria-controls="md-drawer-zones">
+            <span>✦ 决斗都市七大分区速览</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="md-drawer" id="md-drawer-zones" aria-label="七大分区速览">
+        <div class="md-zone-grid" id="md-zone-grid"></div>
+      </section>
+
+      <div class="md-status" id="do-status-3" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('do-opening-root');
+  if (!root || root.dataset.bound === '1') return;
+  root.dataset.bound = '1';
+
+  var ACES = {{ACES_JSON}};
+  var DECKS = {{DECKS_JSON}};
+  var REGIONS_ART = {{REGIONS_ART_JSON}};
+  var CUSTOM_PACK = '{{CUSTOM_PACK}}';
+  var DECK_LIB_KEY = 'mdpro3-st.deck-library.v1';
+
+  var SCENES = [
+    {
+      swipeId: 1,
+      id: 'plaza',
+      tag: '现代商业湾',
+      zone: '决斗港 · 中央广场',
+      event: '决斗都市盛典开幕',
+      accent: '#3b82ff',
+      time: '第1天 下午',
+      x: 45, y: 26,
+      title: '决斗港中央广场',
+      spots: '海湾喷泉广场 · 主题商业街 · 迷宫洋馆山道',
+      short: '决斗都市最繁华的海湾中枢，轨道电车与海湾渡轮在此交汇。商业街林立着女仆咖啡厅、甜品屋与各色主题卡店，活跃着大量现代牌手，大事小事皆以一局决斗定夺。'
+    },
+    {
+      swipeId: 2,
+      id: 'dm',
+      tag: 'DM 初代老街',
+      zone: '童实野旧城区',
+      event: '街头卡店的悠闲午后',
+      accent: '#f5c451',
+      time: '第1天 下午',
+      x: 19, y: 36,
+      title: '童实野旧城区',
+      spots: '龟游戏屋 · 海马集团尖塔 · 光之金字塔 · 幻想岛码头',
+      short: '承载初代决斗都市记忆的滨海老城。暖黄灯火的街巷藏着老牌卡店与街头决斗场，远处矗立着银白海马集团总部与山巅光之金字塔，保留着最纯正的初代牌风。'
+    },
+    {
+      swipeId: 3,
+      id: 'arena',
+      tag: '现代竞技巨蛋',
+      zone: '现代区 · 大师竞技馆',
+      event: '大师竞技馆海选赛',
+      accent: '#f43f5e',
+      time: '第1天 下午',
+      x: 58, y: 21,
+      title: '大师竞技馆',
+      spots: '银黑电光巨蛋 · 连胜榜大厅 · 赏金擂台',
+      short: '矗立于内海湾畔的全城最高规格竞技赛场。三层光幕赛台昼夜开放，实时刷新连胜榜与悬赏金，汇聚着最顶尖的现代上位卡组、踢馆高手与职业赏金猎人。'
+    },
+    {
+      swipeId: 4,
+      id: 'mist',
+      tag: '远海禁区',
+      zone: '东南海岸 · 哀歌雾海',
+      event: '夜雾旧码头传说',
+      accent: '#a855f7',
+      time: '第1天 夜晚',
+      x: 83, y: 63,
+      title: '夜雾旧码头',
+      spots: '石砌旧栈桥 · 雾海瞭望灯 · 哀歌雾海深处',
+      short: '位于主岛东南海岸尽头的孤寂石砌旧码头。昏黄路灯之外便是终年不散的灰蓝紫罗兰浓雾海域，水手与牌佬间低声流传着雾海深处潜伏着神秘人鱼族群的都市传说。'
+    },
+    {
+      swipeId: 5,
+      id: 'gx',
+      tag: 'GX 学院离岛',
+      zone: '决斗学院岛',
+      event: '学院岛午后热身切磋',
+      accent: '#10b981',
+      time: '第1天 下午',
+      x: 24, y: 74,
+      title: '决斗学院岛',
+      spots: '跨海悬索大桥 · 红黄蓝三宿舍 · 火山遗迹 · 大决斗场',
+      short: '经由跨海大桥与西岸相连的绿意离岛，岛心火山微烟袅袅。奥西里斯红、太阳神黄、欧贝利斯克蓝三座宿舍沿山势排开，校园与灯塔海滨终日回荡着热血切磋的喊声。'
+    },
+    {
+      swipeId: 6,
+      id: 'five_ds',
+      tag: '5D’s 高架环线',
+      zone: '新童实野高速区',
+      event: '高架赛道夜场开闸前夕',
+      accent: '#38bdf8',
+      time: '第1天 傍晚',
+      x: 72, y: 29,
+      title: '新童实野高速区',
+      spots: '蓝光环形高速 · 卫星区修车厂 · 大都会咖啡馆',
+      short: '多层蓝光磁浮高架环绕的速度之城。高架下藏着卫星区修车厂与零件黑市，入夜后环形骑乘赛道全面亮灯，D 轮引擎的轰鸣与疾速同调的尾焰划破整片夜空。'
+    },
+    {
+      swipeId: 7,
+      id: 'zexal',
+      tag: 'ZEXAL 超量光塔',
+      zone: '心园市',
+      event: '心园市傍晚街头约战',
+      accent: '#fbbf24',
+      time: '第1天 傍晚',
+      x: 83, y: 12,
+      title: '心园市',
+      spots: '心园中央塔 · 九十九道场 · 章鱼烧商店街 · 银河天文台',
+      short: '以高耸的心园中央塔与银河天文台为地标的活力城区。傍晚商店街人声鼎沸，九十九道场门前常年聚集着崇尚超量召唤的年轻决斗者，随处都能碰上直率热血的约战。'
+    },
+    {
+      swipeId: 8,
+      id: 'arcv',
+      tag: 'ARC-V 娱乐剧场',
+      zone: '舞网市广场',
+      event: '舞网夜场娱乐决斗开幕',
+      accent: '#f472b6',
+      time: '第1天 夜晚',
+      x: 85, y: 39,
+      title: '舞网市广场',
+      spots: '露天圆形剧场 · 游胜塾 · 狮子决斗塾 · 跨次元集市',
+      short: '洋溢着舞台感与欢呼声的娱乐决斗之都。中央露天圆形剧场每晚点亮立体实景场地与追光灯，在这里打牌不仅讲究胜负，更讲究用华丽灵摆与动作卡点燃全场气氛。'
+    },
+    {
+      swipeId: 9,
+      id: 'vrains',
+      tag: 'VRAINS 数据都市',
+      zone: '登城 · 连接港',
+      event: '连接港接入前的试探约战',
+      accent: '#06b6d4',
+      time: '第1天 夜晚',
+      x: 92, y: 23,
+      title: '登城 · 连接港',
+      spots: '登城数据塔 · 电子咖啡馆 · 连接境智网接入港',
+      short: '全息数据塔林立的近未来情报都市。冷冽青蓝光瀑流淌在楼宇之间，街角电子咖啡馆与高速网络接入港昼夜运转，是擅长链接召唤的冷静牌手与情报贩的聚集地。'
+    }
+  ];
+
+  var ZONES = [
+    { name: 'DM · 童实野旧城区', desc: '海马集团总部与轨道空间站、国际幻象社、光之金字塔、龟游戏屋。' },
+    { name: 'GX · 决斗学院岛', desc: '红黄蓝三宿舍、大决斗场、海边灯塔、火山遗迹与跨海桥下地下铁笼。' },
+    { name: '5D’s · 新童实野高速区', desc: '卫星区修车厂、环形高速骑乘赛道、大都会咖啡馆与新童实野塔。' },
+    { name: 'ZEXAL · 心园市', desc: '九十九道场与章鱼烧商店街、心园中央塔与银河天文台。' },
+    { name: 'ARC-V · 舞网市广场', desc: '游胜塾与露天娱乐决斗剧场、狮子决斗塾总部与跨次元集市。' },
+    { name: 'VRAINS · 登城与连接港', desc: '电子咖啡馆、登城数据塔、连接境智网接入港与地下情报站。' },
+    { name: '现代区 · 决斗港商业街', desc: '大师竞技馆、11 处特色小店与人类牌手、山坡迷宫洋馆。' },
+    { name: '远海禁区 · 哀歌雾海', desc: '夜雾旧码头之外的浓雾海域，潜伏着开战即融合的神秘人鱼族群。' }
+  ];
+
+  var DRAFT_KEY = 'do_opening_profile_v4';
+  var aceIdx = 0;
+  var selectedIdx = 0;
+  var autoTimer = null;
+  var activeLayer = 0;
+  var currentStep = '1';
+  var selectedDeckName = '';
+  var deckSearch = '';
+
+  var step1 = document.getElementById('md-step-1');
+  var step2 = document.getElementById('md-step-2');
+  var stepDeck = document.getElementById('md-step-deck');
+  var step3 = document.getElementById('md-step-3');
+
+  var heroEl = document.getElementById('md-hero');
+  var stageEl = document.getElementById('md-carousel-stage');
+  var logoEl = document.getElementById('md-logo-lockup');
+  var orbitRingEl = document.getElementById('md-orbit-ring');
+
+  var nameInput = document.getElementById('do-name');
+  var roleInput = document.getElementById('do-role');
+
+  var slotEl = document.getElementById('md-open-decks');
+  var slotCase = document.getElementById('md-slot-case');
+  var slotJp = document.getElementById('md-slot-jp');
+  var slotName = document.getElementById('md-slot-name');
+  var slotSub = document.getElementById('md-slot-sub');
+  var slotBtn = document.getElementById('md-slot-btn');
+
+  var deckSearchEl = document.getElementById('md-deck-search');
+  var customRowEl = document.getElementById('md-custom-row');
+  var packGridEl = document.getElementById('md-pack-grid');
+
+  var mapPinsEl = document.getElementById('md-map-pins');
+  var mapDrawerEl = document.getElementById('md-map-drawer');
+  var drawerCloseBtn = document.getElementById('md-drawer-close');
+  var spawnTagEl = document.getElementById('md-spawn-tag');
+  var spawnZoneEl = document.getElementById('md-spawn-zone');
+  var spawnTitleEl = document.getElementById('md-spawn-title');
+  var spawnDescEl = document.getElementById('md-spawn-desc');
+  var spawnThumbEl = document.getElementById('md-spawn-thumb');
+  var startBtn = document.getElementById('md-start-btn');
+  var startLabel = document.getElementById('md-start-label');
+  var toggleZones = document.getElementById('md-toggle-zones');
+  var drawerZones = document.getElementById('md-drawer-zones');
+  var zoneGrid = document.getElementById('md-zone-grid');
+
+  var status2 = document.getElementById('do-status-2');
+  var statusDeck = document.getElementById('do-status-deck');
+  var status3 = document.getElementById('do-status-3');
+
+  function setStatus(el, kind, msg) {
+    if (!msg) {
+      el.className = 'md-status';
+      el.textContent = '';
+      return;
+    }
+    el.className = 'md-status show ' + (kind === 'warn' ? 'warn' : '');
+    el.textContent = msg;
+  }
+
+  function goToStep(s) {
+    currentStep = String(s);
+    step1.classList.toggle('active', currentStep === '1');
+    step2.classList.toggle('active', currentStep === '2');
+    stepDeck.classList.toggle('active', currentStep === 'deck');
+    step3.classList.toggle('active', currentStep === '3');
+    if (currentStep === '1') startAuto();
+    else stopAuto();
+    if (currentStep === 'deck') {
+      renderCustomRow();
+      renderPackGrid();
+    }
+    setStatus(status2, '', '');
+    setStatus(statusDeck, '', '');
+    setStatus(status3, '', '');
+  }
+
+  /* ---- 3D Ring Orbit Ace Monster Stage ---- */
+  var SLOT_COUNT = Math.min(7, Math.max(1, ACES.length));
+  var orbitSlots = [];
+  var orbitAngle = 0;
+  var orbitBoost = 0;
+  var orbitRaf = null;
+  var lastTick = 0;
+  var lastCenterAce = -1;
+  var shuffleBag = [];
+
+  function refillBag(excludeSet) {
+    var arr = [];
+    for (var i = 0; i < ACES.length; i++) {
+      if (!excludeSet || !excludeSet[i]) arr.push(i);
+    }
+    if (!arr.length) {
+      for (var m = 0; m < ACES.length; m++) arr.push(m);
+    }
+    for (var j = arr.length - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var tmp = arr[j];
+      arr[j] = arr[k];
+      arr[k] = tmp;
+    }
+    shuffleBag = arr;
+  }
+
+  function nextOrbitAce() {
+    if (!ACES.length) return 0;
+    var activeSet = {};
+    for (var i = 0; i < orbitSlots.length; i++) {
+      if (orbitSlots[i].aceIdx >= 0) activeSet[orbitSlots[i].aceIdx] = true;
+    }
+    if (!shuffleBag.length) refillBag(activeSet);
+    var pick = shuffleBag.pop();
+    if (ACES.length > SLOT_COUNT && activeSet[pick]) {
+      refillBag(activeSet);
+      pick = shuffleBag.pop();
+    }
+    return pick;
+  }
+
+  function assignSlotAce(slot, idx) {
+    var a = ACES[idx];
+    if (!a) return;
+    slot.aceIdx = idx;
+    slot.img.src = a.art;
+    slot.img.alt = a.name;
+    slot.el.style.setProperty('--slot-aura', a.aura || 'rgba(56, 189, 248, 0.45)');
+  }
+
+  function initOrbit() {
+    orbitRingEl.textContent = '';
+    orbitSlots = [];
+    refillBag(null);
+    for (var i = 0; i < SLOT_COUNT; i++) {
+      var el = document.createElement('div');
+      el.className = 'md-orbit-slot';
+      var img = document.createElement('img');
+      el.appendChild(img);
+      orbitRingEl.appendChild(el);
+      var slot = { el: el, img: img, aceIdx: -1, swappedBack: false };
+      orbitSlots.push(slot);
+      assignSlotAce(slot, nextOrbitAce());
+    }
+    layoutOrbit();
+  }
+
+  function layoutOrbit() {
+    var stageW = stageEl.clientWidth || 760;
+    var rx = Math.min(Math.max(stageW * 0.43, 165), 370);
+    var bestDepth = -1;
+    var bestAce = -1;
+    for (var i = 0; i < orbitSlots.length; i++) {
+      var slot = orbitSlots[i];
+      var theta = orbitAngle + (i / SLOT_COUNT) * Math.PI * 2;
+      var sinT = Math.sin(theta);
+      var cosT = Math.cos(theta);
+      var depth = (cosT + 1) * 0.5; // 1 = front center, 0 = far back
+
+      // Swap monster silently when hidden behind the ring so all 24 aces cycle through
+      if (cosT < -0.92 && ACES.length > SLOT_COUNT) {
+        if (!slot.swappedBack) {
+          slot.swappedBack = true;
+          assignSlotAce(slot, nextOrbitAce());
+        }
+      } else if (cosT > -0.5) {
+        slot.swappedBack = false;
+      }
+
+      var x = sinT * rx;
+      var y = (1 - depth) * -32;
+      var sc = 0.46 + 0.54 * Math.pow(depth, 0.85);
+      var op = depth < 0.08 ? 0 : Math.min(1, Math.pow(depth, 1.35) * 1.15);
+      var br = 0.34 + 0.66 * depth;
+      var blurPx = Math.max(0, (1 - depth) * 2.6 - 0.15);
+
+      slot.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + sc.toFixed(3) + ')';
+      slot.el.style.opacity = op.toFixed(3);
+      slot.el.style.zIndex = String(Math.round(depth * 100));
+      slot.el.style.filter = 'brightness(' + br.toFixed(2) + ') blur(' + blurPx.toFixed(2) + 'px)';
+
+      if (depth > bestDepth) {
+        bestDepth = depth;
+        bestAce = slot.aceIdx;
+      }
+    }
+    if (bestAce >= 0 && bestAce !== lastCenterAce) {
+      lastCenterAce = bestAce;
+    }
+  }
+
+  function tickOrbit(ts) {
+    if (currentStep !== '1') {
+      orbitRaf = null;
+      return;
+    }
+    if (!lastTick) lastTick = ts;
+    var dt = Math.min((ts - lastTick) / 1000, 0.08);
+    lastTick = ts;
+    var baseSpeed = 0.065; // stately, cinematic slow orbit
+    var step = (baseSpeed + orbitBoost) * dt;
+    orbitAngle += step;
+    if (orbitBoost > 0.001) {
+      orbitBoost *= Math.pow(0.08, dt);
+    } else {
+      orbitBoost = 0;
+    }
+    layoutOrbit();
+    orbitRaf = requestAnimationFrame(tickOrbit);
+  }
+
+  function startAuto() {
+    if (currentStep !== '1') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      layoutOrbit();
+      return;
+    }
+    if (orbitRaf) return;
+    lastTick = 0;
+    orbitRaf = requestAnimationFrame(tickOrbit);
+  }
+
+  function stopAuto() {
+    if (orbitRaf) {
+      cancelAnimationFrame(orbitRaf);
+      orbitRaf = null;
+    }
+  }
+
+  function cycleAce() {
+    orbitBoost = 1.35;
+    startAuto();
+  }
+  stageEl.addEventListener('click', cycleAce);
+  logoEl.addEventListener('click', cycleAce);
+  window.addEventListener('resize', layoutOrbit);
+
+  /* ---- Browser Deck Library (mdpro3-st.deck-library.v1) & Pack Gallery ---- */
+  function readBrowserDeckLib() {
+    try {
+      var raw = localStorage.getItem(DECK_LIB_KEY);
+      if (!raw) return { version: 1, selected: '', decks: {} };
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object' || !obj.decks || typeof obj.decks !== 'object') {
+        return { version: 1, selected: '', decks: {} };
+      }
+      return obj;
+    } catch (_e) {
+      return { version: 1, selected: '', decks: {} };
+    }
+  }
+
+  function writeBrowserDeckLib(lib) {
+    try {
+      localStorage.setItem(DECK_LIB_KEY, JSON.stringify(lib));
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function selectBrowserDeckKey(key) {
+    var lib = readBrowserDeckLib();
+    if (lib.decks && lib.decks[key]) {
+      lib.selected = key;
+      writeBrowserDeckLib(lib);
+    }
+  }
+
+  function openNativeDeckEditor(deckKey) {
+    if (deckKey) selectBrowserDeckKey(deckKey);
+    var launched = false;
+    try {
+      if (window.parent && window.parent !== window) {
+        // Check if parent has MDPro3 extension mounted
+        var hasExt = false;
+        try {
+          hasExt = Boolean(window.parent.document && window.parent.document.getElementById('mdpro3-duel-settings'));
+        } catch (_e0) {}
+        if (hasExt) {
+          window.parent.postMessage({ type: 'mdpro3-duel:open-deck-editor', deckKey: deckKey || '' }, window.location.origin);
+          launched = true;
+        }
+      }
+    } catch (_e1) {}
+
+    if (launched) {
+      setStatus(statusDeck, 'info', '正在打开卡组编辑器，保存后将自动同步到此处。');
+      return true;
+    }
+
+    // Fallback in standalone preview: create a new custom deck slot in browser localStorage right away
+    var suggested = deckKey
+      ? (readBrowserDeckLib().decks[deckKey]?.name || '')
+      : ('自定义卡组 ' + (Object.keys(readBrowserDeckLib().decks || {}).length + 1));
+    var inputName = window.prompt(
+      deckKey ? '重命名自定义卡组（在酒馆内点击会直接打开完整卡组编辑器）：' : '新建自定义卡组名称（保存到浏览器，可建多副；在酒馆内会直接打开卡组编辑器）：',
+      suggested
+    );
+    if (!inputName || !inputName.trim()) return false;
+    var clean = inputName.trim().slice(0, 32);
+    var lib = readBrowserDeckLib();
+    var targetKey = deckKey && lib.decks[deckKey] ? deckKey : ('custom_' + Date.now() + '_' + Math.floor(Math.random() * 1000));
+    var existing = lib.decks[targetKey] || { name: clean, main: [], extra: [], side: [] };
+    existing.name = clean;
+    lib.decks[targetKey] = existing;
+    lib.selected = targetKey;
+    writeBrowserDeckLib(lib);
+    selectedDeckName = clean;
+    saveDraft();
+    renderDeckSlot();
+    renderCustomRow();
+    setStatus(statusDeck, 'info', '已保存到浏览器卡组库（共 ' + Object.keys(lib.decks).length + ' 副自定义卡组）。');
+    return true;
+  }
+
+  function openOfficialPackInEditor(d) {
+    var lib = readBrowserDeckLib();
+    var key = 'pack_' + d.id;
+    if (!lib.decks[key]) {
+      lib.decks[key] = {
+        name: d.name,
+        main: Array.isArray(d.main) ? d.main.slice() : [],
+        extra: Array.isArray(d.extra) ? d.extra.slice() : [],
+        side: Array.isArray(d.side) ? d.side.slice() : []
+      };
+    }
+    lib.selected = key;
+    writeBrowserDeckLib(lib);
+    selectedDeckName = lib.decks[key].name || d.name;
+    saveDraft();
+    renderDeckSlot();
+    renderCustomRow();
+    renderPackGrid();
+
+    // Launch real Deck Editor if running inside SillyTavern with MDPro3 extension
+    var launched = false;
+    try {
+      if (window.parent && window.parent !== window) {
+        var hasExt = false;
+        try {
+          hasExt = Boolean(window.parent.document && window.parent.document.getElementById('mdpro3-duel-settings'));
+        } catch (_e0) {}
+        if (hasExt) {
+          window.parent.postMessage({ type: 'mdpro3-duel:open-deck-editor', deckKey: key }, window.location.origin);
+          launched = true;
+        }
+      }
+    } catch (_e1) {}
+
+    if (launched) {
+      setStatus(statusDeck, 'info', '已载入「' + selectedDeckName + '」并打开卡组编辑器，检查或修改保存后即可带入决斗。');
+    } else {
+      var mLen = lib.decks[key].main ? lib.decks[key].main.length : 0;
+      var eLen = lib.decks[key].extra ? lib.decks[key].extra.length : 0;
+      var detail = mLen ? ('（主卡组 ' + mLen + ' 张 · 额外 ' + eLen + ' 张）') : '';
+      setStatus(statusDeck, 'info', '已装备「' + selectedDeckName + '」' + detail + '并同步到浏览器卡组库；导入酒馆后点击会直接打开完整卡组编辑器供检查与改卡。');
+    }
+  }
+  function findDeckByName(nm) {
+    if (!nm) return null;
+    for (var i = 0; i < DECKS.length; i++) {
+      if (DECKS[i].name === nm) return DECKS[i];
+    }
+    return null;
+  }
+
+  function renderDeckSlot() {
+    var d = findDeckByName(selectedDeckName);
+    slotCase.textContent = '';
+    var img = document.createElement('img');
+    if (d) {
+      slotEl.style.setProperty('--slot-color', d.color + '66');
+      img.src = d.pack;
+      img.alt = d.name;
+      slotCase.appendChild(img);
+      slotJp.textContent = d.jp;
+      slotName.textContent = d.name;
+      slotSub.textContent = '点击更换卡组';
+      slotBtn.textContent = '更换卡组';
+    } else if (selectedDeckName) {
+      slotEl.style.setProperty('--slot-color', 'rgba(232, 185, 72, 0.42)');
+      img.src = CUSTOM_PACK;
+      img.alt = selectedDeckName;
+      slotCase.appendChild(img);
+      slotJp.textContent = 'カスタムデッキ';
+      slotName.textContent = selectedDeckName;
+      slotSub.textContent = '浏览器自定义卡组 · 点击可更换或编辑';
+      slotBtn.textContent = '更换卡组';
+    } else {
+      slotEl.style.setProperty('--slot-color', 'rgba(59, 130, 255, 0.34)');
+      img.src = CUSTOM_PACK;
+      img.alt = 'Master Pack';
+      slotCase.appendChild(img);
+      slotJp.textContent = 'デッキ選択';
+      slotName.textContent = '尚未装备卡组';
+      slotSub.textContent = '点击打开卡包库挑选，或使用卡组编辑器自组';
+      slotBtn.textContent = '选择卡组';
+    }
+  }
+
+  function renderCustomRow() {
+    customRowEl.textContent = '';
+    // 1. Always show "Create New Custom Deck" pack first
+    var addCard = document.createElement('button');
+    addCard.type = 'button';
+    addCard.className = 'md-pack-card';
+    addCard.style.setProperty('--pk-glow', 'rgba(232, 185, 72, 0.34)');
+
+    var addWrap = document.createElement('div');
+    addWrap.className = 'md-pk-img-wrap';
+    var addImg = document.createElement('img');
+    addImg.src = CUSTOM_PACK;
+    addImg.alt = '自定义卡组';
+    var overlay = document.createElement('div');
+    overlay.className = 'md-pk-plus-overlay';
+    var ring = document.createElement('span');
+    ring.className = 'md-pk-plus-ring';
+    ring.textContent = '+';
+    overlay.appendChild(ring);
+    addWrap.appendChild(addImg);
+    addWrap.appendChild(overlay);
+
+    var addJp = document.createElement('div');
+    addJp.className = 'md-pk-jp';
+    addJp.textContent = 'カスタムデッキ';
+    var addNm = document.createElement('div');
+    addNm.className = 'md-pk-name';
+    addNm.textContent = '新建自定义卡组';
+    var addMeta = document.createElement('div');
+    addMeta.className = 'md-pk-meta';
+    addMeta.textContent = '打开卡组编辑器';
+
+    addCard.appendChild(addWrap);
+    addCard.appendChild(addJp);
+    addCard.appendChild(addNm);
+    addCard.appendChild(addMeta);
+    addCard.addEventListener('click', function () {
+      openNativeDeckEditor('');
+    });
+    customRowEl.appendChild(addCard);
+
+    // 2. Render all browser-saved custom decks from mdpro3-st.deck-library.v1
+    var lib = readBrowserDeckLib();
+    var q = deckSearch.trim().toLowerCase();
+    Object.keys(lib.decks || {}).forEach(function (key) {
+      var deck = lib.decks[key];
+      if (!deck || typeof deck !== 'object') return;
+      var dName = String(deck.name || key).trim();
+      if (q && !dName.toLowerCase().includes(q)) return;
+
+      var card = document.createElement('div');
+      card.className = 'md-pack-card' + (selectedDeckName === dName ? ' selected' : '');
+      card.style.setProperty('--pk-glow', 'rgba(234, 88, 12, 0.34)');
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+
+      var eq = document.createElement('span');
+      eq.className = 'md-pk-equipped';
+      eq.textContent = 'EQUIPPED';
+
+      var wrap = document.createElement('div');
+      wrap.className = 'md-pk-img-wrap';
+      var img = document.createElement('img');
+      img.src = CUSTOM_PACK;
+      img.alt = dName;
+      wrap.appendChild(img);
+
+      var jp = document.createElement('div');
+      jp.className = 'md-pk-jp';
+      jp.textContent = 'カスタムデッキ';
+
+      var nm = document.createElement('div');
+      nm.className = 'md-pk-name';
+      nm.textContent = dName;
+
+      var mainCnt = Array.isArray(deck.main) ? deck.main.length : 0;
+      var extraCnt = Array.isArray(deck.extra) ? deck.extra.length : 0;
+      var meta = document.createElement('div');
+      meta.className = 'md-pk-meta';
+      meta.textContent = mainCnt || extraCnt ? ('主 ' + mainCnt + ' · 额 ' + extraCnt) : '已存浏览器';
+
+      var acts = document.createElement('div');
+      acts.className = 'md-pk-actions';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'md-pk-mini';
+      editBtn.textContent = '编辑';
+      editBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        openNativeDeckEditor(key);
+      });
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'md-pk-mini del';
+      delBtn.textContent = '删除';
+      delBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var cur = readBrowserDeckLib();
+        delete cur.decks[key];
+        if (cur.selected === key) cur.selected = '';
+        writeBrowserDeckLib(cur);
+        if (selectedDeckName === dName) {
+          selectedDeckName = '';
+          saveDraft();
+          renderDeckSlot();
+        }
+        renderCustomRow();
+      });
+      acts.appendChild(editBtn);
+      acts.appendChild(delBtn);
+
+      card.appendChild(eq);
+      card.appendChild(wrap);
+      card.appendChild(jp);
+      card.appendChild(nm);
+      card.appendChild(meta);
+      card.appendChild(acts);
+
+      card.addEventListener('click', function () {
+        selectBrowserDeckKey(key);
+        selectedDeckName = dName;
+        saveDraft();
+        renderDeckSlot();
+        renderCustomRow();
+        openNativeDeckEditor(key);
+      });
+      customRowEl.appendChild(card);
+    });
+  }
+
+  function renderPackGrid() {
+    packGridEl.textContent = '';
+    var q = deckSearch.trim().toLowerCase();
+    var list = DECKS.filter(function (d) {
+      if (q && !(d.name.toLowerCase().includes(q) || d.jp.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    list.forEach(function (d) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'md-pack-card' + (selectedDeckName === d.name ? ' selected' : '');
+      btn.style.setProperty('--pk-glow', d.color + '55');
+
+      var eq = document.createElement('span');
+      eq.className = 'md-pk-equipped';
+      eq.textContent = 'EQUIPPED';
+
+      var wrap = document.createElement('div');
+      wrap.className = 'md-pk-img-wrap';
+      var img = document.createElement('img');
+      img.src = d.pack;
+      img.alt = d.name;
+      wrap.appendChild(img);
+
+      var jp = document.createElement('div');
+      jp.className = 'md-pk-jp';
+      jp.textContent = d.jp;
+
+      var nm = document.createElement('div');
+      nm.className = 'md-pk-name';
+      nm.textContent = d.name;
+
+      btn.appendChild(eq);
+      btn.appendChild(wrap);
+      btn.appendChild(jp);
+      btn.appendChild(nm);
+
+      btn.addEventListener('click', function () {
+        openOfficialPackInEditor(d);
+      });
+      packGridEl.appendChild(btn);
+    });
+  }
+
+  /* ---- Profile Draft & MVU Sync ---- */
+  function getProfile() {
+    return {
+      name: nameInput.value.trim(),
+      role: roleInput.value.trim(),
+      deck: selectedDeckName.trim()
+    };
+  }
+
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(getProfile()));
+    } catch (_e) {}
+  }
+
+  function loadDraft() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (d && typeof d === 'object') {
+        if (typeof d.name === 'string') nameInput.value = d.name;
+        if (typeof d.role === 'string') roleInput.value = d.role;
+        if (typeof d.deck === 'string') selectedDeckName = d.deck;
+      }
+    } catch (_e) {}
+  }
+
+  function buildPatchedStat(stat, scene) {
+    var p = getProfile();
+    if (!stat || typeof stat !== 'object') stat = {};
+    if (!stat['世界'] || typeof stat['世界'] !== 'object') {
+      stat['世界'] = { '时间': '第1天 下午', '地点': '决斗港 · 中央广场', '事件': '决斗都市盛典开幕' };
+    }
+    if (!stat['玩家'] || typeof stat['玩家'] !== 'object') {
+      stat['玩家'] = { '姓名': '', '身份': '', '卡组': '', '胜场': 0, '败场': 0 };
+    }
+    if (!stat['角色'] || typeof stat['角色'] !== 'object') {
+      stat['角色'] = {};
+    }
+    if (p.name) stat['玩家']['姓名'] = p.name;
+    if (p.role) stat['玩家']['身份'] = p.role;
+    if (p.deck) stat['玩家']['卡组'] = p.deck;
+    if (scene) {
+      stat['世界']['时间'] = scene.time;
+      stat['世界']['地点'] = scene.zone;
+      stat['世界']['事件'] = scene.event;
+    }
+    return stat;
+  }
+
+  async function writeProfileToMvu(scene) {
+    var wrote = false;
+    try {
+      if (window.Mvu && typeof window.Mvu.getMvuData === 'function' && typeof window.Mvu.replaceMvuData === 'function') {
+        var mvuData = window.Mvu.getMvuData({ type: 'message', message_id: 0 }) || {};
+        mvuData.stat_data = buildPatchedStat(mvuData.stat_data, scene);
+        await window.Mvu.replaceMvuData(mvuData, { type: 'message', message_id: 0 });
+        wrote = true;
+      }
+    } catch (_e1) {}
+
+    try {
+      if (typeof getVariables === 'function' && typeof replaceVariables === 'function') {
+        var vars = getVariables({ type: 'message', message_id: 0 }) || {};
+        vars.stat_data = buildPatchedStat(vars.stat_data, scene);
+        await replaceVariables(vars, { type: 'message', message_id: 0 });
+        wrote = true;
+      }
+    } catch (_e2) {}
+
+    return wrote;
+  }
+
+  var MAP_REGIONS = [
+    { id: 'plaza', sceneIdx: 0, pts: [[36,24],[41,19],[44,18],[49,18],[50,23],[49,28],[44,28],[40,28],[37,27]] },
+    { id: 'dm', sceneIdx: 1, pts: [[2,24],[7,14],[13,9],[19,11],[27,13],[33,21],[35,32],[31,39],[34,46],[39,51],[36,54],[25,51],[19,50],[10,44],[4,39],[6,31]] },
+    { id: 'arena', sceneIdx: 2, pts: [[50,19],[54,15],[60,15],[65,19],[65,26],[61,29],[54,29],[50,25]] },
+    { id: 'mist', sceneIdx: 3, pts: [[74,54],[81,54],[89,60],[96,66],[98,82],[95,96],[72,96],[64,87],[70,72],[78,63]] },
+    { id: 'gx', sceneIdx: 4, pts: [[2,65],[9,53],[15,60],[24,60],[36,68],[41,76],[38,84],[26,87],[16,90],[6,85],[2,76]] },
+    { id: 'five_ds', sceneIdx: 5, pts: [[65,20],[76,19],[79,28],[77,39],[67,39],[63,31]] },
+    { id: 'zexal', sceneIdx: 6, pts: [[75,5],[89,4],[90,19],[77,20]] },
+    { id: 'arcv', sceneIdx: 7, pts: [[77,29],[94,30],[94,45],[76,45]] },
+    { id: 'vrains', sceneIdx: 8, pts: [[87,14],[98,14],[98,31],[88,30]] }
+  ];
+
+  var regionSvgEl = document.getElementById('md-region-svg');
+  var hoveredRegionId = '';
+
+  /* ---- Interactive 9-District World Map Pins & Hit Regions ---- */
+  function syncRegionStates() {
+    mapPinsEl.querySelectorAll('.md-pin').forEach(function (el) {
+      el.classList.toggle('is-hover', el.dataset.region === hoveredRegionId);
+    });
+  }
+
+  function renderRegions() {
+    while (regionSvgEl.firstChild) regionSvgEl.removeChild(regionSvgEl.firstChild);
+    var NS = 'http://www.w3.org/2000/svg';
+
+    MAP_REGIONS.forEach(function (reg) {
+      var poly = document.createElementNS(NS, 'polygon');
+      poly.setAttribute('class', 'md-region-poly');
+      poly.setAttribute('points', reg.pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
+      poly.dataset.region = reg.id;
+
+      poly.addEventListener('mouseenter', function () {
+        hoveredRegionId = reg.id;
+        syncRegionStates();
+      });
+      poly.addEventListener('mouseleave', function () {
+        if (hoveredRegionId === reg.id) {
+          hoveredRegionId = '';
+          syncRegionStates();
+        }
+      });
+      poly.addEventListener('click', function () {
+        selectScene(reg.sceneIdx, true);
+      });
+      poly.addEventListener('dblclick', function () {
+        selectScene(reg.sceneIdx, true);
+        enterSelectedScene();
+      });
+      regionSvgEl.appendChild(poly);
+    });
+  }
+
+  function selectScene(idx, openPanel) {
+    selectedIdx = idx;
+    var sc = SCENES[idx];
+    mapDrawerEl.style.setProperty('--spawn-accent', sc.accent);
+    spawnTagEl.textContent = sc.tag + ' · ' + sc.time;
+    spawnZoneEl.textContent = sc.zone;
+    spawnTitleEl.textContent = sc.title;
+    spawnDescEl.textContent = sc.short;
+    if (REGIONS_ART && REGIONS_ART[sc.id]) {
+      spawnThumbEl.src = REGIONS_ART[sc.id];
+      spawnThumbEl.alt = sc.title;
+    }
+    startLabel.textContent = '降临此处';
+    mapPinsEl.querySelectorAll('.md-pin').forEach(function (b, i) {
+      b.setAttribute('aria-pressed', openPanel && i === idx ? 'true' : 'false');
+    });
+    if (openPanel) {
+      // Slide from opposite side of the clicked pin so it never obscures the chosen district!
+      var slideFromLeft = sc.x >= 52;
+      var wantLeft = slideFromLeft;
+      var currentlyLeft = mapDrawerEl.classList.contains('side-left');
+      if (mapDrawerEl.classList.contains('open') && wantLeft !== currentlyLeft) {
+        mapDrawerEl.classList.remove('open');
+        setTimeout(function () {
+          mapDrawerEl.classList.toggle('side-left', wantLeft);
+          mapDrawerEl.classList.toggle('side-right', !wantLeft);
+          requestAnimationFrame(function () { mapDrawerEl.classList.add('open'); });
+        }, 160);
+      } else {
+        mapDrawerEl.classList.toggle('side-left', wantLeft);
+        mapDrawerEl.classList.toggle('side-right', !wantLeft);
+        requestAnimationFrame(function () { mapDrawerEl.classList.add('open'); });
+      }
+    } else {
+      mapDrawerEl.classList.remove('open');
+    }
+    syncRegionStates();
+  }
+
+  drawerCloseBtn.addEventListener('click', function () {
+    mapDrawerEl.classList.remove('open');
+    mapPinsEl.querySelectorAll('.md-pin').forEach(function (b) {
+      b.setAttribute('aria-pressed', 'false');
+    });
+  });
+
+  function renderCards() {
+    renderRegions();
+    mapPinsEl.textContent = '';
+    SCENES.forEach(function (sc, idx) {
+      var reg = MAP_REGIONS.find(function (r) { return r.sceneIdx === idx; });
+      var pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className = 'md-pin';
+      pin.dataset.region = reg ? reg.id : '';
+      pin.style.left = sc.x + '%';
+      pin.style.top = sc.y + '%';
+      pin.style.setProperty('--pin-color', sc.accent);
+      pin.setAttribute('aria-pressed', 'false');
+
+      var core = document.createElement('span');
+      core.className = 'md-pin-core';
+      var pulse = document.createElement('span');
+      pulse.className = 'md-pin-pulse';
+      var dia = document.createElement('span');
+      dia.className = 'md-pin-diamond';
+      core.appendChild(pulse);
+      core.appendChild(dia);
+
+      var lbl = document.createElement('span');
+      lbl.className = 'md-pin-label';
+      lbl.textContent = sc.title;
+
+      pin.appendChild(core);
+      pin.appendChild(lbl);
+      pin.addEventListener('mouseenter', function () {
+        if (reg) { hoveredRegionId = reg.id; syncRegionStates(); }
+      });
+      pin.addEventListener('mouseleave', function () {
+        if (reg && hoveredRegionId === reg.id) { hoveredRegionId = ''; syncRegionStates(); }
+      });
+      pin.addEventListener('click', function () { selectScene(idx, true); });
+      pin.addEventListener('dblclick', function () { selectScene(idx, true); enterSelectedScene(); });
+      mapPinsEl.appendChild(pin);
+    });
+    syncRegionStates();
+  }
+
+  function renderZones() {
+    zoneGrid.textContent = '';
+    ZONES.forEach(function (z) {
+      var box = document.createElement('div');
+      box.className = 'md-zone';
+      var n = document.createElement('div');
+      n.className = 'md-zone-name';
+      n.textContent = z.name;
+      var p = document.createElement('p');
+      p.className = 'md-zone-desc';
+      p.textContent = z.desc;
+      box.appendChild(n);
+      box.appendChild(p);
+      zoneGrid.appendChild(box);
+    });
+  }
+
+  async function enterSelectedScene() {
+    var sc = SCENES[selectedIdx];
+    startBtn.disabled = true;
+    try {
+      setStatus(status3, 'info', '正在切入「' + sc.title + '」...');
+      await writeProfileToMvu(sc);
+      if (typeof setChatMessages === 'function') {
+        var patchObj = { message_id: 0, swipe_id: sc.swipeId };
+        try {
+          if (typeof getChatMessages === 'function') {
+            var list = getChatMessages(0, { include_swipes: true });
+            var msg0 = list && list[0];
+            if (msg0 && Array.isArray(msg0.swipes_data)) {
+              var swData = msg0.swipes_data.slice();
+              while (swData.length <= sc.swipeId) swData.push({});
+              var targetSlot = (swData[sc.swipeId] && typeof swData[sc.swipeId] === 'object')
+                ? Object.assign({}, swData[sc.swipeId])
+                : {};
+              targetSlot.stat_data = buildPatchedStat(targetSlot.stat_data, sc);
+              swData[sc.swipeId] = targetSlot;
+              patchObj.swipes_data = swData;
+            }
+          }
+        } catch (_eSw) {}
+        await setChatMessages([patchObj], { refresh: 'affected' });
+        return;
+      }
+      if (typeof triggerSlash === 'function') {
+        await triggerSlash('/swipes ' + sc.swipeId);
+        return;
+      }
+      setStatus(status3, 'warn', '当前为预览模式；导入酒馆后点击会直接写入档案并切换到「' + sc.title + '」开场白（第 ' + (sc.swipeId + 1) + ' 页）。');
+    } catch (err) {
+      setStatus(status3, 'warn', '切换失败：' + (err && err.message ? err.message : String(err)));
+    } finally {
+      startBtn.disabled = false;
+    }
+  }
+
+  /* ---- Wire Events ---- */
+  document.getElementById('md-go-step2').addEventListener('click', function () { goToStep('2'); });
+  document.getElementById('md-back-step1').addEventListener('click', function () { goToStep('1'); });
+  document.getElementById('md-skip-step2').addEventListener('click', function () { goToStep('3'); });
+  document.getElementById('md-crumb-to3').addEventListener('click', function () { goToStep('3'); });
+  document.getElementById('md-crumb-to2').addEventListener('click', function () { goToStep('2'); });
+  document.getElementById('md-back-step2').addEventListener('click', function () { goToStep('2'); });
+
+  slotEl.addEventListener('click', function () {
+    goToStep('deck');
+  });
+  document.getElementById('md-deck-back').addEventListener('click', function () { goToStep('2'); });
+  deckSearchEl.addEventListener('input', function () {
+    deckSearch = deckSearchEl.value;
+    renderCustomRow();
+    renderPackGrid();
+  });
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === DECK_LIB_KEY) {
+      if (currentStep === 'deck') renderCustomRow();
+    }
+  });
+  window.addEventListener('focus', function () {
+    if (currentStep === 'deck') renderCustomRow();
+  });
+
+  document.getElementById('md-save-mvu-next').addEventListener('click', async function () {
+    var btn = this;
+    btn.disabled = true;
+    try {
+      saveDraft();
+      await writeProfileToMvu(null);
+      goToStep('3');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  startBtn.addEventListener('click', enterSelectedScene);
+
+  toggleZones.addEventListener('click', function () {
+    var open = !drawerZones.classList.contains('open');
+    drawerZones.classList.toggle('open', open);
+    toggleZones.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  [nameInput, roleInput].forEach(function (el) {
+    el.addEventListener('input', saveDraft);
+  });
+
+  window.addEventListener('pagehide', stopAuto);
+
+  initOrbit();
+  renderCards();
+  renderZones();
+  selectScene(0, false);
+  loadDraft();
+  renderDeckSlot();
+  startAuto();
+})();
+</script>
+</body>
+</html>

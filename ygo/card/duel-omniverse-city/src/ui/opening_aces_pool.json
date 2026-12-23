@@ -1,0 +1,3901 @@
+[
+  {
+    "id": "chaosmax",
+    "name": "青眼混沌极龙",
+    "era": "DM",
+    "aura": "rgba(56, 189, 248, 0.44)",
+    "file": "ui/assets/pool/chaosmax.webp",
+    "en": "Blue-Eyes Chaos MAX Dragon"
+  },
+  {
+    "id": "blueeyes_1",
+    "name": "青眼白龙（经典）",
+    "era": "DM",
+    "aura": "rgba(59, 130, 255, 0.42)",
+    "file": "ui/assets/pool/blueeyes_1.webp",
+    "en": "Blue-Eyes White Dragon"
+  },
+  {
+    "id": "blueeyes_2",
+    "name": "青眼白龙（异画）",
+    "era": "DM",
+    "aura": "rgba(96, 165, 250, 0.42)",
+    "file": "ui/assets/pool/blueeyes_2.webp",
+    "en": "Blue-Eyes White Dragon"
+  },
+  {
+    "id": "darkmagician_2",
+    "name": "黑魔术师（魔法阵异画）",
+    "era": "DM",
+    "aura": "rgba(168, 85, 247, 0.44)",
+    "file": "ui/assets/pool/darkmagician_2.webp",
+    "en": "Dark Magician"
+  },
+  {
+    "id": "darkmagician_3",
+    "name": "黑魔术师（持杖异画）",
+    "era": "DM",
+    "aura": "rgba(147, 51, 234, 0.42)",
+    "file": "ui/assets/pool/darkmagician_3.webp",
+    "en": "Dark Magician"
+  },
+  {
+    "id": "darkmagician_1",
+    "name": "黑魔术师（经典）",
+    "era": "DM",
+    "aura": "rgba(139, 92, 246, 0.42)",
+    "file": "ui/assets/pool/darkmagician_1.webp",
+    "en": "Dark Magician"
+  },
+  {
+    "id": "redeyes",
+    "name": "真红眼黑龙",
+    "era": "DM",
+    "aura": "rgba(220, 38, 38, 0.44)",
+    "file": "ui/assets/pool/redeyes.webp",
+    "en": "Red-Eyes Black Dragon"
+  },
+  {
+    "id": "slifer_2",
+    "name": "欧西里斯的天空龙（金雷异画）",
+    "era": "DM",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/slifer_2.webp"
+  },
+  {
+    "id": "obelisk",
+    "name": "欧贝利斯克的巨神兵",
+    "era": "DM",
+    "aura": "rgba(37, 99, 235, 0.46)",
+    "file": "ui/assets/pool/obelisk.webp"
+  },
+  {
+    "id": "ra",
+    "name": "太阳神的翼神龙",
+    "era": "DM",
+    "aura": "rgba(245, 158, 11, 0.46)",
+    "file": "ui/assets/pool/ra.webp"
+  },
+  {
+    "id": "neos",
+    "name": "元素英雄 新宇侠",
+    "era": "GX",
+    "aura": "rgba(56, 189, 248, 0.38)",
+    "file": "ui/assets/pool/neos.webp",
+    "en": "Elemental HERO Neos"
+  },
+  {
+    "id": "stardust_2",
+    "name": "星尘龙（展翼异画）",
+    "era": "5D's",
+    "aura": "rgba(45, 212, 191, 0.40)",
+    "file": "ui/assets/pool/stardust_2.webp",
+    "en": "Stardust Dragon"
+  },
+  {
+    "id": "stardust_1",
+    "name": "星尘龙（经典）",
+    "era": "5D's",
+    "aura": "rgba(56, 189, 248, 0.38)",
+    "file": "ui/assets/pool/stardust_1.webp",
+    "en": "Stardust Dragon"
+  },
+  {
+    "id": "rda",
+    "name": "红莲魔龙",
+    "era": "5D's",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/rda.webp",
+    "en": "Red Dragon Archfiend"
+  },
+  {
+    "id": "galaxyeyes",
+    "name": "银河眼光子龙",
+    "era": "ZEXAL",
+    "aura": "rgba(59, 130, 255, 0.44)",
+    "file": "ui/assets/pool/galaxyeyes.webp",
+    "en": "Galaxy-Eyes Photon Dragon"
+  },
+  {
+    "id": "oddeyes",
+    "name": "异色眼灵摆龙",
+    "era": "ARC-V",
+    "aura": "rgba(234, 88, 12, 0.40)",
+    "file": "ui/assets/pool/oddeyes.webp",
+    "en": "Odd-Eyes Pendulum Dragon"
+  },
+  {
+    "id": "firewall",
+    "name": "防火墙龙",
+    "era": "VRAINS",
+    "aura": "rgba(56, 189, 248, 0.44)",
+    "file": "ui/assets/pool/firewall.webp"
+  },
+  {
+    "id": "accesscode_2",
+    "name": "访问码语者（异画）",
+    "era": "VRAINS",
+    "aura": "rgba(234, 179, 8, 0.40)",
+    "file": "ui/assets/pool/accesscode_2.webp",
+    "en": "Accesscode Talker"
+  },
+  {
+    "id": "accesscode_1",
+    "name": "访问码语者（经典）",
+    "era": "VRAINS",
+    "aura": "rgba(59, 130, 255, 0.40)",
+    "file": "ui/assets/pool/accesscode_1.webp",
+    "en": "Accesscode Talker"
+  },
+  {
+    "id": "eldlich",
+    "name": "黄金卿 黄金国巫妖",
+    "era": "现代",
+    "aura": "rgba(234, 179, 8, 0.46)",
+    "file": "ui/assets/pool/eldlich.webp",
+    "en": "Eldlich the Golden Lord"
+  },
+  {
+    "id": "kaleido",
+    "name": "珠泪哀歌族·卡雷多哈特",
+    "era": "雾海",
+    "aura": "rgba(139, 92, 246, 0.44)",
+    "file": "ui/assets/pool/kaleido.webp",
+    "en": "Tearlaments Kaleido-Heart"
+  },
+  {
+    "id": "rulkallos",
+    "name": "珠泪哀歌族·鲁莎卡人鱼",
+    "en": "Tearlaments Rulkallos",
+    "era": "雾海",
+    "aura": "rgba(56, 189, 248, 0.46)",
+    "file": "ui/assets/pool/rulkallos.webp"
+  },
+  {
+    "id": "mirrorjade",
+    "name": "冰剑龙 幻冰龙",
+    "era": "现代",
+    "aura": "rgba(56, 189, 248, 0.44)",
+    "file": "ui/assets/pool/mirrorjade.webp",
+    "en": "Mirrorjade the Iceblade Dragon"
+  },
+  {
+    "id": "baronne",
+    "name": "鲜花女男爵",
+    "era": "现代",
+    "aura": "rgba(244, 114, 182, 0.40)",
+    "file": "ui/assets/pool/baronne.webp",
+    "en": "Baronne de Fleur"
+  },
+  {
+    "id": "kagari",
+    "name": "闪刀姬-燎里",
+    "era": "现代",
+    "aura": "rgba(239, 68, 68, 0.42)",
+    "file": "ui/assets/pool/kagari.webp",
+    "en": "Sky Striker Ace - Kagari"
+  },
+  {
+    "id": "lovelylabrynth",
+    "name": "白银之城的拉比林斯",
+    "era": "现代",
+    "aura": "rgba(192, 132, 252, 0.42)",
+    "file": "ui/assets/pool/lovelylabrynth.webp",
+    "en": "Lovely Labrynth of the Silver Castle"
+  },
+  {
+    "id": "ip_masquerena",
+    "name": "I：P伪装舞会莱娜",
+    "era": "现代",
+    "aura": "rgba(236, 72, 153, 0.42)",
+    "file": "ui/assets/pool/ip_masquerena.webp"
+  },
+  {
+    "id": "apollousa",
+    "name": "召命之神弓-阿波罗萨",
+    "era": "现代",
+    "aura": "rgba(250, 204, 21, 0.40)",
+    "file": "ui/assets/pool/apollousa.webp",
+    "en": "Apollousa, Bow of the Goddess"
+  },
+  {
+    "id": "cd_infinity",
+    "name": "电子龙·无限",
+    "era": "GX",
+    "aura": "rgba(56, 189, 248, 0.44)",
+    "file": "ui/assets/pool/cd_infinity.webp",
+    "en": "Cyber Dragon Infinity"
+  },
+  {
+    "id": "cd_infinity_2",
+    "name": "电子龙·无限（异画2）",
+    "era": "GX",
+    "aura": "rgba(56, 189, 248, 0.44)",
+    "file": "ui/assets/pool/cd_infinity_2.webp",
+    "en": "Cyber Dragon Infinity"
+  },
+  {
+    "id": "dragon_magia",
+    "name": "究极龙魔导师",
+    "era": "DM",
+    "aura": "rgba(99, 102, 241, 0.46)",
+    "file": "ui/assets/pool/dragon_magia.webp",
+    "en": "Dragon Master Magia"
+  },
+  {
+    "id": "god_slime",
+    "name": "神·史莱姆",
+    "era": "DM",
+    "aura": "rgba(56, 189, 248, 0.40)",
+    "file": "ui/assets/pool/god_slime.webp",
+    "en": "Egyptian God Slime"
+  },
+  {
+    "id": "bls_chaos",
+    "name": "混沌之战士 混沌战士",
+    "era": "DM",
+    "aura": "rgba(59, 130, 255, 0.44)",
+    "file": "ui/assets/pool/bls_chaos.webp",
+    "en": "Black Luster Soldier - Soldier of Chaos"
+  },
+  {
+    "id": "redoer",
+    "name": "时间潜行者·表盘修复师",
+    "era": "现代",
+    "aura": "rgba(168, 85, 247, 0.42)",
+    "file": "ui/assets/pool/redoer.webp",
+    "en": "Time Thief Redoer"
+  },
+  {
+    "id": "psychic_end",
+    "name": "念力终结处刑者",
+    "era": "现代",
+    "aura": "rgba(234, 179, 8, 0.44)",
+    "file": "ui/assets/pool/psychic_end.webp",
+    "en": "Psychic End Punisher"
+  },
+  {
+    "id": "hope_harbinger",
+    "name": "No.38 希望魁龙 银河巨神",
+    "era": "ZEXAL",
+    "aura": "rgba(59, 130, 255, 0.44)",
+    "file": "ui/assets/pool/hope_harbinger.webp",
+    "en": "Number 38: Hope Harbinger Dragon Titanic Galaxy"
+  },
+  {
+    "id": "zeus",
+    "name": "天霆号 阿宙斯",
+    "era": "现代",
+    "aura": "rgba(250, 204, 21, 0.46)",
+    "file": "ui/assets/pool/zeus.webp",
+    "en": "Divine Arsenal AA-ZEUS - Sky Thunder"
+  },
+  {
+    "id": "winda",
+    "name": "神影依·米德拉什",
+    "era": "现代",
+    "aura": "rgba(168, 85, 247, 0.44)",
+    "file": "ui/assets/pool/winda.webp",
+    "en": "El Shaddoll Winda"
+  },
+  {
+    "id": "winda_2",
+    "name": "神影依·米德拉什（异画2）",
+    "era": "现代",
+    "aura": "rgba(168, 85, 247, 0.44)",
+    "file": "ui/assets/pool/winda_2.webp",
+    "en": "El Shaddoll Winda"
+  },
+  {
+    "id": "md_abaoaquthelightlessshadow",
+    "name": "无光之影 阿-宝·阿·库",
+    "en": "A Bao A Qu, the Lightless Shadow",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_abaoaquthelightlessshadow.webp"
+  },
+  {
+    "id": "md_abcdragonbuster",
+    "name": "ABC-神龙歼灭者",
+    "en": "ABC-Dragon Buster",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_abcdragonbuster.webp"
+  },
+  {
+    "id": "md_abyssactorsuperstar",
+    "name": "魔界剧团-大明星",
+    "en": "Abyss Actor - Superstar",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_abyssactorsuperstar.webp"
+  },
+  {
+    "id": "md_adamancipatorrisendragite",
+    "name": "魔救之奇迹-巨龙晶石",
+    "en": "Adamancipator Risen - Dragite",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_adamancipatorrisendragite.webp"
+  },
+  {
+    "id": "md_albionthebrandeddragon",
+    "name": "烙印龙 白界龙",
+    "en": "Albion the Branded Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_albionthebrandeddragon.webp"
+  },
+  {
+    "id": "md_albionthesanctifiredragon",
+    "name": "真炎龙 白界龙",
+    "en": "Albion the Sanctifire Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_albionthesanctifiredragon.webp"
+  },
+  {
+    "id": "md_aleistertheinvoker",
+    "name": "召唤师 阿莱斯特",
+    "en": "Aleister the Invoker",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_aleistertheinvoker.webp"
+  },
+  {
+    "id": "md_alliedcodetalkerignister",
+    "name": "协心代码语者@火灵天星",
+    "en": "Allied Code Talker @Ignister",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_alliedcodetalkerignister.webp"
+  },
+  {
+    "id": "md_allyofjusticecatastor",
+    "name": "正义盟军 灾亡虫",
+    "en": "Ally of Justice Catastor",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_allyofjusticecatastor.webp"
+  },
+  {
+    "id": "md_allyofjusticefieldmarshal",
+    "name": "正义盟军 陆军元帅",
+    "en": "Ally of Justice Field Marshal",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_allyofjusticefieldmarshal.webp"
+  },
+  {
+    "id": "md_altergeisthexstia",
+    "name": "幻变骚灵·十六巫赫斯提",
+    "en": "Altergeist Hexstia",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_altergeisthexstia.webp"
+  },
+  {
+    "id": "md_altergeistmemorygant",
+    "name": "幻变骚灵·存储姬摩莉甘",
+    "en": "Altergeist Memorygant",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_altergeistmemorygant.webp"
+  },
+  {
+    "id": "md_aluberthejesterofdespia",
+    "name": "死狱乡的导化 阿鲁伯",
+    "en": "Aluber the Jester of Despia",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_aluberthejesterofdespia.webp"
+  },
+  {
+    "id": "md_amazementadministratorarlekino",
+    "name": "惊乐园的支配人 ＜∀丑角＞",
+    "en": "Amazement Administrator Arlekino",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_amazementadministratorarlekino.webp"
+  },
+  {
+    "id": "md_amazonessaugusta",
+    "name": "亚马逊女帝王",
+    "en": "Amazoness Augusta",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_amazonessaugusta.webp"
+  },
+  {
+    "id": "md_amenomurakumonomitsurugi",
+    "name": "天丛云之巳剑",
+    "en": "Ame no Murakumo no Mitsurugi",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_amenomurakumonomitsurugi.webp"
+  },
+  {
+    "id": "md_ancientfairylifedragon",
+    "name": "古代妖精生命龙",
+    "en": "Ancient Fairy Life Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ancientfairylifedragon.webp"
+  },
+  {
+    "id": "md_ancientgeardarkgolem",
+    "name": "古代的机械暗黑巨人",
+    "en": "Ancient Gear Dark Golem",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_ancientgeardarkgolem.webp"
+  },
+  {
+    "id": "md_antihumanintelligencemepsyya",
+    "name": "人攻智能 救-思-主",
+    "en": "Antihuman Intelligence ME-PSY-YA",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_antihumanintelligencemepsyya.webp"
+  },
+  {
+    "id": "md_apollousabowofthegoddess_2",
+    "name": "召命之神弓-阿波罗萨（异画2）",
+    "en": "Apollousa, Bow of the Goddess",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_apollousabowofthegoddess_2.webp"
+  },
+  {
+    "id": "md_apoqliphorttowers",
+    "name": "隐藏的机壳杀手 物质主义",
+    "en": "Apoqliphort Towers",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_apoqliphorttowers.webp"
+  },
+  {
+    "id": "md_arcanaforceexthechaosruler",
+    "name": "秘仪之力EX-混沌支配者",
+    "en": "Arcana Force EX - The Chaos Ruler",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_arcanaforceexthechaosruler.webp"
+  },
+  {
+    "id": "md_archfiendemperor",
+    "name": "死亡皇帝恶魔",
+    "en": "Archfiend Emperor",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_archfiendemperor.webp"
+  },
+  {
+    "id": "md_argostarsgloriousadra",
+    "name": "阿尔戈☆群星-荣冠的阿德拉",
+    "en": "Argostars - Glorious Adra",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_argostarsgloriousadra.webp"
+  },
+  {
+    "id": "md_arktosxiichronochasmvaylantz",
+    "name": "针渊之群豪将士-阿耳克托斯12",
+    "en": "Arktos XII - Chronochasm Vaylantz",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_arktosxiichronochasmvaylantz.webp"
+  },
+  {
+    "id": "md_armitylethechaosphantasmphantomoffury",
+    "name": "混沌幻魔 阿米泰尔-虚无幻影罗生闷",
+    "en": "Armityle the Chaos Phantasm - Phantom of Fury",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_armitylethechaosphantasmphantomoffury.webp"
+  },
+  {
+    "id": "md_artmagediactorus",
+    "name": "神艺狱徒 底亚克托罗斯",
+    "en": "Artmage Diactorus",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_artmagediactorus.webp"
+  },
+  {
+    "id": "md_astrographsorcerer",
+    "name": "宙读之魔术士",
+    "en": "Astrograph Sorcerer",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_astrographsorcerer.webp"
+  },
+  {
+    "id": "md_auramtheworldchaliceblademaster",
+    "name": "星杯剑士 奥拉姆",
+    "en": "Auram the World Chalice Blademaster",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_auramtheworldchaliceblademaster.webp"
+  },
+  {
+    "id": "md_azaminamoaregina",
+    "name": "杀戮圣徒 梦王鸦女",
+    "en": "Azamina Moa Regina",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_azaminamoaregina.webp"
+  },
+  {
+    "id": "md_battlewaspgrandpartisantherevolution",
+    "name": "蜂军-革命之大游击阔头枪蜂",
+    "en": "Battlewasp - Grand Partisan the Revolution",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_battlewaspgrandpartisantherevolution.webp"
+  },
+  {
+    "id": "md_beargramshelledemperoroftheforestcrown",
+    "name": "树冠之甲帝 比亚格拉姆",
+    "en": "Beargram, Shelled Emperor of the Forest Crown",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_beargramshelledemperoroftheforestcrown.webp"
+  },
+  {
+    "id": "md_beyondthependulum",
+    "name": "轨迹之魔术师",
+    "en": "Beyond the Pendulum",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_beyondthependulum.webp"
+  },
+  {
+    "id": "md_blackbeardtheplunderpatrollcaptain",
+    "name": "海造贼-黑胡子船长",
+    "en": "Blackbeard, the Plunder Patroll Captain",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_blackbeardtheplunderpatrollcaptain.webp"
+  },
+  {
+    "id": "md_blacklustersoldierlegendaryswordsman",
+    "name": "传说的剑斗士 混沌战士",
+    "en": "Black Luster Soldier - Legendary Swordsman",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_blacklustersoldierlegendaryswordsman.webp"
+  },
+  {
+    "id": "md_blackrosedragon",
+    "name": "黑蔷薇龙",
+    "en": "Black Rose Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_blackrosedragon.webp"
+  },
+  {
+    "id": "md_blackrosedragon_2",
+    "name": "黑蔷薇龙（异画2）",
+    "en": "Black Rose Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_blackrosedragon_2.webp"
+  },
+  {
+    "id": "md_blackwingedassaultdragon",
+    "name": "黑翼强袭龙",
+    "en": "Black-Winged Assault Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_blackwingedassaultdragon.webp"
+  },
+  {
+    "id": "md_blackwingfullarmormaster",
+    "name": "黑羽-重装铠翼鸦",
+    "en": "Blackwing Full Armor Master",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_blackwingfullarmormaster.webp"
+  },
+  {
+    "id": "md_blazingcartesiathevirtuous",
+    "name": "赫之圣女 卡尔特西娅",
+    "en": "Blazing Cartesia, the Virtuous",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_blazingcartesiathevirtuous.webp"
+  },
+  {
+    "id": "md_blueeyesjetdragon",
+    "name": "青眼喷气龙",
+    "en": "Blue-Eyes Jet Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_blueeyesjetdragon.webp"
+  },
+  {
+    "id": "md_blueeyesultimatespiritdragon",
+    "name": "青眼究极灵龙",
+    "en": "Blue-Eyes Ultimate Spirit Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_blueeyesultimatespiritdragon.webp"
+  },
+  {
+    "id": "md_borrelcodedragon",
+    "name": "代码枪管龙",
+    "en": "Borrelcode Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_borrelcodedragon.webp"
+  },
+  {
+    "id": "md_borrelenddragon",
+    "name": "前托枪管龙",
+    "en": "Borrelend Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_borrelenddragon.webp"
+  },
+  {
+    "id": "md_borreloadsavagedragon",
+    "name": "装弹枪管狞猛龙",
+    "en": "Borreload Savage Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_borreloadsavagedragon.webp"
+  },
+  {
+    "id": "md_borrelshrouddragon",
+    "name": "套筒枪管龙",
+    "en": "Borrelshroud Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_borrelshrouddragon.webp"
+  },
+  {
+    "id": "md_borrelsworddragon",
+    "name": "刺刀枪管龙",
+    "en": "Borrelsword Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_borrelsworddragon.webp"
+  },
+  {
+    "id": "md_bujinkiamaterasu",
+    "name": "武神姬-天照",
+    "en": "Bujinki Amaterasu",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_bujinkiamaterasu.webp"
+  },
+  {
+    "id": "md_bujinteisusanowo",
+    "name": "武神帝-须佐之男",
+    "en": "Bujintei Susanowo",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_bujinteisusanowo.webp"
+  },
+  {
+    "id": "md_busterbladerthedragondestroyerswordsman",
+    "name": "龙破坏的剑士-破坏之剑士",
+    "en": "Buster Blader, the Dragon Destroyer Swordsman",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_busterbladerthedragondestroyerswordsman.webp"
+  },
+  {
+    "id": "md_caiustheshadowmonarch",
+    "name": "邪帝 盖乌斯",
+    "en": "Caius the Shadow Monarch",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_caiustheshadowmonarch.webp"
+  },
+  {
+    "id": "md_celestialknightlordparshath",
+    "name": "天空神骑士 罗德珀耳修斯",
+    "en": "Celestial Knightlord Parshath",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_celestialknightlordparshath.webp"
+  },
+  {
+    "id": "md_centurionlegatia",
+    "name": "骑士皇 雷加蒂娅",
+    "en": "Centur-Ion Legatia",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_centurionlegatia.webp"
+  },
+  {
+    "id": "md_chaosangel",
+    "name": "混沌之双翼",
+    "en": "Chaos Angel",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_chaosangel.webp"
+  },
+  {
+    "id": "md_chaosrulerthechaoticmagicaldragon",
+    "name": "混沌魔龙 混沌支配者",
+    "en": "Chaos Ruler, the Chaotic Magical Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_chaosrulerthechaoticmagicaldragon.webp"
+  },
+  {
+    "id": "md_chimeratechmegafleetdragon",
+    "name": "嵌合巨舰龙",
+    "en": "Chimeratech Megafleet Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_chimeratechmegafleetdragon.webp"
+  },
+  {
+    "id": "md_clearwingsynchrodragon",
+    "name": "幻透翼同调龙",
+    "en": "Clear Wing Synchro Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_clearwingsynchrodragon.webp"
+  },
+  {
+    "id": "md_clearwingsynchrodragon_2",
+    "name": "幻透翼同调龙（异画2）",
+    "en": "Clear Wing Synchro Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_clearwingsynchrodragon_2.webp"
+  },
+  {
+    "id": "md_clearwingsynchrodragonfourheavenlydragons",
+    "name": "四天之龙 幻透翼同调龙",
+    "en": "Clear Wing Synchro Dragon, Four Heavenly Dragons",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_clearwingsynchrodragonfourheavenlydragons.webp"
+  },
+  {
+    "id": "md_clowncrewbiancaviso",
+    "name": "道化一座 白脸小丑",
+    "en": "Clown Crew Biancaviso",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_clowncrewbiancaviso.webp"
+  },
+  {
+    "id": "md_colossalfighter",
+    "name": "巨人斗士",
+    "en": "Colossal Fighter",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_colossalfighter.webp"
+  },
+  {
+    "id": "md_constellarpleiades",
+    "name": "星圣·昴星团",
+    "en": "Constellar Pleiades",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_constellarpleiades.webp"
+  },
+  {
+    "id": "md_constellarptolemym7",
+    "name": "星圣神龙 托勒密星团M7",
+    "en": "Constellar Ptolemy M7",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_constellarptolemym7.webp"
+  },
+  {
+    "id": "md_coraldragon",
+    "name": "瑚之龙",
+    "en": "Coral Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_coraldragon.webp"
+  },
+  {
+    "id": "md_cosmicblazardragon",
+    "name": "宇宙耀变龙",
+    "en": "Cosmic Blazar Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_cosmicblazardragon.webp"
+  },
+  {
+    "id": "md_cosmicquasardragon",
+    "name": "宇宙类星龙",
+    "en": "Cosmic Quasar Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_cosmicquasardragon.webp"
+  },
+  {
+    "id": "md_cosmicslicerzeroll",
+    "name": "宇宙铗 泽罗奥尔",
+    "en": "Cosmic Slicer Zer'oll",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_cosmicslicerzeroll.webp"
+  },
+  {
+    "id": "md_crimsondragon",
+    "name": "红龙",
+    "en": "Crimson Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_crimsondragon.webp"
+  },
+  {
+    "id": "md_crusadiaequimax",
+    "name": "大君主之圣像骑士",
+    "en": "Crusadia Equimax",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_crusadiaequimax.webp"
+  },
+  {
+    "id": "md_crystalclearwingoversynchrodragon",
+    "name": "水晶幻透翼突破同调龙",
+    "en": "Crystal Clear Wing Over Synchro Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_crystalclearwingoversynchrodragon.webp"
+  },
+  {
+    "id": "md_crystronhalqifibrax",
+    "name": "水晶机巧-继承玻纤",
+    "en": "Crystron Halqifibrax",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_crystronhalqifibrax.webp"
+  },
+  {
+    "id": "md_crystronquariongandrax",
+    "name": "水晶机巧-中枢大蛇",
+    "en": "Crystron Quariongandrax",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_crystronquariongandrax.webp"
+  },
+  {
+    "id": "md_cursenecrofear",
+    "name": "诅咒人偶 妮可罗菲娅",
+    "en": "Curse Necrofear",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_cursenecrofear.webp"
+  },
+  {
+    "id": "md_cxyzgimmickpuppetfanatixmachinix",
+    "name": "混沌超量 机关傀儡-机械降临的粉丝狂热",
+    "en": "CXyz Gimmick Puppet Fanatix Machinix",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_cxyzgimmickpuppetfanatixmachinix.webp"
+  },
+  {
+    "id": "md_cxyznaschknight",
+    "name": "混沌超量 伟人庇护混沌骑士",
+    "en": "CXyz N.As.Ch. Knight",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_cxyznaschknight.webp"
+  },
+  {
+    "id": "md_cyberdarkenddragon",
+    "name": "铠皇龙-电子暗黑终结龙",
+    "en": "Cyberdark End Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_cyberdarkenddragon.webp"
+  },
+  {
+    "id": "md_cyberenddragon",
+    "name": "电子终结龙",
+    "en": "Cyber End Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_cyberenddragon.webp"
+  },
+  {
+    "id": "md_dangerbigfoot",
+    "name": "未界域的大脚怪",
+    "en": "Danger! Bigfoot!",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_dangerbigfoot.webp"
+  },
+  {
+    "id": "md_dangernessie",
+    "name": "未界域的尼斯水怪",
+    "en": "Danger! Nessie!",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_dangernessie.webp"
+  },
+  {
+    "id": "md_darklordeveningstar",
+    "name": "黄昏之堕天使 路西法",
+    "en": "Darklord Eveningstar",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_darklordeveningstar.webp"
+  },
+  {
+    "id": "md_darkmagiciangirlthemagiciansapprentice",
+    "name": "魔术师的徒弟-黑魔术少女",
+    "en": "Dark Magician Girl the Magician's Apprentice",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_darkmagiciangirlthemagiciansapprentice.webp"
+  },
+  {
+    "id": "md_darkmagicianofdestruction",
+    "name": "毁灭之黑魔术师",
+    "en": "Dark Magician of Destruction",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_darkmagicianofdestruction.webp"
+  },
+  {
+    "id": "md_darkrebellionxyzdragon",
+    "name": "暗叛逆超量龙",
+    "en": "Dark Rebellion Xyz Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_darkrebellionxyzdragon.webp"
+  },
+  {
+    "id": "md_darktemplarignister",
+    "name": "暗骑士@火灵天星",
+    "en": "Dark Templar @Ignister",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_darktemplarignister.webp"
+  },
+  {
+    "id": "md_dddddimensionalkingarccrisis",
+    "name": "DDDD 伟次元王 弧线危机神",
+    "en": "D/D/D/D Dimensional King Arc Crisis",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_dddddimensionalkingarccrisis.webp"
+  },
+  {
+    "id": "md_ddddeviserkingdeusmachinex",
+    "name": "DDD 赦俿王 死亡机降神",
+    "en": "D/D/D Deviser King Deus Machinex",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ddddeviserkingdeusmachinex.webp"
+  },
+  {
+    "id": "md_decodetalker",
+    "name": "解码语者",
+    "en": "Decode Talker",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_decodetalker.webp"
+  },
+  {
+    "id": "md_decodetalkerheatsoul",
+    "name": "解码语者·炽热之魂",
+    "en": "Decode Talker Heatsoul",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_decodetalkerheatsoul.webp"
+  },
+  {
+    "id": "md_demisekingofarmageddon",
+    "name": "终焉之王 迪米斯",
+    "en": "Demise, King of Armageddon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_demisekingofarmageddon.webp"
+  },
+  {
+    "id": "md_demisesupremekingofarmageddon",
+    "name": "终焉之霸王 迪米斯",
+    "en": "Demise, Supreme King of Armageddon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_demisesupremekingofarmageddon.webp"
+  },
+  {
+    "id": "md_despianquaeritis",
+    "name": "死狱乡演员·奎里蒂斯",
+    "en": "Despian Quaeritis",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_despianquaeritis.webp"
+  },
+  {
+    "id": "md_destinyherodestroyerphoenixenforcer",
+    "name": "命运英雄 毁灭凤凰人",
+    "en": "Destiny HERO - Destroyer Phoenix Enforcer",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_destinyherodestroyerphoenixenforcer.webp"
+  },
+  {
+    "id": "md_destinyheroplasma",
+    "name": "命运英雄 血魔-D",
+    "en": "Destiny HERO - Plasma",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_destinyheroplasma.webp"
+  },
+  {
+    "id": "md_destinyheroplasma_2",
+    "name": "命运英雄 血魔-D（异画2）",
+    "en": "Destiny HERO - Plasma",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_destinyheroplasma_2.webp"
+  },
+  {
+    "id": "md_diabellqueenofthewhiteforest",
+    "name": "白森林的妖魔 迪亚贝尔",
+    "en": "Diabell, Queen of the White Forest",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_diabellqueenofthewhiteforest.webp"
+  },
+  {
+    "id": "md_diabellstartheblackwitch",
+    "name": "黑魔女 迪亚贝尔斯塔尔",
+    "en": "Diabellstar the Black Witch",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_diabellstartheblackwitch.webp"
+  },
+  {
+    "id": "md_diabellstartheblackwitch_2",
+    "name": "黑魔女 迪亚贝尔斯塔尔（异画2）",
+    "en": "Diabellstar the Black Witch",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_diabellstartheblackwitch_2.webp"
+  },
+  {
+    "id": "md_diabellzetheoriginalsinkeeper",
+    "name": "原罪之迪亚贝尔泽",
+    "en": "Diabellze the Original Sinkeeper",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_diabellzetheoriginalsinkeeper.webp"
+  },
+  {
+    "id": "md_digitalbugrhinosebus",
+    "name": "电子光虫-总线独角仙",
+    "en": "Digital Bug Rhinosebus",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_digitalbugrhinosebus.webp"
+  },
+  {
+    "id": "md_dingirsutheorcustoftheeveningstar",
+    "name": "宵星之机神 丁吉尔苏",
+    "en": "Dingirsu, the Orcust of the Evening Star",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_dingirsutheorcustoftheeveningstar.webp"
+  },
+  {
+    "id": "md_dinomistrex",
+    "name": "雾动机龙·霸王龙",
+    "en": "Dinomist Rex",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_dinomistrex.webp"
+  },
+  {
+    "id": "md_dinomorphiakentregina",
+    "name": "恐啡肽狂龙·钉状龙女王",
+    "en": "Dinomorphia Kentregina",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_dinomorphiakentregina.webp"
+  },
+  {
+    "id": "md_dinowrestlerpankratops",
+    "name": "恐龙摔跤手·潘克拉辛角龙",
+    "en": "Dinowrestler Pankratops",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_dinowrestlerpankratops.webp"
+  },
+  {
+    "id": "md_disasterdragonrulerofallapocalypses",
+    "name": "超征龙-灾龙",
+    "en": "Disaster, Dragon Ruler of All Apocalypses",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_disasterdragonrulerofallapocalypses.webp"
+  },
+  {
+    "id": "md_divinegoldenshadowdragondragluxion",
+    "name": "神影金龙 光速子龙",
+    "en": "Divine Golden Shadow Dragon Dragluxion",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_divinegoldenshadowdragondragluxion.webp"
+  },
+  {
+    "id": "md_divineserpentapophis",
+    "name": "圣神蛇 阿匹卜",
+    "en": "Divine Serpent Apophis",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_divineserpentapophis.webp"
+  },
+  {
+    "id": "md_dogmatikafleurdelistheknighted",
+    "name": "教导的骑士 弗勒德莉丝",
+    "en": "Dogmatika Fleurdelis, the Knighted",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_dogmatikafleurdelistheknighted.webp"
+  },
+  {
+    "id": "md_dogmatikafleurdelisthethunderbolt",
+    "name": "教导的雷霆 弗勒德莉丝",
+    "en": "Dogmatika Fleurdelis, the Thunderbolt",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_dogmatikafleurdelisthethunderbolt.webp"
+  },
+  {
+    "id": "md_doomkingbalerdroch",
+    "name": "死灵王 恶眼",
+    "en": "Doomking Balerdroch",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_doomkingbalerdroch.webp"
+  },
+  {
+    "id": "md_doomzxiienddrastrius",
+    "name": "终狱龙机12-德剌斯特里乌斯",
+    "en": "DoomZ XII End - Drastrius",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_doomzxiienddrastrius.webp"
+  },
+  {
+    "id": "md_dosolfachordcoolia",
+    "name": "多之七音服·库莉娅",
+    "en": "DoSolfachord Coolia",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_dosolfachordcoolia.webp"
+  },
+  {
+    "id": "md_dracomastersofthetenyi",
+    "name": "天威之龙拳圣",
+    "en": "Draco Masters of the Tenyi",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_dracomastersofthetenyi.webp"
+  },
+  {
+    "id": "md_dracotailarthalion",
+    "name": "星辰爪龙 巨蟹摩羯龙魔",
+    "en": "Dracotail Arthalion",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_dracotailarthalion.webp"
+  },
+  {
+    "id": "md_dragonmaidsheou",
+    "name": "半龙女仆·耀光龙女",
+    "en": "Dragonmaid Sheou",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_dragonmaidsheou.webp"
+  },
+  {
+    "id": "md_dragunitylordgeorgius",
+    "name": "龙骑兵团支配者-乔治",
+    "en": "Dragunity Lord - Georgius",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_dragunitylordgeorgius.webp"
+  },
+  {
+    "id": "md_drytronmeteonisdraconids",
+    "name": "龙仪巧-天龙流星DRA",
+    "en": "Drytron Meteonis Draconids",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_drytronmeteonisdraconids.webp"
+  },
+  {
+    "id": "md_dualassembwurm",
+    "name": "双汇编亚龙",
+    "en": "Dual Assembwurm",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_dualassembwurm.webp"
+  },
+  {
+    "id": "md_dynamondo",
+    "name": "大傩主水",
+    "en": "Dyna Mondo",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_dynamondo.webp"
+  },
+  {
+    "id": "md_earthboundimmortalwiraqocharasca",
+    "name": "地缚神 维拉科查·拉斯卡",
+    "en": "Earthbound Immortal Wiraqocha Rasca",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_earthboundimmortalwiraqocharasca.webp"
+  },
+  {
+    "id": "md_ecclesiaandthedarkdragon",
+    "name": "黑龙之艾克莉西娅",
+    "en": "Ecclesia and the Dark Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ecclesiaandthedarkdragon.webp"
+  },
+  {
+    "id": "md_effectveiler",
+    "name": "效果遮蒙者",
+    "en": "Effect Veiler",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_effectveiler.webp"
+  },
+  {
+    "id": "md_eidostheunderworldmonarch",
+    "name": "冥帝王 哀多斯",
+    "en": "Eidos the Underworld Monarch",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_eidostheunderworldmonarch.webp"
+  },
+  {
+    "id": "md_eldlichthemadgoldenlord",
+    "name": "黄金狂 黄金国巫妖",
+    "en": "Eldlich the Mad Golden Lord",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_eldlichthemadgoldenlord.webp"
+  },
+  {
+    "id": "md_elementalherobraveneos",
+    "name": "元素英雄 豪勇新宇侠",
+    "en": "Elemental HERO Brave Neos",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_elementalherobraveneos.webp"
+  },
+  {
+    "id": "md_elementalheroflamewingman",
+    "name": "元素英雄 火焰翼侠",
+    "en": "Elemental HERO Flame Wingman",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_elementalheroflamewingman.webp"
+  },
+  {
+    "id": "md_elementalheroshiningneoswingman",
+    "name": "元素英雄 闪光新宇翼侠",
+    "en": "Elemental HERO Shining Neos Wingman",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_elementalheroshiningneoswingman.webp"
+  },
+  {
+    "id": "md_elementsaberlapauilamana",
+    "name": "元素灵剑士·金光",
+    "en": "Elementsaber Lapauila Mana",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_elementsaberlapauilamana.webp"
+  },
+  {
+    "id": "md_elfnoteseraphimstrelitzia",
+    "name": "狱花之大耀圣 鹤望兰",
+    "en": "Elfnote Seraphim Strelitzia",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_elfnoteseraphimstrelitzia.webp"
+  },
+  {
+    "id": "md_elshaddollconstruct",
+    "name": "神影依·拿非利",
+    "en": "El Shaddoll Construct",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_elshaddollconstruct.webp"
+  },
+  {
+    "id": "md_elshaddollconstruct_2",
+    "name": "神影依·拿非利（异画2）",
+    "en": "El Shaddoll Construct",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_elshaddollconstruct_2.webp"
+  },
+  {
+    "id": "md_endymionthemightymasterofmagic",
+    "name": "创圣魔导王 恩底弥翁",
+    "en": "Endymion, the Mighty Master of Magic",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_endymionthemightymasterofmagic.webp"
+  },
+  {
+    "id": "md_enlightenmentdragon",
+    "name": "神光之龙",
+    "en": "Enlightenment Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_enlightenmentdragon.webp"
+  },
+  {
+    "id": "md_enneacraftatorimar",
+    "name": "纠罪巧-惧鲸 Atoriϝ.MAR",
+    "en": "Enneacraft - Atori.MAR",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_enneacraftatorimar.webp"
+  },
+  {
+    "id": "md_erebustheunderworldmonarch",
+    "name": "冥帝 厄瑞玻斯",
+    "en": "Erebus the Underworld Monarch",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_erebustheunderworldmonarch.webp"
+  },
+  {
+    "id": "md_evigishkigustkraken",
+    "name": "邪遗式幽风乌贼怪",
+    "en": "Evigishki Gustkraken",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_evigishkigustkraken.webp"
+  },
+  {
+    "id": "md_evigishkineremanas",
+    "name": "邪遗式心意海仙女",
+    "en": "Evigishki Neremanas",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_evigishkineremanas.webp"
+  },
+  {
+    "id": "md_evilheroneoslord",
+    "name": "邪心英雄 新宇支配者",
+    "en": "Evil HERO Neos Lord",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_evilheroneoslord.webp"
+  },
+  {
+    "id": "md_evilswarmophion",
+    "name": "入魔龙主 俄菲翁",
+    "en": "Evilswarm Ophion",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_evilswarmophion.webp"
+  },
+  {
+    "id": "md_eviltwinkisikil",
+    "name": "邪恶★双子 姬丝基勒",
+    "en": "Evil★Twin Ki-sikil",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_eviltwinkisikil.webp"
+  },
+  {
+    "id": "md_eviltwinkisikil_2",
+    "name": "邪恶★双子 姬丝基勒（异画2）",
+    "en": "Evil★Twin Ki-sikil",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_eviltwinkisikil_2.webp"
+  },
+  {
+    "id": "md_eviltwinlilla",
+    "name": "邪恶★双子 璃拉",
+    "en": "Evil★Twin Lil-la",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_eviltwinlilla.webp"
+  },
+  {
+    "id": "md_eviltwinlilla_2",
+    "name": "邪恶★双子 璃拉（异画2）",
+    "en": "Evil★Twin Lil-la",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_eviltwinlilla_2.webp"
+  },
+  {
+    "id": "md_eviltwinskisikillilla",
+    "name": "邪恶★双子星 姬丝基勒·璃拉",
+    "en": "Evil★Twins Ki-sikil & Lil-la",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_eviltwinskisikillilla.webp"
+  },
+  {
+    "id": "md_eviltwinstroublesunny",
+    "name": "邪恶★双子克星 麻烦·桑妮",
+    "en": "Evil★Twin's Trouble Sunny",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_eviltwinstroublesunny.webp"
+  },
+  {
+    "id": "md_evolzarlars",
+    "name": "进化帝·胁空鸟龙",
+    "en": "Evolzar Lars",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_evolzarlars.webp"
+  },
+  {
+    "id": "md_exosisterkarmael",
+    "name": "救祓少女·卡尔麦尔",
+    "en": "Exosister Karmael",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_exosisterkarmael.webp"
+  },
+  {
+    "id": "md_exosistermikailis",
+    "name": "救祓少女·米迦埃莉丝",
+    "en": "Exosister Mikailis",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_exosistermikailis.webp"
+  },
+  {
+    "id": "md_exosistersmagnifica",
+    "name": "救祓少女们的圣母颂歌",
+    "en": "Exosisters Magnifica",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_exosistersmagnifica.webp"
+  },
+  {
+    "id": "md_expurrelyhappiness",
+    "name": "历练纯爱妖精·幸福妖精",
+    "en": "Expurrely Happiness",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_expurrelyhappiness.webp"
+  },
+  {
+    "id": "md_fabledleviathan",
+    "name": "魔轰神 利威坦",
+    "en": "Fabled Leviathan",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_fabledleviathan.webp"
+  },
+  {
+    "id": "md_fallenofalbaz",
+    "name": "阿不思的落胤",
+    "en": "Fallen of Albaz",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_fallenofalbaz.webp"
+  },
+  {
+    "id": "md_favoriteheroshiningflarewingman",
+    "name": "至爱英雄 闪光火焰翼侠",
+    "en": "Favorite HERO Shining Flare Wingman",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_favoriteheroshiningflarewingman.webp"
+  },
+  {
+    "id": "md_firewalldragon",
+    "name": "防火龙",
+    "en": "Firewall Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_firewalldragon.webp"
+  },
+  {
+    "id": "md_firewalldragonsingularity",
+    "name": "防火龙·奇点",
+    "en": "Firewall Dragon Singularity",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_firewalldragonsingularity.webp"
+  },
+  {
+    "id": "md_flamvelluruquizas",
+    "name": "炎狱魔神",
+    "en": "Flamvell Uruquizas",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_flamvelluruquizas.webp"
+  },
+  {
+    "id": "md_floowandereezesnowl",
+    "name": "随风旅鸟×雪猫头鹰",
+    "en": "Floowandereeze & Snowl",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_floowandereezesnowl.webp"
+  },
+  {
+    "id": "md_flowercardianmoonflowerviewing",
+    "name": "花札卫-月花见-",
+    "en": "Flower Cardian Moonflowerviewing",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_flowercardianmoonflowerviewing.webp"
+  },
+  {
+    "id": "md_folgojusticefurhire",
+    "name": "空牙团的大义 福尔戈",
+    "en": "Folgo, Justice Fur Hire",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_folgojusticefurhire.webp"
+  },
+  {
+    "id": "md_fossilwarriorskullking",
+    "name": "古生代化石骑士 骷髅国王",
+    "en": "Fossil Warrior Skull King",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_fossilwarriorskullking.webp"
+  },
+  {
+    "id": "md_fydraulisharmonia",
+    "name": "调和之天救龙",
+    "en": "Fydraulis Harmonia",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_fydraulisharmonia.webp"
+  },
+  {
+    "id": "md_gaiasaberthelightningshadow",
+    "name": "电影之骑士 盖亚剑士",
+    "en": "Gaia Saber, the Lightning Shadow",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_gaiasaberthelightningshadow.webp"
+  },
+  {
+    "id": "md_galaxyeyescipherxdragon",
+    "name": "银河眼极光波龙",
+    "en": "Galaxy-Eyes Cipher X Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_galaxyeyescipherxdragon.webp"
+  },
+  {
+    "id": "md_gamecieltheseaturtlekaiju",
+    "name": "海龟坏兽 加美西耶勒",
+    "en": "Gameciel, the Sea Turtle Kaiju",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_gamecieltheseaturtlekaiju.webp"
+  },
+  {
+    "id": "md_gandoragthedragonofdestruction",
+    "name": "破坏龙 甘多拉·禁忌",
+    "en": "Gandora-G the Dragon of Destruction",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gandoragthedragonofdestruction.webp"
+  },
+  {
+    "id": "md_garunixeternityhyangofthefirekings",
+    "name": "炎王神 大鹏不死鸟·永炎",
+    "en": "Garunix Eternity, Hyang of the Fire Kings",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_garunixeternityhyangofthefirekings.webp"
+  },
+  {
+    "id": "md_gateguardianscombined",
+    "name": "合体魔神-门之守护神",
+    "en": "Gate Guardians Combined",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gateguardianscombined.webp"
+  },
+  {
+    "id": "md_geargigantx",
+    "name": "齿轮齿巨人 X",
+    "en": "Gear Gigant X",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_geargigantx.webp"
+  },
+  {
+    "id": "md_gemknightmasterdiamond",
+    "name": "宝石骑士王·辉钻",
+    "en": "Gem-Knight Master Diamond",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_gemknightmasterdiamond.webp"
+  },
+  {
+    "id": "md_gemknightruby",
+    "name": "宝石骑士·红玉",
+    "en": "Gem-Knight Ruby",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_gemknightruby.webp"
+  },
+  {
+    "id": "md_geomathmechfinalsigma",
+    "name": "炎斩机 终末西格马",
+    "en": "Geomathmech Final Sigma",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_geomathmechfinalsigma.webp"
+  },
+  {
+    "id": "md_ggoleminvaliddolmen",
+    "name": "G石人·无效支石墓",
+    "en": "G Golem Invalid Dolmen",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_ggoleminvaliddolmen.webp"
+  },
+  {
+    "id": "md_ghostrickfestival",
+    "name": "鬼计节",
+    "en": "Ghostrick Festival",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ghostrickfestival.webp"
+  },
+  {
+    "id": "md_ghotiofthedeepbeyond",
+    "name": "最远方的魊影",
+    "en": "Ghoti of the Deep Beyond",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_ghotiofthedeepbeyond.webp"
+  },
+  {
+    "id": "md_giantbeetrooperinvincibleatlas",
+    "name": "大骑甲虫 无敌擎天独角仙",
+    "en": "Giant Beetrooper Invincible Atlas",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_giantbeetrooperinvincibleatlas.webp"
+  },
+  {
+    "id": "md_giganticchampionsargas",
+    "name": "巨大喷流“冠军”尾宿五",
+    "en": "Gigantic \"Champion\" Sargas",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_giganticchampionsargas.webp"
+  },
+  {
+    "id": "md_giganticspright",
+    "name": "巨大喷流卫星闪灵",
+    "en": "Gigantic Spright",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_giganticspright.webp"
+  },
+  {
+    "id": "md_gimmickpuppetfantasixmachinix",
+    "name": "机关傀儡-机械降临的粉丝幻想",
+    "en": "Gimmick Puppet Fantasix Machinix",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gimmickpuppetfantasixmachinix.webp"
+  },
+  {
+    "id": "md_gladiatorbeastdomitianus",
+    "name": "剑斗兽 多米提安努斯",
+    "en": "Gladiator Beast Domitianus",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gladiatorbeastdomitianus.webp"
+  },
+  {
+    "id": "md_gladiatorbeastgaiodiaz",
+    "name": "剑斗兽 乔治",
+    "en": "Gladiator Beast Gaiodiaz",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gladiatorbeastgaiodiaz.webp"
+  },
+  {
+    "id": "md_gmxvelox",
+    "name": "基因组混合-迅猛龙",
+    "en": "GMX - VELOX",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gmxvelox.webp"
+  },
+  {
+    "id": "md_goldpridestarleon",
+    "name": "黄金荣耀-星马狮利昂",
+    "en": "Gold Pride - Star Leon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_goldpridestarleon.webp"
+  },
+  {
+    "id": "md_gorgonofzilofthonia",
+    "name": "美丽的磁律机坏",
+    "en": "Gorgon of Zilofthonia",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_gorgonofzilofthonia.webp"
+  },
+  {
+    "id": "md_goukithemasterogre",
+    "name": "刚鬼 杰出食人魔",
+    "en": "Gouki The Master Ogre",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_goukithemasterogre.webp"
+  },
+  {
+    "id": "md_graphadragonoverlordofdarkworld",
+    "name": "暗黑界的龙神王 格拉法",
+    "en": "Grapha, Dragon Overlord of Dark World",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_graphadragonoverlordofdarkworld.webp"
+  },
+  {
+    "id": "md_greatshogunshien",
+    "name": "大将军 紫炎",
+    "en": "Great Shogun Shien",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_greatshogunshien.webp"
+  },
+  {
+    "id": "md_guardianchimera",
+    "name": "守护者·奇美拉",
+    "en": "Guardian Chimera",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_guardianchimera.webp"
+  },
+  {
+    "id": "md_gunkansushipuniclasssuperdreadnought",
+    "name": "超无畏军贯-海胆级二号舰",
+    "en": "Gunkan Suship Uni-class Super-Dreadnought",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_gunkansushipuniclasssuperdreadnought.webp"
+  },
+  {
+    "id": "md_harrgeneraiderbossofstorms",
+    "name": "轰界王战 哈尔王",
+    "en": "Harr, Generaider Boss of Storms",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_harrgeneraiderbossofstorms.webp"
+  },
+  {
+    "id": "md_heavymetalfoeselectrumite",
+    "name": "刚炼装勇士·银金公主",
+    "en": "Heavymetalfoes Electrumite",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_heavymetalfoeselectrumite.webp"
+  },
+  {
+    "id": "md_hecahandsjauzah",
+    "name": "不可见之神 乔扎之手",
+    "en": "Hecahands Jauzah",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_hecahandsjauzah.webp"
+  },
+  {
+    "id": "md_heraldofultimateness",
+    "name": "崇光之宣告者",
+    "en": "Herald of Ultimateness",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_heraldofultimateness.webp"
+  },
+  {
+    "id": "md_hispeedroidchanbara",
+    "name": "高速疾行机人 比剑骑手",
+    "en": "Hi-Speedroid Chanbara",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_hispeedroidchanbara.webp"
+  },
+  {
+    "id": "md_hispeedroidclearwingrider",
+    "name": "高速疾行机人/幻透翼骑手",
+    "en": "Hi-Speedroid Clear Wing Rider",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_hispeedroidclearwingrider.webp"
+  },
+  {
+    "id": "md_horustheblackflamedeity",
+    "name": "荷鲁斯之黑炎神",
+    "en": "Horus the Black Flame Deity",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_horustheblackflamedeity.webp"
+  },
+  {
+    "id": "md_housedragonmaid",
+    "name": "半龙女仆·龙女管家",
+    "en": "House Dragonmaid",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_housedragonmaid.webp"
+  },
+  {
+    "id": "md_housedragonmaid_2",
+    "name": "半龙女仆·龙女管家（异画2）",
+    "en": "House Dragonmaid",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_housedragonmaid_2.webp"
+  },
+  {
+    "id": "md_hugintherunickwings",
+    "name": "神碑之翼 胡基",
+    "en": "Hugin the Runick Wings",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_hugintherunickwings.webp"
+  },
+  {
+    "id": "md_hulithejewelmikanko",
+    "name": "珠之御巫 狐理",
+    "en": "Hu-Li the Jewel Mikanko",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_hulithejewelmikanko.webp"
+  },
+  {
+    "id": "md_ibtheworldchalicepriestess",
+    "name": "星杯神乐 夏娃",
+    "en": "Ib the World Chalice Priestess",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_ibtheworldchalicepriestess.webp"
+  },
+  {
+    "id": "md_icejadegymiraegirine",
+    "name": "冰水啼 霓石精·海神",
+    "en": "Icejade Gymir Aegirine",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_icejadegymiraegirine.webp"
+  },
+  {
+    "id": "md_icejadekosmochlor",
+    "name": "冰水帝 钠铬辉石精",
+    "en": "Icejade Kosmochlor",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_icejadekosmochlor.webp"
+  },
+  {
+    "id": "md_imperionmagnumthesuperconductivebattlebot",
+    "name": "超电导战机 皇神磁炮王",
+    "en": "Imperion Magnum the Superconductive Battlebot",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_imperionmagnumthesuperconductivebattlebot.webp"
+  },
+  {
+    "id": "md_incredibleecclesiathevirtuous",
+    "name": "白之圣女 艾克莉西娅",
+    "en": "Incredible Ecclesia, the Virtuous",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_incredibleecclesiathevirtuous.webp"
+  },
+  {
+    "id": "md_infernobleknightemperorcharles",
+    "name": "焰圣骑士帝-查理",
+    "en": "Infernoble Knight Emperor Charles",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_infernobleknightemperorcharles.webp"
+  },
+  {
+    "id": "md_infernoidtierra",
+    "name": "狱火机·提耶拉",
+    "en": "Infernoid Tierra",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_infernoidtierra.webp"
+  },
+  {
+    "id": "md_infinitrackfortressmegaclops",
+    "name": "无限起动要塞 百万吨百臂狂风",
+    "en": "Infinitrack Fortress Megaclops",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_infinitrackfortressmegaclops.webp"
+  },
+  {
+    "id": "md_invokedmagistusomega",
+    "name": "召唤兽 大贤者兽",
+    "en": "Invoked Magistus Omega",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_invokedmagistusomega.webp"
+  },
+  {
+    "id": "md_invokedmechaba",
+    "name": "召唤兽 梅尔卡巴",
+    "en": "Invoked Mechaba",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_invokedmechaba.webp"
+  },
+  {
+    "id": "md_invokedmechaba_2",
+    "name": "召唤兽 梅尔卡巴（异画2）",
+    "en": "Invoked Mechaba",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_invokedmechaba_2.webp"
+  },
+  {
+    "id": "md_inzektorexabeetle",
+    "name": "甲虫装机 艾可萨甲虫",
+    "en": "Inzektor Exa-Beetle",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_inzektorexabeetle.webp"
+  },
+  {
+    "id": "md_ipmasquerena",
+    "name": "I：P百变莱娜",
+    "en": "I:P Masquerena",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ipmasquerena.webp"
+  },
+  {
+    "id": "md_ipmasquerena_2",
+    "name": "I：P百变莱娜（异画2）",
+    "en": "I:P Masquerena",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ipmasquerena_2.webp"
+  },
+  {
+    "id": "md_ipmasquerena_3",
+    "name": "I：P百变莱娜（异画3）",
+    "en": "I:P Masquerena",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ipmasquerena_3.webp"
+  },
+  {
+    "id": "md_isoldetwotalesofthenobleknights",
+    "name": "圣骑士的追想 伊索德",
+    "en": "Isolde, Two Tales of the Noble Knights",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_isoldetwotalesofthenobleknights.webp"
+  },
+  {
+    "id": "md_joyousmelffys",
+    "name": "兴奋童话动物家族",
+    "en": "Joyous Melffys",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_joyousmelffys.webp"
+  },
+  {
+    "id": "md_judgmentdragon",
+    "name": "裁决之龙",
+    "en": "Judgment Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_judgmentdragon.webp"
+  },
+  {
+    "id": "md_junkwarrior",
+    "name": "废品战士",
+    "en": "Junk Warrior",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_junkwarrior.webp"
+  },
+  {
+    "id": "md_junkwarrior_2",
+    "name": "废品战士（异画2）",
+    "en": "Junk Warrior",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_junkwarrior_2.webp"
+  },
+  {
+    "id": "md_junkwarriorextreme",
+    "name": "废品战士·极限",
+    "en": "Junk Warrior Extreme",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_junkwarriorextreme.webp"
+  },
+  {
+    "id": "md_junorathepowerpatronoftuning",
+    "name": "调狱神 朱诺拉",
+    "en": "Junora the Power Patron of Tuning",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_junorathepowerpatronoftuning.webp"
+  },
+  {
+    "id": "md_jupiterthepowerpatronofdestruction",
+    "name": "坏狱神 朱庇特",
+    "en": "Jupiter the Power Patron of Destruction",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_jupiterthepowerpatronofdestruction.webp"
+  },
+  {
+    "id": "md_k9xwerewolf",
+    "name": "K9-EX “狼人”",
+    "en": "K9-X \"Werewolf\"",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_k9xwerewolf.webp"
+  },
+  {
+    "id": "md_karakurisupershogunmdl00nbureibu",
+    "name": "机巧大权现 无零武",
+    "en": "Karakuri Super Shogun mdl 00N \"Bureibu\"",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_karakurisupershogunmdl00nbureibu.webp"
+  },
+  {
+    "id": "md_kashtiraariseheart",
+    "name": "俱舍怒威族·阿莱斯哈特",
+    "en": "Kashtira Arise-Heart",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_kashtiraariseheart.webp"
+  },
+  {
+    "id": "md_kingdragun",
+    "name": "龙魔人 龙骑士之王",
+    "en": "King Dragun",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_kingdragun.webp"
+  },
+  {
+    "id": "md_kingoftheskullservants",
+    "name": "白骨王",
+    "en": "King of the Skull Servants",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_kingoftheskullservants.webp"
+  },
+  {
+    "id": "md_knightmarecorruptoriblee",
+    "name": "梦幻崩界 伊娃力丝",
+    "en": "Knightmare Corruptor Iblee",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_knightmarecorruptoriblee.webp"
+  },
+  {
+    "id": "md_knightmaregryphon",
+    "name": "梦幻崩影·狮鹫",
+    "en": "Knightmare Gryphon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_knightmaregryphon.webp"
+  },
+  {
+    "id": "md_knightmareunicorn",
+    "name": "梦幻崩影·独角兽",
+    "en": "Knightmare Unicorn",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_knightmareunicorn.webp"
+  },
+  {
+    "id": "md_knightmareunicorn_2",
+    "name": "梦幻崩影·独角兽（异画2）",
+    "en": "Knightmare Unicorn",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_knightmareunicorn_2.webp"
+  },
+  {
+    "id": "md_kurikaradivincarnate",
+    "name": "俱利伽罗天童",
+    "en": "Kurikara Divincarnate",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_kurikaradivincarnate.webp"
+  },
+  {
+    "id": "md_ladylabrynthofthesilvercastle",
+    "name": "迷宫城的白银姬",
+    "en": "Lady Labrynth of the Silver Castle",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ladylabrynthofthesilvercastle.webp"
+  },
+  {
+    "id": "md_ladylabrynthofthesilvercastle_2",
+    "name": "迷宫城的白银姬（异画2）",
+    "en": "Lady Labrynth of the Silver Castle",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_ladylabrynthofthesilvercastle_2.webp"
+  },
+  {
+    "id": "md_ladysdragonmaid",
+    "name": "半龙女仆·贴身龙女",
+    "en": "Lady's Dragonmaid",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ladysdragonmaid.webp"
+  },
+  {
+    "id": "md_laevateingeneraiderbossofshadows",
+    "name": "影界王战 雷瓦汀王",
+    "en": "Laevatein, Generaider Boss of Shadows",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_laevateingeneraiderbossofshadows.webp"
+  },
+  {
+    "id": "md_lanceaancestraldragonoftheicemountain",
+    "name": "冰灵山的龙祖 矛枪龙",
+    "en": "Lancea, Ancestral Dragon of the Ice Mountain",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_lanceaancestraldragonoftheicemountain.webp"
+  },
+  {
+    "id": "md_legendarylordsixsamuraishien",
+    "name": "真魔六武众-紫炎",
+    "en": "Legendary Lord Six Samurai - Shi En",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_legendarylordsixsamuraishien.webp"
+  },
+  {
+    "id": "md_legendarysixsamuraishien",
+    "name": "真六武众-紫炎",
+    "en": "Legendary Six Samurai - Shi En",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_legendarysixsamuraishien.webp"
+  },
+  {
+    "id": "md_libromancerfireburst",
+    "name": "书灵师·炽火爆裂侠",
+    "en": "Libromancer Fireburst",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_libromancerfireburst.webp"
+  },
+  {
+    "id": "md_lightanddarknessdragonlord",
+    "name": "光与暗之龙王",
+    "en": "Light and Darkness Dragonlord",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_lightanddarknessdragonlord.webp"
+  },
+  {
+    "id": "md_locomotionrgenex",
+    "name": "真次世代黑机车人",
+    "en": "Locomotion R-Genex",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_locomotionrgenex.webp"
+  },
+  {
+    "id": "md_longirsutheorcustorchestrator",
+    "name": "自奏圣乐·朗吉尔苏",
+    "en": "Longirsu, the Orcust Orchestrator",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_longirsutheorcustorchestrator.webp"
+  },
+  {
+    "id": "md_lordoftheheavenlyprison",
+    "name": "天狱之王",
+    "en": "Lord of the Heavenly Prison",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_lordoftheheavenlyprison.webp"
+  },
+  {
+    "id": "md_lunalightleodancer",
+    "name": "月光舞狮子姬",
+    "en": "Lunalight Leo Dancer",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_lunalightleodancer.webp"
+  },
+  {
+    "id": "md_lunalightligerdancer",
+    "name": "月光舞狮子神姬",
+    "en": "Lunalight Liger Dancer",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_lunalightligerdancer.webp"
+  },
+  {
+    "id": "md_lyriluscensembluerobin",
+    "name": "抒情歌鸲-合唱小琉璃",
+    "en": "Lyrilusc - Ensemblue Robin",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_lyriluscensembluerobin.webp"
+  },
+  {
+    "id": "md_machinacitadel",
+    "name": "机甲上校",
+    "en": "Machina Citadel",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_machinacitadel.webp"
+  },
+  {
+    "id": "md_madolchequeentiaramisu",
+    "name": "魔偶甜点后·后冠提拉米苏",
+    "en": "Madolche Queen Tiaramisu",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_madolchequeentiaramisu.webp"
+  },
+  {
+    "id": "md_magicalmusketeermax",
+    "name": "魔弹射手 马克斯",
+    "en": "Magical Musketeer Max",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_magicalmusketeermax.webp"
+  },
+  {
+    "id": "md_magikeydeityashtartu",
+    "name": "魔键凭神-阿斯塔尔图",
+    "en": "Magikey Deity - Ashtartu",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_magikeydeityashtartu.webp"
+  },
+  {
+    "id": "md_magikeyfiendtransfurlmine",
+    "name": "魔键变鬼-特兰斯佛尔米雷",
+    "en": "Magikey Fiend - Transfurlmine",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_magikeyfiendtransfurlmine.webp"
+  },
+  {
+    "id": "md_malissqheartscrypter",
+    "name": "码丽丝<王后>红心加密",
+    "en": "Maliss <Q> Hearts Crypter",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_malissqheartscrypter.webp"
+  },
+  {
+    "id": "md_mamonakathevaylantzunited",
+    "name": "群豪之聚-幻中",
+    "en": "Mamonaka the Vaylantz United",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_mamonakathevaylantzunited.webp"
+  },
+  {
+    "id": "md_mannadiumprimeheart",
+    "name": "末那愚子族·普莱姆哈特",
+    "en": "Mannadium Prime-Heart",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_mannadiumprimeheart.webp"
+  },
+  {
+    "id": "md_marincesswonderheart",
+    "name": "海晶少女 妙晶心",
+    "en": "Marincess Wonder Heart",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_marincesswonderheart.webp"
+  },
+  {
+    "id": "md_maskedheroatomic",
+    "name": "假面英雄 原子火",
+    "en": "Masked HERO Atomic",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_maskedheroatomic.webp"
+  },
+  {
+    "id": "md_maskedherodarklaw",
+    "name": "假面英雄 暗爪",
+    "en": "Masked HERO Dark Law",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_maskedherodarklaw.webp"
+  },
+  {
+    "id": "md_maskedherodarklaw_2",
+    "name": "假面英雄 暗爪（异画2）",
+    "en": "Masked HERO Dark Law",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_maskedherodarklaw_2.webp"
+  },
+  {
+    "id": "md_masterflarehyperion",
+    "name": "耀斑主宰者·许珀里翁",
+    "en": "Masterflare Hyperion",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_masterflarehyperion.webp"
+  },
+  {
+    "id": "md_masterofchaos",
+    "name": "超魔导战士-混沌制驭者",
+    "en": "Master of Chaos",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_masterofchaos.webp"
+  },
+  {
+    "id": "md_masterpeacethetruedracoslayingking",
+    "name": "真龙剑皇 卓辉星·拼图",
+    "en": "Master Peace, the True Dracoslaying King",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_masterpeacethetruedracoslayingking.webp"
+  },
+  {
+    "id": "md_materiactorexagard",
+    "name": "原质炉艾可萨世界蛇",
+    "en": "Materiactor Exagard",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_materiactorexagard.webp"
+  },
+  {
+    "id": "md_mayosenjudaibak",
+    "name": "魔妖仙兽 大刃祸是",
+    "en": "Mayosenju Daibak",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_mayosenjudaibak.webp"
+  },
+  {
+    "id": "md_mechaphantombeastdracossack",
+    "name": "幻兽机 哥萨克龙",
+    "en": "Mecha Phantom Beast Dracossack",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_mechaphantombeastdracossack.webp"
+  },
+  {
+    "id": "md_megalitharatron",
+    "name": "巨石遗物·阿拉施龙",
+    "en": "Megalith Aratron",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_megalitharatron.webp"
+  },
+  {
+    "id": "md_megalithnotrahplura",
+    "name": "巨石遗物·诺特拉·普鲁拉",
+    "en": "Megalith Notrah Plura",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_megalithnotrahplura.webp"
+  },
+  {
+    "id": "md_meizenthebattleninja",
+    "name": "戎之忍者-冥禅",
+    "en": "Meizen the Battle Ninja",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_meizenthebattleninja.webp"
+  },
+  {
+    "id": "md_mekkknightbluesky",
+    "name": "苍穹之机界骑士",
+    "en": "Mekk-Knight Blue Sky",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_mekkknightbluesky.webp"
+  },
+  {
+    "id": "md_mekkknightcrusadiaavramax",
+    "name": "双穹之骑士 阿斯特拉姆",
+    "en": "Mekk-Knight Crusadia Avramax",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_mekkknightcrusadiaavramax.webp"
+  },
+  {
+    "id": "md_mekkknightpurplenightfall",
+    "name": "紫宵之机界骑士",
+    "en": "Mekk-Knight Purple Nightfall",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_mekkknightpurplenightfall.webp"
+  },
+  {
+    "id": "md_mekkknightspectrumsupreme",
+    "name": "星痕之机界骑士",
+    "en": "Mekk-Knight Spectrum Supreme",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_mekkknightspectrumsupreme.webp"
+  },
+  {
+    "id": "md_meklordastrodragontriskelion",
+    "name": "机皇神龙 三曲枝",
+    "en": "Meklord Astro Dragon Triskelion",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_meklordastrodragontriskelion.webp"
+  },
+  {
+    "id": "md_mementoaltecuhtlicacombinedcreation",
+    "name": "冥骸合龙-莫忘冥地王灵",
+    "en": "Mementoal Tecuhtlica - Combined Creation",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_mementoaltecuhtlicacombinedcreation.webp"
+  },
+  {
+    "id": "md_mereologicaggregator",
+    "name": "分体论聚合员",
+    "en": "Mereologic Aggregator",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_mereologicaggregator.webp"
+  },
+  {
+    "id": "md_mermailabyssmegalo",
+    "name": "水精鳞-巨齿深渊鲨",
+    "en": "Mermail Abyssmegalo",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_mermailabyssmegalo.webp"
+  },
+  {
+    "id": "md_millenniumeyesrestrict",
+    "name": "千年眼纳祭神",
+    "en": "Millennium-Eyes Restrict",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_millenniumeyesrestrict.webp"
+  },
+  {
+    "id": "md_mimighoulmaster",
+    "name": "迷拟宝箱鬼·领主",
+    "en": "Mimighoul Master",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_mimighoulmaster.webp"
+  },
+  {
+    "id": "md_mistvalleythunderlord",
+    "name": "霞之谷的雷神鬼",
+    "en": "Mist Valley Thunder Lord",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_mistvalleythunderlord.webp"
+  },
+  {
+    "id": "md_mythicalbeastmastercerberus",
+    "name": "魔导兽 刻耳柏洛斯尊主",
+    "en": "Mythical Beast Master Cerberus",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_mythicalbeastmastercerberus.webp"
+  },
+  {
+    "id": "md_myutantsynthesis",
+    "name": "统合秘异三变联体",
+    "en": "Myutant Synthesis",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_myutantsynthesis.webp"
+  },
+  {
+    "id": "md_naturiabeast",
+    "name": "自然兽",
+    "en": "Naturia Beast",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_naturiabeast.webp"
+  },
+  {
+    "id": "md_nekrozofareadbhair",
+    "name": "毒枪龙骑士之影灵衣",
+    "en": "Nekroz of Areadbhair",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_nekrozofareadbhair.webp"
+  },
+  {
+    "id": "md_nephthysthesacredflame",
+    "name": "焰凰神-奈芙提斯",
+    "en": "Nephthys, the Sacred Flame",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_nephthysthesacredflame.webp"
+  },
+  {
+    "id": "md_nervathepowerpatronofcreation",
+    "name": "创狱神 涅瓦",
+    "en": "Nerva the Power Patron of Creation",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_nervathepowerpatronofcreation.webp"
+  },
+  {
+    "id": "md_nibirutheprimalbeing",
+    "name": "原始生命态 尼比鲁",
+    "en": "Nibiru, the Primal Being",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_nibirutheprimalbeing.webp"
+  },
+  {
+    "id": "md_nightmareapprentice",
+    "name": "幻惑之见习魔术师",
+    "en": "Nightmare Apprentice",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_nightmareapprentice.webp"
+  },
+  {
+    "id": "md_nightmaremagician",
+    "name": "幻惑之魔术师",
+    "en": "Nightmare Magician",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_nightmaremagician.webp"
+  },
+  {
+    "id": "md_ningirsutheworldchalicewarrior",
+    "name": "星杯战士 宁吉尔苏",
+    "en": "Ningirsu the World Chalice Warrior",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_ningirsutheworldchalicewarrior.webp"
+  },
+  {
+    "id": "md_number107galaxyeyestachyondragon",
+    "name": "No.107 银河眼时空龙",
+    "en": "Number 107: Galaxy-Eyes Tachyon Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_number107galaxyeyestachyondragon.webp"
+  },
+  {
+    "id": "md_number86heroicchampionrhongomyniad",
+    "name": "No.86 英豪冠军 击灭枪王",
+    "en": "Number 86: Heroic Champion - Rhongomyniad",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_number86heroicchampionrhongomyniad.webp"
+  },
+  {
+    "id": "md_numberc101silenthonordark",
+    "name": "混沌No.101 寂静荣誉暗黑骑士",
+    "en": "Number C101: Silent Honor DARK",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_numberc101silenthonordark.webp"
+  },
+  {
+    "id": "md_numberc1numeronchaosgatesunya",
+    "name": "混沌No.1 混沌源数门-空",
+    "en": "Number C1: Numeron Chaos Gate Sunya",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_numberc1numeronchaosgatesunya.webp"
+  },
+  {
+    "id": "md_numberc32sharkdrakeleveiss",
+    "name": "混沌No.32 海咬龙 鲨龙兽·海恶白煞",
+    "en": "Number C32: Shark Drake LeVeiss",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_numberc32sharkdrakeleveiss.webp"
+  },
+  {
+    "id": "md_numberc62neogalaxyeyesprimephotondragon",
+    "name": "混沌No.62 超银河眼光子龙皇",
+    "en": "Number C62: Neo Galaxy-Eyes Prime Photon Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_numberc62neogalaxyeyesprimephotondragon.webp"
+  },
+  {
+    "id": "md_numberc88gimmickpuppetdisasterleo",
+    "name": "混沌No.88 机关傀儡-灾厄狮子",
+    "en": "Number C88: Gimmick Puppet Disaster Leo",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_numberc88gimmickpuppetdisasterleo.webp"
+  },
+  {
+    "id": "md_numberf0utopicdracofuture",
+    "name": "未来No.0 未来龙皇 霍普",
+    "en": "Number F0: Utopic Draco Future",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_numberf0utopicdracofuture.webp"
+  },
+  {
+    "id": "md_numberf0utopicfuture",
+    "name": "未来No.0 未来皇 霍普",
+    "en": "Number F0: Utopic Future",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_numberf0utopicfuture.webp"
+  },
+  {
+    "id": "md_numberf0utopicfuturezexal",
+    "name": "未来No.0 未来皇 霍普·异热同心",
+    "en": "Number F0: Utopic Future Zexal",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_numberf0utopicfuturezexal.webp"
+  },
+  {
+    "id": "md_numbers39utopiathelightning",
+    "name": "闪光No.39 希望皇 霍普·电光皇",
+    "en": "Number S39: Utopia the Lightning",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_numbers39utopiathelightning.webp"
+  },
+  {
+    "id": "md_obeliskthetormentor",
+    "name": "欧贝利斯克之巨神兵",
+    "en": "Obelisk the Tormentor",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_obeliskthetormentor.webp"
+  },
+  {
+    "id": "md_obeliskthetormentor_2",
+    "name": "欧贝利斯克之巨神兵（异画2）",
+    "en": "Obelisk the Tormentor",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_obeliskthetormentor_2.webp"
+  },
+  {
+    "id": "md_oddeyesarcraydragon",
+    "name": "霸王天龙 异色眼霸弧光迹龙",
+    "en": "Odd-Eyes Arcray Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_oddeyesarcraydragon.webp"
+  },
+  {
+    "id": "md_oddeyespendulumgraphdragon",
+    "name": "异色眼灵摆读龙",
+    "en": "Odd-Eyes Pendulumgraph Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_oddeyespendulumgraphdragon.webp"
+  },
+  {
+    "id": "md_odinfatheroftheaesir",
+    "name": "极神圣帝 奥丁",
+    "en": "Odin, Father of the Aesir",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_odinfatheroftheaesir.webp"
+  },
+  {
+    "id": "md_ohimethemanifestedmikanko",
+    "name": "大日女之御巫",
+    "en": "Ohime the Manifested Mikanko",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ohimethemanifestedmikanko.webp"
+  },
+  {
+    "id": "md_ohimethemanifestedmikanko_2",
+    "name": "大日女之御巫（异画2）",
+    "en": "Ohime the Manifested Mikanko",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ohimethemanifestedmikanko_2.webp"
+  },
+  {
+    "id": "md_oneirosthedreammirrorerlking",
+    "name": "梦魔镜的天魔-涅伊洛斯",
+    "en": "Oneiros, the Dream Mirror Erlking",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_oneirosthedreammirrorerlking.webp"
+  },
+  {
+    "id": "md_oneirosthedreammirrortormentor",
+    "name": "梦魔镜的魇魔-涅伊洛斯",
+    "en": "Oneiros, the Dream Mirror Tormentor",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_oneirosthedreammirrortormentor.webp"
+  },
+  {
+    "id": "md_penguinbrave",
+    "name": "企鹅勇者",
+    "en": "Penguin Brave",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_penguinbrave.webp"
+  },
+  {
+    "id": "md_performagetrapezehighmagician",
+    "name": "娱乐法师 秋千大魔术家",
+    "en": "Performage Trapeze High Magician",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_performagetrapezehighmagician.webp"
+  },
+  {
+    "id": "md_poseidraabysstheatlanteandragonlord",
+    "name": "海皇龙神 波塞德拉·深渊",
+    "en": "Poseidra Abyss, the Atlantean Dragon Lord",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_poseidraabysstheatlanteandragonlord.webp"
+  },
+  {
+    "id": "md_potofextravagance",
+    "name": "强欲而金满之壶",
+    "en": "Pot of Extravagance",
+    "era": "MD 全立绘",
+    "aura": "rgba(59, 130, 255, 0.42)",
+    "file": "ui/assets/pool/md_potofextravagance.webp"
+  },
+  {
+    "id": "md_powertoolbraverdragon",
+    "name": "动力工具勇气龙",
+    "en": "Power Tool Braver Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_powertoolbraverdragon.webp"
+  },
+  {
+    "id": "md_prankkidsbattlebutler",
+    "name": "调皮宝贝屋子管家",
+    "en": "Prank-Kids Battle Butler",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_prankkidsbattlebutler.webp"
+  },
+  {
+    "id": "md_predaplantverteanaconda",
+    "name": "捕食植物 食虫粉衣凤梨森蚺",
+    "en": "Predaplant Verte Anaconda",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_predaplantverteanaconda.webp"
+  },
+  {
+    "id": "md_primiteimperialdragon",
+    "name": "原石龙 帝王黄玉龙",
+    "en": "Primite Imperial Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_primiteimperialdragon.webp"
+  },
+  {
+    "id": "md_prometheanprincessbestowerofflames",
+    "name": "赐炎之咎姬",
+    "en": "Promethean Princess, Bestower of Flames",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_prometheanprincessbestowerofflames.webp"
+  },
+  {
+    "id": "md_protectingspiritloagaeth",
+    "name": "守护天灵 洛加埃斯",
+    "en": "Protecting Spirit Loagaeth",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_protectingspiritloagaeth.webp"
+  },
+  {
+    "id": "md_psyframelordomega",
+    "name": "PSY骨架王·Ω",
+    "en": "PSY-Framelord Omega",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_psyframelordomega.webp"
+  },
+  {
+    "id": "md_pumpkingthegreatghostking",
+    "name": "幽灵大王-南瓜王-",
+    "en": "Pumpking the Great Ghost King",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_pumpkingthegreatghostking.webp"
+  },
+  {
+    "id": "md_radianttyphoonfonixthegreatflame",
+    "name": "绚岚豪火 凤凰",
+    "en": "Radiant Typhoon Fonix, the Great Flame",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_radianttyphoonfonixthegreatflame.webp"
+  },
+  {
+    "id": "md_ragnaraikastagsovereign",
+    "name": "蕾祸之大王鬼牙",
+    "en": "Ragnaraika Stag Sovereign",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_ragnaraikastagsovereign.webp"
+  },
+  {
+    "id": "md_raidraptorrisingrebellionfalcon",
+    "name": "急袭猛禽-起翼叛逆猎鹰",
+    "en": "Raidraptor - Rising Rebellion Falcon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_raidraptorrisingrebellionfalcon.webp"
+  },
+  {
+    "id": "md_raidraptorultimatefalcon",
+    "name": "急袭猛禽-究极猎鹰",
+    "en": "Raidraptor - Ultimate Falcon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_raidraptorultimatefalcon.webp"
+  },
+  {
+    "id": "md_rainbowdragon",
+    "name": "究极宝玉神 虹龙",
+    "en": "Rainbow Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_rainbowdragon.webp"
+  },
+  {
+    "id": "md_rasterliger",
+    "name": "光栅狮虎",
+    "en": "Rasterliger",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_rasterliger.webp"
+  },
+  {
+    "id": "md_redeyesblackfullmetaldragon",
+    "name": "真红眼黑重钢龙",
+    "en": "Red-Eyes Black Fullmetal Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_redeyesblackfullmetaldragon.webp"
+  },
+  {
+    "id": "md_redeyesdarkdragoon",
+    "name": "超魔导龙骑士-真红眼龙骑士",
+    "en": "Red-Eyes Dark Dragoon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_redeyesdarkdragoon.webp"
+  },
+  {
+    "id": "md_redsupernovadragon",
+    "name": "真红莲超新星龙",
+    "en": "Red Supernova Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_redsupernovadragon.webp"
+  },
+  {
+    "id": "md_reinforcementofthearmy",
+    "name": "增援",
+    "en": "Reinforcement of the Army",
+    "era": "MD 全立绘",
+    "aura": "rgba(59, 130, 255, 0.42)",
+    "file": "ui/assets/pool/md_reinforcementofthearmy.webp"
+  },
+  {
+    "id": "md_reinforcementofthearmy_2",
+    "name": "增援（异画2）",
+    "en": "Reinforcement of the Army",
+    "era": "MD 全立绘",
+    "aura": "rgba(59, 130, 255, 0.42)",
+    "file": "ui/assets/pool/md_reinforcementofthearmy_2.webp"
+  },
+  {
+    "id": "md_reptilianneechidna",
+    "name": "爬虫妖女·厄客德娜",
+    "en": "Reptilianne Echidna",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_reptilianneechidna.webp"
+  },
+  {
+    "id": "md_rescueacearbitrator",
+    "name": "救援ACE队 仲裁消防战车",
+    "en": "Rescue-ACE Arbitrator",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_rescueacearbitrator.webp"
+  },
+  {
+    "id": "md_rescueaceturbulence",
+    "name": "救援ACE队 涡轮湍流消防战车",
+    "en": "Rescue-ACE Turbulence",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_rescueaceturbulence.webp"
+  },
+  {
+    "id": "md_ruddyrosedragon",
+    "name": "红莲蔷薇龙",
+    "en": "Ruddy Rose Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_ruddyrosedragon.webp"
+  },
+  {
+    "id": "md_ryzealdetonator",
+    "name": "雷火沸动死旋爆震机",
+    "en": "Ryzeal Detonator",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ryzealdetonator.webp"
+  },
+  {
+    "id": "md_salamangreatheatleo",
+    "name": "转生炎兽 炽热多头狮",
+    "en": "Salamangreat Heatleo",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_salamangreatheatleo.webp"
+  },
+  {
+    "id": "md_salamangreatragingphoenix",
+    "name": "转生炎兽 烈火凤凰",
+    "en": "Salamangreat Raging Phoenix",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_salamangreatragingphoenix.webp"
+  },
+  {
+    "id": "md_scareclawtriheart",
+    "name": "恐吓爪牙族·特莱希哈特",
+    "en": "Scareclaw Tri-Heart",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_scareclawtriheart.webp"
+  },
+  {
+    "id": "md_scarreddragonarchfiend",
+    "name": "真红莲魔",
+    "en": "Scarred Dragon Archfiend",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_scarreddragonarchfiend.webp"
+  },
+  {
+    "id": "md_selettricevaalmonica",
+    "name": "天魔之声选姬",
+    "en": "Selettrice Vaalmonica",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_selettricevaalmonica.webp"
+  },
+  {
+    "id": "md_sforcejustify",
+    "name": "治安战警队 正名者",
+    "en": "S-Force Justify",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_sforcejustify.webp"
+  },
+  {
+    "id": "md_shiranuishogunsaga",
+    "name": "战神-不知火",
+    "en": "Shiranui Shogunsaga",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_shiranuishogunsaga.webp"
+  },
+  {
+    "id": "md_shiranuisunsaga",
+    "name": "炎神-不知火",
+    "en": "Shiranui Sunsaga",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_shiranuisunsaga.webp"
+  },
+  {
+    "id": "md_shootingmajesticstardragon",
+    "name": "流天救世星龙",
+    "en": "Shooting Majestic Star Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_shootingmajesticstardragon.webp"
+  },
+  {
+    "id": "md_shootingquasardragon",
+    "name": "流天类星龙",
+    "en": "Shooting Quasar Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_shootingquasardragon.webp"
+  },
+  {
+    "id": "md_simorghbirdofsovereignty",
+    "name": "王神鸟 斯摩夫",
+    "en": "Simorgh, Bird of Sovereignty",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_simorghbirdofsovereignty.webp"
+  },
+  {
+    "id": "md_skullguardianprotectorofthevoicelessvoice",
+    "name": "肃声之守护者 法理守护者",
+    "en": "Skull Guardian, Protector of the Voiceless Voice",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_skullguardianprotectorofthevoicelessvoice.webp"
+  },
+  {
+    "id": "md_skystrikeracekagari_2",
+    "name": "闪刀姬-燎里（异画2）",
+    "en": "Sky Striker Ace - Kagari",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_skystrikeracekagari_2.webp"
+  },
+  {
+    "id": "md_skystrikeraceshizuku",
+    "name": "闪刀姬-雫空",
+    "en": "Sky Striker Ace - Shizuku",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_skystrikeraceshizuku.webp"
+  },
+  {
+    "id": "md_skystrikeraceshizuku_2",
+    "name": "闪刀姬-雫空（异画2）",
+    "en": "Sky Striker Ace - Shizuku",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_skystrikeraceshizuku_2.webp"
+  },
+  {
+    "id": "md_skystrikeracezero",
+    "name": "闪刀姬=零露",
+    "en": "Sky Striker Ace = Zero",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_skystrikeracezero.webp"
+  },
+  {
+    "id": "md_slifertheskydragon",
+    "name": "奥西里斯之天空龙",
+    "en": "Slifer the Sky Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_slifertheskydragon.webp"
+  },
+  {
+    "id": "md_slifertheskydragon_2",
+    "name": "奥西里斯之天空龙（异画2）",
+    "en": "Slifer the Sky Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_slifertheskydragon_2.webp"
+  },
+  {
+    "id": "md_snakeeyesflambergedragon",
+    "name": "蛇眼炎龙",
+    "en": "Snake-Eyes Flamberge Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_snakeeyesflambergedragon.webp"
+  },
+  {
+    "id": "md_snakeeyesvengeancedragon",
+    "name": "蛇眼断罪龙",
+    "en": "Snake-Eyes Vengeance Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_snakeeyesvengeancedragon.webp"
+  },
+  {
+    "id": "md_soseiryugemistva",
+    "name": "创星龙华-光巴",
+    "en": "Sosei Ryu-Ge Mistva",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_soseiryugemistva.webp"
+  },
+  {
+    "id": "md_splittleknight",
+    "name": "S：P小夜骑士",
+    "en": "S:P Little Knight",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_splittleknight.webp"
+  },
+  {
+    "id": "md_splittleknight_2",
+    "name": "S：P小夜骑士（异画2）",
+    "en": "S:P Little Knight",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_splittleknight_2.webp"
+  },
+  {
+    "id": "md_springansshipexblowrer",
+    "name": "护宝炮妖船 喧闹探险者号",
+    "en": "Springans Ship - Exblowrer",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_springansshipexblowrer.webp"
+  },
+  {
+    "id": "md_spyraldoublehelix",
+    "name": "秘旋谍-双螺旋特工",
+    "en": "SPYRAL Double Helix",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_spyraldoublehelix.webp"
+  },
+  {
+    "id": "md_starrynightstarrydragon",
+    "name": "圣夜的煌龙",
+    "en": "Starry Night, Starry Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_starrynightstarrydragon.webp"
+  },
+  {
+    "id": "md_starvingvenomfusiondragon",
+    "name": "凶饿毒融合龙",
+    "en": "Starving Venom Fusion Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_starvingvenomfusiondragon.webp"
+  },
+  {
+    "id": "md_starvingvenomfusiondragonfourheavenlydragons",
+    "name": "四天之龙 凶饿毒融合龙",
+    "en": "Starving Venom Fusion Dragon, Four Heavenly Dragons",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_starvingvenomfusiondragonfourheavenlydragons.webp"
+  },
+  {
+    "id": "md_starvingvenompredapowerfusiondragon",
+    "name": "凶饿毒捕食融合龙",
+    "en": "Starving Venom Predapower Fusion Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_starvingvenompredapowerfusiondragon.webp"
+  },
+  {
+    "id": "md_starvingvenomwingdragon",
+    "name": "霸王暴龙 凶饿毒辉翼龙",
+    "en": "Starving Venom Wing Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_starvingvenomwingdragon.webp"
+  },
+  {
+    "id": "md_subterrorbehemothfiendess",
+    "name": "地中族邪界妖魔",
+    "en": "Subterror Behemoth Fiendess",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_subterrorbehemothfiendess.webp"
+  },
+  {
+    "id": "md_superancientdeepseakingcoelacanth",
+    "name": "超古深海王 空棘鱼",
+    "en": "Superancient Deepsea King Coelacanth",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_superancientdeepseakingcoelacanth.webp"
+  },
+  {
+    "id": "md_superbesmetalslave",
+    "name": "超巨大战舰 金属奴隶",
+    "en": "Super B.E.S. Metal Slave",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_superbesmetalslave.webp"
+  },
+  {
+    "id": "md_superdreadnoughtrailcannongustavmax",
+    "name": "超重型炮塔列车 古斯塔夫最大炮",
+    "en": "Superdreadnought Rail Cannon Gustav Max",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_superdreadnoughtrailcannongustavmax.webp"
+  },
+  {
+    "id": "md_superdreadnoughtrailcannongustavrocket",
+    "name": "超重型炮塔列车 古斯塔夫火箭大炮",
+    "en": "Superdreadnought Rail Cannon Gustav Rocket",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_superdreadnoughtrailcannongustavrocket.webp"
+  },
+  {
+    "id": "md_superdreadnoughtrailcannonjuggernautliebe",
+    "name": "超重型炮塔列车 破天巨爱",
+    "en": "Superdreadnought Rail Cannon Juggernaut Liebe",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_superdreadnoughtrailcannonjuggernautliebe.webp"
+  },
+  {
+    "id": "md_superheavysamuraibravemasurawo",
+    "name": "超重天神 益荒男-O",
+    "en": "Superheavy Samurai Brave Masurawo",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_superheavysamuraibravemasurawo.webp"
+  },
+  {
+    "id": "md_superquantalmechkinggreatmagnus",
+    "name": "超级量子机神王 大磁炎",
+    "en": "Super Quantal Mech King Great Magnus",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_superquantalmechkinggreatmagnus.webp"
+  },
+  {
+    "id": "md_superstarslayertyphonskycrisis",
+    "name": "灾厄之星 提·丰",
+    "en": "Super Starslayer TY-PHON - Sky Crisis",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_superstarslayertyphonskycrisis.webp"
+  },
+  {
+    "id": "md_supremekingzarc",
+    "name": "霸王龙 扎克",
+    "en": "Supreme King Z-ARC",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_supremekingzarc.webp"
+  },
+  {
+    "id": "md_swordsoulsupremesovereignchengying",
+    "name": "相剑大公-承影",
+    "en": "Swordsoul Supreme Sovereign - Chengying",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_swordsoulsupremesovereignchengying.webp"
+  },
+  {
+    "id": "md_teardroptherikkaqueen",
+    "name": "六花圣 泪滴花束雪花莲",
+    "en": "Teardrop the Rikka Queen",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_teardroptherikkaqueen.webp"
+  },
+  {
+    "id": "md_tellarknightconstellarcaduceus",
+    "name": "星骑士 星圣商神杖使",
+    "en": "Tellarknight Constellar Caduceus",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_tellarknightconstellarcaduceus.webp"
+  },
+  {
+    "id": "md_telleroffairytails",
+    "name": "妖精传姬的讲述者",
+    "en": "Teller of Fairy Tails",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_telleroffairytails.webp"
+  },
+  {
+    "id": "md_tgglaiveblaster",
+    "name": "科技属 长柄刀爆破炮手",
+    "en": "T.G. Glaive Blaster",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_tgglaiveblaster.webp"
+  },
+  {
+    "id": "md_thearrivalcyberseignister",
+    "name": "电子界到临者@火灵天星",
+    "en": "The Arrival Cyberse @Ignister",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_thearrivalcyberseignister.webp"
+  },
+  {
+    "id": "md_thebystiallubellion",
+    "name": "深渊之兽 赫界龙",
+    "en": "The Bystial Lubellion",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_thebystiallubellion.webp"
+  },
+  {
+    "id": "md_thecrimsonking",
+    "name": "红莲王者",
+    "en": "The Crimson King",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_thecrimsonking.webp"
+  },
+  {
+    "id": "md_thefirstdarklord",
+    "name": "黎明之堕天使 路西菲尔",
+    "en": "The First Darklord",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_thefirstdarklord.webp"
+  },
+  {
+    "id": "md_theiatheprimalbeing",
+    "name": "原始生命态 忒伊亚",
+    "en": "Theia, the Primal Being",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_theiatheprimalbeing.webp"
+  },
+  {
+    "id": "md_theirisswordsoul",
+    "name": "妖眼之相剑师",
+    "en": "The Iris Swordsoul",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_theirisswordsoul.webp"
+  },
+  {
+    "id": "md_thephantomknightsofrustybardiche",
+    "name": "幻影骑士团 锈蚀月刃斧",
+    "en": "The Phantom Knights of Rusty Bardiche",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_thephantomknightsofrustybardiche.webp"
+  },
+  {
+    "id": "md_therionkingregulus",
+    "name": "兽带斗神“王者”轩辕十四",
+    "en": "Therion \"King\" Regulus",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_therionkingregulus.webp"
+  },
+  {
+    "id": "md_theunstoppableexodiaincarnate",
+    "name": "幻之召唤神 艾克佐迪亚",
+    "en": "The Unstoppable Exodia Incarnate",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_theunstoppableexodiaincarnate.webp"
+  },
+  {
+    "id": "md_theweatherpainterrainbow",
+    "name": "虹天气 彩虹",
+    "en": "The Weather Painter Rainbow",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_theweatherpainterrainbow.webp"
+  },
+  {
+    "id": "md_thewingeddragonofra",
+    "name": "拉之翼神龙",
+    "en": "The Winged Dragon of Ra",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_thewingeddragonofra.webp"
+  },
+  {
+    "id": "md_thewingeddragonofra_2",
+    "name": "拉之翼神龙（异画2）",
+    "en": "The Winged Dragon of Ra",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_thewingeddragonofra_2.webp"
+  },
+  {
+    "id": "md_thewingeddragonofraimmortalphoenix",
+    "name": "拉之翼神龙-不死鸟",
+    "en": "The Winged Dragon of Ra - Immortal Phoenix",
+    "era": "MD 全立绘",
+    "aura": "rgba(245, 158, 11, 0.48)",
+    "file": "ui/assets/pool/md_thewingeddragonofraimmortalphoenix.webp"
+  },
+  {
+    "id": "md_thunderdragoncolossus",
+    "name": "超雷龙-雷龙",
+    "en": "Thunder Dragon Colossus",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_thunderdragoncolossus.webp"
+  },
+  {
+    "id": "md_thunderdragontitan",
+    "name": "雷神龙-雷龙",
+    "en": "Thunder Dragon Titan",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_thunderdragontitan.webp"
+  },
+  {
+    "id": "md_tistinathedivinitythatdefiesdarkness",
+    "name": "神蚀之光 提斯蒂娜",
+    "en": "Tistina, the Divinity that Defies Darkness",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_tistinathedivinitythatdefiesdarkness.webp"
+  },
+  {
+    "id": "md_toadallyawesome",
+    "name": "饼蛙",
+    "en": "Toadally Awesome",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_toadallyawesome.webp"
+  },
+  {
+    "id": "md_topologiczeroboros",
+    "name": "拓扑零日衔尾蛇",
+    "en": "Topologic Zeroboros",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_topologiczeroboros.webp"
+  },
+  {
+    "id": "md_trafficghost",
+    "name": "流量幽灵",
+    "en": "Traffic Ghost",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_trafficghost.webp"
+  },
+  {
+    "id": "md_transcendosaurusmeteorus",
+    "name": "超越龙 流星衔尾龙",
+    "en": "Transcendosaurus Meteorus",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_transcendosaurusmeteorus.webp"
+  },
+  {
+    "id": "md_traptrixatypus",
+    "name": "阿蒂普丝之虫惑魔",
+    "en": "Traptrix Atypus",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_traptrixatypus.webp"
+  },
+  {
+    "id": "md_traptrixrafflesia",
+    "name": "芙莉西亚之虫惑魔",
+    "en": "Traptrix Rafflesia",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_traptrixrafflesia.webp"
+  },
+  {
+    "id": "md_tribrigadearmsbucephalusii",
+    "name": "铁兽式强袭机动兵装改“牛头伯劳2”",
+    "en": "Tri-Brigade Arms Bucephalus II",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_tribrigadearmsbucephalusii.webp"
+  },
+  {
+    "id": "md_trickstarhollyangel",
+    "name": "淘气仙星·霍莉安琪儿",
+    "en": "Trickstar Holly Angel",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_trickstarhollyangel.webp"
+  },
+  {
+    "id": "md_trickstarnobleangel",
+    "name": "淘气仙星·诺布露安琪儿",
+    "en": "Trickstar Noble Angel",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_trickstarnobleangel.webp"
+  },
+  {
+    "id": "md_trishuladragonoftheicebarrier",
+    "name": "冰结界之龙 三叉龙",
+    "en": "Trishula, Dragon of the Ice Barrier",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_trishuladragonoftheicebarrier.webp"
+  },
+  {
+    "id": "md_truekingofallcalamities",
+    "name": "真龙皇 法·王·兽",
+    "en": "True King of All Calamities",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_truekingofallcalamities.webp"
+  },
+  {
+    "id": "md_tsumuhakutsunagithelordofswords",
+    "name": "刀皇-都牟羽沓薙",
+    "en": "Tsumuha-Kutsunagi the Lord of Swords",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_tsumuhakutsunagithelordofswords.webp"
+  },
+  {
+    "id": "md_uaplaymaker",
+    "name": "超级运动员 四分卫球员",
+    "en": "U.A. Playmaker",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_uaplaymaker.webp"
+  },
+  {
+    "id": "md_ukiyoepunkamazingdragon",
+    "name": "浮世绘朋克 惊龙",
+    "en": "Ukiyoe-P.U.N.K. Amazing Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_ukiyoepunkamazingdragon.webp"
+  },
+  {
+    "id": "md_ultimateconductortyranno",
+    "name": "究极传导恐兽",
+    "en": "Ultimate Conductor Tyranno",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_ultimateconductortyranno.webp"
+  },
+  {
+    "id": "md_ultimateslayer",
+    "name": "月女神之镞",
+    "en": "Ultimate Slayer",
+    "era": "MD 全立绘",
+    "aura": "rgba(59, 130, 255, 0.42)",
+    "file": "ui/assets/pool/md_ultimateslayer.webp"
+  },
+  {
+    "id": "md_ultrabeetrooperabsolutehercules",
+    "name": "超骑甲虫 绝对大力独角仙",
+    "en": "Ultra Beetrooper Absolute Hercules",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_ultrabeetrooperabsolutehercules.webp"
+  },
+  {
+    "id": "md_umbramiragetheelementallord",
+    "name": "暗灵神 翁布雷密拉热",
+    "en": "Umbramirage the Elemental Lord",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_umbramiragetheelementallord.webp"
+  },
+  {
+    "id": "md_unchainedabomination",
+    "name": "破械双王神 来迎",
+    "en": "Unchained Abomination",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_unchainedabomination.webp"
+  },
+  {
+    "id": "md_underworldgoddessoftheclosedworld",
+    "name": "闭锁世界的冥神",
+    "en": "Underworld Goddess of the Closed World",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_underworldgoddessoftheclosedworld.webp"
+  },
+  {
+    "id": "md_unioncarrier",
+    "name": "同盟运输车",
+    "en": "Union Carrier",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_unioncarrier.webp"
+  },
+  {
+    "id": "md_ursarcticseptentrion",
+    "name": "北极天熊-北斗七星",
+    "en": "Ursarctic Septentrion",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_ursarcticseptentrion.webp"
+  },
+  {
+    "id": "md_uzuhimethemanifestedmikanko",
+    "name": "贵日女之御巫",
+    "en": "Uzuhime the Manifested Mikanko",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_uzuhimethemanifestedmikanko.webp"
+  },
+  {
+    "id": "md_vampirevoivode",
+    "name": "龙血公 吸血鬼",
+    "en": "Vampire Voivode",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_vampirevoivode.webp"
+  },
+  {
+    "id": "md_vanquishsoulcaesarvalius",
+    "name": "征服斗魂 龙帝 瓦利乌斯",
+    "en": "Vanquish Soul Caesar Valius",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_vanquishsoulcaesarvalius.webp"
+  },
+  {
+    "id": "md_varudrasthefinalbringeroftheendtimes",
+    "name": "终戒超兽-武尔德拉斯",
+    "en": "Varudras, the Final Bringer of the End Times",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_varudrasthefinalbringeroftheendtimes.webp"
+  },
+  {
+    "id": "md_veidosthedragonofendlessdarkness",
+    "name": "灭亡之暗 威多释",
+    "en": "Veidos the Dragon of Endless Darkness",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_veidosthedragonofendlessdarkness.webp"
+  },
+  {
+    "id": "md_verathevernusylphgoddess",
+    "name": "春化精的女神 春",
+    "en": "Vera the Vernusylph Goddess",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_verathevernusylphgoddess.webp"
+  },
+  {
+    "id": "md_viciousastraloud",
+    "name": "维舍斯-阿修特罗德",
+    "en": "Vicious Astraloud",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_viciousastraloud.webp"
+  },
+  {
+    "id": "md_virtualworldkyubishenshen",
+    "name": "电脑堺狐-仙仙",
+    "en": "Virtual World Kyubi - Shenshen",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_virtualworldkyubishenshen.webp"
+  },
+  {
+    "id": "md_visasamritara",
+    "name": "维萨斯-阿密哩多罗",
+    "en": "Visas Amritara",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_visasamritara.webp"
+  },
+  {
+    "id": "md_voidogredragon",
+    "name": "炼狱龙 食人魔龙鬼",
+    "en": "Void Ogre Dragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_voidogredragon.webp"
+  },
+  {
+    "id": "md_warrockmeteoragon",
+    "name": "战吼斗士·迈泰奥拉贡",
+    "en": "War Rock Meteoragon",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_warrockmeteoragon.webp"
+  },
+  {
+    "id": "md_windwitchdiamondbell",
+    "name": "风魔女-钻石钟",
+    "en": "Windwitch - Diamond Bell",
+    "era": "MD 全立绘",
+    "aura": "rgba(16, 185, 129, 0.42)",
+    "file": "ui/assets/pool/md_windwitchdiamondbell.webp"
+  },
+  {
+    "id": "md_witchcraftergolemaruru",
+    "name": "魔女术人偶·阿鲁鲁女神",
+    "en": "Witchcrafter Golem Aruru",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_witchcraftergolemaruru.webp"
+  },
+  {
+    "id": "md_witchcraftervicemadame",
+    "name": "魔女术代理师傅",
+    "en": "Witchcrafter Vice-Madame",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_witchcraftervicemadame.webp"
+  },
+  {
+    "id": "md_worldgearsoftheurlogicaldemiurgy",
+    "name": "星神器 造物主机构",
+    "en": "World Gears of Theurlogical Demiurgy",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_worldgearsoftheurlogicaldemiurgy.webp"
+  },
+  {
+    "id": "md_worldseadragonzealantis",
+    "name": "世海龙 西兰提斯",
+    "en": "Worldsea Dragon Zealantis",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_worldseadragonzealantis.webp"
+  },
+  {
+    "id": "md_wpfancyball",
+    "name": "W：P变幻舞夜",
+    "en": "W:P Fancy Ball",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_wpfancyball.webp"
+  },
+  {
+    "id": "md_xkrawlerneurogos",
+    "name": "超机怪虫·圣言神经元虫",
+    "en": "X-Krawler Neurogos",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_xkrawlerneurogos.webp"
+  },
+  {
+    "id": "md_xkrawlerqualiark",
+    "name": "超机怪虫·方舟感质虫",
+    "en": "X-Krawler Qualiark",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_xkrawlerqualiark.webp"
+  },
+  {
+    "id": "md_xkrawlersynaphysis",
+    "name": "超机怪虫·对观突触虫",
+    "en": "X-Krawler Synaphysis",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_xkrawlersynaphysis.webp"
+  },
+  {
+    "id": "md_xxsabergottoms",
+    "name": "XX-剑士 加特姆士",
+    "en": "XX-Saber Gottoms",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_xxsabergottoms.webp"
+  },
+  {
+    "id": "md_xyzhyperdragoncannon",
+    "name": "XYZ-极超神龙炮",
+    "en": "XYZ-Hyper Dragon Cannon",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_xyzhyperdragoncannon.webp"
+  },
+  {
+    "id": "md_yokothegracefulmayakashi",
+    "name": "丽之魔妖-妖狐",
+    "en": "Yoko, the Graceful Mayakashi",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_yokothegracefulmayakashi.webp"
+  },
+  {
+    "id": "md_yubelthelovingdefenderforever",
+    "name": "于贝尔-永远之爱的守护者",
+    "en": "Yubel - The Loving Defender Forever",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_yubelthelovingdefenderforever.webp"
+  },
+  {
+    "id": "md_yukionnatheabsolutezeromayakashi",
+    "name": "零冰之魔妖-雪女",
+    "en": "Yuki-Onna, the Absolute Zero Mayakashi",
+    "era": "MD 全立绘",
+    "aura": "rgba(14, 165, 233, 0.44)",
+    "file": "ui/assets/pool/md_yukionnatheabsolutezeromayakashi.webp"
+  },
+  {
+    "id": "md_yummysnatchy",
+    "name": "味美喵★点心抓取猫",
+    "en": "Yummy★Snatchy",
+    "era": "MD 全立绘",
+    "aura": "rgba(250, 204, 21, 0.42)",
+    "file": "ui/assets/pool/md_yummysnatchy.webp"
+  },
+  {
+    "id": "md_zefraath",
+    "name": "智天之神星龙",
+    "en": "Zefraath",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_zefraath.webp"
+  },
+  {
+    "id": "md_zerrzielruleroftheevileyed",
+    "name": "咒眼之王 泽拉凯尔",
+    "en": "Zerrziel, Ruler of the Evil Eyed",
+    "era": "MD 全立绘",
+    "aura": "rgba(147, 51, 234, 0.44)",
+    "file": "ui/assets/pool/md_zerrzielruleroftheevileyed.webp"
+  },
+  {
+    "id": "md_zoodiacdrident",
+    "name": "十二兽 龙枪",
+    "en": "Zoodiac Drident",
+    "era": "MD 全立绘",
+    "aura": "rgba(217, 119, 6, 0.42)",
+    "file": "ui/assets/pool/md_zoodiacdrident.webp"
+  },
+  {
+    "id": "md_zoroathemagistusconflagrantcalamity",
+    "name": "绝火之魔神 琐罗亚",
+    "en": "Zoroa, the Magistus Conflagrant Calamity",
+    "era": "MD 全立绘",
+    "aura": "rgba(239, 68, 68, 0.44)",
+    "file": "ui/assets/pool/md_zoroathemagistusconflagrantcalamity.webp"
+  }
+]

@@ -1,0 +1,553 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SRC_DIR = path.join(__dirname, 'src');
+const LORE_DIR = path.join(SRC_DIR, 'lorebook');
+const GREET_DIR = path.join(SRC_DIR, 'greetings');
+const DIST_DIR = path.join(__dirname, 'dist');
+
+function cardPathFor(name) {
+  const reject = () => { throw Object.assign(new Error('Invalid card filename'), { status: 400 }); };
+  if (typeof name !== 'string' || !name.trim() || name === '.' || name.includes('..')
+      || /[\\/\p{Cc}\p{Cs}]/u.test(name) || name.toLowerCase() === 'build-manifest'
+      || Buffer.byteLength(name + '.json') > 255) reject();
+  const root = path.resolve(DIST_DIR);
+  const file = path.resolve(root, name + '.json');
+  if (path.dirname(file) !== root || path.relative(root, file) !== name + '.json') reject();
+  const dir = fs.lstatSync(root, { throwIfNoEntry: false });
+  const entry = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (dir && (!dir.isDirectory() || fs.realpathSync.native(root) !== root)) reject();
+  if (entry && (!entry.isFile() || entry.nlink !== 1)) reject();
+  return file;
+}
+
+const UI_HTML_PATH = path.join(__dirname, 'editor_ui.html');
+const ACES_HTML_PATH = path.join(__dirname, 'aces_picker.html');
+const ACES_POOL_PATH = path.join(SRC_DIR, 'ui', 'opening_aces_pool.json');
+const ACES_SEL_PATH = path.join(SRC_DIR, 'ui', 'opening_aces.json');
+const ACES_POOL_DIR = path.join(SRC_DIR, 'ui', 'assets', 'pool');
+
+const HOST = process.env.CARD_STUDIO_HOST || '100.77.15.86';
+const PORT = Number(process.env.CARD_STUDIO_PORT || 8792);
+const NODE_BIN = process.execPath;
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const SAFE_FILE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.(md|yaml|yml|json|js|html)$/;
+
+const CORE_FILES = [
+  { key: 'description', label: '主卡设定 (description.md)', rel: 'description.md' },
+  { key: 'system_prompt', label: '系统提示词 (system_prompt.md)', rel: 'system_prompt.md' },
+  { key: 'post_history', label: '末尾检查 (post_history_instructions.md)', rel: 'post_history_instructions.md' },
+  { key: 'meta', label: '基础信息 (meta.json)', rel: 'meta.json' },
+  { key: 'zod_schema', label: 'MVU Zod Schema (mvu_zod_schema.js)', rel: 'scripts/mvu_zod_schema.js' },
+  { key: 'status_bar', label: '状态栏 UI (status_bar.html)', rel: 'ui/status_bar.html' },
+];
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve(text ? JSON.parse(text) : {});
+      } catch (e) {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function readJsonFile(p) {
+  return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+
+function writeJsonFile(p, obj) {
+  fs.writeFileSync(p, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+}
+
+function assertSafeFilename(name) {
+  if (typeof name !== 'string' || !SAFE_FILE_RE.test(name)) {
+    throw new Error('文件名不合法，仅允许字母、数字、点、下划线和连字符，且须以 .md/.yaml/.json/.js/.html 结尾');
+  }
+}
+
+function runNodeScript(scriptPath, extraArgs = []) {
+  return new Promise(resolve => {
+    execFile(
+      NODE_BIN,
+      [...extraArgs, scriptPath],
+      {
+        cwd: __dirname,
+        env: { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' },
+        timeout: 20000,
+      },
+      (err, stdout, stderr) => {
+        resolve({
+          ok: !err,
+          code: err ? err.code || 1 : 0,
+          stdout: (stdout || '').trim(),
+          stderr: (stderr || '').trim(),
+        });
+      }
+    );
+  });
+}
+
+function loadFullWorkspace() {
+  const loreManifest = readJsonFile(path.join(LORE_DIR, 'manifest.json'));
+  const lorebook = loreManifest.map(item => ({
+    ...item,
+    content: fs.existsSync(path.join(LORE_DIR, item.file))
+      ? fs.readFileSync(path.join(LORE_DIR, item.file), 'utf8')
+      : '',
+  }));
+
+  const greetManifest = readJsonFile(path.join(GREET_DIR, 'manifest.json'));
+  const greetings = greetManifest.map(item => ({
+    ...item,
+    content: fs.existsSync(path.join(GREET_DIR, item.file))
+      ? fs.readFileSync(path.join(GREET_DIR, item.file), 'utf8')
+      : '',
+  }));
+
+  const core = CORE_FILES.map(f => ({
+    ...f,
+    content: fs.existsSync(path.join(SRC_DIR, f.rel))
+      ? fs.readFileSync(path.join(SRC_DIR, f.rel), 'utf8')
+      : '',
+  }));
+
+  const manifestPath = path.join(DIST_DIR, 'build-manifest.json');
+  const buildManifest = fs.existsSync(manifestPath) ? readJsonFile(manifestPath) : null;
+
+  return { lorebook, greetings, core, buildManifest };
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+
+    const host = `100.77.15.86:${PORT}`;
+    const h = req.headersDistinct;
+
+    const one = (k, v) =>
+        h[k]?.length === 1 && h[k][0] === v;
+
+    const write = !['GET', 'HEAD'].includes(req.method);
+
+    if (
+      !one('host', host)
+      || !req.url.startsWith('/')
+      || req.url.startsWith('//')
+      || req.url.includes('\\')
+      || req.method === 'OPTIONS'
+      || (
+        write && (
+          !one('origin', 'http://' + host)
+          || !one('x-local-csrf', '1')
+          || (
+            h['sec-fetch-site']
+            && !one('sec-fetch-site', 'same-origin')
+          )
+        )
+      )
+    ) {
+      res.setHeader('Connection', 'close');
+
+      return sendJson(res, 403, {
+        ok: false,
+        error: 'Forbidden',
+      });
+    }
+
+    const url = new URL(req.url, 'http://' + host);
+    const pathname = url.pathname;
+
+    if (req.method === 'GET' && pathname === '/') {
+      const html = fs.readFileSync(UI_HTML_PATH, 'utf8');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(html);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/aces') {
+      const html = fs.readFileSync(ACES_HTML_PATH, 'utf8');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(html);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/preview/web/')) {
+      const rel = pathname.slice('/preview/web/'.length);
+      if (!rel || rel.includes('..') || rel.startsWith('/')) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid path' });
+      }
+      const fp = path.resolve(DIST_DIR, 'web', rel);
+      const webRoot = path.resolve(DIST_DIR, 'web');
+      if (!fp.startsWith(webRoot + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(fp).toLowerCase();
+      const mime = ext === '.html' ? 'text/html; charset=utf-8'
+        : ext === '.webp' ? 'image/webp'
+        : ext === '.png' ? 'image/png'
+        : ext === '.js' ? 'application/javascript; charset=utf-8'
+        : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+      res.end(fs.readFileSync(fp));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/preview/raw') {
+      const webOpening = path.join(DIST_DIR, 'web', 'opening.html');
+      if (fs.existsSync(webOpening)) {
+        res.writeHead(302, { Location: '/preview/web/opening.html' });
+        res.end();
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Card web assets not built yet.');
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/preview') {
+      const shell = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>大师决斗 · 开场前端实时预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #060913;
+    color: #e6eeff;
+    font-family: "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .bar {
+    width: 100%;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 18px;
+    background: rgba(8, 13, 28, 0.94);
+    border-bottom: 1px solid rgba(103, 184, 255, 0.25);
+    backdrop-filter: blur(8px);
+  }
+  .bar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    appearance: none;
+    text-decoration: none;
+    border: 1px solid rgba(103, 184, 255, 0.35);
+    background: #101b36;
+    color: #e6eeff;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn.active {
+    border-color: #ffe184;
+    background: rgba(232, 185, 72, 0.18);
+    color: #ffe184;
+  }
+  .stage {
+    width: 100%;
+    max-width: 880px;
+    padding: 18px 14px 40px;
+    transition: max-width 0.2s ease;
+  }
+  .stage.mobile { max-width: 418px; }
+  iframe {
+    width: 100%;
+    height: 1180px;
+    border: 1px solid rgba(103, 184, 255, 0.28);
+    border-radius: 10px;
+    background: #050914;
+    display: block;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="bar-group">
+      <strong>大师决斗 · 开场前端实时预览</strong>
+      <button class="btn active" id="btn-desk" type="button">桌面视图 (860px)</button>
+      <button class="btn" id="btn-mob" type="button">手机视图 (390px)</button>
+      <button class="btn" id="btn-reload" type="button">刷新随机首图</button>
+    </div>
+    <div class="bar-group">
+      <a class="btn" href="/aces">选大怪立绘</a>
+      <a class="btn" href="/">世界书编辑器</a>
+      <a class="btn" href="/api/download" target="_blank">下载最新角色卡</a>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <iframe id="frame" src="/preview/web/opening.html"></iframe>
+  </div>
+<script>
+  const stage = document.getElementById('stage');
+  const frame = document.getElementById('frame');
+  const btnDesk = document.getElementById('btn-desk');
+  const btnMob = document.getElementById('btn-mob');
+  function syncHeight() {
+    try {
+      const h = frame.contentDocument?.documentElement?.scrollHeight;
+      if (h && h > 400) frame.style.height = (h + 24) + 'px';
+    } catch (_) {}
+  }
+  frame.addEventListener('load', () => {
+    syncHeight();
+    setTimeout(syncHeight, 400);
+    setInterval(syncHeight, 1000);
+  });
+  btnDesk.onclick = () => {
+    stage.classList.remove('mobile');
+    btnDesk.classList.add('active');
+    btnMob.classList.remove('active');
+    setTimeout(syncHeight, 250);
+  };
+  btnMob.onclick = () => {
+    stage.classList.add('mobile');
+    btnMob.classList.add('active');
+    btnDesk.classList.remove('active');
+    setTimeout(syncHeight, 250);
+  };
+  document.getElementById('btn-reload').onclick = () => {
+    frame.src = '/preview/web/opening.html?t=' + Date.now();
+  };
+</script>
+</body>
+</html>`;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(shell);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/assets/pool/')) {
+      const fname = path.basename(pathname);
+      if (!/^[a-zA-Z0-9_-]+\.webp$/.test(fname)) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid asset name' });
+      }
+      const fp = path.join(ACES_POOL_DIR, fname);
+      if (!fs.existsSync(fp)) {
+        return sendJson(res, 404, { ok: false, error: 'Not found' });
+      }
+      res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=3600' });
+      res.end(fs.readFileSync(fp));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/aces') {
+      const pool = fs.existsSync(ACES_POOL_PATH) ? readJsonFile(ACES_POOL_PATH) : [];
+      const sel = fs.existsSync(ACES_SEL_PATH) ? readJsonFile(ACES_SEL_PATH) : { selected: [] };
+      sendJson(res, 200, { pool, selected: sel.selected || [] });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/aces/save') {
+      const body = await readBody(req);
+      const pool = fs.existsSync(ACES_POOL_PATH) ? readJsonFile(ACES_POOL_PATH) : [];
+      const validIds = new Set(pool.map(x => x.id));
+      const nextSel = Array.isArray(body.selected)
+        ? body.selected.map(String).filter(id => validIds.has(id))
+        : [];
+      if (nextSel.length === 0) {
+        return sendJson(res, 400, { ok: false, error: '至少需要选择 1 只大怪' });
+      }
+      writeJsonFile(ACES_SEL_PATH, { selected: nextSel });
+      const b = await runNodeScript(path.join(__dirname, 'build_card.mjs'));
+      if (!b.ok) return sendJson(res, 500, { ok: false, error: '打包失败', stderr: b.stderr });
+      const v = await runNodeScript(path.join(__dirname, 'validate_card.mjs'), ['--experimental-transform-types']);
+      if (!v.ok) return sendJson(res, 500, { ok: false, error: '校验失败', stderr: v.stderr });
+      sendJson(res, 200, { ok: true, selected: nextSel });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/workspace') {
+      sendJson(res, 200, loadFullWorkspace());
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/lorebook/save') {
+      const body = await readBody(req);
+      assertSafeFilename(body.file);
+      const manifestPath = path.join(LORE_DIR, 'manifest.json');
+      const manifest = readJsonFile(manifestPath);
+      const idx = manifest.findIndex(x => x.file === body.file);
+      const nextEntry = {
+        id: Number.isFinite(Number(body.id)) ? Math.floor(Number(body.id)) : (idx >= 0 ? manifest[idx].id : Math.max(0, ...manifest.map(x => Number(x.id) || 0)) + 1),
+        comment: String(body.comment || body.file),
+        file: body.file,
+        keys: Array.isArray(body.keys)
+          ? body.keys.map(k => String(k).trim()).filter(Boolean)
+          : String(body.keys || '').split(/[,，\n]/).map(k => k.trim()).filter(Boolean),
+        constant: Boolean(body.constant),
+        enabled: body.enabled !== false,
+        insertion_order: Number.isFinite(Number(body.insertion_order)) ? Math.floor(Number(body.insertion_order)) : 100,
+        position: body.position === 'before_char' ? 'before_char' : 'after_char',
+        extPosition: Number.isFinite(Number(body.extPosition)) ? Math.floor(Number(body.extPosition)) : 1,
+        depth: Number.isFinite(Number(body.depth)) ? Math.floor(Number(body.depth)) : 4,
+      };
+      if (idx >= 0) manifest[idx] = nextEntry;
+      else manifest.push(nextEntry);
+      manifest.sort((a, b) => a.insertion_order - b.insertion_order || a.id - b.id);
+      writeJsonFile(manifestPath, manifest);
+      fs.writeFileSync(path.join(LORE_DIR, body.file), String(body.content ?? '').replace(/\r\n/g, '\n'), 'utf8');
+      sendJson(res, 200, { ok: true, entry: nextEntry });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/lorebook/delete') {
+      const body = await readBody(req);
+      assertSafeFilename(body.file);
+      const manifestPath = path.join(LORE_DIR, 'manifest.json');
+      const manifest = readJsonFile(manifestPath);
+      const next = manifest.filter(x => x.file !== body.file);
+      writeJsonFile(manifestPath, next);
+      const filePath = path.join(LORE_DIR, body.file);
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/greetings/save') {
+      const body = await readBody(req);
+      assertSafeFilename(body.file);
+      const manifestPath = path.join(GREET_DIR, 'manifest.json');
+      const manifest = readJsonFile(manifestPath);
+      const idx = manifest.findIndex(x => x.file === body.file);
+      const nextItem = { file: body.file, title: String(body.title || body.file) };
+      if (idx >= 0) manifest[idx] = nextItem;
+      else manifest.push(nextItem);
+      writeJsonFile(manifestPath, manifest);
+      fs.writeFileSync(path.join(GREET_DIR, body.file), String(body.content ?? '').replace(/\r\n/g, '\n'), 'utf8');
+      sendJson(res, 200, { ok: true, item: nextItem });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/greetings/delete') {
+      const body = await readBody(req);
+      assertSafeFilename(body.file);
+      const manifestPath = path.join(GREET_DIR, 'manifest.json');
+      const manifest = readJsonFile(manifestPath);
+      if (manifest.length <= 1) {
+        sendJson(res, 400, { ok: false, error: '至少保留 1 个开场白' });
+        return;
+      }
+      const next = manifest.filter(x => x.file !== body.file);
+      writeJsonFile(manifestPath, next);
+      const filePath = path.join(GREET_DIR, body.file);
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/core/save') {
+      const body = await readBody(req);
+      const target = CORE_FILES.find(f => f.key === body.key);
+      if (!target) {
+        sendJson(res, 400, { ok: false, error: '未知核心文件' });
+        return;
+      }
+      const text = String(body.content ?? '').replace(/\r\n/g, '\n');
+      if (target.rel.endsWith('.json')) {
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+          if (target.key === 'meta') cardPathFor(parsed?.name);
+        } catch {
+          sendJson(res, 400, { ok: false, error: 'Invalid JSON or card name' });
+          return;
+        }
+      }
+      fs.writeFileSync(path.join(SRC_DIR, target.rel), text, {
+        encoding: 'utf8', flag: fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW,
+      });
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/build') {
+      const buildRes = await runNodeScript(path.join(__dirname, 'build_card.mjs'));
+      if (!buildRes.ok) {
+        sendJson(res, 500, { ok: false, stage: 'build', ...buildRes });
+        return;
+      }
+      const valRes = await runNodeScript(path.join(__dirname, 'validate_card.mjs'), ['--experimental-transform-types']);
+      const manifestPath = path.join(DIST_DIR, 'build-manifest.json');
+      const buildManifest = fs.existsSync(manifestPath) ? readJsonFile(manifestPath) : null;
+      sendJson(res, valRes.ok ? 200 : 500, {
+        ok: valRes.ok,
+        stage: valRes.ok ? 'done' : 'validate',
+        build: buildRes,
+        validate: valRes,
+        buildManifest,
+      });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/download') {
+      const meta = readJsonFile(path.join(SRC_DIR, 'meta.json'));
+      const cardPath = cardPathFor(meta?.name);
+      const filename = path.basename(cardPath);
+      if (!fs.existsSync(cardPath)) {
+        sendJson(res, 404, { ok: false, error: '尚未构建角色卡，请先点击打包' });
+        return;
+      }
+      const data = fs.readFileSync(cardPath, { flag: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW });
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        'Cache-Control': 'no-store',
+      });
+      res.end(data);
+      return;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Not found' });
+  } catch (err) {
+    sendJson(res, err?.status === 400 ? 400 : 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`[card-studio] listening on http://${HOST}:${PORT}`);
+});

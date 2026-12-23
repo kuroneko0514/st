@@ -1,0 +1,1527 @@
+[
+  {
+    "id": 0,
+    "comment": "[initvar]变量初始化勿开",
+    "file": "00_mvu_initvar.yaml",
+    "keys": [],
+    "constant": true,
+    "enabled": false,
+    "insertion_order": 1,
+    "position": "before_char",
+    "extPosition": 0,
+    "depth": 0
+  },
+  {
+    "id": 1,
+    "comment": "[mvu_update]变量更新规则",
+    "file": "01_mvu_update_rules.md",
+    "keys": [],
+    "constant": true,
+    "enabled": true,
+    "insertion_order": 10,
+    "position": "before_char",
+    "extPosition": 4,
+    "depth": 0,
+    "role": 0
+  },
+  {
+    "id": 2,
+    "comment": "变量列表",
+    "file": "02_mvu_var_list.md",
+    "keys": [],
+    "constant": true,
+    "enabled": true,
+    "insertion_order": 15,
+    "position": "before_char",
+    "extPosition": 4,
+    "depth": 0,
+    "role": 0
+  },
+  {
+    "id": 6,
+    "comment": "[mvu_update]变量输出格式",
+    "file": "02b_mvu_output_format.md",
+    "keys": [],
+    "constant": true,
+    "enabled": true,
+    "insertion_order": 20,
+    "position": "before_char",
+    "extPosition": 4,
+    "depth": 0,
+    "role": 0
+  },
+  {
+    "id": 3,
+    "comment": "决斗指令与战报演绎规则",
+    "file": "03_duel_directive_rules.md",
+    "keys": [],
+    "constant": true,
+    "enabled": true,
+    "insertion_order": 30,
+    "position": "before_char",
+    "extPosition": 4,
+    "depth": 2
+  },
+  {
+    "id": 5,
+    "comment": "世界大背景 · 决斗都市",
+    "file": "03a_world_background.md",
+    "keys": [],
+    "constant": true,
+    "enabled": true,
+    "insertion_order": 35,
+    "position": "before_char",
+    "extPosition": 0,
+    "depth": 4
+  },
+  {
+    "id": 4,
+    "comment": "决斗都市 · 七大分区地图",
+    "file": "04_world_map_index.md",
+    "keys": [],
+    "constant": true,
+    "enabled": true,
+    "insertion_order": 40,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 100,
+    "comment": "DM区 · 总览与导航",
+    "file": "dm_00_overview.md",
+    "keys": [
+      "童实野",
+      "旧城区",
+      "DM"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 100,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 101,
+    "comment": "DM区地标 · 海马集团总部与轨道电梯空间站",
+    "file": "dm_01_kaiba_corp.md",
+    "keys": [
+      "海马集团",
+      "KC",
+      "总部",
+      "轨道电梯",
+      "空间站",
+      "青眼喷射机",
+      "海马",
+      "海马濑人",
+      "圭平",
+      "青眼",
+      "青眼白龙",
+      "青眼混沌极龙"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 101,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 102,
+    "comment": "DM区地标 · 海马乐园、次世代巨蛋与决斗塔飞艇港",
+    "file": "dm_02_kaiba_land_tower.md",
+    "keys": [
+      "海马乐园",
+      "Kaiba Land",
+      "次世代",
+      "决斗巨蛋",
+      "决斗塔",
+      "飞艇",
+      "战斗飞艇"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 102,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 103,
+    "comment": "DM区地标 · 国际幻象社与决斗者王国古堡",
+    "file": "dm_03_i2_pegasus.md",
+    "keys": [
+      "国际幻象社",
+      "I2",
+      "贝卡斯",
+      "古堡",
+      "贝卡斯古堡",
+      "决斗者王国",
+      "幻想岛",
+      "卡通"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 103,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 104,
+    "comment": "DM区地标 · 童实野美术馆与光之金字塔遗迹",
+    "file": "dm_04_pyramid_museum.md",
+    "keys": [
+      "美术馆",
+      "童实野美术馆",
+      "金字塔",
+      "光之金字塔",
+      "王家之谷",
+      "石板",
+      "埃及",
+      "守墓",
+      "伊西丝",
+      "利希德",
+      "马利克",
+      "三幻神",
+      "阿匹卜",
+      "黑暗决斗"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 104,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 105,
+    "comment": "DM区地标 · 龟游戏屋、童实野老街与童实野高中",
+    "file": "dm_05_kame_game_oldtown.md",
+    "keys": [
+      "龟游戏屋",
+      "双六",
+      "童实野高中",
+      "老街",
+      "天桥",
+      "城之内",
+      "真红眼",
+      "破坏剑士",
+      "艾克佐迪亚"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 105,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 200,
+    "comment": "人物 · 武藤游戏（表游戏）",
+    "file": "char_dm_yugi.md",
+    "keys": [
+      "武藤游戏",
+      "表游戏",
+      "Aibo",
+      "光之黄金柜",
+      "黑魔术师",
+      "混沌战士"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 200,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 201,
+    "comment": "人物 · 暗游戏（阿图姆）",
+    "file": "char_dm_yami_yugi.md",
+    "keys": [
+      "暗游戏",
+      "阿图姆",
+      "法老王",
+      "另一个我",
+      "千年积木"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 201,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 202,
+    "comment": "人物 · 海马濑人",
+    "file": "char_dm_kaiba.md",
+    "keys": [
+      "海马濑人",
+      "海马",
+      "社长",
+      "青眼白龙",
+      "青眼混沌极龙"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 202,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 203,
+    "comment": "人物 · 城之内克也",
+    "file": "char_dm_jonouchi.md",
+    "keys": [
+      "城之内",
+      "城之内克也",
+      "凡骨",
+      "真红眼",
+      "真红眼龙骑士"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 203,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 204,
+    "comment": "人物 · 贝卡斯",
+    "file": "char_dm_pegasus.md",
+    "keys": [
+      "贝卡斯",
+      "克罗佛多",
+      "国际幻象社",
+      "千年眼",
+      "卡通"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 204,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 205,
+    "comment": "人物 · 伊西丝",
+    "file": "char_dm_ishizu.md",
+    "keys": [
+      "伊西丝",
+      "守墓",
+      "千年首饰",
+      "童实野美术馆"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 205,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 206,
+    "comment": "人物 · 马利克",
+    "file": "char_dm_marik.md",
+    "keys": [
+      "马利克",
+      "暗马利克",
+      "表马利克",
+      "纳姆",
+      "千年锡杖",
+      "翼神龙"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 206,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 207,
+    "comment": "人物 · 利希德",
+    "file": "char_dm_rishid.md",
+    "keys": [
+      "利希德",
+      "阿匹卜",
+      "守墓一族",
+      "王家的神殿"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 207,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 110,
+    "comment": "GX区 · 决斗学院岛总览",
+    "file": "gx_00_overview.md",
+    "keys": [
+      "决斗学院",
+      "学院岛",
+      "GX"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 110,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 111,
+    "comment": "GX区地标 · 红黄蓝三宿舍",
+    "file": "gx_01_dormitories.md",
+    "keys": [
+      "奥西里斯红",
+      "太阳神黄",
+      "欧贝利斯克蓝",
+      "红宿舍",
+      "黄宿舍",
+      "蓝宿舍",
+      "宿舍",
+      "法老猫"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 111,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 112,
+    "comment": "GX区地标 · 主教学楼、大决斗场与小卖部",
+    "file": "gx_02_campus_arena.md",
+    "keys": [
+      "主教学楼",
+      "大决斗场",
+      "小卖部",
+      "黄金鸡蛋面包",
+      "多美大婶",
+      "实战教室"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 112,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 113,
+    "comment": "GX区地标 · 海边灯塔与精灵森林",
+    "file": "gx_03_lighthouse_forest.md",
+    "keys": [
+      "灯塔",
+      "海边灯塔",
+      "精灵森林"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 113,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 114,
+    "comment": "GX区地标 · 废弃旧宿舍与火山口三幻魔遗迹",
+    "file": "gx_04_abandoned_volcano.md",
+    "keys": [
+      "废弃宿舍",
+      "废弃旧宿舍",
+      "火山口",
+      "三幻魔",
+      "封印遗迹"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 114,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 115,
+    "comment": "GX区地标 · 跨海桥下地下决斗场",
+    "file": "gx_05_underground_arena.md",
+    "keys": [
+      "地下决斗场",
+      "地下铁笼",
+      "旧船坞",
+      "跨海大桥",
+      "地狱凯撒"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 115,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 210,
+    "comment": "人物 · 游城十代",
+    "file": "char_gx_judai.md",
+    "keys": [
+      "游城十代",
+      "十代",
+      "英雄",
+      "羽翼栗子球",
+      "元素英雄"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 210,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 211,
+    "comment": "人物 · 丸藤亮",
+    "file": "char_gx_ryo.md",
+    "keys": [
+      "丸藤亮",
+      "凯撒亮",
+      "地狱凯撒",
+      "凯撒",
+      "电子龙",
+      "电子暗黑"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 211,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 212,
+    "comment": "人物 · 约翰·安德森",
+    "file": "char_gx_johan.md",
+    "keys": [
+      "约翰",
+      "约翰·安德森",
+      "宝玉兽",
+      "红玉兽",
+      "虹龙"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 212,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 213,
+    "comment": "人物 · 库洛诺斯",
+    "file": "char_gx_cronos.md",
+    "keys": [
+      "库洛诺斯",
+      "梅迪奇",
+      "古代的机械",
+      "那诺涅"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 213,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 214,
+    "comment": "人物 · 尤贝尔",
+    "file": "char_gx_yubel.md",
+    "keys": [
+      "尤贝尔",
+      "三幻魔"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 214,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 120,
+    "comment": "5Ds区 · 新童实野高速区总览",
+    "file": "5ds_00_overview.md",
+    "keys": [
+      "新童实野",
+      "高速区",
+      "5D",
+      "彩虹桥",
+      "D轮"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 120,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 121,
+    "comment": "5Ds区地标 · 卫星区修车厂",
+    "file": "5ds_01_satellite_garage.md",
+    "keys": [
+      "卫星区",
+      "修车厂",
+      "佐拉婆婆",
+      "废品山"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 121,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 122,
+    "comment": "5Ds区地标 · 环形高速骑乘赛道与大都会咖啡馆",
+    "file": "5ds_02_highway_cafe.md",
+    "keys": [
+      "高速赛道",
+      "骑乘赛道",
+      "大都会咖啡馆",
+      "蓝眼山脉",
+      "王者专属雅座"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 122,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 123,
+    "comment": "5Ds区地标 · 新童实野塔与芯片实验室广场",
+    "file": "5ds_03_neo_domino_tower.md",
+    "keys": [
+      "新童实野塔",
+      "芯片实验室",
+      "治安维持局",
+      "加速同调"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 123,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 220,
+    "comment": "人物 · 不动游星",
+    "file": "char_5ds_yusei.md",
+    "keys": [
+      "不动游星",
+      "游星",
+      "游星号",
+      "同调士",
+      "星尘龙",
+      "流天类星龙"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 220,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 221,
+    "comment": "人物 · 杰克·阿特拉斯",
+    "file": "char_5ds_jack.md",
+    "keys": [
+      "杰克",
+      "阿特拉斯",
+      "红莲魔龙",
+      "命运之轮",
+      "蓝眼山脉咖啡"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 221,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 222,
+    "comment": "人物 · 克罗·霍根",
+    "file": "char_5ds_crow.md",
+    "keys": [
+      "克罗",
+      "霍根",
+      "黑羽",
+      "黑鸟号",
+      "黑鸟快递"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 222,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 223,
+    "comment": "人物 · 布鲁诺（安提诺米）",
+    "file": "char_5ds_bruno.md",
+    "keys": [
+      "布鲁诺",
+      "安提诺米",
+      "暗镜",
+      "科技属",
+      "三角鹰"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 223,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 130,
+    "comment": "ZEXAL区 · 心园市总览",
+    "file": "zexal_00_overview.md",
+    "keys": [
+      "心园",
+      "心园市",
+      "ZEXAL"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 130,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 131,
+    "comment": "ZEXAL区地标 · 九十九道场与心园商店街",
+    "file": "zexal_01_dojo_street.md",
+    "keys": [
+      "九十九道场",
+      "心园商店街",
+      "章鱼烧",
+      "决斗饭团"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 131,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 132,
+    "comment": "ZEXAL区地标 · 心园中央塔与银河天文台",
+    "file": "zexal_02_heartland_observatory.md",
+    "keys": [
+      "心园中央塔",
+      "心园塔",
+      "银河天文台",
+      "天文台"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 132,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 230,
+    "comment": "人物 · 九十九游马",
+    "file": "char_zexal_yuma.md",
+    "keys": [
+      "九十九游马",
+      "游马",
+      "一飞冲天",
+      "希望皇",
+      "霍普",
+      "皇之键",
+      "星光体"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 230,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 231,
+    "comment": "人物 · 天城快斗",
+    "file": "char_zexal_kaito.md",
+    "keys": [
+      "天城快斗",
+      "快斗",
+      "银河眼",
+      "光子变身",
+      "轨道七号",
+      "阳斗"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 231,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 140,
+    "comment": "ARCV区 · 舞网市交流广场总览",
+    "file": "arcv_00_overview.md",
+    "keys": [
+      "舞网",
+      "舞网市",
+      "ARC-V",
+      "娱乐决斗"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 140,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 141,
+    "comment": "ARCV区地标 · 游胜塾与露天娱乐决斗剧场",
+    "file": "arcv_01_yusho_theater.md",
+    "keys": [
+      "游胜塾",
+      "娱乐决斗剧场",
+      "露天剧场",
+      "柊柚子"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 141,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 142,
+    "comment": "ARCV区地标 · 狮子决斗塾总部与跨次元集市",
+    "file": "arcv_02_lds_bazaar.md",
+    "keys": [
+      "狮子决斗塾",
+      "LDS",
+      "跨次元集市",
+      "枪兵团"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 142,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 240,
+    "comment": "人物 · 榊游矢",
+    "file": "char_arcv_yuya.md",
+    "keys": [
+      "榊游矢",
+      "游矢",
+      "异色眼",
+      "番茄头",
+      "娱乐伙伴"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 240,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 241,
+    "comment": "人物 · 赤马零儿",
+    "file": "char_arcv_reiji.md",
+    "keys": [
+      "赤马零儿",
+      "零儿",
+      "D/D/D",
+      "DDD",
+      "契约书"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 241,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 242,
+    "comment": "人物 · 游吾",
+    "file": "char_arcv_yugo.md",
+    "keys": [
+      "游吾",
+      "疾行机人",
+      "幻透翼",
+      "水晶翼",
+      "香蕉头"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 242,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 243,
+    "comment": "人物 · 游里",
+    "file": "char_arcv_yuri.md",
+    "keys": [
+      "游里",
+      "捕食植物",
+      "凶饿毒"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 243,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 244,
+    "comment": "人物 · 黑咲隼",
+    "file": "char_arcv_shun.md",
+    "keys": [
+      "黑咲隼",
+      "黑咲",
+      "急袭猛禽",
+      "琉璃"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 244,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 245,
+    "comment": "人物 · 泽渡慎吾",
+    "file": "char_arcv_sawatari.md",
+    "keys": [
+      "泽渡慎吾",
+      "泽渡",
+      "妖仙兽",
+      "魔妖仙兽"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 245,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 246,
+    "comment": "人物 · 权现坂升",
+    "file": "char_arcv_gongenzaka.md",
+    "keys": [
+      "权现坂升",
+      "权现坂",
+      "超重武者",
+      "不动决斗"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 246,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 150,
+    "comment": "VRAINS区 · 登城与连接境智网港总览",
+    "file": "vrains_00_overview.md",
+    "keys": [
+      "登城",
+      "Den City",
+      "连接境智网",
+      "LINK VRAINS",
+      "VRAINS"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 150,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 151,
+    "comment": "VRAINS区地标 · 电子咖啡馆与登城数据塔",
+    "file": "vrains_01_cafe_tower.md",
+    "keys": [
+      "电子咖啡馆",
+      "数据塔",
+      "热狗餐车",
+      "草薙"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 151,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 152,
+    "comment": "VRAINS区地标 · 连接境智网接入港与地下情报交易站",
+    "file": "vrains_02_link_port_intel.md",
+    "keys": [
+      "虚拟接入港",
+      "接入港",
+      "地下情报交易站",
+      "情报交易站"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 152,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 250,
+    "comment": "人物 · 藤木游作",
+    "file": "char_vrains_yusaku.md",
+    "keys": [
+      "藤木游作",
+      "游作",
+      "Playmaker",
+      "码语者",
+      "解码语者"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 250,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 251,
+    "comment": "人物 · 鸿上了见",
+    "file": "char_vrains_ryoken.md",
+    "keys": [
+      "鸿上了见",
+      "了见",
+      "左轮",
+      "Revolver",
+      "汉诺骑士",
+      "枪管"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 251,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 252,
+    "comment": "人物 · 穗村尊",
+    "file": "char_vrains_takeru.md",
+    "keys": [
+      "穗村尊",
+      "Soulburner",
+      "转生炎兽",
+      "不灵炎"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 252,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 253,
+    "comment": "人物 · 财前葵",
+    "file": "char_vrains_aoi.md",
+    "keys": [
+      "财前葵",
+      "蓝色天使",
+      "苍蓝少女",
+      "Blue Angel",
+      "淘气仙星",
+      "海晶少女"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 253,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 254,
+    "comment": "人物 · Ai",
+    "file": "char_vrains_ai.md",
+    "keys": [
+      "Ai",
+      "火灵天星",
+      "伊格尼斯",
+      "到临者"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 254,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 255,
+    "comment": "人物 · 别所艾玛",
+    "file": "char_vrains_emma.md",
+    "keys": [
+      "别所艾玛",
+      "幽灵少女",
+      "Ghost Girl",
+      "幻变骚灵"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 255,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 160,
+    "comment": "现代区 · 决斗港中央商业区总览",
+    "file": "modern_00_overview.md",
+    "keys": [
+      "决斗港",
+      "中央商业区",
+      "现代区",
+      "商业区"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 160,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 161,
+    "comment": "现代区地标 · 大师竞技馆",
+    "file": "modern_01_master_arena.md",
+    "keys": [
+      "大师竞技馆",
+      "竞技馆",
+      "海选",
+      "擂台",
+      "赏金",
+      "码丽丝",
+      "雷火沸动",
+      "雷热",
+      "蛇眼",
+      "天杯龙",
+      "烙印",
+      "刻魔",
+      "白森林",
+      "俱舍",
+      "荷鲁斯",
+      "相剑",
+      "斩机"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 161,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 162,
+    "comment": "现代区地标 · 决斗港主题商业街",
+    "file": "modern_02_theme_street.md",
+    "keys": [
+      "主题商业街",
+      "龙尾茶屋",
+      "玻璃花房",
+      "马卡龙甜点工坊",
+      "霓虹直播广场",
+      "科技维护小铺",
+      "妹卡"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 162,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 163,
+    "comment": "现代区地标 · 山坡迷宫洋馆",
+    "file": "modern_03_labyrinth_mansion.md",
+    "keys": [
+      "迷宫洋馆",
+      "山坡洋馆",
+      "蔷薇迷宫",
+      "白银城"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 163,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 164,
+    "comment": "远海禁区 · 夜雾旧码头与哀歌雾海",
+    "file": "modern_04_mist_sea.md",
+    "keys": [
+      "雾海",
+      "哀歌雾海",
+      "夜雾码头",
+      "旧码头",
+      "远海",
+      "出海",
+      "水手",
+      "人鱼"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 164,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 260,
+    "comment": "人物 · 小蓝（半龙女仆）",
+    "file": "char_modern_xiaolan.md",
+    "keys": [
+      "小蓝",
+      "清扫龙女",
+      "龙尾茶屋",
+      "半龙女仆",
+      "龙女仆"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 260,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 261,
+    "comment": "人物 · 拉比林斯（白银城）",
+    "file": "char_modern_labrynth.md",
+    "keys": [
+      "拉比林斯",
+      "银姬",
+      "白银姬",
+      "白银城主",
+      "迷宫洋馆",
+      "白银城"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 261,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 262,
+    "comment": "人物 · 零一（闪刀姬）",
+    "file": "char_modern_raye.md",
+    "keys": [
+      "零一",
+      "零衣",
+      "科技维护小铺",
+      "闪刀姬",
+      "闪刀"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 262,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 263,
+    "comment": "人物 · 塞拉（虫惑魔）",
+    "file": "char_modern_sera.md",
+    "keys": [
+      "塞拉",
+      "玻璃花房",
+      "虫惑魔"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 263,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 264,
+    "comment": "人物 · 玛德莲（魔偶甜点）",
+    "file": "char_modern_magileine.md",
+    "keys": [
+      "玛德莲",
+      "马卡龙甜点工坊",
+      "魔偶甜点",
+      "甜点"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 264,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 265,
+    "comment": "人物 · 姬丝基勒与璃拉（直播双子）",
+    "file": "char_modern_twins.md",
+    "keys": [
+      "姬丝基勒",
+      "璃拉",
+      "霓虹直播广场",
+      "直播双子",
+      "管人双子"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 265,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 267,
+    "comment": "人物 · 薇儿（魔女术）",
+    "file": "char_modern_verre.md",
+    "keys": [
+      "薇儿",
+      "玻璃",
+      "魔女手艺",
+      "旧书工坊",
+      "魔女术",
+      "魔女工艺"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 267,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 268,
+    "comment": "人物 · 牡丹（六花）",
+    "file": "char_modern_botan.md",
+    "keys": [
+      "牡丹",
+      "六花艺馆",
+      "六花",
+      "雪花莲"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 268,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 269,
+    "comment": "人物 · 玛尔法（驱魔姐妹）",
+    "file": "char_modern_martha.md",
+    "keys": [
+      "玛尔法",
+      "老礼拜堂",
+      "社区义工站",
+      "驱魔姐妹"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 269,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 270,
+    "comment": "人物 · 莉泽特（白森林）",
+    "file": "char_modern_lisette.md",
+    "keys": [
+      "莉泽特",
+      "林间旧书咖啡馆",
+      "白森林"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 270,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 271,
+    "comment": "人物 · 爱丽丝（码丽丝）",
+    "file": "char_modern_alice.md",
+    "keys": [
+      "爱丽丝",
+      "白兔",
+      "怀表少女",
+      "码丽丝"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 271,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 272,
+    "comment": "人物 · 洛（肃声）",
+    "file": "char_modern_lo.md",
+    "keys": [
+      "肃声",
+      "祈祷者",
+      "海滨公园",
+      "石砌小教堂",
+      "古圣戴",
+      "骷髅守护者"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 272,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 266,
+    "comment": "人物 · 鲁莎卡人鱼（珠泪哀歌族 · 开战融合态）",
+    "file": "char_mist_rulkallos.md",
+    "keys": [
+      "鲁莎卡",
+      "鲁莎卡人鱼",
+      "可怕的人鱼",
+      "雾海人鱼",
+      "珠泪",
+      "珠泪哀歌族"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 266,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 273,
+    "comment": "人物 · 水仙女（珠泪哀歌族 · 雾海大姐）",
+    "file": "char_mist_kitkallos.md",
+    "keys": [
+      "水仙女",
+      "水仙女人鱼",
+      "琪多卡洛斯",
+      "水仙",
+      "雾海人鱼",
+      "珠泪"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 273,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 274,
+    "comment": "人物 · 梅洛（珠泪哀歌族 · 雾海人鱼）",
+    "file": "char_mist_merrli.md",
+    "keys": [
+      "梅洛",
+      "梅洛人鱼",
+      "雾海人鱼",
+      "珠泪"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 274,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 275,
+    "comment": "人物 · 小美人鱼（珠泪哀歌族 · 雾海人鱼）",
+    "file": "char_mist_havnis.md",
+    "keys": [
+      "小美人鱼",
+      "哈弗妮丝",
+      "雾海人鱼",
+      "珠泪"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 275,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  },
+  {
+    "id": 276,
+    "comment": "人物 · 塞壬（珠泪哀歌族 · 雾海人鱼）",
+    "file": "char_mist_scheiren.md",
+    "keys": [
+      "塞壬",
+      "塞壬人鱼",
+      "雾海人鱼",
+      "珠泪"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 276,
+    "position": "after_char",
+    "extPosition": 1,
+    "depth": 4
+  }
+]

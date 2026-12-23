@@ -1,0 +1,132 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier)) {
+        return next(specifier + '.ts', context);
+      }
+      throw error;
+    }
+  },
+});
+
+const { resolveDuelDirective } = await import('../../src/core/duel/browser/OpponentDeckMatcher.ts');
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CARD_PATH = path.join(__dirname, 'dist', '大师决斗.json');
+
+const card = JSON.parse(fs.readFileSync(CARD_PATH, 'utf8'));
+
+// 1. V3 / V2 top-level sync checks
+assert.equal(card.spec, 'chara_card_v3');
+assert.equal(card.spec_version, '3.0');
+assert.equal(card.name, card.data.name);
+assert.equal(card.description, card.data.description);
+assert.equal(card.first_mes, card.data.first_mes);
+assert.equal(card.scenario, card.data.scenario);
+assert.ok(card.data.character_book && typeof card.data.character_book.extensions === 'object');
+assert.ok(Array.isArray(card.data.character_book.entries) && card.data.character_book.entries.length >= 1);
+
+// 2. Greetings checks (swipe 0 = opening frontend marker, swipes 1..4 = 4 story openings)
+assert.equal(card.data.first_mes, '<DuelOmniverseOpening/>', 'first_mes must be opening frontend marker');
+const storyGreetings = card.data.alternate_greetings;
+assert.ok(storyGreetings.length >= 4, 'expected 4 story alternate_greetings');
+for (const [idx, g] of storyGreetings.entries()) {
+  assert.ok(g.includes('<StatusPlaceHolderImpl/>'), `story greeting ${idx} missing <StatusPlaceHolderImpl/>`);
+  if (idx > 0) {
+    assert.ok(g.includes('<UpdateVariable>') && g.includes('<JSONPatch>'), `story greeting ${idx} missing branch <UpdateVariable>`);
+  }
+}
+const allGreetings = [card.data.first_mes, ...storyGreetings];
+
+// 3. Lorebook dual-position & MVU initvar English-only contract
+const entries = card.data.character_book.entries;
+for (const e of entries) {
+  assert.ok(e.position === 'before_char' || e.position === 'after_char', `invalid entry.position: ${e.position}`);
+  assert.ok(!/\[mvu_(?:plot|update)\]/.test(e.content), `entry body must not contain routing tag: ${e.comment}`);
+}
+const initEntry = entries.find(e => e.comment.includes('[initvar]'));
+assert.ok(initEntry && initEntry.enabled === false, 'initvar entry must exist and be disabled');
+assert.ok(initEntry.content.includes('世界:') && initEntry.content.includes('玩家:') && initEntry.content.includes('角色: {}'));
+assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(initEntry.content), 'initvar must not contain removed fields');
+
+// 4. Regex scripts compile & sanity check
+const regexes = card.data.extensions.regex_scripts;
+assert.equal(regexes.length, 7);
+for (const r of regexes) {
+  const m = r.findRegex.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
+  assert.ok(m, `invalid findRegex format on ${r.id}`);
+  const re = new RegExp(m[1], m[2]);
+  assert.ok(re instanceof RegExp);
+}
+const openingRegex = regexes.find(r => r.id === 'duel-omniverse-opening-ui');
+assert.ok(openingRegex && openingRegex.replaceString.includes('opening.html'), 'opening UI remote loader regex missing');
+const loaderScriptMatch = openingRegex.replaceString.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(loaderScriptMatch, 'opening UI remote loader missing inline <script>');
+new vm.Script(loaderScriptMatch[1]);
+
+const webOpeningPath = path.join(__dirname, 'dist', 'web', 'opening.html');
+const webStatusPath = path.join(__dirname, 'dist', 'web', 'status_bar.html');
+assert.ok(fs.existsSync(webOpeningPath), 'dist/web/opening.html missing');
+assert.ok(fs.existsSync(webStatusPath), 'dist/web/status_bar.html missing');
+const webOpeningHtml = fs.readFileSync(webOpeningPath, 'utf8');
+assert.ok(webOpeningHtml.includes('do-opening-root'), 'dist/web/opening.html missing do-opening-root');
+const webScriptMatch = webOpeningHtml.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(webScriptMatch, 'dist/web/opening.html missing inline <script>');
+new vm.Script(webScriptMatch[1]);
+
+// 5. Tavern Helper scripts syntax & removed-field check
+const scripts = card.data.extensions.tavern_helper.scripts;
+assert.equal(scripts.length, 2);
+for (const s of scripts) {
+  // Wrap in async function to allow top-level await in script syntax check
+  const stripped = s.content.replace(/^\s*export\s+/gm, '');
+  new vm.Script(`async function __check__() {\n${stripped}\n}`);
+}
+const zodScript = scripts.find(s => s.id === 'duel-omniverse-mvu-zod-schema');
+assert.ok(zodScript.content.includes('世界') && zodScript.content.includes('玩家') && zodScript.content.includes('角色'));
+assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(zodScript.content), 'zod schema must not contain removed fields');
+
+// 6. Verify every deck name cited in lorebook resolves via OpponentDeckMatcher without fallback
+const citedDecks = [
+  '光之黄金柜', '黑魔术师', '混沌战士', '三幻神', '青眼白龙', '青眼混沌极龙', '真红眼', '真红眼龙骑士',
+  '卡通', '守墓', '阿匹卜', '破坏剑士', '千年艾克佐迪亚',
+  '英雄', '电子龙', '电子暗黑', '宝玉兽', '古代的机械', '尤贝尔', '三幻魔',
+  '同调士', '红莲魔龙', '黑羽', '科技属',
+  '希望皇 霍普', '银河眼',
+  '异色眼', 'D/D/D', '疾行机人', '捕食植物', '急袭猛禽', '妖仙兽', '超重武者',
+  '码语者', '枪管', '转生炎兽', '淘气仙星', '海晶少女', '火灵天星', '幻变骚灵',
+  '码丽丝', '雷火沸动', '蛇眼', '天杯龙', '刻魔均', '龙尾', '白森林', '味美喵', '纯爱妖精', '俱舍怒威族', '百夫长骑士', '荷鲁斯',
+  '烙印', '相剑', '斩机', '自奏圣乐', '肃声', '雷龙', '光道', '十二兽', '教导', '神碑', '红莲魔兽', '饼蛙', '龙骑兵团',
+  '半龙女仆', '拉比林斯', '闪刀姬', '虫惑魔', '魔偶甜点', '直播双子', '六花', '魔女术', '驱魔姐妹',
+  '珠泪哀歌族',
+];
+
+const missed = [];
+for (const deckName of citedDecks) {
+  const res = resolveDuelDirective({ opponent: '', deck: deckName, strength: '中坚', first: '随机' });
+  if (!res || res.matchedBy === 'fallback') {
+    missed.push({ deckName, matchedBy: res?.matchedBy, picked: res?.entry?.archetype });
+  }
+}
+assert.deepEqual(missed, [], `Unmatched lorebook deck names: ${JSON.stringify(missed)}`);
+
+console.log(JSON.stringify({
+  ok: true,
+  card: path.basename(CARD_PATH),
+  greetings: allGreetings.length,
+  lorebookEntries: entries.length,
+  regexScripts: regexes.length,
+  tavernHelperScripts: scripts.length,
+  verifiedCitedDecks: citedDecks.length,
+  fallbackCount: 0,
+}, null, 2));

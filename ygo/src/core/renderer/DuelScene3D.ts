@@ -1,0 +1,1934 @@
+import { SourceDuelPeripherals } from './SourceDuelPeripherals';
+import { SourceDuelEffects } from './SourceDuelEffects';
+import { SourceChainSpots, sourceChainSpotTransparentSort } from './SourceChainSpots';
+import { SourceDuelCinematics } from './SourceDuelCinematics';
+import { SourcePhaseButton } from './SourcePhaseButton';
+import { DuelFrameProfile } from './DuelFrameProfile';
+import { restoreResourceTextures } from '../resources/ResourceMedia';
+import { DuelGpuProfile } from './DuelGpuProfile';
+import { DuelProgramProfile } from './DuelProgramProfile';
+import { SourceDuelShaderWarmup } from './SourceDuelShaderWarmup';
+import { SourceDuelInteractions } from './SourceDuelInteractions';
+import { SourceDuelConfirmations } from './SourceDuelConfirmations';
+import type { InteractionAddress } from '../duel/NativeInteractionState';
+/**
+ * 3D 决斗场主场景编排与渲染引擎
+ * 完整整合 MDPro3 原厂 48 款场地通用模型装配 (FieldModelLoader)、天球星空穹顶与 32 卡格体系
+ */
+import * as THREE from 'three';
+import { isPositiveTimeScale, sourceDuelFrame } from './SourceFrameClock';
+import { DuelCameraManager } from '../camera/CameraManager';
+import { FieldZones } from '../field/FieldZones';
+import { DuelMaterials } from './Materials';
+import { FieldModelLoader } from './FieldModelLoader';
+import { DuelFieldAPI } from '../field/DuelFieldAPI';
+import { FieldOrchestrator } from '../field/FieldOrchestrator';
+import { fieldSoundPlayer } from '../audio/FieldSoundPlayer';
+import { fieldBgmPlayer } from '../audio/FieldBgmPlayer';
+import { loadGraveKit } from './SourceGraveKit';
+import type { GraveSide, GraveZone, GraveCounts, GraveKitModel } from './GraveModel';
+import { GraveModelSlots } from './GraveModelSlots';
+import { DEFAULT_GRAVE_KIT } from './GraveKits';
+import { createDisabledGraveShadow, createSourceGraveMainLight, graveSceneInputs } from './GraveSceneInputs';
+import { GraveShadows } from './GraveShadows';
+import { updateNativeFieldSceneInputs } from './SourceNativeFieldMaterial';
+import { renderSourceFieldDepth } from './SourceFieldDepth';
+import { SourceSceneReflection } from './SourceSceneReflection';
+import { SourcePeripheralLibrary } from './SourcePeripheralMaterial';
+import { setSourceFastTextureSampling } from './SourceGraveMaterial';
+import { DuelCardRuntime } from '../cards/DuelCardRuntime';
+import { duelCardAPI } from '../cards/DuelCardAPI';
+import { DuelMessageSession } from '../cards/DuelMessageSession';
+import { CardModelLibrary } from '../cards/CardModelLibrary';
+import { CardModelRuntime } from '../cards/CardModelRuntime';
+import { sourceCardPosition } from '../cards/SourceCardMotion';
+
+export type FieldThemeChange =
+  | { status: 'committed'; request: number }
+  | { status: 'superseded' }
+  | { status: 'failed'; error: unknown };
+
+export class DuelScene3D {
+  readonly frameProfile = new DuelFrameProfile();
+  private shaderWarmup = new SourceDuelShaderWarmup();
+  private cinematicWarmup = new SourceDuelShaderWarmup();
+  private graveWarmups: Partial<Record<GraveSide, SourceDuelShaderWarmup>> = {};
+  private appearanceWarmups = new Set<SourceDuelShaderWarmup>();
+  private programProfile = new DuelProgramProfile();
+  private reflectedCutinPrograms = new WeakSet<object>();
+  private reflectCutinMaterial(material: THREE.Material) {
+    // Match Three's compileAsync readiness check, scoped to this cut-in.
+    const { currentProgram } = this.renderer.properties.get(material) as { currentProgram?: { getUniforms(): unknown } };
+    if (!currentProgram || this.reflectedCutinPrograms.has(currentProgram)) return;
+    currentProgram.getUniforms();
+    this.reflectedCutinPrograms.add(currentProgram);
+  }
+  private cutinWarmTarget = new THREE.WebGLRenderTarget(1, 1);
+  private completedRender: Record<string, number> = {};
+  inspectPerformance() {
+    return {
+      ...this.frameProfile.inspect(),
+      gpu: this.gpuProfile?.inspect(),
+      contextLost: this.contextLost, recovering: this.recovering, recoveryError: this.recoveryError,
+      programActivity: this.programProfile.inspect(),
+      skinning: this.peripherals?.skinning,
+      render: this.completedRender,
+      memory: { ...this.renderer.info.memory },
+      pixelRatio: this.renderer.getPixelRatio(),
+      quality: this.renderQuality,
+      drs: {
+        enabled: this.drsEnabled,
+        targetFps: this.drsTargetFps,
+        emaFrameMs: +this.drsEmaMs.toFixed(2),
+        currentDpr: this.renderer.getPixelRatio(),
+        minDpr: this.drsMinDpr,
+        maxDpr: this.drsMaxDpr,
+        adjustments: this.drsAdjustments,
+      },
+      programs: this.renderer.info.programs?.length ?? 0,
+      shaderWarmup: this.shaderWarmup.inspect(),
+      cinematicWarmup: this.cinematicWarmup.inspect(),
+      timeScale: this.timeScale,
+      playbackSpeed: this.playbackSpeed,
+      duelSpeed: this.duelSpeed,
+      effectiveSpeed: this.nativePresentation ? this.duelSpeed : this.playbackSpeed,
+      playbackPaused: this.playbackPaused,
+      bulletTime: this.bulletTime ? { ...this.bulletTime } : null,
+    };
+  }
+  private container: HTMLElement;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private renderer: THREE.WebGLRenderer;
+  private gpuProfile: DuelGpuProfile;
+  private cameraManager: DuelCameraManager;
+
+  // 场景节点
+  private boardGroup: THREE.Group;
+  private zonesGroup: THREE.Group;
+  private nearFieldGroup: THREE.Group | null = null;
+  private farFieldGroup: THREE.Group | null = null;
+  private celestialSphere: THREE.Object3D | null = null;
+
+  // 当前主题记录
+  private currentNearTheme: string = 'Mat_001';
+  private currentFarTheme: string = 'Mat_001';
+  private nearThemeRequest = 0;
+  private farThemeRequest = 0;
+  private disposed = false;
+
+  // 1:1 原厂逻辑战损编排总线
+  public orchestrator: FieldOrchestrator;
+
+  // 当前破裂状态机阶段记录 (Phase 1:完好 ~ Phase 4:崩塌)
+  public currentNearPhase: 1 | 2 | 3 | 4 = 1;
+  public currentFarPhase: 1 | 2 | 3 | 4 = 1;
+
+  private zoneMeshes = new Map<string, THREE.Mesh>();
+  private zoneMaterials = new Map<string, THREE.ShaderMaterial>();
+  private zoneInstancedMesh?: THREE.InstancedMesh;
+  private zoneIds: string[] = [];
+  private zoneIndexById = new Map<string, number>();
+  private zoneIntensityAttr?: THREE.InstancedBufferAttribute;
+
+  // 资产装配器
+  private fieldModelLoader = FieldModelLoader.getInstance();
+
+  // 原版资源驱动的动态材质（雾气、魂光、熔岩等 UV 滚动）
+  private scrollableMaterials = new Set<THREE.Material>();
+
+  // 交互与动画
+  private raycaster = new THREE.Raycaster();
+  private mouse = new THREE.Vector2();
+  private hoveredZoneId: string | null = null;
+  private selectedZoneId: string | null = null;
+  private animationFrameId: number | null = null;
+  private lastTime = 0;
+  private timeScale = 1.0;
+  private playbackSpeed = 1;
+  private duelSpeed = 1;
+  private playbackPaused = false;
+  /** OcgCoreUI.OnStop/OnPlay: hold incoming message playback; live animations continue. */
+  public setPlaybackPaused(paused: boolean): void { this.playbackPaused = paused; }
+  /** ReplayAcc and DuelAcc share source handlers but retain independent state. */
+  public setPlaybackSpeed(speed: number): void {
+    if (isPositiveTimeScale(speed)) this.playbackSpeed = speed;
+  }
+  public setDuelSpeed(speed: number): void {
+    if (isPositiveTimeScale(speed)) this.duelSpeed = speed;
+  }
+  private bulletTime: { scale: number; duration: number; elapsed: number } | null = null;
+  private eventCleanup?: () => void;
+  private fieldPickTargets: THREE.Mesh[] = [];
+  private sourceTimeMaterials = new Set<THREE.ShaderMaterial>();
+  private dynamicAssets = new Map<THREE.Group, {
+    timeMaterials: Set<THREE.ShaderMaterial>;
+    scrolling: Set<THREE.Material>;
+    transparent: Set<THREE.Mesh>;
+  }>();
+  private depthTransparentObjects = new Set<THREE.Mesh>();
+  private sourceDepthTarget?: THREE.WebGLRenderTarget;
+  private sourceOpaqueTarget?: THREE.WebGLRenderTarget;
+  private depthScale = 0.5;
+  private renderQuality: 'high' | 'balanced' | 'performance' = 'high';
+  private drsEnabled = false;
+  private drsTargetFps = 60;
+  private drsMinDpr = 0.75;
+  private drsMaxDpr = 2;
+  private drsEmaMs = 16.67;
+  private drsLastAdjustAt = 0;
+  private drsAdjustments = 0;
+  private nearShadowCasters: THREE.Mesh[] = [];
+  private farShadowCasters: THREE.Mesh[] = [];
+  private readonly transparentCards: THREE.Object3D[] = [];
+  private readonly hiddenDepthObjects: THREE.Object3D[] = [];
+  private readonly opaqueTexelSize = new THREE.Vector4();
+  private readonly _shadowCastersScratch: THREE.Mesh[] = [];
+  private readonly sceneReflection = new SourceSceneReflection();
+  private sourceDepthMaterial = new THREE.MeshDepthMaterial();
+  private sourceClock = 0;
+  private sourceViewport = new THREE.Vector2();
+  private sourceViewProjection = new THREE.Matrix4();
+  private graveMainLight!: THREE.DirectionalLight;
+  private graveShadow = createDisabledGraveShadow();
+  private graveShadows = new GraveShadows();
+  private graveSlots = new GraveModelSlots((id, side) =>
+    loadGraveKit(id, side, this.graveInputs(), {
+      modelPreview: true,
+      idlePreview: true,
+      effectsPreview: true,
+      hintPreview: true,
+      activationPreview: true,
+      effectAudio: (name, isCurrent) => {
+        void fieldSoundPlayer.playSound(name, 1, isCurrent);
+      },
+      baseURL: `${this.fieldModelLoader.getAssetBasePath().replace(/\/mats$/, '')}/graves`,
+    }),
+  );
+  public readonly cards = new DuelCardRuntime(this.graveSlots, name => {
+    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed);
+  });
+  public readonly messages = new DuelMessageSession(duelCardAPI);
+  public readonly cardModels: CardModelRuntime;
+  public readonly phaseButton: SourcePhaseButton;
+  public readonly peripherals: SourceDuelPeripherals;
+  public readonly duelEffects: SourceDuelEffects;
+  public readonly chainSpots: SourceChainSpots;
+  public readonly cinematics: SourceDuelCinematics;
+  public readonly confirmations: SourceDuelConfirmations;
+  public readonly interactions: SourceDuelInteractions;
+  public readonly ready: Promise<void>;
+  public initialization: 'loading' | 'ready' | 'failed' = 'loading';
+  public nativePresentation = false;
+  public onPhaseClick?: () => void;
+  public onPresentationStep?: (delta: number) => void;
+  get phaseButtonInView() {
+    return this.phaseButton.inViewport(this.camera);
+  }
+  private unbindCards?: () => void;
+
+  // 回调
+  public onZoneHover?: (zoneId: string | null) => void;
+  public onZoneClick?: (zoneId: string) => void;
+  /** DuelButton.RefreshPosition uses GameCard.GetCardPosition, not the click point. */
+  public pileActionPoint(controller: number, location: number): { x: number; y: number } {
+    const point = sourceCardPosition(
+      { id: 'pile', code: 0, controller: controller as 0 | 1, location, sequence: 0 }, 1, this.camera.fov,
+    );
+    this.boardGroup.updateWorldMatrix(true, false);
+    this.camera.updateMatrixWorld();
+    point.applyMatrix4(this.boardGroup.matrixWorld).project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: (point.x + 1) * rect.width / 2, y: (1 - point.y) * rect.height / 2 };
+  }
+  /** DuelButton.RefreshPosition: model world position, otherwise GameCard GPS. */
+  public cardActionPoint(card: InteractionAddress): { x: number; y: number; height: number } {
+    const cards = this.cards.inspect().cards;
+    const current = cards.find(c => c.controller === card.controller && c.location === card.location && c.sequence === card.sequence);
+    const model = current && this.cardModels.interactionAnchor(current.id);
+    const height = model
+      ? (card.location & 2 ? (card.controller === 0 ? 250 : -200) : 150)
+      : (card.location & 65 ? (card.controller === 0 ? 230 : -150) : card.location & 8 && card.controller !== 0 ? -150 : 150);
+    const point = model ? model.getWorldPosition(new THREE.Vector3()) : this.boardGroup.localToWorld(sourceCardPosition(
+      current ?? { ...card, controller: card.controller as 0 | 1, id: 'action', code: 0 },
+      cards.filter(c => c.controller === card.controller && c.location === 2).length, this.camera.fov,
+    ));
+    this.camera.updateMatrixWorld();
+    point.project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: (point.x + 1) * rect.width / 2, y: (1 - point.y) * rect.height / 2, height };
+  }
+  public onCardDismiss?: () => void;
+  private zoneAddress(id: string | undefined): InteractionAddress | undefined {
+    if (!id) return;
+    if (id === 'ex_monster_left' || id === 'ex_monster_right')
+      return { controller: 0, location: 4, sequence: id === 'ex_monster_left' ? 5 : 6 };
+    const match = id.match(/^(near|far)_(monster|spell|field_spell|main_deck|extra_deck)(?:_(\d))?$/);
+    if (!match) return;
+    return {
+      controller: match[1] === 'near' ? 0 : 1,
+      location:
+        match[2] === 'monster'
+          ? 4
+          : ['spell', 'field_spell'].includes(match[2])
+            ? 8
+            : match[2] === 'main_deck'
+              ? 1
+              : 64,
+      sequence: match[2] === 'field_spell' ? 5 : Number(match[3] ?? 0),
+    };
+  }
+  public onCardClick?: (
+    card: { controller: number; location: number; sequence: number },
+    point: { x: number; y: number },
+  ) => boolean;
+
+  constructor(container: HTMLElement, appearance = { near: 'Mat_001', far: 'Mat_001',
+    nearGrave: DEFAULT_GRAVE_KIT as string, farGrave: DEFAULT_GRAVE_KIT as string }) {
+    this.container = container;
+
+    // 1. 场景创建 (设置深邃冷暗夜空底色，杜绝纯黑虚空穿帮)
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x060913);
+
+    // 2. 摄像机初始化 (针对容器初始宽高)
+    const w = Math.max(container.clientWidth || window.innerWidth, 100);
+    const h = Math.max(container.clientHeight || window.innerHeight, 100);
+    const aspect = w / h;
+
+    this.camera = new THREE.PerspectiveCamera(30, aspect, 0.3, 1000);
+    this.cameraManager = new DuelCameraManager(this.camera);
+
+    // 3. WebGL 渲染器 (不透明画布禁用浏览器 Alpha 合成；高画质保留硬件 MSAA，移动/中低档关闭 4x MSAA 节省 Tile Resolve 带宽)
+    const params = new URLSearchParams(window.location.search);
+    const requestedQuality = params.get('quality');
+    const isMobileViewport = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const initialQuality: 'high' | 'balanced' | 'performance' =
+      requestedQuality === 'high' || requestedQuality === 'balanced' || requestedQuality === 'performance'
+        ? requestedQuality
+        : isMobileViewport
+          ? 'balanced'
+          : 'high';
+    const aaParam = params.get('antialias');
+    const useAntialias = aaParam === '1' ? true : aaParam === '0' ? false : initialQuality === 'high';
+    setSourceFastTextureSampling(
+      params.get('fastSampler') === '1' || (params.get('fastSampler') !== '0' && initialQuality !== 'high'),
+    );
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: useAntialias,
+      stencil: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
+    this.renderer.setSize(w, h);
+    this.gpuProfile = new DuelGpuProfile(this.renderer.getContext());
+    this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
+    this.renderer.info.autoReset = false;
+    this.setRenderQuality(initialQuality);
+    if (params.get('drs') === '1') this.setDynamicResolution(true);
+    else if (params.get('drs') === '0') this.setDynamicResolution(false);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+    // 对齐原版 Master Duel：禁用导致死黑切片的实时级联硬阴影，全面依托环境遮蔽与柔和光照
+    this.renderer.shadowMap.enabled = false;
+    this.container.appendChild(this.renderer.domElement);
+
+    // 4. 灯光系统 (主副冷暖光，对齐 Master Duel 原版清爽明快的对战视线)
+    this.setupLights();
+
+    // 5. 挂载天球穹顶 (CelestialSphere_c001 缩放 2.0，自发光星空)
+    this.celestialSphere = this.fieldModelLoader.loadCelestialSphere();
+    this.scene.add(this.celestialSphere);
+
+    // 6. 决斗台结构：原生 3D 网格零件装配与 32 卡格
+    this.boardGroup = new THREE.Group();
+    this.boardGroup.name = 'DuelBoardRoot';
+    // 全局左/右手系映射：对齐 Unity 左手系与 Three.js 右手相机视口手性
+    this.boardGroup.scale.set(-1, 1, 1);
+    this.zonesGroup = new THREE.Group();
+    this.zonesGroup.name = 'DuelZonesRoot';
+    this.boardGroup.add(this.zonesGroup);
+    this.scene.add(this.boardGroup);
+    this.cardModels = new CardModelRuntime(
+      this.cards,
+      this.boardGroup,
+      this.camera,
+      () => this.graveInputs(),
+      new CardModelLibrary(`${this.fieldModelLoader.getAssetBasePath().replace(/\/mats$/, '')}/cards`),
+    );
+
+    this.prepareSourceShaders(0, true);
+    const gpuSkinning = new URLSearchParams(window.location.search).get('skinning') !== 'cpu';
+    this.peripherals = new SourceDuelPeripherals(this.boardGroup, () => this.graveInputs(), new SourcePeripheralLibrary(this.sceneReflection, undefined, undefined, gpuSkinning));
+    this.peripherals.currentViewer = () => this.cinematics.tossViewer;
+    this.peripherals.prepareAppearance = (libraries, objects) => this.withContext(async () => {
+      const warmup = new SourceDuelShaderWarmup(); this.appearanceWarmups.add(warmup);
+      const release = () => { this.appearanceWarmups.delete(warmup); warmup.dispose(); };
+      try {
+        const prepared = await warmup.prepare(
+          this.renderer,
+          this.camera,
+          this.scene,
+          libraries,
+          () => this.graveInputs(),
+          [],
+          undefined,
+          objects,
+          { compactViews: true, skipOverlayOffscreen: true },
+        );
+        const status = warmup.inspect();
+        if (!prepared || this.disposed) throw Error(status.fault || 'Scene disposed during appearance preparation');
+        return release;
+      } catch (error) { release(); throw error; }
+    });
+    this.phaseButton = new SourcePhaseButton(this.boardGroup, () => this.graveInputs());
+    this.duelEffects = new SourceDuelEffects(
+      this.phaseButton.library,
+      this.boardGroup,
+      () => this.graveInputs(),
+      this.cardModels,
+    );
+    this.duelEffects.onShake = heavy => this.shakeCamera(heavy);
+    this.chainSpots = new SourceChainSpots(this.boardGroup, () => this.cards.inspect().cards, () => this.graveInputs(), () => this.camera.fov);
+    this.duelEffects.onBattleCamera = (direct, high) => this.cameraManager.playCardBattle(direct, high);
+    this.cinematics = new SourceDuelCinematics(this.cardModels);
+    this.duelEffects.onSpecialBattle = event => this.cinematics.handlesBattle(event);
+    this.cinematics.onFinalAttackCardVisibility = (card, visible) => this.cardModels.setPresentationVisible(card, visible);
+    this.cinematics.onFinalAttackCamera = offset => this.cameraManager.setFinalAttackOffset(offset);
+    this.cinematics.onFinalAttackShake = () => this.shakeCamera(true);
+    this.duelEffects.onHasCutin = code => this.cinematics.cutins.has(code);
+    this.cinematics.cardEffects.onShake = heavy => this.shakeCamera(heavy);
+    this.cinematics.onCardEffectNegate = chain => this.duelEffects.negateForResolution(chain);
+    this.cinematics.prepareCutinRender = (view, textures) => this.withContext(async generation => {
+      if (this.disposed) return;
+      for (const texture of textures) this.renderer.initTexture(texture);
+      const compileScene = new THREE.Scene();
+      compileScene.add(view.group);
+      view.group.traverse(o => {
+        if (o instanceof THREE.Mesh) o.frustumCulled = false;
+      });
+      try {
+        await this.renderer.compileAsync(compileScene, this.camera, compileScene);
+        if (generation !== this.contextGeneration || this.disposed) return;
+        compileScene.traverse(object => {
+          const material = (object as THREE.Mesh).material;
+          if (Array.isArray(material)) {
+            for (const item of material) this.reflectCutinMaterial(item);
+          } else if (material) this.reflectCutinMaterial(material);
+        });
+        if (!this.disposed) {
+          const target = this.renderer.getRenderTarget();
+          const visibility: Array<[THREE.Object3D, boolean]> = [],
+            counts: Array<[THREE.InstancedMesh, number]> = [];
+          view.group.traverse(o => {
+            visibility.push([o, o.visible]);
+            o.visible = true;
+            if (o instanceof THREE.InstancedMesh) {
+              counts.push([o, o.count]);
+              o.count = Math.max(1, o.count);
+            }
+          });
+          try {
+            this.renderer.setRenderTarget(this.cutinWarmTarget);
+            this.renderer.render(compileScene, this.camera);
+          } finally {
+            for (const [object, visible] of visibility) object.visible = visible;
+            for (const [mesh, count] of counts) mesh.count = count;
+            this.renderer.setRenderTarget(target);
+          }
+        }
+      } finally {
+        compileScene.remove(view.group);
+      }
+    });
+    this.interactions = new SourceDuelInteractions(this.boardGroup, this.cardModels, () => this.graveInputs());
+    this.confirmations = new SourceDuelConfirmations(this.boardGroup, this.cardModels, () => this.graveInputs());
+    this.confirmations.currentViewer = () => this.cinematics.tossViewer;
+    this.confirmations.onDeckFocus = (side, seconds) =>
+      this.cameraManager.playConfirmFocus(side === 0 ? 'near' : 'far', seconds * 1000);
+    const prepareFields = async () => {
+      const fields = await this.setDualFieldThemes(appearance.near, appearance.far);
+      if (this.disposed) return;
+      for (const result of fields) {
+        if (result.status === 'failed') throw result.error;
+        if (result.status !== 'committed') throw Error('Initial field replacement was superseded');
+      }
+      const graves = await Promise.all(
+        (['near', 'far'] as const).map(side => this.setGraveKit(side, side === 'near' ? appearance.nearGrave : appearance.farGrave)),
+      );
+      if (!this.disposed && graves.some(committed => !committed)) throw Error('Initial grave replacement was superseded');
+    };
+    this.ready = Promise.all([
+      this.phaseButton.ready,
+      this.peripherals.ready,
+      this.chainSpots.ready,
+      this.interactions.ready,
+      this.confirmations.ready,
+      this.cardModels.ready,
+      this.cinematics.ready,
+      prepareFields(),
+    ]).then(async () => {
+      if (this.disposed) return;
+      const { fault } = this.cardModels.inspect();
+      if (!this.cardModels.isReady || fault) throw Error(fault || 'Card models did not initialize');
+      await this.withContext(generation => this.prepareSceneShaders(generation));
+      if (this.disposed) return;
+      this.initialization = 'ready';
+    }).catch(error => {
+      this.initialization = 'failed';
+      throw error;
+    });
+    void this.ready.catch(error => console.error('[DuelScene3D] Scene initialization failed', error));
+    this.buildZones();
+    // DuelBGManager adds these two BoxColliders independently of visual meshes.
+    const pickMaterial = new THREE.MeshBasicMaterial({ visible: false });
+    for (const [side, x, z] of [
+      ['player', 38, -10],
+      ['opponent', -38, 10],
+    ] as const) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), pickMaterial);
+      box.position.set(x, 5, z);
+      box.userData.fieldSide = side;
+      this.boardGroup.add(box);
+      this.fieldPickTargets.push(box);
+    }
+
+    // 7. 实例化 1:1 原厂真实战斗编排状态机
+    this.orchestrator = new FieldOrchestrator({
+      field0Theme: this.currentNearTheme,
+      field1Theme: this.currentFarTheme,
+      initialLp0: 8000,
+      initialLp1: 8000,
+      lpLimit: 8000,
+    });
+    this.setupOrchestratorHooks();
+    this.orchestrator.initializeDuel(8000, 8000, 8000);
+    // 1:1 对齐原厂 DuelBGManager.cs#BackgroundFieldInitialize：开局根据近端场地播放 Normal BGM
+    fieldBgmPlayer.playBgmNormal(this.currentNearTheme);
+
+    // 8. 事件监听与渲染循环
+    this.setupEvents();
+    this.cameraManager.updateAspect(w, h);
+    (window as any).__DUEL_SCENE__ = this;
+    DuelFieldAPI.getInstance().registerScene(this);
+    this.unbindCards = duelCardAPI.bind(this.cards, this.messages, this.cardModels);
+    this.startLoop();
+  }
+
+  private setupOrchestratorHooks(): void {
+    this.orchestrator.onTapRequest = side => {
+      const group = side === 'player' ? this.nearFieldGroup : this.farFieldGroup;
+      return !!group && this.fieldModelLoader.tapOriginal(group);
+    };
+    this.orchestrator.onCrossSideShake = (side, trigger) => {
+      const group = side === 'player' ? this.nearFieldGroup : this.farFieldGroup;
+      if (group) this.fieldModelLoader.triggerOriginal(group, trigger);
+    };
+    this.orchestrator.onPhaseTransition = event => {
+      const { side, toPhase, fromPhase, trigger } = event;
+      if (trigger === 'TapAll') {
+        void this.playFieldTapAnimation(side);
+        return;
+      }
+      if (trigger === 'StartToPhase1') {
+        // The field loader owns the asynchronous Start -> idle lifecycle. The
+        // orchestrator may dispatch this before or after the model finishes
+        // loading, so applying Phase 1 here would incorrectly cancel Start.
+        if (side === 'player') this.currentNearPhase = 1;
+        else this.currentFarPhase = 1;
+        return;
+      }
+      console.info(`[DuelScene3D] FSM Phase Transition: ${side} P${fromPhase} -> P${toPhase}`);
+      this.peripherals.setPhase(side === 'player' ? 0 : 1, toPhase);
+      this.graveSlots.setPhase(side === 'player' ? 'near' : 'far', toPhase);
+      const originalGroup = side === 'player' ? this.nearFieldGroup : this.farFieldGroup;
+      if (originalGroup?.userData.originalRuntime) {
+        if (side === 'player') this.currentNearPhase = toPhase as 1 | 2 | 3 | 4;
+        else this.currentFarPhase = toPhase as 1 | 2 | 3 | 4;
+        originalGroup.userData.requestedDamagePhase = toPhase;
+        this.fieldModelLoader.triggerOriginal(originalGroup, trigger);
+        return;
+      }
+      if (side === 'player') {
+        this.currentNearPhase = toPhase as 1 | 2 | 3 | 4;
+        if (this.nearFieldGroup) {
+          void this.fieldModelLoader
+            .applyFieldPhase(this.nearFieldGroup, toPhase as 1 | 2 | 3 | 4, true)
+            .catch(err => console.warn('[DuelScene3D] Near damage anim unavailable:', err));
+        }
+      } else {
+        this.currentFarPhase = toPhase as 1 | 2 | 3 | 4;
+        if (this.farFieldGroup) {
+          void this.fieldModelLoader
+            .applyFieldPhase(this.farFieldGroup, toPhase as 1 | 2 | 3 | 4, true)
+            .catch(err => console.warn('[DuelScene3D] Far damage anim unavailable:', err));
+        }
+      }
+    };
+
+    this.orchestrator.onMateAction = (side, action) => this.peripherals.mateAction(side === 'player' ? 0 : 1, action);
+
+    this.orchestrator.onGeneralDamageShake = side => {
+      const group = side === 'player' ? this.nearFieldGroup : this.farFieldGroup;
+      if (!group) return;
+      const phase = side === 'player' ? this.currentNearPhase : this.currentFarPhase;
+      void this.fieldModelLoader
+        .playFieldDamageAnimation(group, phase)
+        .catch(error => console.warn(`[DuelScene3D] ${side} field damage animation unavailable:`, error));
+    };
+
+    this.orchestrator.onCameraShake = heavy => {
+      this.shakeCamera(heavy);
+    };
+
+    this.orchestrator.onPlaySound = (soundName, volume) => {
+      void fieldSoundPlayer.playSound(soundName, volume ?? 1.0);
+    };
+
+    this.orchestrator.onInitialize = () => {
+      this.timeScale = 1;
+      this.bulletTime = null;
+      this.playbackPaused = false;
+      this.playbackSpeed = 1;
+      this.duelSpeed = 1;
+      this.duelEffects.clear();
+      this.chainSpots.clear();
+      this.peripherals.reset();
+    };
+    this.orchestrator.onBulletTime = (durationSeconds, scale) => {
+      this.triggerBulletTime(scale, durationSeconds * 1000);
+    };
+
+    this.orchestrator.onExplosionEffect = side => {
+      fieldBgmPlayer.stopBgm();
+      this.duelEffects.finishDamage(side === 'player' ? 0 : 1);
+    };
+
+    this.orchestrator.onClimaxBgm = () => {
+      if (this.orchestrator.life0 <= 0 || this.orchestrator.life1 <= 0) return;
+      // 严格 1:1 对齐原厂 DuelBGManager.cs#UpdateBgEffects -> AudioManager.PlayBgmClimax()
+      console.info('[DuelScene3D] LP < 25% Threshold! Climax Battle BGM Triggered!');
+      fieldBgmPlayer.playBgmClimax();
+    };
+  }
+
+  public setRenderQuality(preset: 'high' | 'balanced' | 'performance'): void {
+    this.renderQuality = preset;
+    const nativeDpr = window.devicePixelRatio || 1;
+    const maxDpr = preset === 'performance' ? 1 : preset === 'balanced' ? 1.5 : 2;
+    this.depthScale = 0.5;
+    this.drsMaxDpr = Math.min(nativeDpr, maxDpr);
+    this.drsMinDpr = preset === 'performance' ? Math.min(this.drsMaxDpr, 0.75) : preset === 'balanced' ? Math.min(this.drsMaxDpr, 0.85) : Math.min(this.drsMaxDpr, 1.0);
+    this.drsEnabled = preset !== 'high';
+    this.drsTargetFps = preset === 'performance' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 30 : 60;
+    this.drsEmaMs = 1000 / this.drsTargetFps;
+    if (!this.contextLost) this.renderer.setPixelRatio(this.drsMaxDpr);
+    this.graveShadows.setRenderInterval(preset === 'performance' ? 3 : preset === 'balanced' ? 2 : 1);
+  }
+
+  public setDynamicResolution(enabled: boolean, targetFps = this.drsTargetFps): void {
+    this.drsEnabled = Boolean(enabled);
+    this.drsTargetFps = Math.max(24, Math.min(120, targetFps));
+    this.drsEmaMs = 1000 / this.drsTargetFps;
+    if (!this.contextLost && !this.drsEnabled) this.renderer.setPixelRatio(this.drsMaxDpr);
+  }
+
+  private updateDynamicResolution(frameMs: number, now: number): void {
+    if (!this.drsEnabled || !this.shaderWarmup.inspect().ready || frameMs <= 0 || frameMs > 250) return;
+    // Exponential moving average over ~25 frames prevents reacting to single-frame spikes.
+    this.drsEmaMs = this.drsEmaMs * 0.92 + frameMs * 0.08;
+    if (now - this.drsLastAdjustAt < 1500) return;
+    const budgetMs = 1000 / this.drsTargetFps;
+    const current = this.renderer.getPixelRatio();
+    if (this.drsEmaMs > budgetMs * 1.18 && current > this.drsMinDpr + 0.01) {
+      const next = Math.max(this.drsMinDpr, Math.round((current - 0.15) * 20) / 20);
+      if (next !== current) {
+        this.renderer.setPixelRatio(next);
+        this.drsLastAdjustAt = now;
+        this.drsAdjustments++;
+      }
+    } else if (this.drsEmaMs < budgetMs * 0.72 && current < this.drsMaxDpr - 0.01) {
+      const next = Math.min(this.drsMaxDpr, Math.round((current + 0.1) * 20) / 20);
+      if (next !== current) {
+        this.renderer.setPixelRatio(next);
+        this.drsLastAdjustAt = now;
+        this.drsAdjustments++;
+      }
+    }
+  }
+
+  public getRenderQuality(): 'high' | 'balanced' | 'performance' {
+    return this.renderQuality;
+  }
+
+  private cinematicPreparation?: Promise<void>;
+  public async warmCinematics(): Promise<void> {
+    this.restoreCinematics = true;
+    return this.cinematicPreparation ??= this.withContext(() => this.prepareCinematics())
+      .finally(() => { this.cinematicPreparation = undefined; });
+  }
+
+  private async prepareCinematics(): Promise<void> {
+    if (this.disposed || this.cinematicWarmup.inspect().ready) return;
+    const eagerOverlays = new Set([this.cinematics.phaseBanner.library, this.cinematics.attack.library]);
+    const prepared = await this.cinematicWarmup.prepare(
+      this.renderer,
+      this.camera,
+      this.scene,
+      this.cinematics.fieldShaderLibraries,
+      () => this.graveInputs(),
+      this.cinematics.overlayShaderLibraries.filter(lib => !eagerOverlays.has(lib)),
+      (library, scene) => this.cinematics.shaderWarmupInputs(library, scene),
+      [],
+      {
+        compactViews: true,
+        skipOverlayOffscreen: true,
+        deferOverlayTextures: this.renderQuality !== 'high',
+        prefabFilter: (library, name) => library !== this.cinematics.library || !name.startsWith('DuelChain'),
+      },
+    );
+    if (!prepared && !this.disposed) throw Error(this.cinematicWarmup.inspect().fault || 'Cinematic shader preparation failed');
+  }
+
+  public triggerBulletTime(scale = 0.1, durationMs = 850): void {
+    const duration = durationMs / 1000;
+    if (this.disposed || !isPositiveTimeScale(scale) || !isPositiveTimeScale(duration)) return;
+    this.timeScale = scale;
+    this.bulletTime = { scale, duration, elapsed: 0 };
+  }
+
+  private updateBulletTime(scaledDelta: number): void {
+    const tween = this.bulletTime;
+    if (!tween) return;
+    tween.elapsed += scaledDelta;
+    const progress = Math.min(1, tween.elapsed / tween.duration);
+    const weight = progress * progress;
+    this.timeScale = tween.scale * (1 - weight) + weight;
+    if (progress === 1) this.bulletTime = null;
+  }
+
+  private setupLights(): void {
+    // 1. 全局环境底色：提高环境光充足率，杜绝背光台阶与边缘石槽出现死黑断层
+    const ambient = new THREE.AmbientLight(0xdbeafe, 0.85);
+    this.scene.add(ambient);
+
+    // 2. 半球天光包裹 (天穹冷清蓝 0xa5f3fc，地面黛青灰 0x334155) 提供自然通透的天光包裹感
+    const hemiLight = new THREE.HemisphereLight(0xa5f3fc, 0x334155, 0.95);
+    this.scene.add(hemiLight);
+
+    // 3. 高位自然天光主平行光 (角度端正柔和，漫射全场，无刺眼硬切阴影)
+    const mainLight = new THREE.DirectionalLight(0xfff7ed, 1.25);
+    this.graveMainLight = createSourceGraveMainLight();
+    mainLight.position.set(10, 80, -5);
+    mainLight.target.position.set(0, 0, 0);
+    this.scene.add(mainLight);
+    this.scene.add(mainLight.target);
+
+    // 4. 远端神殿轮廓光 (冷青色，勾勒远景建筑与巨石阵边缘)
+    const farRimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
+    farRimLight.position.set(-25, 55, 45);
+    farRimLight.target.position.set(0, 0, 10);
+    this.scene.add(farRimLight);
+    this.scene.add(farRimLight.target);
+
+    // 5. 侧翼柔和漫补光 (照亮左下角与外侧台阶的暗面，呈现细腻的青苔石缝细节)
+    const sideRimLight = new THREE.DirectionalLight(0x60a5fa, 0.55);
+    sideRimLight.position.set(-35, 30, -35);
+    sideRimLight.target.position.set(0, 0, -12);
+    this.scene.add(sideRimLight);
+    this.scene.add(sideRimLight.target);
+  }
+
+  public setNearFieldTheme(matId: string): Promise<FieldThemeChange> {
+    return this.setFieldHalf('near', matId);
+  }
+
+  public setFarFieldTheme(matId: string): Promise<FieldThemeChange> {
+    return this.setFieldHalf('far', matId);
+  }
+
+  public isFieldThemeRequestCurrent(side: GraveSide, request: number): boolean {
+    return !this.disposed && request === (side === 'near' ? this.nearThemeRequest : this.farThemeRequest);
+  }
+
+  private async setFieldHalf(side: GraveSide, matId: string): Promise<FieldThemeChange> {
+    if (this.disposed) return { status: 'superseded' };
+    const near = side === 'near';
+    const request = near ? ++this.nearThemeRequest : ++this.farThemeRequest;
+    const current = () => this.isFieldThemeRequestCurrent(side, request);
+    let field: THREE.Group | undefined;
+    let committed = false;
+    try {
+      field = await (near ? this.fieldModelLoader.loadNearHalf(matId) : this.fieldModelLoader.loadFarHalf(matId));
+      if (!current()) return { status: 'superseded' };
+
+      const phase = near ? this.currentNearPhase : this.currentFarPhase;
+      if (phase !== 1) await this.fieldModelLoader.applyFieldPhase(field, phase, false);
+      else if (!await this.fieldModelLoader.initializeFieldAnimation(field, 1, true))
+        throw Error(`Failed to initialize ${side} field animation`);
+      if (!current()) return { status: 'superseded' };
+
+      const grave = this.graveSlots.fieldSocket(side, field);
+      const peripheralSide = near ? 0 : 1;
+      const peripherals = this.peripherals.fieldSockets(peripheralSide, field);
+      const casters = GraveShadows.fieldCasters(field);
+      const previous = near ? this.nearFieldGroup : this.farFieldGroup;
+
+      this.registerDynamicAssets(field);
+      this.graveSlots.attachField(side, field, grave);
+      this.peripherals.attachField(peripheralSide, field, peripherals);
+      this.boardGroup.add(field);
+      const managerName = field.userData.originalRuntime?.managerName ?? matId;
+      if (near) {
+        this.nearFieldGroup = field;
+        this.nearShadowCasters = casters;
+        this.currentNearTheme = matId;
+        if (this.orchestrator) this.orchestrator.field0Theme = managerName;
+      } else {
+        this.farFieldGroup = field;
+        this.farShadowCasters = casters;
+        this.currentFarTheme = matId;
+        if (this.orchestrator) this.orchestrator.field1Theme = managerName;
+      }
+      committed = true;
+      if (previous) {
+        this.unregisterDynamicAssets(previous);
+        previous.removeFromParent();
+        this.fieldModelLoader.cancelFieldAnimation(previous);
+      }
+      console.info(`[DuelScene3D] Updated ${side} field to ${matId}`);
+      return { status: 'committed', request };
+    } catch (error) {
+      if (!current()) return { status: 'superseded' };
+      console.error(`[DuelScene3D] Failed to set ${side} field theme ${matId}`, error);
+      return { status: 'failed', error };
+    } finally {
+      if (field && !committed) {
+        this.unregisterDynamicAssets(field);
+        field.removeFromParent();
+        this.fieldModelLoader.cancelFieldAnimation(field);
+      }
+    }
+  }
+
+  /**
+   * 注册原版材质中明确配置的 UV 滚动效果。
+   * 不根据节点名称猜测石块、柱子或森林节点的运动，避免制造原版不存在的全场漂浮。
+   */
+  private cachedInputs?: ReturnType<typeof graveSceneInputs>;
+  private graveInputs() {
+    if (this.cachedInputs) return this.cachedInputs;
+    this.renderer.getDrawingBufferSize(this.sourceViewport);
+    const opaque = this.ensureSourceOpaqueTarget(this.sourceViewport.x, this.sourceViewport.y);
+    const inputs = graveSceneInputs(
+      this.camera,
+      this.graveMainLight,
+      this.sourceClock,
+      this.sourceViewport,
+      this.graveShadow,
+      this.sourceDepthTarget?.depthTexture ?? undefined,
+      this.graveShadows.inputs,
+    );
+    inputs.textures._CameraOpaqueTexture = opaque.texture;
+    inputs.vectors._CameraOpaqueTexture_TexelSize = this.opaqueTexelSize.set(1 / opaque.width, 1 / opaque.height, opaque.width, opaque.height);
+    return (this.cachedInputs = this.sceneReflection.inputs(inputs));
+  }
+
+  private ensureSourceOpaqueTarget(width: number, height: number): THREE.WebGLRenderTarget {
+    if (!this.sourceOpaqueTarget) this.sourceOpaqueTarget = new THREE.WebGLRenderTarget(width, height, {
+      type: this.renderer.extensions.has('EXT_color_buffer_float') || this.renderer.extensions.has('EXT_color_buffer_half_float')
+        ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      generateMipmaps: false, colorSpace: THREE.NoColorSpace,
+    });
+    if (this.sourceOpaqueTarget.width !== width || this.sourceOpaqueTarget.height !== height)
+      this.sourceOpaqueTarget.setSize(width, height);
+    return this.sourceOpaqueTarget;
+  }
+
+  /** The two adapted kits share the existing source runtime and slot lifecycle. */
+  public async setGraveKit(side: GraveSide, id: string): Promise<boolean> {
+    if (this.disposed) return false;
+    this.prepareSourceShaders(0, true);
+    const previous = this.graveSlots.current(side);
+    const committed = await this.graveSlots.replace(side, id);
+    if (committed) {
+      if (previous) this.unregisterDynamicAssets(previous.group);
+      const current = this.graveSlots.current(side)!;
+      this.registerDynamicAssets(current.group);
+      if (!this.contextLost && this.initialization === 'ready') {
+        void this.prepareGraveShaders(side, current).catch(error => console.warn('[DuelScene3D] Grave shader preparation failed', error));
+      }
+    }
+    return committed;
+  }
+
+  private async prepareGraveShaders(side: GraveSide, model: GraveKitModel): Promise<boolean> {
+    this.graveWarmups[side]?.dispose();
+    const warmup = this.graveWarmups[side] = new SourceDuelShaderWarmup();
+    let prepared = false;
+    try {
+      prepared = await warmup.prepare(
+        this.renderer,
+        this.camera,
+        this.scene,
+        model.warmupLibraries?.() ?? [],
+        () => this.graveInputs(),
+        [],
+        undefined,
+        model.warmupObjects?.() ?? [],
+        { compactViews: true, skipOverlayOffscreen: true },
+      );
+      if (this.graveWarmups[side] !== warmup) return false;
+      if (!prepared) {
+        const { fault } = warmup.inspect();
+        if (fault) console.warn(`[DuelScene3D] Grave shader preparation failed for ${side}`, fault);
+      }
+      return prepared;
+    } finally {
+      if (!prepared && this.graveWarmups[side] === warmup) {
+        warmup.dispose();
+        delete this.graveWarmups[side];
+      }
+    }
+  }
+
+  /** Preserve the existing developer API used by the isolated acceptance pages. */
+  public setGraveModelPreview(side: GraveSide, id: string): Promise<boolean> {
+    return this.setGraveKit(side, id);
+  }
+
+  public inspectGraveKits() {
+    return Object.fromEntries(
+      (['near', 'far'] as const).map(side => {
+        const model = this.graveSlots.current(side);
+        return [
+          side,
+          model
+            ? {
+                id: model.document.id,
+                side: model.document.side,
+                socket: model.group.parent?.name,
+                counts: { ...model.counts },
+                idle: !!model.idle,
+                effects: !!model.effects,
+                hints: !!model.hints,
+                activations: !!model.activations,
+              }
+            : null,
+        ];
+      }),
+    );
+  }
+
+  public setGraveCounts(side: GraveSide, counts: GraveCounts): void {
+    this.graveSlots.setCounts(side, counts);
+  }
+
+  /** Source direction is explicit: GameCard's ToGrave/ToExclude also pass false. */
+  public playGraveEffectPreview(side: GraveSide, zone: 'Grave' | 'Exclude', isIn: boolean): boolean {
+    return this.graveSlots.playEffect(side, zone, isIn);
+  }
+
+  private graveZoneAtPointer(): string | null {
+    const hit = this.raycaster.intersectObjects(this.graveSlots.pickTargets, false)[0];
+    if (!hit) return null;
+    const { graveSide, graveZone } = hit.object.userData;
+    return `${graveSide}_${graveZone === 'Grave' ? 'graveyard' : 'banished'}`;
+  }
+
+  private updateGravePointer(zoneId: string | null, pressing: boolean): void {
+    const match = zoneId?.match(/^(near|far)_(graveyard|banished)$/);
+    this.graveSlots.setInteraction(
+      match ? (match[1] as GraveSide) : null,
+      match ? ((match[2] === 'graveyard' ? 'Grave' : 'Exclude') as GraveZone) : null,
+      pressing,
+    );
+  }
+
+  private registerDynamicAssets(group: THREE.Group): void {
+    const timeMaterials = new Set<THREE.ShaderMaterial>();
+    const scrolling = new Set<THREE.Material>();
+    const transparent = new Set<THREE.Mesh>();
+    const recordTimeMaterial = (material: THREE.Material) => {
+      const shader = material as THREE.ShaderMaterial;
+      if (shader.uniforms?.sourceTime) timeMaterials.add(shader);
+    };
+    group.traverse(obj => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!material) continue;
+        recordTimeMaterial(material);
+        if (material.transparent) transparent.add(mesh);
+        if ((material as THREE.MeshBasicMaterial).map && material.userData.uvScrollSpeed) scrolling.add(material);
+      }
+    });
+    // Lazy particle material clones share the source uniforms with this identity.
+    for (const particles of group.userData.sourceParticles ?? []) recordTimeMaterial(particles.sourceMaterial);
+    for (const material of timeMaterials) this.sourceTimeMaterials.add(material);
+    for (const material of scrolling) this.scrollableMaterials.add(material);
+    for (const mesh of transparent) this.depthTransparentObjects.add(mesh);
+    this.dynamicAssets.set(group, { timeMaterials, scrolling, transparent });
+  }
+
+  private unregisterDynamicAssets(group: THREE.Group): void {
+    const assets = this.dynamicAssets.get(group);
+    if (!assets) return;
+    for (const material of assets.timeMaterials) this.sourceTimeMaterials.delete(material);
+    for (const material of assets.scrolling) this.scrollableMaterials.delete(material);
+    for (const mesh of assets.transparent) this.depthTransparentObjects.delete(mesh);
+    this.dynamicAssets.delete(group);
+  }
+
+  /**
+   * 兼容旧调用名，转发到场地本体的原版 TapAll/TapPhase* 动画。
+   */
+  public playFieldTapEffect(side: 'player' | 'opponent'): void {
+    void this.playFieldTapAnimation(side);
+  }
+
+  private async playFieldTapAnimation(side: 'player' | 'opponent'): Promise<void> {
+    const group = side === 'player' ? this.nearFieldGroup : this.farFieldGroup;
+    if (!group) {
+      return;
+    }
+
+    const animationSide = side === 'player' ? 'near' : 'far';
+    const phase = side === 'player' ? this.currentNearPhase : this.currentFarPhase;
+
+    try {
+      const played = await this.fieldModelLoader.playFieldTapAnimation(group, animationSide, phase);
+      if (!played) {
+        console.info(
+          `[DuelScene3D] Field Tap animation unavailable: ${group.userData?.matId ?? 'unknown'}:${animationSide}`,
+        );
+      }
+    } catch (error) {
+      console.warn(`[DuelScene3D] Field Tap animation failed: ${animationSide}`, error);
+    }
+  }
+
+  /**
+   * 批量更新双方半场
+   */
+  public setDualFieldThemes(nearId: string, farId: string): Promise<[FieldThemeChange, FieldThemeChange]> {
+    return Promise.all([this.setNearFieldTheme(nearId), this.setFarFieldTheme(farId)]);
+  }
+
+  /**
+   * 设置半场或全场的破裂状态机阶段 (Phase 1 ~ 4)
+   * 自动联动受击震屏与模型动态破裂
+   */
+  public setFieldPhase(side: 'player' | 'opponent' | 'both', phase: 1 | 2 | 3 | 4, triggerShake: boolean = true): void {
+    if (side === 'player' || side === 'both') {
+      this.currentNearPhase = phase;
+      this.peripherals.setPhase(0, phase);
+      this.graveSlots.setPhase('near', phase);
+      if (this.nearFieldGroup) {
+        void this.fieldModelLoader
+          .applyFieldPhase(this.nearFieldGroup, phase, true)
+          .catch(error => console.warn('[DuelScene3D] Near damage animation unavailable:', error));
+      }
+    }
+    if (side === 'opponent' || side === 'both') {
+      this.currentFarPhase = phase;
+      this.peripherals.setPhase(1, phase);
+      this.graveSlots.setPhase('far', phase);
+      if (this.farFieldGroup) {
+        void this.fieldModelLoader
+          .applyFieldPhase(this.farFieldGroup, phase, true)
+          .catch(error => console.warn('[DuelScene3D] Far damage animation unavailable:', error));
+      }
+    }
+
+    if (triggerShake) {
+      if (phase === 2) {
+        this.shakeCamera(false); // 受击轻震
+      } else if (phase === 3) {
+        this.shakeCamera(true); // 破坏巨震
+      } else if (phase === 4) {
+        this.shakeCamera(true); // 终局大巨震
+        setTimeout(() => this.shakeCamera(true), 200);
+      }
+    }
+
+    console.info(`[DuelScene3D] Field Phase switched to: Phase ${phase} for side: ${side}`);
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：施加扣血受创 (Damage)
+   */
+  public damage(player: 0 | 1, value: number, finalLife: number): void {
+    this.orchestrator.Damage(player, value, finalLife);
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：施加生命回复 (Recover)
+   */
+  public recover(player: 0 | 1, finalLife: number): void {
+    this.orchestrator.Recover(player, finalLife);
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：直接设值生命点 (LpUpdate)
+   */
+  public lpUpdate(player: 0 | 1, finalLife: number): void {
+    this.orchestrator.LpUpdate(player, finalLife);
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：我方决斗败北 (HeroLose)
+   */
+  public heroLose(): void {
+    this.orchestrator.HeroLose();
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：对方决斗败北 (RivalLose)
+   */
+  public rivalLose(): void {
+    this.orchestrator.RivalLose();
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：平局双双崩解 (Draw)
+   */
+  public draw(): void {
+    this.orchestrator.Draw();
+  }
+
+  /**
+   * 1:1 原厂战斗编排接口：地表点击互动 (OnFieldTap)
+   */
+  public tapField(player: 0 | 1, hitPoint?: THREE.Vector3): boolean {
+    // 视觉动画必须由通过 1 秒外层防抖后的 TapAll 事件触发；
+    // 不能在这里提前播放，否则被原版防抖拦截的点击也会产生动效。
+    void hitPoint;
+    return this.orchestrator.OnFieldTap(player);
+  }
+
+  /**
+   * 获取底层状态机总线实例
+   */
+  public getOrchestrator(): FieldOrchestrator {
+    return this.orchestrator;
+  }
+
+  /**
+   * 获取当前生效的双方主题
+   */
+  public getCurrentThemes(): { near: string; far: string } {
+    return {
+      near: this.currentNearTheme,
+      far: this.currentFarTheme,
+    };
+  }
+
+  /**
+   * 兼容原有单主题调用
+   */
+  public async loadFieldTheme(matId: string = 'Mat_001'): Promise<void> {
+    await this.setDualFieldThemes(matId, matId);
+  }
+
+  /**
+   * 建立 32 个功能卡格 (合并为单次 InstancedMesh Draw Call，坐标与高度严格对齐规范第十二章)
+   */
+  private buildZones(): void {
+    const zones = FieldZones.getAllZones();
+    const count = zones.length;
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const colors = new Float32Array(count * 3);
+    const intensities = new Float32Array(count);
+    const color = new THREE.Color();
+    const mat = DuelMaterials.createInstancedZoneBorderMaterial();
+    const instanced = new THREE.InstancedMesh(geo, mat, count);
+    instanced.name = 'DuelZonesInstanced';
+    instanced.frustumCulled = false;
+
+    const dummy = new THREE.Object3D();
+    this.zoneIds = [];
+    this.zoneIndexById.clear();
+
+    for (let i = 0; i < count; i++) {
+      const z = zones[i];
+      dummy.position.set(z.position.x, z.position.y + 0.02, z.position.z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(z.size.width, z.size.height, 1);
+      dummy.updateMatrix();
+      instanced.setMatrixAt(i, dummy.matrix);
+
+      color.set(z.highlightColor ?? '#38bdf8');
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+      intensities[i] = 1.0;
+
+      this.zoneIds.push(z.id);
+      this.zoneIndexById.set(z.id, i);
+    }
+
+    geo.setAttribute('aZoneColor', new THREE.InstancedBufferAttribute(colors, 3));
+    const intensityAttr = new THREE.InstancedBufferAttribute(intensities, 1);
+    intensityAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aZoneIntensity', intensityAttr);
+    instanced.instanceMatrix.needsUpdate = true;
+
+    this.zoneInstancedMesh = instanced;
+    this.zoneIntensityAttr = intensityAttr;
+    this.zonesGroup.add(instanced);
+    this.zoneMaterials.set('instanced', mat);
+  }
+
+  private pickZoneAtPointer(): string | undefined {
+    if (!this.zoneInstancedMesh) return undefined;
+    const hit = this.raycaster.intersectObject(this.zoneInstancedMesh, false)[0];
+    if (hit?.instanceId === undefined) return undefined;
+    return this.zoneIds[hit.instanceId];
+  }
+
+  private setZoneIntensity(zoneId: string, value: number): void {
+    const index = this.zoneIndexById.get(zoneId);
+    if (index === undefined || !this.zoneIntensityAttr) return;
+    if (this.zoneIntensityAttr.getX(index) !== value) {
+      this.zoneIntensityAttr.setX(index, value);
+      this.zoneIntensityAttr.needsUpdate = true;
+    }
+  }
+
+  /**
+   * 设置高亮某卡格
+   */
+  private selectableZones = new Set<string>();
+  private debugZones = true;
+  public setDebugZones(enabled: boolean): void {
+    this.debugZones = enabled;
+    for (const id of this.zoneIds) this.resetZoneHighlight(id);
+  }
+  public setSelectableZones(zones: string[], response?: string | null): void {
+    const previous = this.selectableZones;
+    this.selectableZones = new Set(zones);
+    this.cardModels.hand.setSelectableZones(zones, response);
+    for (const id of new Set([...previous, ...zones])) this.resetZoneHighlight(id);
+  }
+  public setZoneHighlight(zoneId: string, intensity = 2.4): void {
+    const value = !this.debugZones
+      ? 0
+      : this.selectableZones.has(zoneId)
+        ? Math.max(3.6, intensity)
+        : this.debugZones
+          ? intensity
+          : 0;
+    this.setZoneIntensity(zoneId, value);
+  }
+
+  public resetZoneHighlight(zoneId: string): void {
+    const value = !this.debugZones
+      ? 0
+      : this.selectableZones.has(zoneId)
+        ? 3.6
+        : !this.debugZones
+          ? 0
+          : this.selectedZoneId === zoneId
+            ? 2.2
+            : 1.0;
+    this.setZoneIntensity(zoneId, value);
+  }
+
+  /**
+   * 点击选中卡格反馈 (绝非粗暴震屏，而是产生高雅的能量波纹)
+   */
+  public selectZone(zoneId: string): void {
+    if (!this.selectableZones.size) this.cardModels.hand.selectZone(zoneId);
+    if (this.selectedZoneId && this.selectedZoneId !== zoneId) {
+      this.setZoneIntensity(this.selectedZoneId, this.debugZones ? 1.0 : 0);
+    }
+    this.selectedZoneId = zoneId;
+    this.setZoneHighlight(zoneId, 3.2);
+
+    // 短暂脉冲后回落至选中的稳态呼吸
+    setTimeout(() => {
+      if (this.selectedZoneId === zoneId) {
+        this.setZoneHighlight(zoneId, 2.2);
+      }
+    }, 280);
+  }
+
+  /**
+   * 触发受击或破坏震屏 (1:1 挂接至真实战斗受击事件)
+   */
+  public shakeCamera(heavy = false): void {
+    this.cameraManager.shake(heavy);
+  }
+
+  /**
+   * 触发攻击突进冲击镜头 (对齐 MDPro3.DuelMessage.cs: 冲刺 Z=-32 + 命中重击震屏 + 弹回)
+   */
+  public playAttackSurge(onHit?: () => void): void {
+    this.cameraManager.playAttackSurge(onHit);
+  }
+
+  /**
+   * 触发卡片/墓地/卡组近景聚焦镜头 (对齐 MDPro3.DuelMessage.cs: 我方推进 Z=-40, 对方推进 Z=-31)
+   */
+  public playConfirmFocus(side: 'near' | 'far'): void {
+    this.cameraManager.playConfirmFocus(side);
+  }
+
+  /**
+   * 触发决斗开场运镜 (对齐 YgomGame.Duel.DuelStartCamera.cs)
+   */
+  public playDuelStartIntro(onFinish?: () => void): void {
+    this.cameraManager.playDuelStartIntro(onFinish);
+  }
+
+  /**
+   * 重置镜头回默认 70 度 3D 视角
+   */
+  public resetCamera(): void {
+    this.cameraManager.resetToDefault(false);
+  }
+
+  public toggleViewMode(): string {
+    return this.cameraManager.toggleViewMode();
+  }
+
+  public getCameraManager(): DuelCameraManager {
+    return this.cameraManager;
+  }
+
+  private setupEvents(): void {
+    const el = this.container;
+    this.cardModels.hand.setViewport(el.clientHeight || window.innerHeight);
+
+    const onPointerMove = (e: MouseEvent) => {
+      if (e.type === 'mousedown' && e.button === 0 && this.cinematics.skipSummon()) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      this.mouse.x = x;
+      this.mouse.y = y;
+      if (e.type === 'mousemove' && this.cardModels.hand.layout.pressing) {
+        const dragging = this.cardModels.hand.layout.isDragging;
+        this.cardModels.hand.move(e.clientX);
+        if (this.cardModels.hand.layout.isDragging) {
+          if (!dragging) this.onCardDismiss?.();
+          this.confirmations.select(null);
+          return;
+        }
+      }
+
+      // 严格 1:1 对齐 MDPro3.UserInput.UpdateHoverObject: 仅进行屏幕射线检测拾取，摄像机绝对刚性静止
+      this.raycaster.setFromCamera(this.mouse, this.camera);
+      const card = this.cardModels.pick(this.raycaster);
+      if (e.type === 'mousedown' && e.button === 0) this.cardModels.hand.begin(card, e.clientX);
+      if (e.type === 'mouseup' && e.button === 0) this.cardModels.hand.end(e.clientX);
+      if (card) this.cardModels.hand.reveal(card.controller);
+      this.confirmations.select(card);
+      this.cardModels.hand.hover(card?.location === 2 ? card.id : null);
+      this.phaseButton.pointer(this.phaseButton.hit(this.raycaster), Boolean(e.buttons & 1));
+      const hitZone = this.pickZoneAtPointer() ?? this.graveZoneAtPointer();
+      this.interactions.hover(hitZone ?? null, this.zoneAddress(hitZone));
+      this.updateGravePointer(hitZone, Boolean(e.buttons & 1));
+
+      if (hitZone) {
+        if (this.hoveredZoneId !== hitZone) {
+          if (this.hoveredZoneId) this.resetZoneHighlight(this.hoveredZoneId);
+          this.hoveredZoneId = hitZone;
+          this.setZoneHighlight(hitZone, 2.6);
+          this.onZoneHover?.(hitZone);
+        }
+        el.style.cursor = 'pointer';
+      } else {
+        if (this.hoveredZoneId) {
+          this.resetZoneHighlight(this.hoveredZoneId);
+          this.hoveredZoneId = null;
+          this.onZoneHover?.(null);
+        }
+
+        // 探测地表悬停提示
+        const fieldTargets: THREE.Object3D[] = this.fieldPickTargets;
+        if (fieldTargets.length > 0) {
+          const fieldHits = this.raycaster.intersectObjects(fieldTargets, false);
+          el.style.cursor = fieldHits.length > 0 ? 'pointer' : 'default';
+        } else {
+          el.style.cursor = 'default';
+        }
+      }
+    };
+
+    const onClick = (event: MouseEvent) => {
+      if (this.cardModels.hand.layout.consumeClick()) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      this.mouse.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        (-(event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      this.raycaster.setFromCamera(this.mouse, this.camera);
+      if (this.peripherals.tap(this.raycaster)) return;
+      const previewZone = this.pickZoneAtPointer();
+      if (this.interactions.previewClick(previewZone ?? '')) return;
+      if (this.phaseButton.hit(this.raycaster)) {
+        this.cardModels.hand.click(null);
+        this.onCardDismiss?.();
+        this.onPhaseClick?.();
+        return;
+      }
+      const card = this.cardModels.pick(this.raycaster);
+      if (card && this.onCardClick?.(card, { x: event.clientX - rect.left, y: event.clientY - rect.top })) {
+        if (this.cardModels.hand.click(card.id))
+          void fieldSoundPlayer.playSound('SE_CARD_MOVE_0' + (1 + Math.floor(Math.random() * 4)));
+        return;
+      }
+      this.cardModels.hand.click(null);
+      this.onCardDismiss?.();
+      this.hoveredZoneId = this.pickZoneAtPointer() ?? this.graveZoneAtPointer();
+      this.updateGravePointer(this.hoveredZoneId, false);
+      // 1. 优先判定卡格点击
+      if (this.hoveredZoneId) {
+        this.selectZone(this.hoveredZoneId);
+        const grave = this.hoveredZoneId.match(/^(near|far)_(graveyard|banished)$/);
+        if (grave) this.cards.openList(grave[1] as GraveSide, grave[2] === 'graveyard' ? 'Grave' : 'Exclude');
+        this.onZoneClick?.(this.hoveredZoneId);
+        return;
+      }
+
+      // 2. 射线穿透判定地表与挂件点击 (1:1 对齐 Master Duel / MDPro3 TapField0 / TapField1)
+      this.raycaster.setFromCamera(this.mouse, this.camera);
+      const targets: THREE.Object3D[] = this.fieldPickTargets;
+
+      if (targets.length > 0) {
+        const intersects = this.raycaster.intersectObjects(targets, false);
+        if (intersects.length > 0) {
+          const hit = intersects[0];
+          let isNear = hit.object.userData.fieldSide === 'player';
+          let curr: THREE.Object3D | null = hit.object;
+          while (curr) {
+            if (curr === this.nearFieldGroup) {
+              isNear = true;
+              break;
+            }
+            if (curr === this.farFieldGroup) {
+              isNear = false;
+              break;
+            }
+            curr = curr.parent;
+          }
+          if (!curr && !hit.object.userData.fieldSide) {
+            // 空间兜底：我方近端 Near 位于 Z 负半轴
+            isNear = hit.point.z < 0;
+          }
+
+          // 触发地表点击 (1.0s 防抖、水波光圈扩散、物理阻尼回弹、原版音效)
+          this.tapField(isNear ? 0 : 1, hit.point);
+        }
+      }
+    };
+
+    const onResize = () => {
+      if (!this.container) return;
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = this.container.clientHeight || window.innerHeight;
+      if (!this.contextLost) this.renderer.setSize(w, h);
+      this.cameraManager.updateAspect(w, h);
+      this.cardModels.hand.setViewport(h);
+    };
+    const onOutsideMove = (event: MouseEvent) => {
+      if (this.cardModels.hand.layout.pressing && !el.contains(event.target as Node)) {
+        const dragging = this.cardModels.hand.layout.isDragging;
+        this.cardModels.hand.move(event.clientX);
+        if (!dragging && this.cardModels.hand.layout.isDragging) {
+          this.onCardDismiss?.();
+          this.confirmations.select(null);
+        }
+      }
+    };
+    const onRelease = (event: MouseEvent) => {
+      if (event.button === 0) this.cardModels.hand.end(event.clientX);
+    };
+    const onBlur = () => this.cardModels.hand.cancel();
+    const onLeave = () => {
+      this.cardModels.hand.hover(null);
+      this.interactions.hover(null);
+      this.phaseButton.pointer(false, false);
+      this.updateGravePointer(null, false);
+      if (this.hoveredZoneId) this.resetZoneHighlight(this.hoveredZoneId);
+      this.hoveredZoneId = null;
+      this.onZoneHover?.(null);
+      el.style.cursor = 'default';
+    };
+
+    el.addEventListener('mousemove', onPointerMove);
+    el.addEventListener('mousedown', onPointerMove);
+    el.addEventListener('mouseup', onPointerMove);
+    el.addEventListener('mouseleave', onLeave);
+    el.addEventListener('click', onClick);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('mousemove', onOutsideMove);
+    window.addEventListener('mouseup', onRelease);
+    window.addEventListener('blur', onBlur);
+    this.eventCleanup = () => {
+      el.removeEventListener('mousemove', onPointerMove);
+      el.removeEventListener('mousedown', onPointerMove);
+      el.removeEventListener('mouseup', onPointerMove);
+      el.removeEventListener('mouseleave', onLeave);
+      el.removeEventListener('click', onClick);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('mousemove', onOutsideMove);
+      window.removeEventListener('mouseup', onRelease);
+      window.removeEventListener('blur', onBlur);
+      this.cardModels.hand.cancel();
+    };
+  }
+
+  /** Session/viewer/resync boundary: UI owner calls before presenting the new frame. */
+  public resetHandInteraction(): void {
+    this.cardModels.hand.reset();
+  }
+
+  /**
+   * 更新原版材质明确声明的 UV 滚动效果。
+   * 场地节点的 TRS 不在这里被猜测性修改；TapAll 和战损动画各自驱动自己的资源。
+   */
+  private updateDynamicMaterials(delta: number): void {
+    for (const mat of this.scrollableMaterials) {
+      const map = (mat as any).map as THREE.Texture | undefined;
+      const speed = (mat as any).userData?.uvScrollSpeed as THREE.Vector2 | undefined;
+      if (map && speed) {
+        map.offset.x = (map.offset.x + speed.x * delta) % 1.0;
+        map.offset.y = (map.offset.y + speed.y * delta) % 1.0;
+      }
+    }
+  }
+
+  private prepareSourceShaders(delta: number, forceDepth = false): void {
+    if (this.contextLost) return;
+    this.cachedInputs = undefined;
+    forceDepth ||= Boolean(
+      this.cardModels?.requiresSceneDepth ||
+      this.duelEffects?.requiresSceneDepth ||
+      this.cinematics?.cardEffects.requiresSceneDepth ||
+      this.cinematics?.blueEyesFinal.requiresSceneDepth ||
+      this.cinematics?.specialFinal.requiresSceneDepth ||
+      this.cinematics?.requiresFieldDepth ||
+      this.chainSpots?.requiresSceneDepth ||
+      this.phaseButton?.requiresSceneDepth ||
+      this.peripherals?.requiresSceneDepth ||
+      this.interactions?.requiresSceneDepth ||
+      this.confirmations?.requiresSceneDepth,
+    );
+    this.sourceClock += delta;
+    const hasGraveIdle = Boolean(this.graveSlots.current('near')?.idle || this.graveSlots.current('far')?.idle);
+    if (!this.sourceTimeMaterials.size && !hasGraveIdle && !forceDepth) return;
+    this.renderer.getDrawingBufferSize(this.sourceViewport);
+    this.camera.updateMatrixWorld(true);
+    this.sourceViewProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    const casters = this._shadowCastersScratch;
+    casters.length = 0;
+    for (let i = 0; i < this.nearShadowCasters.length; i++) casters.push(this.nearShadowCasters[i]);
+    for (let i = 0; i < this.farShadowCasters.length; i++) casters.push(this.farShadowCasters[i]);
+    this.cardModels.appendShadowCasters(casters);
+    const peripheralCasters = this.peripherals?.shadowCasters;
+    if (peripheralCasters) for (let i = 0; i < peripheralCasters.length; i++) casters.push(peripheralCasters[i]);
+    this.graveShadows.render(
+      this.renderer,
+      this.camera,
+      casters,
+      this.graveMainLight.visible,
+      this.gpuProfile,
+    );
+    const near = this.camera.near,
+      far = this.camera.far;
+    let needsDepth = forceDepth || hasGraveIdle;
+    let needsOpaque = !!this.cinematics?.cardEffects.requiresSceneColor;
+    let needsNativeScene = false;
+    // Opaque scene color must use this frame's source time and camera too.
+    for (const material of this.sourceTimeMaterials) {
+      needsDepth ||= !!material.userData.requiresSceneDepth;
+      needsOpaque ||= !!material.userData.requiresSceneColor;
+      needsNativeScene ||= !!material.userData.nativeSceneBindings?.length;
+      material.uniforms.sourceTime.value = this.sourceClock;
+      material.uniforms.sourceScreen.value.copy(this.sourceViewport);
+      material.uniforms.sourceViewProjection.value.copy(this.sourceViewProjection);
+      material.uniforms.sourceZBuffer.value.set(1 - far / near, far / near, (1 - far / near) / far, 1 / near);
+      material.uniforms.sourceCameraPosition?.value.copy(this.camera.position);
+      // DuelBoardRoot reflects Unity X once. Execute original native world
+      // calculations in the authored basis, then project back to this camera.
+      material.uniforms.sourceWorldBasis?.value.makeScale(-1, 1, 1);
+      // Native field programs use D3D top-down SV_POSITION; the Web projection
+      // and captured render targets have bottom-up Y. Advertise that projection
+      // flip so their screen/depth UV path does not mirror the other half-field.
+      material.uniforms.sourceProjection?.value.set(-1, near, far, 1 / far);
+    }
+    if (needsDepth || needsOpaque) {
+      const { x: width, y: height } = this.sourceViewport;
+      const depthWidth = Math.max(1, Math.ceil(width * this.depthScale));
+      const depthHeight = Math.max(1, Math.ceil(height * this.depthScale));
+      if (!this.sourceDepthTarget) {
+        this.sourceDepthTarget = new THREE.WebGLRenderTarget(depthWidth, depthHeight);
+        this.sourceDepthTarget.depthTexture = new THREE.DepthTexture(depthWidth, depthHeight, THREE.UnsignedIntType);
+        this.sourceDepthTarget.depthTexture.minFilter = this.sourceDepthTarget.depthTexture.magFilter =
+          THREE.NearestFilter;
+        this.sourceDepthTarget.depthTexture.generateMipmaps = false;
+      }
+      if (this.sourceDepthTarget.width !== depthWidth || this.sourceDepthTarget.height !== depthHeight)
+        this.sourceDepthTarget.setSize(depthWidth, depthHeight);
+      const hidden = this.hiddenDepthObjects;
+      const hide = (object: THREE.Object3D | null | undefined) => {
+        if (object?.visible) {
+          hidden.push(object);
+          object.visible = false;
+        }
+      };
+      const previous = this.scene.overrideMaterial;
+      const previousTarget = this.renderer.getRenderTarget();
+      try {
+        for (const object of this.depthTransparentObjects) hide(object);
+        for (const object of this.cardModels.collectTransparentObjects(this.transparentCards)) hide(object);
+        for (const object of this.duelEffects?.renderObjects ?? []) hide(object);
+        for (const object of this.cinematics?.cardEffects.renderObjects ?? []) hide(object);
+        for (const object of this.chainSpots?.renderObjects ?? []) hide(object);
+        for (const object of this.interactions?.renderObjects ?? []) hide(object);
+        for (const object of this.confirmations?.renderObjects ?? []) hide(object);
+        for (const object of this.phaseButton?.particleObjects ?? []) hide(object);
+        for (const object of this.peripherals?.depthTransparentObjects ?? []) hide(object);
+        for (const object of this.fieldPickTargets) hide(object);
+        for (const object of this.graveSlots.pickTargets) hide(object);
+        for (const side of ['near', 'far'] as const)
+          for (const object of this.graveSlots.current(side)?.idle?.renderObjects ?? []) hide(object);
+        for (const side of ['near', 'far'] as const)
+          for (const object of this.graveSlots.current(side)?.effects?.renderObjects ?? []) hide(object);
+        for (const side of ['near', 'far'] as const)
+          for (const object of this.graveSlots.current(side)?.activations?.renderObjects ?? []) hide(object);
+        for (const group of [this.nearFieldGroup, this.farFieldGroup])
+          for (const particles of group?.userData.sourceParticles ?? []) hide(particles.renderObject);
+        hide(this.zonesGroup);
+        if (needsOpaque) {
+          const opaque = this.ensureSourceOpaqueTarget(width, height);
+          this.renderer.setRenderTarget(opaque);
+          this.gpuProfile.measure('opaque', () => this.renderer.render(this.scene, this.camera));
+        }
+        hide(this.celestialSphere);
+        this.renderer.setRenderTarget(this.sourceDepthTarget);
+        this.gpuProfile.measure('depth', () => renderSourceFieldDepth(this.renderer, this.scene, this.camera, this.sourceDepthMaterial));
+      } finally {
+        this.scene.overrideMaterial = previous;
+        for (const object of hidden) object.visible = true;
+        hidden.length = 0;
+        this.transparentCards.length = 0;
+        this.renderer.setRenderTarget(previousTarget);
+      }
+    }
+    const nativeScene = needsNativeScene
+      ? this.graveInputs()
+      : undefined;
+    if (nativeScene && this.sourceOpaqueTarget)
+      nativeScene.textures._CameraOpaqueTexture = this.sourceOpaqueTarget.texture;
+    const depthW = this.sourceDepthTarget?.width ?? this.sourceViewport.x;
+    const depthH = this.sourceDepthTarget?.height ?? this.sourceViewport.y;
+    for (const material of this.sourceTimeMaterials) {
+      material.uniforms.sourceDepth.value = this.sourceDepthTarget?.depthTexture ?? null;
+      material.uniforms.sourceDepthTexelSize?.value.set(
+        1 / depthW,
+        1 / depthH,
+        depthW,
+        depthH,
+      );
+      if (material.uniforms.sourceTexture0 && material.userData.requiresSceneDepth)
+        material.uniforms.sourceTexture0.value = this.sourceDepthTarget?.depthTexture ?? null;
+      if (nativeScene && material.userData.nativeSceneBindings?.length)
+        updateNativeFieldSceneInputs(material, nativeScene);
+    }
+  }
+
+  private contextGeneration = 0;
+  private contextLost = false;
+  private recovering = false;
+  private recoveryError?: string;
+  private resumeContext?: () => void;
+  private contextBarrier?: Promise<void>;
+  private restoreCinematics = false;
+
+  private async withContext<T>(run: (generation: number) => Promise<T>): Promise<T> {
+    for (;;) {
+      while (this.contextBarrier) await this.contextBarrier;
+      if (this.disposed || this.contextLost || this.initialization === 'failed') throw Error('场景上下文不可用');
+      const generation = this.contextGeneration;
+      try {
+        const result = await run(generation);
+        if (generation === this.contextGeneration) return result;
+      } catch (error) {
+        if (generation === this.contextGeneration) throw error;
+      }
+    }
+  }
+
+  private onContextLost = (event: Event) => this.pauseContext(event);
+  private pauseContext(event: Event) {
+    event.preventDefault();
+    if (this.disposed) return;
+    this.contextGeneration++;
+    this.reflectedCutinPrograms = new WeakSet();
+    if (this.contextBarrier) return;
+    this.contextLost = true;
+    this.recovering = true;
+    this.contextBarrier = new Promise<void>(resolve => { this.resumeContext = resolve; });
+    this.gpuProfile.dispose();
+    this.shaderWarmup.dispose();
+    this.cinematicWarmup.dispose();
+    for (const warmup of Object.values(this.graveWarmups)) warmup.dispose();
+    this.graveWarmups = {};
+    for (const warmup of this.appearanceWarmups) warmup.dispose();
+    this.appearanceWarmups.clear();
+  }
+
+  private unblockContext() {
+    this.resumeContext?.();
+    this.resumeContext = undefined;
+    this.contextBarrier = undefined;
+  }
+
+  private onContextRestored = () => { void this.restoreContext(); };
+  private async restoreContext() {
+    if (this.disposed || !this.contextLost) return;
+    const generation = this.contextGeneration;
+    const current = () => !this.disposed && generation === this.contextGeneration;
+    try {
+      await restoreResourceTextures(current);
+      if (!current()) return;
+      this.shaderWarmup = new SourceDuelShaderWarmup();
+      this.cinematicWarmup = new SourceDuelShaderWarmup();
+      this.gpuProfile = new DuelGpuProfile(this.renderer.getContext());
+      this.renderer.info.autoReset = false;
+      this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
+      this.renderer.setPixelRatio(this.drsMaxDpr);
+      this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
+      this.contextLost = false;
+      this.unblockContext();
+      this.prepareSourceShaders(0, true);
+      // An interrupted initial warmup retries through withContext itself.
+      if (this.initialization === 'ready') await this.prepareSceneShaders(generation);
+      else await this.ready;
+      if (!current()) return;
+      if (this.restoreCinematics) await this.warmCinematics();
+      if (!current()) return;
+      this.lastTime = performance.now();
+      this.recoveryError = undefined;
+      this.recovering = false;
+    } catch (error) {
+      if (!current()) return;
+      this.recoveryError = String(error);
+      this.contextLost = true;
+      this.unblockContext();
+      console.error('[DuelScene3D] WebGL 恢复失败，对局已暂停', error);
+    }
+  }
+
+  private async prepareSceneShaders(generation: number) {
+    // Foreground critical warmup: core field/card/interaction/grave libraries plus
+    // the lightweight phase/attack banners and high-frequency Chain overlays,
+    // with program-deduplicated view compaction so startup stays fast and
+    // phase/battle/grave-activation/chain transitions never stall on shader compile.
+    const prepared = await this.shaderWarmup.prepare(
+      this.renderer,
+      this.camera,
+      this.scene,
+      [this.peripherals.library, this.phaseButton.library, this.chainSpots.library, this.interactions.library, this.interactions.pileLibrary, this.confirmations.library,
+        ...this.cardModels.shaderLibraries],
+      () => this.graveInputs(),
+      [this.cinematics.phaseBanner.library, this.cinematics.attack.library, this.cinematics.library],
+      (library, scene) => this.cinematics.shaderWarmupInputs(library, scene),
+      [...this.cinematics.phaseBanner.warmupObjects(), ...this.cardModels.warmupObjects()],
+      {
+        compactViews: true,
+        skipOverlayOffscreen: true,
+        prefabFilter: (library, name) => library !== this.cinematics.library || name.startsWith('DuelChain'),
+      },
+    );
+    if (this.disposed || generation !== this.contextGeneration) return;
+    if (!prepared) throw Error(this.shaderWarmup.inspect().fault || 'Scene shader preparation was interrupted');
+    const gravesPrepared = await Promise.all((['near', 'far'] as const).map(side => {
+      const model = this.graveSlots.current(side);
+      return model ? this.prepareGraveShaders(side, model) : false;
+    }));
+    if (this.disposed || generation !== this.contextGeneration) return;
+    if (gravesPrepared.some(ready => !ready)) throw Error('Grave shader preparation failed');
+  }
+
+  private startLoop(): void {
+    this.lastTime = performance.now();
+
+    const loop = (currentTime: number) => {
+      if (this.disposed) return;
+      if (this.recovering) {
+        this.animationFrameId = requestAnimationFrame(loop);
+        return;
+      }
+      const frameMs = this.frameProfile.begin(currentTime);
+      this.gpuProfile.begin(this.frameProfile.capture.active);
+      this.programProfile.begin(this.frameProfile.capture.active, this.renderer);
+      this.renderer.info.reset();
+      // The first RAF timestamp can precede performance.now() at registration.
+      const unscaledDelta = Math.max(0, currentTime - this.lastTime) / 1000;
+      const speed = this.nativePresentation ? this.duelSpeed : this.playbackSpeed;
+      const { delta, backgroundDelta: fieldDelta } = sourceDuelFrame(unscaledDelta, this.timeScale, speed);
+      this.lastTime = currentTime;
+      this.updateBulletTime(delta);
+
+      // 更新摄像机插值、视差与震屏
+      this.cameraManager.update(delta);
+      this.cachedInputs = undefined;
+
+      // 天球穹顶跟随摄像机水平移动，并进行微速恒星自转（保证视线始终在天幕内，杜绝死黑穿帮）
+      if (this.celestialSphere) {
+        this.celestialSphere.position.set(this.camera.position.x, 0, this.camera.position.z);
+        this.celestialSphere.rotation.y += delta * 0.003;
+      }
+
+      // 更新所有格子 Shader Uniforms (脉冲呼吸)
+      const sec = currentTime * 0.001;
+      this.zoneMaterials.forEach(mat => {
+        mat.uniforms.uTime.value = sec;
+      });
+
+      // 更新材质自身声明的动态效果
+      this.updateDynamicMaterials(delta);
+      if (this.nearFieldGroup) this.fieldModelLoader.updateOriginal(this.nearFieldGroup, fieldDelta, this.camera);
+      if (this.farFieldGroup) this.fieldModelLoader.updateOriginal(this.farFieldGroup, fieldDelta, this.camera);
+      this.peripherals.update(delta, unscaledDelta, this.camera, fieldDelta);
+      this.frameProfile.phase('fields');
+      const simulate = (step: number) => {
+        if (this.nativePresentation && !this.playbackPaused) this.onPresentationStep?.(step);
+        this.frameProfile.phase('playback');
+        this.cardModels.update(this.nativePresentation || !this.messages.isPaused ? step : 0);
+        this.frameProfile.phase('cards');
+        // PhaseButton_c001 has no Animator: its DOTweens and hint particles
+        // remain scaled. Only special phase/timer Animator components cancel speed.
+        this.phaseButton.update(step, this.camera);
+        this.duelEffects.update(step, this.camera);
+        this.chainSpots.update(step, this.camera);
+        this.cinematics.update(step);
+        this.interactions.update(step / speed, this.camera);
+        this.confirmations.update(step, this.camera);
+        this.frameProfile.phase('effects');
+        if (this.graveSlots.current('near') || this.graveSlots.current('far')) {
+          const inputs = this.graveInputs();
+          this.graveSlots.current('near')?.update(inputs, step, this.camera, step / speed);
+          this.graveSlots.current('far')?.update(inputs, step, this.camera, step / speed);
+        }
+        this.frameProfile.phase('graves');
+      };
+      // Do not consume a replay while its actual card geometry is loading.
+      if (this.cardModels.isReady) this.messages.advance(delta, simulate);
+      else simulate(delta);
+      // Offscreen shadow/opaque/depth passes run strictly once per rendered frame,
+      // decoupled from message timeline substeps.
+      this.prepareSourceShaders(delta);
+      this.cardModels.updateScene(this.graveInputs());
+      this.frameProfile.phase('sceneInputs');
+
+      this.programProfile.measure(this.renderer, this.scene,
+        () => this.gpuProfile.measure('main', () => this.renderer.render(this.scene, this.camera)));
+      this.frameProfile.phase('render');
+      this.gpuProfile.measure('cinematics', () => this.cinematics.render(this.renderer));
+      this.completedRender = { ...this.renderer.info.render };
+      this.frameProfile.phase('cinematicsRender');
+      this.frameProfile.end(frameMs, this.renderer.info.programs?.length ?? 0);
+      this.updateDynamicResolution(frameMs, currentTime);
+      this.animationFrameId = requestAnimationFrame(loop);
+    };
+
+    this.animationFrameId = requestAnimationFrame(loop);
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
+    this.unblockContext();
+    this.frameProfile.capture.stop('scene-disposed');
+    this.gpuProfile.dispose();
+    this.cameraManager.dispose();
+    this.timeScale = 1;
+    this.bulletTime = null;
+    this.eventCleanup?.();
+    this.nearThemeRequest++;
+    this.farThemeRequest++;
+    this.messages.dispose();
+    this.unbindCards?.();
+    this.shaderWarmup.dispose();
+    this.cinematicWarmup.dispose();
+    for (const warmup of Object.values(this.graveWarmups)) warmup.dispose();
+    this.graveWarmups = {};
+    for (const warmup of this.appearanceWarmups) warmup.dispose();
+    this.appearanceWarmups.clear();
+    this.cutinWarmTarget.dispose();
+    this.cardModels.dispose();
+    this.duelEffects.dispose();
+    this.chainSpots.dispose();
+    this.cinematics.dispose();
+    this.confirmations.dispose();
+    this.interactions.dispose();
+    this.phaseButton.dispose();
+    this.peripherals.dispose();
+    this.cards.dispose();
+    this.graveSlots.dispose();
+    this.graveShadow.dispose();
+    this.graveShadows.dispose();
+    if (this.nearFieldGroup) {
+      this.unregisterDynamicAssets(this.nearFieldGroup);
+      this.fieldModelLoader.cancelFieldAnimation(this.nearFieldGroup);
+    }
+    if (this.farFieldGroup) {
+      this.unregisterDynamicAssets(this.farFieldGroup);
+      this.fieldModelLoader.cancelFieldAnimation(this.farFieldGroup);
+    }
+    this.dynamicAssets.clear();
+    this.scrollableMaterials.clear();
+    this._shadowCastersScratch.length = 0;
+    this.sourceTimeMaterials.clear();
+    this.depthTransparentObjects.clear();
+    this.sourceDepthTarget?.dispose();
+    this.sourceOpaqueTarget?.dispose();
+    this.sceneReflection.dispose();
+    this.sourceDepthMaterial.dispose();
+    if (this.animationFrameId) {
+      cancelAnimationFrame(this.animationFrameId);
+    }
+    this.zoneInstancedMesh?.dispose();
+    this.zoneInstancedMesh?.geometry.dispose();
+    this.zoneInstancedMesh = undefined;
+    this.zoneIntensityAttr = undefined;
+    for (const mesh of this.zoneMeshes.values()) mesh.geometry.dispose();
+    for (const material of this.zoneMaterials.values()) material.dispose();
+    this.renderer.dispose();
+    for (const mesh of this.fieldPickTargets) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+    this.celestialSphere?.traverse(object => {
+      if (!(object as THREE.Mesh).isMesh) return;
+      const mesh = object as THREE.Mesh;
+      mesh.geometry.dispose();
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        (material as THREE.MeshBasicMaterial).map?.dispose();
+        material.dispose();
+      }
+    });
+    this.scene.clear();
+    this.boardGroup.clear();
+    this.nearFieldGroup = null;
+    this.farFieldGroup = null;
+    DuelFieldAPI.getInstance().unregisterScene(this);
+    if ((window as any).__DUEL_SCENE__ === this) delete (window as any).__DUEL_SCENE__;
+    this.container.innerHTML = '';
+  }
+}
