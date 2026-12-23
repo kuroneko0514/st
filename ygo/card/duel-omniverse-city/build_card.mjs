@@ -202,6 +202,29 @@ function build() {
   const statusBarHtml = readText('ui/status_bar.html');
   fs.writeFileSync(path.join(WEB_DIR, 'status_bar.html'), statusBarHtml + '\n', 'utf8');
 
+  // Generate lightweight appearance catalog JSON (fields, graves, protectors, mates, stands)
+  try {
+    const ftTxt = fs.readFileSync(path.join(YGO_ROOT, 'src', 'core', 'field', 'FieldThemes.ts'), 'utf8');
+    const fields = [];
+    for (const m of ftTxt.matchAll(/"id":\s*"([^"]+)",\s*"name":\s*"([^"]+)"/g)) {
+      fields.push([m[1], m[2]]);
+    }
+    const gkRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'grave-kits', 'catalog.json'), 'utf8'));
+    const graves = gkRaw.map(x => [x.id, x.name]);
+    const prRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'protectors', 'materials.json'), 'utf8'));
+    const protectors = (prRaw.items || []).map(x => [x.id, x.name]);
+    const mtRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'mates', 'catalog.json'), 'utf8'));
+    const mates = (mtRaw.mates || []).filter(x => x.available && !x.secondFace).map(x => [x.id, x.name]);
+    const stands = (mtRaw.stands || []).filter(x => x.available).map(x => [x.id, x.name]);
+    fs.writeFileSync(
+      path.join(WEB_ASSETS_DIR, 'appearance_catalog.json'),
+      JSON.stringify({ fields, graves, protectors, mates, stands }),
+      'utf8'
+    );
+  } catch (err) {
+    console.warn('[build_card] appearance_catalog.json generation skipped:', err?.message || err);
+  }
+
   const acesPool = JSON.parse(readText('ui/opening_aces_pool.json'));
   const acesSel = JSON.parse(readText('ui/opening_aces.json'));
   const selectedIds = Array.isArray(acesSel.selected) && acesSel.selected.length > 0

@@ -362,6 +362,53 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && (pathname.startsWith('/ygo/assets/') || pathname.startsWith('/browser-duel/'))) {
+      const isAssets = pathname.startsWith('/ygo/assets/');
+      const prefix = isAssets ? '/ygo/assets/' : '/browser-duel/';
+      let rel = '';
+      try { rel = decodeURIComponent(pathname.slice(prefix.length)); } catch { return sendJson(res, 400, { ok: false, error: 'Bad URL' }); }
+      if (!rel || rel.includes('..') || rel.startsWith('/')) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid path' });
+      }
+      const rootDir = isAssets
+        ? path.resolve(__dirname, '..', '..', 'assets')
+        : path.resolve(__dirname, '..', '..', 'work', 'browser-duel');
+      const fp = path.resolve(rootDir, rel);
+      if (!fp.startsWith(rootDir + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Asset not found');
+        return;
+      }
+      const ext = path.extname(fp).toLowerCase();
+      const mimeMap = {
+        '.json': 'application/json; charset=utf-8',
+        '.gz': 'application/octet-stream',
+        '.wasm': 'application/wasm',
+        '.js': 'application/javascript; charset=utf-8',
+        '.mjs': 'application/javascript; charset=utf-8',
+        '.webp': 'image/webp',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.svg': 'image/svg+xml',
+        '.woff2': 'font/woff2',
+        '.ttf': 'font/ttf',
+        '.mp3': 'audio/mpeg',
+        '.ogg': 'audio/ogg',
+        '.wav': 'audio/wav',
+        '.glb': 'model/gltf-binary',
+        '.gltf': 'model/gltf+json',
+        '.bin': 'application/octet-stream',
+        '.cdb': 'application/octet-stream',
+        '.zip': 'application/zip',
+      };
+      res.writeHead(200, {
+        'Content-Type': mimeMap[ext] || 'application/octet-stream',
+        'Cache-Control': 'public, max-age=3600',
+      });
+      fs.createReadStream(fp).pipe(res);
+      return;
+    }
+
     if (req.method === 'GET' && pathname.startsWith('/preview/game/')) {
       const rel = pathname.slice('/preview/game/'.length);
       if (!rel || rel.includes('..') || rel.startsWith('/')) {
@@ -390,6 +437,14 @@ const server = http.createServer(async (req, res) => {
         '.mp3': 'audio/mpeg',
         '.ogg': 'audio/ogg',
       };
+      if (rel === 'index.html') {
+        const rawHtml = fs.readFileSync(fp, 'utf8');
+        const shim = `<script>Object.defineProperty(window,'__MDPRO3_RESOURCES__',{configurable:true,get:function(){return {assetRoot:'/ygo/assets/',runtimeRoot:'/browser-duel/'};},set:function(){}});</script>`;
+        const patched = rawHtml.replace('<head>', '<head>' + shim);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(patched);
+        return;
+      }
       res.writeHead(200, {
         'Content-Type': mimeMap[ext] || 'application/octet-stream',
         'Cache-Control': 'no-store',
@@ -471,10 +526,8 @@ const server = http.createServer(async (req, res) => {
 
   <dialog id="gameDialog">
     <div class="dlg-head">
-      <strong id="dlgTitle">MDPro3 决斗扩展预览</strong>
+      <strong id="dlgTitle">MDPro3 · 独立卡组编辑器</strong>
       <div class="bar-group">
-        <button class="btn" id="btnSwitchDeck" type="button">切到卡组编辑器</button>
-        <button class="btn" id="btnSwitchApp" type="button">切到场地·卡套·桌宠</button>
         <button class="btn" id="btnCloseDlg" type="button">关闭</button>
       </div>
     </div>
@@ -521,14 +574,14 @@ const server = http.createServer(async (req, res) => {
     } catch (_) {}
   }
 
-  function openGameModal(openDeck) {
-    dlgTitle.textContent = openDeck ? 'MDPro3 · 卡组编辑器' : 'MDPro3 · 场地 / 卡套 / 桌宠外观设置';
-    const qs = new URLSearchParams({ duel: '1', engine: 'browser', hosted: '1', manifestURL: MANIFEST_URL }).toString();
+  function openDeckEditorModal() {
+    dlgTitle.textContent = 'MDPro3 · 独立卡组编辑器（无需开启决斗）';
+    const qs = new URLSearchParams({ duel: '1', engine: 'browser', hosted: '1', standalone: '1', assetRoot: '/ygo/assets/', runtimeRoot: '/browser-duel/' }).toString();
     if (!gameLoaded) {
-      gameFrame.src = '/preview/game/index.html?' + qs + (openDeck ? '#deck' : '');
+      gameFrame.src = '/preview/game/index.html?' + qs + '#deck';
       gameLoaded = true;
     } else if (gameFrame.contentWindow) {
-      gameFrame.contentWindow.postMessage({ type: openDeck ? 'mdpro3-duel:open-deck-editor' : 'mdpro3-duel:open-appearance' }, location.origin);
+      gameFrame.contentWindow.postMessage({ type: 'mdpro3-duel:open-deck-editor' }, location.origin);
     }
     if (!gameDialog.open) gameDialog.showModal();
   }
@@ -540,12 +593,10 @@ const server = http.createServer(async (req, res) => {
 
   window.addEventListener('message', (e) => {
     const t = e.data && e.data.type;
-    if (t === 'mdpro3-duel:open-deck-editor') openGameModal(true);
-    else if (t === 'mdpro3-duel:open-appearance') openGameModal(false);
+    if (t === 'mdpro3-duel:open-deck-editor') openDeckEditorModal();
+    else if (t === 'mdpro3-duel:minimize') gameDialog.close();
   });
 
-  document.getElementById('btnSwitchDeck').onclick = () => openGameModal(true);
-  document.getElementById('btnSwitchApp').onclick = () => openGameModal(false);
   document.getElementById('btnCloseDlg').onclick = () => gameDialog.close();
 
   selZone.onchange = () => pushMock(true);

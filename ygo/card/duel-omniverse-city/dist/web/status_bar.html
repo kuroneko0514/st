@@ -586,6 +586,126 @@
     font-weight: 700;
   }
 
+  /* Appearance settings modal (standalone, zero WebGL) */
+  .md-app-modal {
+    width: min(640px, 100%);
+    max-height: 92%;
+    background: #071024;
+    border: 1px solid rgba(232, 197, 107, 0.48);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.78);
+    display: flex;
+    flex-direction: column;
+  }
+  .md-app-body {
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+    display: grid;
+    gap: 12px;
+  }
+  .md-app-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid rgba(114, 174, 255, 0.18);
+    padding-bottom: 8px;
+  }
+  .md-app-tab {
+    flex: 1;
+    padding: 6px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(114, 174, 255, 0.24);
+    background: rgba(12, 24, 52, 0.72);
+    color: var(--md-sub);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .md-app-tab.active {
+    border-color: var(--md-gold);
+    background: linear-gradient(180deg, rgba(96, 74, 24, 0.56), rgba(42, 31, 10, 0.86));
+    color: #fff2c4;
+  }
+  .md-app-search {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(114, 174, 255, 0.3);
+    background: rgba(6, 13, 28, 0.92);
+    color: #fff;
+    font-size: 12.5px;
+  }
+  .md-app-search::placeholder { color: var(--md-muted); }
+  .md-app-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .md-app-field {
+    display: grid;
+    gap: 4px;
+    background: rgba(12, 24, 52, 0.65);
+    border: 1px solid rgba(114, 174, 255, 0.16);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .md-app-field label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--md-gold);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .md-app-field select {
+    width: 100%;
+    min-height: 34px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(114, 174, 255, 0.32);
+    background: #0a162e;
+    color: #eef5ff;
+    font-size: 12.5px;
+  }
+  .md-app-checks {
+    display: grid;
+    gap: 8px;
+  }
+  .md-app-check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(12, 24, 52, 0.65);
+    border: 1px solid rgba(114, 174, 255, 0.16);
+    font-size: 12.5px;
+    color: #e4eeff;
+  }
+  .md-app-check input[type="range"] { width: 130px; accent-color: var(--md-gold); }
+  .md-app-check input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--md-gold); }
+  .md-app-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 14px;
+    background: rgba(6, 12, 26, 0.96);
+    border-top: 1px solid rgba(114, 174, 255, 0.18);
+    font-size: 11.5px;
+    color: #8ff0c9;
+  }
+  .md-app-reset {
+    border: 1px solid rgba(230, 57, 90, 0.42);
+    background: rgba(230, 57, 90, 0.14);
+    color: #ffadc0;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+
   @media (max-width: 520px) {
     .md-bar { padding: 8px 10px; }
     .md-loc { max-width: 155px; font-size: 13px; }
@@ -690,6 +810,28 @@
     <div class="md-map-stage" id="mapStage">
       <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
       <div id="mapPinsLayer"></div>
+    </div>
+  </div>
+</div>
+
+<div class="md-map-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观本地配置">
+  <div class="md-app-modal">
+    <div class="md-map-head">
+      <span>决斗外观配置 · 场地 / 卡套 / 桌宠</span>
+      <button class="md-map-close" id="btnCloseAppearance" type="button">关闭</button>
+    </div>
+    <div class="md-app-body">
+      <div class="md-app-tabs" role="tablist">
+        <button class="md-app-tab active" type="button" data-apptab="near">我方外观</button>
+        <button class="md-app-tab" type="button" data-apptab="far">对方外观</button>
+        <button class="md-app-tab" type="button" data-apptab="fx">演出与速度</button>
+      </div>
+      <input class="md-app-search" id="appSearch" type="search" placeholder="筛选名称（如：青眼、闪刀、黑魔导、魔导书、龙女仆…）" />
+      <div id="appPanelContent">正在加载外观目录…</div>
+    </div>
+    <div class="md-app-foot">
+      <span id="appSaveStatus">参数直存本地浏览器，下次开启决斗自动生效</span>
+      <button class="md-app-reset" id="btnResetAppearance" type="button">恢复默认</button>
     </div>
   </div>
 </div>
@@ -970,8 +1112,191 @@
   document.getElementById('packThumb').addEventListener('click', function () {
     postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器');
   });
-  document.getElementById('btnAppearance').addEventListener('click', function () {
-    postToDuelHost('mdpro3-duel:open-appearance', '场地 · 卡套 · 桌宠');
+  /* ===== Standalone Appearance Settings (direct localStorage, zero WebGL) ===== */
+  var appOverlay = document.getElementById('appearanceOverlay');
+  var appSearch = document.getElementById('appSearch');
+  var appContent = document.getElementById('appPanelContent');
+  var appSaveStatus = document.getElementById('appSaveStatus');
+  var appTab = 'near';
+  var appCatalog = null;
+
+  function lsRead(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_e) { return fallback; }
+  }
+  function lsWrite(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+      appSaveStatus.textContent = '✓ 已保存到本地，下次决斗自动生效';
+    } catch (_e) {
+      appSaveStatus.textContent = '本地存储写入受限';
+    }
+  }
+  function getFieldPref() {
+    var d = { near: 'Mat_001', far: 'Mat_001', nearGrave: 'Grave_001', farGrave: 'Grave_001' };
+    var v = lsRead('mdpro3-field-appearance', null);
+    return (v && typeof v === 'object') ? Object.assign(d, v) : d;
+  }
+  function getProtectorPref() {
+    var v = lsRead('mdpro3-protector-appearance', null);
+    return (Array.isArray(v) && v.length >= 2) ? [Number(v[0]) || 1070001, Number(v[1]) || 1070001] : [1070001, 1070001];
+  }
+  function getMatePref() {
+    var d = [{ mate: 1000001, stand: 1110001 }, { mate: 1000001, stand: 1110001 }];
+    var v = lsRead('mdpro3-mate-appearance', null);
+    if (Array.isArray(v) && v.length >= 2) {
+      return [
+        { mate: Number(v[0] && v[0].mate != null ? v[0].mate : 1000001), stand: Number(v[0] && v[0].stand != null ? v[0].stand : 1110001) },
+        { mate: Number(v[1] && v[1].mate != null ? v[1].mate : 1000001), stand: Number(v[1] && v[1].stand != null ? v[1].stand : 1110001) }
+      ];
+    }
+    return d;
+  }
+
+  function filterList(list, kw, currentVal) {
+    if (!kw) return list;
+    var q = kw.toLowerCase();
+    return list.filter(function (item) {
+      return String(item[0]) === String(currentVal) || String(item[1]).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function renderSelect(id, label, items, curVal, kw, allowNone) {
+    var opts = allowNone ? [[0, '无']].concat(items) : items;
+    var filtered = filterList(opts, kw, curVal);
+    var html = '<div class="md-app-field"><label for="' + id + '"><span>' + label + '</span><span style="color:#6c80a8;font-weight:400">' + filtered.length + ' 项</span></label><select id="' + id + '">';
+    for (var i = 0; i < filtered.length; i++) {
+      var sel = String(filtered[i][0]) === String(curVal) ? ' selected' : '';
+      html += '<option value="' + esc(filtered[i][0]) + '"' + sel + '>' + esc(filtered[i][1]) + '</option>';
+    }
+    html += '</select></div>';
+    return html;
+  }
+
+  function renderAppearancePanel() {
+    if (!appCatalog) {
+      appContent.innerHTML = '<div class="md-empty">正在加载外观目录…</div>';
+      return;
+    }
+    var kw = String(appSearch.value || '').trim();
+    if (appTab === 'fx') {
+      appSearch.style.display = 'none';
+      var closeup = lsRead('mdpro3-duel-closeup', true) !== false;
+      var coin = lsRead('mdpro3-duel-coin', true) !== false;
+      var dice = lsRead('mdpro3-duel-dice', true) !== false;
+      var acc = Number(lsRead('mdpro3-DuelAcc', 2));
+      if (!Number.isFinite(acc) || acc < 1 || acc > 5) acc = 2;
+      var autoAcc = lsRead('mdpro3-DuelAutoAcc', false) === true;
+      appContent.innerHTML =
+        '<div class="md-app-checks">' +
+          '<label class="md-app-check"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
+          '<label class="md-app-check"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
+          '<label class="md-app-check"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
+          '<label class="md-app-check"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
+          '<label class="md-app-check"><span>加速倍率 (<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>)</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
+        '</div>';
+      document.getElementById('fxCloseup').onchange = function (e) { lsWrite('mdpro3-duel-closeup', e.target.checked); };
+      document.getElementById('fxCoin').onchange = function (e) { lsWrite('mdpro3-duel-coin', e.target.checked); };
+      document.getElementById('fxDice').onchange = function (e) { lsWrite('mdpro3-duel-dice', e.target.checked); };
+      document.getElementById('fxAutoAcc').onchange = function (e) { lsWrite('mdpro3-DuelAutoAcc', e.target.checked); };
+      document.getElementById('fxAcc').oninput = function (e) {
+        var v = Number(e.target.value);
+        document.getElementById('fxAccVal').textContent = v.toFixed(1) + 'x';
+        lsWrite('mdpro3-DuelAcc', v);
+      };
+      return;
+    }
+
+    appSearch.style.display = 'block';
+    var isNear = appTab === 'near';
+    var sideIdx = isNear ? 0 : 1;
+    var fPref = getFieldPref();
+    var pPref = getProtectorPref();
+    var mPref = getMatePref();
+    var sideTag = isNear ? '我方' : '对方';
+    appContent.innerHTML =
+      '<div class="md-app-grid">' +
+        renderSelect('selField', sideTag + '场地', appCatalog.fields, isNear ? fPref.near : fPref.far, kw, false) +
+        renderSelect('selGrave', sideTag + '墓地套件', appCatalog.graves, isNear ? fPref.nearGrave : fPref.farGrave, kw, false) +
+        renderSelect('selProtector', sideTag + '卡套（卡背）', appCatalog.protectors, pPref[sideIdx], kw, false) +
+        renderSelect('selMate', sideTag + '桌宠', appCatalog.mates, mPref[sideIdx].mate, kw, true) +
+        renderSelect('selStand', sideTag + '伴侣台', appCatalog.stands, mPref[sideIdx].stand, kw, true) +
+      '</div>';
+
+    document.getElementById('selField').onchange = function (e) {
+      var cur = getFieldPref();
+      cur[isNear ? 'near' : 'far'] = e.target.value;
+      lsWrite('mdpro3-field-appearance', cur);
+    };
+    document.getElementById('selGrave').onchange = function (e) {
+      var cur = getFieldPref();
+      cur[isNear ? 'nearGrave' : 'farGrave'] = e.target.value;
+      lsWrite('mdpro3-field-appearance', cur);
+    };
+    document.getElementById('selProtector').onchange = function (e) {
+      var cur = getProtectorPref();
+      cur[sideIdx] = Number(e.target.value);
+      lsWrite('mdpro3-protector-appearance', cur);
+    };
+    document.getElementById('selMate').onchange = function (e) {
+      var cur = getMatePref();
+      cur[sideIdx].mate = Number(e.target.value);
+      lsWrite('mdpro3-mate-appearance', cur);
+    };
+    document.getElementById('selStand').onchange = function (e) {
+      var cur = getMatePref();
+      cur[sideIdx].stand = Number(e.target.value);
+      lsWrite('mdpro3-mate-appearance', cur);
+    };
+  }
+
+  function openAppearanceModal() {
+    appOverlay.classList.add('open');
+    if (appCatalog) {
+      renderAppearancePanel();
+      return;
+    }
+    fetch('assets/appearance_catalog.json', { cache: 'default' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        appCatalog = data;
+        renderAppearancePanel();
+      })
+      .catch(function () {
+        appContent.innerHTML = '<div class="md-empty">外观目录加载失败，请检查网络连接。</div>';
+      });
+  }
+
+  document.getElementById('btnAppearance').addEventListener('click', openAppearanceModal);
+  document.getElementById('btnCloseAppearance').addEventListener('click', function () {
+    appOverlay.classList.remove('open');
+  });
+  appOverlay.addEventListener('click', function (e) {
+    if (e.target === appOverlay) appOverlay.classList.remove('open');
+  });
+  appSearch.addEventListener('input', renderAppearancePanel);
+  document.querySelectorAll('.md-app-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      appTab = btn.getAttribute('data-apptab') || 'near';
+      document.querySelectorAll('.md-app-tab').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      renderAppearancePanel();
+    });
+  });
+  document.getElementById('btnResetAppearance').addEventListener('click', function () {
+    try {
+      ['mdpro3-field-appearance', 'mdpro3-protector-appearance', 'mdpro3-mate-appearance',
+       'mdpro3-duel-closeup', 'mdpro3-duel-coin', 'mdpro3-duel-dice', 'mdpro3-DuelAcc', 'mdpro3-DuelAutoAcc'
+      ].forEach(function (k) { localStorage.removeItem(k); });
+      appSaveStatus.textContent = '✓ 已恢复默认外观设置';
+      renderAppearancePanel();
+    } catch (_e) {}
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && appOverlay.classList.contains('open')) {
+      appOverlay.classList.remove('open');
+    }
   });
   document.getElementById('btnWorldMap').addEventListener('click', function () {
     mapOverlay.classList.add('open');

@@ -141,7 +141,9 @@ export function onActivate(): void {
         header.append(element('strong', 'MDPro3 决斗'), hide, stop);
         frame = element('iframe'); frame.title = 'MDPro3 游戏'; frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true;
         const url = new URL('./game/index.html', import.meta.url);
-        url.search = new URLSearchParams({ duel: '1', engine: 'browser', hosted: '1', manifestURL, extensionVersion: EXTENSION_VERSION, build: BUILD_ID }).toString();
+        const params: Record<string, string> = { duel: '1', engine: 'browser', hosted: '1', manifestURL, extensionVersion: EXTENSION_VERSION, build: BUILD_ID };
+        if (openDeckEditor) params.standalone = '1';
+        url.search = new URLSearchParams(params).toString();
         if (openDeckEditor) url.hash = '#deck';
         frame.src = url.href;
         dialog.append(header, frame); document.body.append(dialog);

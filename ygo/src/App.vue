@@ -20,10 +20,15 @@ import ResourceStatus from './components/ResourceStatus.vue';
 import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
 const DeckEditor = defineAsyncComponent(() => import('./components/DeckEditor.vue'));
 const boardRef = ref<{ openAppearance(): void } | null>(null);
+const standaloneDeck = ref(window.location.hash === '#deck' && new URLSearchParams(window.location.search).get('standalone') === '1');
 const editingDeck = ref(window.location.hash === '#deck');
 const fieldMounted = ref(!editingDeck.value);
 const debugView = ref(new URLSearchParams(window.location.search).get('duel') !== '1');
 function closeDeck() {
+  if (standaloneDeck.value && window.parent !== window) {
+    window.parent.postMessage({ type: 'mdpro3-duel:minimize' }, location.origin);
+    return;
+  }
   editingDeck.value = false;
   fieldMounted.value = true;
 }
@@ -33,6 +38,7 @@ function onHostMessage(event: MessageEvent) {
   if (data && data.type === 'mdpro3-duel:open-deck-editor') {
     editingDeck.value = true;
   } else if (data && data.type === 'mdpro3-duel:open-appearance') {
+    standaloneDeck.value = false;
     editingDeck.value = false;
     fieldMounted.value = true;
     void nextTick(() => boardRef.value?.openAppearance());
