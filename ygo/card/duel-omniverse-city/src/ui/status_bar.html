@@ -6,90 +6,97 @@
 <title>大师决斗 · 决斗状态栏</title>
 <style>
   :root {
-    --bg-obsidian: #060911;
-    --bg-surface: rgba(12, 17, 30, 0.94);
-    --bg-elevated: rgba(18, 25, 44, 0.88);
-    --bg-card: linear-gradient(155deg, rgba(255, 255, 255, 0.048), rgba(255, 255, 255, 0.014));
-    --hairline: rgba(255, 255, 255, 0.08);
-    --hairline-hi: rgba(255, 255, 255, 0.16);
-    --gold: #e7c772;
-    --gold-bright: #fff0be;
-    --gold-soft: rgba(231, 199, 114, 0.13);
-    --gold-line: rgba(231, 199, 114, 0.42);
-    --cyan: #57b8ff;
-    --cyan-soft: rgba(87, 184, 255, 0.13);
-    --rose: #fb7185;
-    --mint: #5eead4;
-    --text: #f3f6fc;
-    --sub: #9aa8c4;
-    --muted: #657491;
-    --radius-xl: 14px;
-    --radius-md: 10px;
-    --radius-sm: 7px;
+    /* Fate/EXTRA Record (Moon Cell / SE.RA.PH) official palette */
+    --mc-black: #000107;
+    --mc-navy: #000f32;
+    --mc-deep: #001a58;
+    --mc-cobalt: #012f80;
+    --mc-blue-1: #428bf4;
+    --mc-blue-2: #a4ffff;
+    --mc-blue-3: #244477;
+    --mc-blue-4: #75b5ee;
+    --mc-blue-5: #a6b0c5;
+    --mc-blue-7: #0060fc;
+    --mc-text: #caf1ff;
+    --mc-white: #ffffff;
+    --mc-yellow-1: #f5de3e;
+    --mc-yellow-2: #f2e582;
+    --mc-line: rgba(66, 139, 244, 0.28);
+    --mc-line-hi: rgba(164, 255, 255, 0.55);
+    --mc-grad: linear-gradient(90deg, rgba(13, 40, 97, 0.84), rgba(11, 25, 49, 0.88));
+    --mc-grad-soft: linear-gradient(90deg, rgba(13, 40, 97, 0.54), rgba(4, 14, 38, 0.72));
+    --mc-divider: linear-gradient(90deg, transparent, #244477 20%, #428bf4 50%, #244477 80%, transparent);
+    --font-serif: "Noto Serif SC", "Noto Serif JP", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     background: transparent;
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--mc-text);
+    font-family: var(--font-sans);
     font-size: 13px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     font-variant-numeric: tabular-nums;
   }
 
-  /* ===== AAA Outer Shell ===== */
-  .md-hud {
+  /* ===== Moon Cell Outer Frame ===== */
+  .mc-hud {
     position: relative;
-    border-radius: var(--radius-xl);
-    border: 1px solid rgba(231, 199, 114, 0.22);
+    border: 1px solid rgba(66, 139, 244, 0.42);
+    border-radius: 1px;
     background:
-      radial-gradient(90% 120% at 8% 0%, rgba(56, 108, 214, 0.22), transparent 52%),
-      radial-gradient(70% 90% at 96% 100%, rgba(231, 199, 114, 0.10), transparent 55%),
-      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 10px),
-      linear-gradient(180deg, #0b101d 0%, #060911 100%);
+      radial-gradient(85% 110% at 12% 0%, rgba(0, 96, 252, 0.22), transparent 56%),
+      radial-gradient(70% 80% at 92% 100%, rgba(164, 255, 255, 0.08), transparent 55%),
+      linear-gradient(180deg, #020b24 0%, #000617 55%, #000107 100%);
     box-shadow:
-      0 18px 46px rgba(0, 0, 0, 0.62),
-      0 0 0 1px rgba(255, 255, 255, 0.04) inset,
-      0 1px 0 rgba(255, 240, 190, 0.22) inset;
+      0 18px 48px rgba(0, 1, 7, 0.78),
+      0 0 0 1px rgba(164, 255, 255, 0.06) inset;
     overflow: hidden;
   }
-  /* Top luminous metallic hairline */
-  .md-hud::before {
-    content: "";
+  /* Signature Fate/EXTRA Record vertical architectural guide lines */
+  .mc-grid-lines {
     position: absolute;
-    top: 0; left: 10%; right: 10%;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(87, 184, 255, 0.6) 22%, rgba(255, 240, 190, 0.92) 50%, rgba(87, 184, 255, 0.6) 78%, transparent);
+    inset: 0;
     pointer-events: none;
-    z-index: 5;
+    z-index: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 18%;
   }
-  /* Subtle corner architectural brackets */
-  .md-corner {
+  .mc-grid-lines span {
+    width: 1px;
+    height: 100%;
+    background: rgba(202, 241, 255, 0.075);
+  }
+  /* 4px square luminous corner anchor nodes */
+  .mc-node {
     position: absolute;
-    width: 11px;
-    height: 11px;
+    width: 4px;
+    height: 4px;
+    background: var(--mc-blue-2);
+    box-shadow: 0 0 8px rgba(164, 255, 255, 0.85);
     pointer-events: none;
     z-index: 6;
-    opacity: 0.68;
   }
-  .md-corner.tl { top: 5px; left: 5px; border-top: 1.5px solid var(--gold); border-left: 1.5px solid var(--gold); border-top-left-radius: 3px; }
-  .md-corner.tr { top: 5px; right: 5px; border-top: 1.5px solid var(--gold); border-right: 1.5px solid var(--gold); border-top-right-radius: 3px; }
-  .md-corner.bl { bottom: 5px; left: 5px; border-bottom: 1.5px solid rgba(231, 199, 114, 0.45); border-left: 1.5px solid rgba(231, 199, 114, 0.45); border-bottom-left-radius: 3px; }
-  .md-corner.br { bottom: 5px; right: 5px; border-bottom: 1.5px solid rgba(231, 199, 114, 0.45); border-right: 1.5px solid rgba(231, 199, 114, 0.45); border-bottom-right-radius: 3px; }
+  .mc-node.tl { top: -1px; left: -1px; background: var(--mc-yellow-1); box-shadow: 0 0 8px rgba(245, 222, 62, 0.9); }
+  .mc-node.tr { top: -1px; right: -1px; }
+  .mc-node.bl { bottom: -1px; left: -1px; }
+  .mc-node.br { bottom: -1px; right: -1px; background: var(--mc-yellow-1); box-shadow: 0 0 8px rgba(245, 222, 62, 0.9); }
 
-  /* ===== Collapsed Header Bar ===== */
-  .md-bar {
+  /* ===== Collapsed Moon Cell Header Strip ===== */
+  .mc-bar {
     position: relative;
+    z-index: 2;
     width: 100%;
-    min-height: 50px;
+    min-height: 48px;
     border: 0;
     margin: 0;
     padding: 10px 18px;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.028), transparent 45%, rgba(231, 199, 114, 0.035));
-    color: var(--text);
+    background: var(--mc-grad);
+    color: var(--mc-text);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -98,463 +105,463 @@
     text-align: left;
     transition: background 0.2s ease;
   }
-  .md-bar:hover {
-    background: linear-gradient(90deg, rgba(87, 184, 255, 0.07), rgba(255, 255, 255, 0.02) 48%, rgba(231, 199, 114, 0.08));
+  .mc-bar:hover {
+    background: linear-gradient(90deg, rgba(20, 62, 146, 0.88), rgba(10, 32, 74, 0.92));
   }
-  .md-bar:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-  .md-bar-left, .md-bar-right {
+  .mc-bar:focus-visible { outline: 1px solid var(--mc-yellow-1); outline-offset: -2px; }
+  .mc-bar-left, .mc-bar-right {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
     flex-wrap: wrap;
   }
-  .md-bar-right { justify-content: flex-end; gap: 7px; }
+  .mc-bar-right { justify-content: flex-end; gap: 7px; }
 
-  /* Emblem diamond */
-  .md-emblem {
-    position: relative;
-    width: 14px;
-    height: 14px;
-    flex: 0 0 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .mc-cursor {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    background: var(--mc-yellow-1);
+    box-shadow: 0 0 10px rgba(245, 222, 62, 0.85);
   }
-  .md-emblem::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    transform: rotate(45deg);
-    background: linear-gradient(135deg, #fff6d1, var(--gold));
-    box-shadow: 0 0 10px rgba(231, 199, 114, 0.75);
-  }
-  .md-emblem::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    transform: rotate(45deg);
-    border: 1px solid rgba(231, 199, 114, 0.45);
-  }
-  .md-loc {
+  .mc-loc {
+    font-family: var(--font-serif);
     font-weight: 700;
-    font-size: 13.5px;
-    letter-spacing: 0.02em;
-    color: #fff;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    color: var(--mc-white);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 260px;
   }
-  .md-vdiv {
-    width: 1px;
-    height: 12px;
-    background: rgba(255, 255, 255, 0.16);
+  .mc-slash {
+    color: rgba(164, 255, 255, 0.36);
+    font-size: 11px;
+    font-weight: 300;
   }
-  .md-time { color: var(--sub); font-size: 12px; white-space: nowrap; letter-spacing: 0.02em; }
-  .md-chip {
+  .mc-time {
+    color: var(--mc-blue-4);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .mc-tag {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 10px;
-    border-radius: 999px;
+    padding: 2px 9px;
+    border-radius: 1px;
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.04em;
     white-space: nowrap;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid var(--hairline);
-    color: #dce6fa;
+    border: 1px solid rgba(66, 139, 244, 0.42);
+    background: rgba(0, 15, 50, 0.72);
+    color: var(--mc-text);
   }
-  .md-chip-deck {
-    background: linear-gradient(180deg, rgba(87, 184, 255, 0.18), rgba(87, 184, 255, 0.08));
-    border-color: rgba(87, 184, 255, 0.32);
-    color: #bce4ff;
+  .mc-tag-deck {
+    border-color: rgba(164, 255, 255, 0.42);
+    color: var(--mc-blue-2);
     max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .md-chip-rec {
-    background: linear-gradient(180deg, rgba(231, 199, 114, 0.18), rgba(231, 199, 114, 0.07));
-    border-color: rgba(231, 199, 114, 0.34);
-    color: var(--gold-bright);
+  .mc-tag-rec {
+    border-color: rgba(245, 222, 62, 0.48);
+    background: rgba(245, 222, 62, 0.10);
+    color: var(--mc-yellow-2);
   }
-  .md-chip-chars {
-    background: linear-gradient(180deg, rgba(251, 113, 133, 0.18), rgba(251, 113, 133, 0.07));
-    border-color: rgba(251, 113, 133, 0.32);
-    color: #ffc0cc;
+  .mc-tag-chars {
+    border-color: rgba(66, 139, 244, 0.5);
+    color: #9cd4ff;
   }
-  .md-chev {
+  .mc-chev {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--hairline);
-    color: var(--gold);
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgba(164, 255, 255, 0.32);
+    color: var(--mc-blue-2);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, color 0.18s ease;
   }
-  .md-hud.open .md-chev { transform: rotate(180deg); background: rgba(231, 199, 114, 0.14); border-color: var(--gold-line); }
+  .mc-hud.open .mc-chev {
+    transform: rotate(180deg);
+    border-color: var(--mc-yellow-1);
+    color: var(--mc-yellow-1);
+  }
 
   /* ===== Body ===== */
-  .md-body {
-    display: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-  }
-  .md-hud.open .md-body { display: block; }
-
-  /* ===== Cinematic Hero Banner ===== */
-  .md-hero {
+  .mc-body {
     position: relative;
-    min-height: 124px;
+    z-index: 2;
+    display: none;
+    border-top: 1px solid rgba(66, 139, 244, 0.35);
+  }
+  .mc-hud.open .mc-body { display: block; }
+
+  /* ===== Moon Cell Hero Scenic Banner ===== */
+  .mc-hero {
+    position: relative;
+    min-height: 126px;
     padding: 18px 20px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 14px;
-    background-color: #0a1020;
+    background-color: var(--mc-navy);
     background-size: cover;
     background-position: center;
     overflow: hidden;
   }
-  .md-hero::before {
+  .mc-hero::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(90deg, rgba(6, 9, 17, 0.92) 0%, rgba(6, 9, 17, 0.56) 54%, rgba(6, 9, 17, 0.22) 100%),
-      linear-gradient(180deg, rgba(6, 9, 17, 0.16) 0%, rgba(6, 9, 17, 0.94) 100%);
+      linear-gradient(90deg, rgba(0, 6, 23, 0.94) 0%, rgba(0, 15, 50, 0.62) 52%, rgba(0, 26, 88, 0.28) 100%),
+      linear-gradient(180deg, rgba(0, 15, 50, 0.22) 0%, rgba(0, 6, 23, 0.94) 100%);
     pointer-events: none;
   }
-  .md-hero::after {
+  .mc-hero::after {
     content: "";
     position: absolute;
     left: 0; right: 0; bottom: 0;
     height: 1px;
-    background: linear-gradient(90deg, rgba(231, 199, 114, 0.55), rgba(87, 184, 255, 0.32) 45%, transparent 85%);
+    background: var(--mc-divider);
     pointer-events: none;
   }
-  .md-hero-info { position: relative; z-index: 2; min-width: 0; }
-  .md-hero-kicker {
+  .mc-hero-info { position: relative; z-index: 2; min-width: 0; }
+  .mc-hero-kicker {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-family: "Cinzel", Georgia, serif;
+    gap: 8px;
+    font-family: var(--font-serif);
     font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-    color: var(--gold);
+    font-weight: 600;
+    letter-spacing: 0.26em;
+    color: var(--mc-blue-2);
     text-transform: uppercase;
-    margin-bottom: 5px;
-    opacity: 0.92;
+    margin-bottom: 6px;
   }
-  .md-hero-kicker::before {
+  .mc-hero-kicker::before {
     content: "";
-    width: 16px;
+    width: 18px;
     height: 1px;
-    background: linear-gradient(90deg, var(--gold), transparent);
+    background: var(--mc-yellow-1);
+    box-shadow: 0 0 6px rgba(245, 222, 62, 0.8);
   }
-  .md-hero-loc {
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    color: #fff;
-    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.72);
+  .mc-hero-loc {
+    font-family: var(--font-serif);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: var(--mc-white);
+    text-shadow: 0 2px 18px rgba(0, 96, 252, 0.45);
     word-break: break-word;
   }
-  .md-hero-time {
+  .mc-hero-time {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     margin-top: 7px;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: rgba(6, 9, 17, 0.62);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 2px 10px;
+    border-left: 2px solid var(--mc-yellow-1);
+    background: rgba(0, 15, 50, 0.72);
     font-size: 11.5px;
-    color: #d6e2f8;
+    letter-spacing: 0.05em;
+    color: var(--mc-text);
   }
-  .md-map-fab {
+  .mc-map-btn {
     position: relative;
     z-index: 2;
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    border: 1px solid rgba(231, 199, 114, 0.38);
-    background: linear-gradient(180deg, rgba(16, 24, 44, 0.8), rgba(8, 12, 24, 0.92));
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    color: var(--gold-bright);
+    padding: 8px 15px;
+    border-radius: 1px;
+    border: 1px solid rgba(164, 255, 255, 0.55);
+    background: rgba(0, 15, 50, 0.78);
+    color: var(--mc-blue-2);
+    font-family: var(--font-serif);
     font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     cursor: pointer;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
-    transition: border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
+    overflow: hidden;
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
   }
-  .md-map-fab:hover {
-    border-color: var(--gold-bright);
-    box-shadow: 0 8px 22px rgba(231, 199, 114, 0.22);
-    transform: translateY(-1px);
+  .mc-map-btn:hover {
+    border-color: var(--mc-yellow-1);
+    background: rgba(0, 96, 252, 0.34);
+    color: var(--mc-yellow-1);
+    box-shadow: 0 0 18px rgba(0, 96, 252, 0.45);
   }
 
-  /* ===== Main Content ===== */
-  .md-content {
+  /* ===== Content Wrapper ===== */
+  .mc-content {
     padding: 16px 18px 18px;
     display: grid;
     gap: 18px;
   }
 
-  /* ===== AAA Tactile Action Dock ===== */
-  .md-dock {
+  /* ===== Moon Cell Command Panels ===== */
+  .mc-dock {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 11px;
+    gap: 10px;
   }
-  .md-dock-card {
+  .mc-cmd {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 58px;
-    padding: 11px 15px;
-    border-radius: 11px;
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 100%);
-    color: var(--text);
+    min-height: 54px;
+    padding: 10px 14px 10px 16px;
+    border-radius: 1px;
+    border: 1px solid rgba(66, 139, 244, 0.38);
+    background: var(--mc-grad-soft);
+    color: var(--mc-white);
     cursor: pointer;
     text-align: left;
     overflow: hidden;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    transition: border-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
   }
-  /* Metallic sheen sweep on hover */
-  .md-dock-card::after {
+  .mc-cmd::before {
     content: "";
     position: absolute;
-    top: -40%; left: -60%;
-    width: 45%; height: 180%;
-    background: linear-gradient(90deg, transparent, rgba(255, 240, 190, 0.14), transparent);
-    transform: rotate(22deg);
-    transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--mc-blue-2);
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .mc-cmd.gold::before { background: var(--mc-yellow-1); }
+  .mc-cmd::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(0, 96, 252, 0.22), rgba(164, 255, 255, 0.08), transparent);
+    opacity: 0;
+    transition: opacity 0.22s ease;
     pointer-events: none;
   }
-  .md-dock-card:hover::after { left: 130%; }
-  .md-dock-card:hover {
-    border-color: rgba(231, 199, 114, 0.52);
-    background: linear-gradient(135deg, rgba(231, 199, 114, 0.10), rgba(87, 184, 255, 0.05));
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(231, 199, 114, 0.14) inset;
-    transform: translateY(-1.5px);
+  .mc-cmd:hover::after { opacity: 1; }
+  .mc-cmd:hover {
+    border-color: var(--mc-blue-2);
+    box-shadow: 0 0 20px rgba(0, 96, 252, 0.26);
   }
-  .md-dock-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-  .md-dock-left {
+  .mc-cmd.gold:hover { border-color: var(--mc-yellow-1); }
+  .mc-cmd:focus-visible { outline: 1px solid var(--mc-yellow-1); outline-offset: 1px; }
+  .mc-cmd-left {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
     min-width: 0;
   }
-  .md-dock-ico {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    border-radius: 9px;
+  .mc-cmd-ico {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(145deg, rgba(231, 199, 114, 0.18), rgba(231, 199, 114, 0.05));
-    border: 1px solid rgba(231, 199, 114, 0.30);
-    color: var(--gold-bright);
+    border: 1px solid rgba(164, 255, 255, 0.34);
+    background: rgba(0, 15, 50, 0.72);
+    color: var(--mc-blue-2);
   }
-  .md-dock-ico.cyan {
-    background: linear-gradient(145deg, rgba(87, 184, 255, 0.20), rgba(87, 184, 255, 0.05));
-    border-color: rgba(87, 184, 255, 0.32);
-    color: #a8dcff;
+  .mc-cmd.gold .mc-cmd-ico {
+    border-color: rgba(245, 222, 62, 0.45);
+    color: var(--mc-yellow-1);
   }
-  .md-dock-title {
+  .mc-cmd-title {
+    font-family: var(--font-serif);
     font-size: 13.5px;
     font-weight: 700;
-    letter-spacing: 0.03em;
-    color: #fff;
+    letter-spacing: 0.06em;
+    color: var(--mc-white);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .md-dock-thumbs {
+  .mc-cmd-right {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex: 0 0 auto;
   }
-  .md-mini-stack {
-    display: flex;
-    align-items: center;
-  }
-  .md-mini-thumb {
-    width: 34px;
-    height: 34px;
-    border-radius: 7px;
-    border: 1.5px solid rgba(231, 199, 114, 0.42);
-    background: #0a1020;
+  .mc-mini-stack { display: flex; align-items: center; }
+  .mc-mini-thumb {
+    width: 32px;
+    height: 32px;
+    border: 1px solid rgba(164, 255, 255, 0.48);
+    background: #000b26;
     object-fit: cover;
     display: block;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
   }
-  .md-mini-thumb + .md-mini-thumb { margin-left: -8px; }
-  .md-dock-arrow {
-    color: var(--muted);
-    transition: transform 0.18s ease, color 0.18s ease;
+  .mc-mini-thumb + .mc-mini-thumb { margin-left: -6px; }
+  .mc-cmd-arrow {
+    color: var(--mc-blue-4);
     display: inline-flex;
+    transition: transform 0.18s ease, color 0.18s ease;
   }
-  .md-dock-card:hover .md-dock-arrow { color: var(--gold); transform: translateX(3px); }
+  .mc-cmd:hover .mc-cmd-arrow { color: var(--mc-yellow-1); transform: translateX(3px); }
 
-  .md-toast {
+  .mc-toast {
     display: none;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(87, 184, 255, 0.12);
-    border: 1px solid rgba(87, 184, 255, 0.3);
-    color: #c7e8ff;
+    padding: 7px 12px;
+    border: 1px solid rgba(164, 255, 255, 0.4);
+    background: rgba(0, 26, 88, 0.65);
+    color: var(--mc-blue-2);
     font-size: 12px;
+    letter-spacing: 0.04em;
     text-align: center;
   }
-  .md-toast.show { display: block; }
+  .mc-toast.show { display: block; }
 
-  /* ===== Section Headings ===== */
-  .md-sec-head {
+  /* ===== Section Headings (Fate/EXTRA Record Editorial Style) ===== */
+  .mc-sec-head {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 10px;
+    padding-bottom: 8px;
+    margin-bottom: 11px;
   }
-  .md-sec-title-wrap { display: flex; align-items: baseline; gap: 8px; }
-  .md-sec-title {
+  .mc-sec-head::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 1px;
+    background: var(--mc-divider);
+  }
+  .mc-sec-title-wrap { display: flex; align-items: baseline; gap: 10px; }
+  .mc-sec-title {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-size: 12.5px;
+    gap: 8px;
+    font-family: var(--font-serif);
+    font-size: 13.5px;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    color: #e9effc;
+    letter-spacing: 0.08em;
+    color: var(--mc-white);
   }
-  .md-sec-title::before {
+  .mc-sec-title::before {
     content: "";
-    width: 3px;
-    height: 12px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, var(--gold-bright), var(--cyan));
-    box-shadow: 0 0 8px rgba(231, 199, 114, 0.5);
+    width: 6px;
+    height: 6px;
+    background: var(--mc-yellow-1);
+    box-shadow: 0 0 8px rgba(245, 222, 62, 0.85);
   }
-  .md-sec-en {
-    font-family: "Cinzel", Georgia, serif;
-    font-size: 9.5px;
-    letter-spacing: 0.18em;
-    color: var(--muted);
+  .mc-sec-en {
+    font-family: var(--font-serif);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--mc-blue-4);
     text-transform: uppercase;
+    opacity: 0.8;
   }
-  .md-sec-sub { font-size: 11.5px; color: var(--gold); font-weight: 600; }
+  .mc-sec-sub {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--mc-yellow-1);
+  }
 
   /* ===== Player Dossier ===== */
-  .md-player-box {
+  .mc-player-box {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 11px;
+    gap: 10px;
     align-items: stretch;
   }
-  .md-kv-grid {
+  .mc-kv-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
-    gap: 9px;
+    gap: 8px;
     min-width: 0;
   }
-  .md-kv {
+  .mc-kv {
     position: relative;
-    background: var(--bg-card);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-md);
-    padding: 10px 13px;
+    background: rgba(0, 20, 68, 0.42);
+    border: 1px solid rgba(66, 139, 244, 0.28);
+    padding: 9px 12px;
     min-width: 0;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
-  .md-kv-k {
+  .mc-kv::before {
+    content: "";
+    position: absolute;
+    top: -1px; left: -1px;
+    width: 10px; height: 1px;
+    background: var(--mc-blue-2);
+  }
+  .mc-kv-k {
     font-size: 10.5px;
-    color: var(--muted);
-    letter-spacing: 0.05em;
+    color: var(--mc-blue-4);
+    letter-spacing: 0.08em;
     margin-bottom: 4px;
   }
-  .md-kv-v {
+  .mc-kv-v {
+    font-family: var(--font-serif);
     font-size: 14px;
     font-weight: 700;
-    color: #fff;
+    letter-spacing: 0.03em;
+    color: var(--mc-white);
     word-break: break-word;
   }
-  .md-kv-v.gold {
-    background: linear-gradient(180deg, #fff6d6 0%, #e4be60 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .md-wr-track {
-    position: relative;
+  .mc-kv-v.yellow { color: var(--mc-yellow-1); text-shadow: 0 0 12px rgba(245, 222, 62, 0.25); }
+  .mc-wr-track {
     margin-top: 8px;
-    height: 4px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.08);
+    height: 3px;
+    background: rgba(202, 241, 255, 0.12);
     overflow: hidden;
   }
-  .md-wr-fill {
+  .mc-wr-fill {
     height: 100%;
-    border-radius: 99px;
-    background: linear-gradient(90deg, var(--cyan), var(--gold-bright));
-    box-shadow: 0 0 8px rgba(231, 199, 114, 0.55);
+    background: linear-gradient(90deg, var(--mc-blue-1), var(--mc-blue-2), var(--mc-yellow-1));
+    box-shadow: 0 0 8px rgba(164, 255, 255, 0.7);
   }
 
-  /* Holographic Booster Pack Pedestal */
-  .md-pack-thumb {
+  /* Sharp Booster Pack Frame */
+  .mc-pack-thumb {
     position: relative;
-    width: 86px;
-    min-height: 108px;
-    border-radius: 11px;
-    border: 1px solid rgba(231, 199, 114, 0.34);
+    width: 84px;
+    min-height: 106px;
+    border: 1px solid rgba(164, 255, 255, 0.42);
     background:
-      radial-gradient(circle at 50% 35%, rgba(87, 184, 255, 0.18), transparent 65%),
-      radial-gradient(ellipse at 50% 92%, rgba(231, 199, 114, 0.22), transparent 55%),
-      linear-gradient(180deg, rgba(16, 24, 46, 0.94), rgba(8, 11, 22, 0.98));
-    padding: 7px 6px 6px;
+      radial-gradient(circle at 50% 42%, rgba(0, 96, 252, 0.28), transparent 68%),
+      linear-gradient(180deg, rgba(13, 40, 97, 0.78), rgba(0, 8, 28, 0.94));
+    padding: 6px 5px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 5px;
     cursor: pointer;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 240, 190, 0.2);
-    transition: border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
-  .md-pack-thumb:hover {
-    border-color: var(--gold-bright);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 26px rgba(231, 199, 114, 0.18);
+  .mc-pack-thumb:hover {
+    border-color: var(--mc-yellow-1);
+    box-shadow: 0 0 18px rgba(245, 222, 62, 0.22);
   }
-  .md-pack-thumb img {
+  .mc-pack-thumb img {
     width: 100%;
-    height: 78px;
+    height: 76px;
     object-fit: contain;
     display: block;
-    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.72));
+    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.75));
   }
-  .md-pack-thumb span {
+  .mc-pack-thumb span {
     font-size: 10.5px;
     font-weight: 600;
-    color: var(--gold-bright);
+    color: var(--mc-yellow-2);
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -562,385 +569,397 @@
   }
 
   /* ===== Known Duelists Roster ===== */
-  .md-seg {
+  .mc-seg {
     display: inline-flex;
-    padding: 2px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--hairline);
-    gap: 2px;
+    border: 1px solid rgba(66, 139, 244, 0.36);
+    background: rgba(0, 12, 42, 0.7);
   }
-  .md-sort-btn {
+  .mc-sort-btn {
     border: 0;
+    border-right: 1px solid rgba(66, 139, 244, 0.22);
     background: transparent;
-    color: var(--sub);
+    color: var(--mc-blue-4);
     font-size: 11px;
     font-weight: 600;
+    letter-spacing: 0.04em;
     padding: 3px 10px;
-    border-radius: 999px;
     cursor: pointer;
     transition: background 0.16s ease, color 0.16s ease;
   }
-  .md-sort-btn.active {
-    background: linear-gradient(180deg, rgba(231, 199, 114, 0.24), rgba(231, 199, 114, 0.12));
-    color: var(--gold-bright);
+  .mc-sort-btn:last-child { border-right: 0; }
+  .mc-sort-btn.active {
+    background: rgba(0, 96, 252, 0.38);
+    color: var(--mc-yellow-1);
   }
-  .md-char-grid {
+
+  .mc-char-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(234px, 1fr));
-    gap: 10px;
+    gap: 9px;
   }
-  .md-char-card {
+  .mc-char-card {
     position: relative;
-    background: var(--bg-card);
-    border: 1px solid var(--hairline);
-    border-radius: 11px;
-    padding: 12px 14px 12px 17px;
+    background: rgba(0, 20, 68, 0.42);
+    border: 1px solid rgba(66, 139, 244, 0.28);
+    padding: 11px 13px 11px 16px;
     display: grid;
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
     overflow: hidden;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    transition: border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+    transition: border-color 0.18s ease, background 0.18s ease;
   }
-  .md-char-card:hover {
-    border-color: rgba(231, 199, 114, 0.34);
-    transform: translateY(-1px);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  .mc-char-card:hover {
+    border-color: var(--mc-blue-2);
+    background: rgba(13, 40, 97, 0.56);
   }
-  /* Left vertical affinity aura bar */
-  .md-char-card::before {
+  .mc-char-card::before {
     content: "";
     position: absolute;
-    left: 0; top: 10px; bottom: 10px;
+    left: 0; top: 0; bottom: 0;
     width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--aura, var(--cyan));
-    box-shadow: 0 0 10px var(--aura, var(--cyan));
+    background: var(--aura, var(--mc-blue-2));
+    box-shadow: 0 0 10px var(--aura, var(--mc-blue-2));
   }
-  /* Subtle deck pack watermark silhouette */
-  .md-char-wm {
+  .mc-char-wm {
     position: absolute;
-    right: -6px;
-    bottom: -10px;
-    width: 68px;
-    height: 86px;
+    right: -4px;
+    bottom: -8px;
+    width: 64px;
+    height: 82px;
     object-fit: contain;
-    opacity: 0.12;
+    opacity: 0.13;
     pointer-events: none;
-    filter: saturate(1.15);
     -webkit-mask-image: linear-gradient(135deg, transparent 10%, #000 75%);
     mask-image: linear-gradient(135deg, transparent 10%, #000 75%);
   }
-  .md-char-top, .md-char-meta, .md-aff-row { position: relative; z-index: 1; }
-  .md-char-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .md-char-name { font-size: 14.5px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .md-stage {
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 10.5px;
+  .mc-char-top, .mc-char-meta, .mc-aff-row { position: relative; z-index: 1; }
+  .mc-char-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mc-char-name {
+    font-family: var(--font-serif);
+    font-size: 14.5px;
     font-weight: 700;
-    white-space: nowrap;
-    border: 1px solid transparent;
-  }
-  .st-hostile { background: rgba(251, 113, 133, 0.14); color: #fda4af; border-color: rgba(251, 113, 133, 0.3); }
-  .st-cold    { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.28); }
-  .st-neutral { background: rgba(87, 184, 255, 0.14); color: #9cd7ff; border-color: rgba(87, 184, 255, 0.3); }
-  .st-warm    { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.3); }
-  .st-trust   { background: rgba(231, 199, 114, 0.16); color: #fde68a; border-color: rgba(231, 199, 114, 0.36); }
-  .st-bond    { background: rgba(244, 114, 182, 0.18); color: #fbcfe8; border-color: rgba(244, 114, 182, 0.42); }
-
-  .md-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-  .md-char-deck {
-    color: #b7c8e6;
+    letter-spacing: 0.04em;
+    color: var(--mc-white);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    min-width: 0;
   }
-  .md-char-rec { color: var(--gold); font-weight: 600; font-size: 11.5px; white-space: nowrap; }
-  .md-aff-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
-  .md-aff-track { flex: 1; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-  .md-aff-fill {
-    height: 100%;
-    border-radius: 99px;
-    background: linear-gradient(90deg, var(--cyan), var(--aura, #f472b6));
+  .mc-stage {
+    padding: 1px 8px;
+    border-radius: 1px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    border: 1px solid currentColor;
+    background: rgba(0, 10, 32, 0.72);
   }
-  .md-aff-num { color: #dbe6fa; font-weight: 700; min-width: 22px; text-align: right; }
-  .md-empty {
+  .st-hostile { color: #ff7b95; }
+  .st-cold    { color: #a6b0c5; }
+  .st-neutral { color: #a4ffff; }
+  .st-warm    { color: #6ef0c2; }
+  .st-trust   { color: #f5de3e; }
+  .st-bond    { color: #ff99d6; }
+
+  .mc-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .mc-char-deck { color: var(--mc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .mc-char-rec { color: var(--mc-yellow-2); font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+  .mc-aff-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mc-blue-4); }
+  .mc-aff-track { flex: 1; height: 3px; background: rgba(202, 241, 255, 0.14); overflow: hidden; }
+  .mc-aff-fill { height: 100%; background: linear-gradient(90deg, var(--mc-blue-1), var(--aura, var(--mc-blue-2))); }
+  .mc-aff-num { color: var(--mc-white); font-weight: 700; min-width: 22px; text-align: right; }
+  .mc-empty {
     padding: 20px 14px;
-    border-radius: var(--radius-md);
-    border: 1px dashed var(--hairline-hi);
-    color: var(--muted);
+    border: 1px dashed rgba(66, 139, 244, 0.36);
+    background: rgba(0, 15, 50, 0.35);
+    color: var(--mc-blue-4);
     font-size: 12.5px;
     text-align: center;
   }
 
-  /* ===== Shared AAA Modal Overlay ===== */
-  .md-overlay {
+  /* ===== Moon Cell Modal Overlay ===== */
+  .mc-overlay {
     display: none;
     position: fixed;
     inset: 0;
     z-index: 99;
-    background: rgba(3, 6, 13, 0.80);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(0, 3, 12, 0.84);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     padding: 14px;
     align-items: center;
     justify-content: center;
   }
-  .md-overlay.open { display: flex; }
-  .md-modal {
+  .mc-overlay.open { display: flex; }
+  .mc-modal {
+    position: relative;
     width: min(740px, 100%);
     max-height: 92%;
     background:
-      radial-gradient(80% 60% at 50% 0%, rgba(56, 108, 214, 0.16), transparent 60%),
-      linear-gradient(180deg, #0e1526, #070b15);
-    border: 1px solid rgba(231, 199, 114, 0.34);
-    border-radius: 16px;
+      radial-gradient(80% 55% at 50% 0%, rgba(0, 96, 252, 0.22), transparent 62%),
+      linear-gradient(180deg, #020d2a, #000412);
+    border: 1px solid rgba(164, 255, 255, 0.42);
+    border-radius: 1px;
     overflow: hidden;
-    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 240, 190, 0.18);
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.85), 0 0 28px rgba(0, 96, 252, 0.2);
     display: flex;
     flex-direction: column;
   }
-  .md-modal-head {
+  .mc-modal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 13px 18px;
-    border-bottom: 1px solid var(--hairline);
-    background: rgba(255, 255, 255, 0.02);
+    padding: 12px 18px;
+    border-bottom: 1px solid rgba(66, 139, 244, 0.36);
+    background: var(--mc-grad);
   }
-  .md-modal-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .md-modal-title { font-size: 14.5px; font-weight: 700; letter-spacing: 0.02em; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .md-pill-btn {
-    border: 1px solid var(--hairline-hi);
-    background: rgba(255, 255, 255, 0.06);
-    color: #eef4ff;
-    border-radius: 999px;
+  .mc-modal-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mc-modal-title {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--mc-white);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mc-act-btn {
+    border: 1px solid rgba(164, 255, 255, 0.45);
+    background: rgba(0, 15, 50, 0.78);
+    color: var(--mc-blue-2);
+    border-radius: 1px;
     padding: 5px 13px;
     font-size: 12px;
     font-weight: 600;
+    letter-spacing: 0.06em;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
   }
-  .md-pill-btn:hover { background: rgba(231, 199, 114, 0.14); border-color: var(--gold-line); color: var(--gold-bright); }
+  .mc-act-btn:hover {
+    border-color: var(--mc-yellow-1);
+    color: var(--mc-yellow-1);
+    background: rgba(0, 96, 252, 0.34);
+  }
 
   /* Map modal */
-  .md-map-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; background: #040915; overflow: hidden; }
-  .md-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .md-map-pin {
+  .mc-map-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; background: #000617; overflow: hidden; }
+  .mc-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mc-map-pin {
     position: absolute; transform: translate(-50%, -50%);
     display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none;
   }
-  .md-map-pin-dot {
-    width: 9px; height: 9px; transform: rotate(45deg);
-    background: rgba(148, 197, 255, 0.88);
+  .mc-map-pin-dot {
+    width: 8px; height: 8px; transform: rotate(45deg);
+    background: var(--mc-blue-2);
     border: 1.5px solid #fff;
-    box-shadow: 0 0 8px rgba(87, 184, 255, 0.72);
+    box-shadow: 0 0 8px rgba(164, 255, 255, 0.85);
   }
-  .md-map-pin-label {
-    padding: 2px 7px; border-radius: 999px;
-    background: rgba(6, 9, 17, 0.86);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #d6e2f8; font-size: 10px; font-weight: 600; white-space: nowrap;
+  .mc-map-pin-label {
+    padding: 2px 7px; border-radius: 1px;
+    background: rgba(0, 10, 32, 0.88);
+    border: 1px solid rgba(66, 139, 244, 0.45);
+    color: var(--mc-text); font-size: 10px; font-weight: 600; white-space: nowrap;
   }
-  .md-map-pin.current { z-index: 4; }
-  .md-map-pin.current .md-map-pin-dot {
-    width: 13px; height: 13px;
-    background: linear-gradient(135deg, #fff5c8, var(--gold));
+  .mc-map-pin.current { z-index: 4; }
+  .mc-map-pin.current .mc-map-pin-dot {
+    width: 12px; height: 12px;
+    background: var(--mc-yellow-1);
     border: 2px solid #fff;
-    box-shadow: 0 0 18px rgba(231, 199, 114, 0.98);
+    box-shadow: 0 0 18px rgba(245, 222, 62, 0.98);
   }
-  .md-map-pin.current .md-map-pin-label {
-    padding: 2px 10px;
-    background: rgba(6, 9, 17, 0.94);
-    border: 1px solid var(--gold);
-    color: var(--gold-bright); font-size: 11px; font-weight: 700;
+  .mc-map-pin.current .mc-map-pin-label {
+    padding: 2px 9px;
+    background: rgba(0, 15, 50, 0.95);
+    border: 1px solid var(--mc-yellow-1);
+    color: var(--mc-yellow-1); font-size: 11px; font-weight: 700;
   }
 
   /* ===== 2-Level Visual Appearance Studio ===== */
-  .md-app-body {
+  .mc-app-body {
     padding: 15px 18px 18px;
     overflow-y: auto;
     display: grid;
     gap: 14px;
     min-height: 360px;
   }
-  .md-tabs-pill {
+  .mc-tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding: 4px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--hairline);
+    border: 1px solid rgba(66, 139, 244, 0.38);
+    background: rgba(0, 12, 40, 0.72);
   }
-  .md-tab-btn {
+  .mc-tab-btn {
     border: 0;
+    border-right: 1px solid rgba(66, 139, 244, 0.24);
     background: transparent;
-    color: var(--sub);
+    color: var(--mc-blue-4);
+    font-family: var(--font-serif);
     font-size: 12.5px;
-    font-weight: 600;
-    padding: 7px 10px;
-    border-radius: 7px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 8px 10px;
     cursor: pointer;
     transition: background 0.16s ease, color 0.16s ease;
   }
-  .md-tab-btn.active {
-    background: linear-gradient(180deg, rgba(231, 199, 114, 0.22), rgba(231, 199, 114, 0.10));
-    color: var(--gold-bright);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  .mc-tab-btn:last-child { border-right: 0; }
+  .mc-tab-btn.active {
+    background: linear-gradient(180deg, rgba(0, 96, 252, 0.42), rgba(0, 47, 128, 0.52));
+    color: var(--mc-yellow-1);
+    box-shadow: inset 0 -2px 0 var(--mc-yellow-1);
   }
 
-  .md-slot-grid {
+  .mc-slot-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 11px;
+    gap: 10px;
   }
-  .md-slot-card {
+  .mc-slot-card {
     display: flex;
     flex-direction: column;
-    border-radius: 12px;
-    border: 1px solid var(--hairline);
-    background: var(--bg-card);
+    border: 1px solid rgba(66, 139, 244, 0.34);
+    background: rgba(0, 20, 68, 0.48);
     overflow: hidden;
     cursor: pointer;
     text-align: left;
     padding: 0;
-    color: var(--text);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-    transition: border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
+    color: var(--mc-text);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
-  .md-slot-card:hover {
-    border-color: var(--gold-line);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
+  .mc-slot-card:hover {
+    border-color: var(--mc-yellow-1);
+    box-shadow: 0 0 20px rgba(0, 96, 252, 0.3);
   }
-  .md-slot-media {
+  .mc-slot-media {
     position: relative;
     width: 100%;
     height: 112px;
-    background: radial-gradient(circle at 50% 45%, rgba(56, 92, 168, 0.26), rgba(6, 9, 17, 0.96));
+    background: radial-gradient(circle at 50% 45%, rgba(0, 96, 252, 0.24), #000617);
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
   }
-  .md-slot-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .md-slot-media.contain img {
+  .mc-slot-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mc-slot-media.contain img {
     width: auto; max-width: 86%; max-height: 90%; object-fit: contain;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
   }
-  .md-slot-badge {
-    position: absolute; top: 8px; left: 8px;
-    padding: 2px 9px; border-radius: 999px;
-    background: rgba(6, 9, 17, 0.78);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(231, 199, 114, 0.3);
-    font-size: 10.5px; font-weight: 600; color: var(--gold-bright);
+  .mc-slot-badge {
+    position: absolute; top: 0; left: 0;
+    padding: 2px 9px;
+    background: rgba(0, 15, 50, 0.88);
+    border-right: 1px solid rgba(164, 255, 255, 0.38);
+    border-bottom: 1px solid rgba(164, 255, 255, 0.38);
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--mc-blue-2);
   }
-  .md-slot-info {
-    padding: 10px 13px;
+  .mc-slot-info {
+    padding: 9px 12px;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-top: 1px solid rgba(66, 139, 244, 0.22);
   }
-  .md-slot-name { font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .md-slot-cta { font-size: 11.5px; color: var(--sub); white-space: nowrap; }
-  .md-slot-card:hover .md-slot-cta { color: var(--gold); }
+  .mc-slot-name {
+    font-family: var(--font-serif);
+    font-size: 13px; font-weight: 700; color: var(--mc-white);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mc-slot-cta { font-size: 11.5px; color: var(--mc-blue-4); white-space: nowrap; }
+  .mc-slot-card:hover .mc-slot-cta { color: var(--mc-yellow-1); }
 
-  .md-search-bar {
+  .mc-search-bar {
     width: 100%;
-    padding: 9px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--hairline-hi);
-    background: rgba(255, 255, 255, 0.045);
-    color: #fff;
+    padding: 9px 13px;
+    border-radius: 1px;
+    border: 1px solid rgba(66, 139, 244, 0.45);
+    background: rgba(0, 12, 42, 0.85);
+    color: var(--mc-white);
     font-size: 13px;
   }
-  .md-search-bar::placeholder { color: var(--muted); }
-  .md-search-bar:focus { outline: none; border-color: var(--gold-line); background: rgba(255, 255, 255, 0.065); }
+  .mc-search-bar::placeholder { color: var(--mc-blue-5); }
+  .mc-search-bar:focus { outline: none; border-color: var(--mc-blue-2); box-shadow: 0 0 12px rgba(0, 96, 252, 0.32); }
 
-  .md-picker-grid {
+  .mc-picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 10px;
+    gap: 9px;
   }
-  .md-picker-grid.wide { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  .md-item-tile {
+  .mc-picker-grid.wide { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .mc-item-tile {
     position: relative;
     display: flex; flex-direction: column;
-    border-radius: 10px;
-    border: 1px solid var(--hairline);
-    background: var(--bg-card);
+    border: 1px solid rgba(66, 139, 244, 0.28);
+    background: rgba(0, 18, 60, 0.46);
     overflow: hidden;
-    cursor: pointer; padding: 0; color: var(--text); text-align: left;
-    transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+    cursor: pointer; padding: 0; color: var(--mc-text); text-align: left;
+    transition: border-color 0.16s ease, background 0.16s ease;
   }
-  .md-item-tile:hover { border-color: rgba(255, 255, 255, 0.3); transform: translateY(-2px); }
-  .md-item-tile.selected {
-    border-color: var(--gold);
-    box-shadow: 0 0 0 1px var(--gold), 0 8px 22px rgba(231, 199, 114, 0.22);
-    background: rgba(231, 199, 114, 0.08);
+  .mc-item-tile:hover { border-color: var(--mc-blue-2); background: rgba(13, 40, 97, 0.62); }
+  .mc-item-tile.selected {
+    border-color: var(--mc-yellow-1);
+    box-shadow: 0 0 0 1px var(--mc-yellow-1), 0 0 18px rgba(245, 222, 62, 0.24);
+    background: rgba(245, 222, 62, 0.08);
   }
-  .md-item-imgbox {
+  .mc-item-imgbox {
     position: relative; width: 100%; aspect-ratio: 1 / 1;
-    background: radial-gradient(circle at 50% 45%, rgba(44, 68, 122, 0.24), rgba(6, 9, 17, 0.96));
+    background: radial-gradient(circle at 50% 45%, rgba(0, 96, 252, 0.22), #000617);
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-  .md-picker-grid.wide .md-item-imgbox { aspect-ratio: 16 / 10; }
-  .md-picker-grid.portrait .md-item-imgbox { aspect-ratio: 3 / 4; }
-  .md-item-imgbox img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .md-item-imgbox.contain img { width: auto; max-width: 86%; max-height: 88%; object-fit: contain; }
-  .md-item-fallback { font-size: 20px; font-weight: 800; color: rgba(231, 199, 114, 0.36); letter-spacing: 0.06em; }
-  .md-item-check {
-    position: absolute; top: 6px; right: 6px;
-    padding: 2px 8px; border-radius: 999px;
-    background: linear-gradient(135deg, #fff2be, var(--gold));
-    color: #090d18; font-size: 10px; font-weight: 800; display: none;
+  .mc-picker-grid.wide .mc-item-imgbox { aspect-ratio: 16 / 10; }
+  .mc-picker-grid.portrait .mc-item-imgbox { aspect-ratio: 3 / 4; }
+  .mc-item-imgbox img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mc-item-imgbox.contain img { width: auto; max-width: 86%; max-height: 88%; object-fit: contain; }
+  .mc-item-fallback { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: rgba(164, 255, 255, 0.34); letter-spacing: 0.06em; }
+  .mc-item-check {
+    position: absolute; top: 0; right: 0;
+    padding: 2px 7px;
+    background: var(--mc-yellow-1);
+    color: #000617; font-size: 10px; font-weight: 800; display: none;
   }
-  .md-item-tile.selected .md-item-check { display: inline-block; }
-  .md-item-label {
-    padding: 7px 8px; font-size: 11.5px; font-weight: 600; color: #e6eefc;
+  .mc-item-tile.selected .mc-item-check { display: inline-block; }
+  .mc-item-label {
+    padding: 7px 8px; font-size: 11.5px; font-weight: 600; color: var(--mc-text);
     text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border-top: 1px solid rgba(66, 139, 244, 0.16);
   }
 
-  .md-fx-list { display: grid; gap: 9px; }
-  .md-fx-row {
+  .mc-fx-list { display: grid; gap: 8px; }
+  .mc-fx-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 12px 15px; border-radius: 10px;
-    background: var(--bg-card); border: 1px solid var(--hairline); font-size: 13px;
+    padding: 11px 14px;
+    background: rgba(0, 20, 68, 0.45);
+    border: 1px solid rgba(66, 139, 244, 0.28);
+    font-size: 13px;
   }
-  .md-fx-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--gold); }
-  .md-fx-row input[type="range"] { width: 140px; accent-color: var(--gold); }
+  .mc-fx-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--mc-yellow-1); }
+  .mc-fx-row input[type="range"] { width: 140px; accent-color: var(--mc-yellow-1); }
 
-  .md-modal-foot {
+  .mc-modal-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 10px 18px;
-    border-top: 1px solid var(--hairline);
-    background: rgba(5, 8, 16, 0.96);
-    font-size: 12px; color: var(--mint);
+    border-top: 1px solid rgba(66, 139, 244, 0.3);
+    background: rgba(0, 8, 28, 0.96);
+    font-size: 12px; color: var(--mc-blue-2);
   }
-  .md-reset-btn {
-    border: 1px solid rgba(251, 113, 133, 0.38);
-    background: rgba(251, 113, 133, 0.10);
-    color: #fda4af; border-radius: 999px; padding: 4px 12px;
+  .mc-reset-btn {
+    border: 1px solid rgba(255, 123, 149, 0.45);
+    background: rgba(255, 123, 149, 0.10);
+    color: #ffa3b6; border-radius: 1px; padding: 4px 12px;
     font-size: 11.5px; font-weight: 600; cursor: pointer;
   }
 
   @media (max-width: 540px) {
-    .md-bar { padding: 10px 13px; }
-    .md-loc { max-width: 145px; }
-    .md-dock { grid-template-columns: 1fr; }
-    .md-player-box { grid-template-columns: 1fr; }
-    .md-pack-thumb {
+    .mc-bar { padding: 9px 12px; }
+    .mc-loc { max-width: 145px; }
+    .mc-dock { grid-template-columns: 1fr; }
+    .mc-player-box { grid-template-columns: 1fr; }
+    .mc-pack-thumb {
       width: 100%; min-height: 0; flex-direction: row; justify-content: flex-start; padding: 8px 12px; gap: 10px;
     }
-    .md-pack-thumb img { width: 42px; height: 56px; }
-    .md-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .md-picker-grid, .md-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .md-map-pin-label { font-size: 9px; padding: 1px 5px; }
+    .mc-pack-thumb img { width: 42px; height: 56px; }
+    .mc-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mc-picker-grid, .mc-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mc-map-pin-label { font-size: 9px; padding: 1px 5px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
@@ -948,90 +967,91 @@
 </style>
 </head>
 <body>
-<div class="md-hud" id="mdHud">
-  <span class="md-corner tl" aria-hidden="true"></span>
-  <span class="md-corner tr" aria-hidden="true"></span>
-  <span class="md-corner bl" aria-hidden="true"></span>
-  <span class="md-corner br" aria-hidden="true"></span>
+<div class="mc-hud" id="mdHud">
+  <div class="mc-grid-lines" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <span class="mc-node tl" aria-hidden="true"></span>
+  <span class="mc-node tr" aria-hidden="true"></span>
+  <span class="mc-node bl" aria-hidden="true"></span>
+  <span class="mc-node br" aria-hidden="true"></span>
 
-  <button class="md-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
-    <div class="md-bar-left">
-      <span class="md-emblem" aria-hidden="true"></span>
-      <span class="md-loc" id="sumLoc">决斗港 · 中央广场</span>
-      <span class="md-vdiv" aria-hidden="true"></span>
-      <span class="md-time" id="sumTime">2026年5月16日 14:30</span>
+  <button class="mc-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
+    <div class="mc-bar-left">
+      <span class="mc-cursor" aria-hidden="true"></span>
+      <span class="mc-loc" id="sumLoc">决斗港 · 中央广场</span>
+      <span class="mc-slash" aria-hidden="true">/</span>
+      <span class="mc-time" id="sumTime">2026年5月16日 14:30</span>
     </div>
-    <div class="md-bar-right">
-      <span class="md-chip md-chip-deck" id="sumDeck">待定卡组</span>
-      <span class="md-chip md-chip-rec" id="sumRecord">0胜 · 0负</span>
-      <span class="md-chip md-chip-chars" id="sumChars">0 人</span>
-      <span class="md-chev" aria-hidden="true">
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="mc-bar-right">
+      <span class="mc-tag mc-tag-deck" id="sumDeck">待定卡组</span>
+      <span class="mc-tag mc-tag-rec" id="sumRecord">0胜 · 0负</span>
+      <span class="mc-tag mc-tag-chars" id="sumChars">0 人</span>
+      <span class="mc-chev" aria-hidden="true">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
       </span>
     </div>
   </button>
 
-  <div class="md-body" id="mdBody">
-    <div class="md-hero" id="sceneBanner">
-      <div class="md-hero-info">
-        <div class="md-hero-kicker">MASTER DUEL · DUEL CITY</div>
-        <div class="md-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
-        <div class="md-hero-time">
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8.2L10.4 9.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+  <div class="mc-body" id="mdBody">
+    <div class="mc-hero" id="sceneBanner">
+      <div class="mc-hero-info">
+        <div class="mc-hero-kicker">MASTER DUEL // RECORD</div>
+        <div class="mc-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
+        <div class="mc-hero-time">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.4V8.2L10.6 9.6" stroke="currentColor" stroke-width="1.3"/></svg>
           <span id="sceneTime">2026年5月16日 14:30</span>
         </div>
       </div>
-      <button class="md-map-fab" id="btnWorldMap" type="button">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3.8L5.8 2.4L10.2 3.8L14 2.4V12.2L10.2 13.6L5.8 12.2L2 13.6V3.8Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M5.8 2.4V12.2M10.2 3.8V13.6" stroke="currentColor" stroke-width="1.2"/></svg>
+      <button class="mc-map-btn" id="btnWorldMap" type="button">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3.8L5.8 2.4L10.2 3.8L14 2.4V12.2L10.2 13.6L5.8 12.2L2 13.6V3.8Z" stroke="currentColor" stroke-width="1.3"/><path d="M5.8 2.4V12.2M10.2 3.8V13.6" stroke="currentColor" stroke-width="1.1"/></svg>
         <span>全岛地图</span>
       </button>
     </div>
 
-    <div class="md-content">
-      <div class="md-dock">
-        <button class="md-dock-card" id="btnDeckEditor" type="button">
-          <div class="md-dock-left">
-            <span class="md-dock-ico" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><rect x="4" y="3" width="9" height="13" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M13 5.5H15.2C16.1 5.5 16.8 6.2 16.8 7.1V16.4C16.8 17.3 16.1 18 15.2 18H8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    <div class="mc-content">
+      <div class="mc-dock">
+        <button class="mc-cmd gold" id="btnDeckEditor" type="button">
+          <div class="mc-cmd-left">
+            <span class="mc-cmd-ico" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><rect x="4" y="3" width="9" height="13" stroke="currentColor" stroke-width="1.4"/><path d="M13 5.5H16.5V17.5H8.5" stroke="currentColor" stroke-width="1.3"/></svg>
             </span>
-            <div class="md-dock-title">卡组编辑器</div>
+            <div class="mc-cmd-title">卡组编辑器</div>
           </div>
-          <span class="md-dock-arrow" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="mc-cmd-arrow" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.5"/></svg>
           </span>
         </button>
 
-        <button class="md-dock-card" id="btnAppearance" type="button">
-          <div class="md-dock-left">
-            <span class="md-dock-ico cyan" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 2.6L12.1 7.9L17.4 10L12.1 12.1L10 17.4L7.9 12.1L2.6 10L7.9 7.9L10 2.6Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <button class="mc-cmd" id="btnAppearance" type="button">
+          <div class="mc-cmd-left">
+            <span class="mc-cmd-ico" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><path d="M10 2.5L12.1 7.9L17.5 10L12.1 12.1L10 17.5L7.9 12.1L2.5 10L7.9 7.9L10 2.5Z" stroke="currentColor" stroke-width="1.4"/></svg>
             </span>
-            <div class="md-dock-title">场地 · 卡套 · 桌宠</div>
+            <div class="mc-cmd-title">场地 · 卡套 · 桌宠</div>
           </div>
-          <div class="md-dock-thumbs">
-            <div class="md-mini-stack">
-              <img class="md-mini-thumb" id="dockFieldThumb" alt="" style="display:none" />
-              <img class="md-mini-thumb" id="dockMateThumb" alt="" style="display:none" />
+          <div class="mc-cmd-right">
+            <div class="mc-mini-stack">
+              <img class="mc-mini-thumb" id="dockFieldThumb" alt="" style="display:none" />
+              <img class="mc-mini-thumb" id="dockMateThumb" alt="" style="display:none" />
             </div>
-            <span class="md-dock-arrow" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="mc-cmd-arrow" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.5"/></svg>
             </span>
           </div>
         </button>
       </div>
-      <div class="md-toast" id="actionToast" role="status" aria-live="polite"></div>
+      <div class="mc-toast" id="actionToast" role="status" aria-live="polite"></div>
 
       <section aria-label="决斗者档案">
-        <div class="md-sec-head">
-          <div class="md-sec-title-wrap">
-            <span class="md-sec-title">决斗者档案</span>
-            <span class="md-sec-en">DUELIST DOSSIER</span>
+        <div class="mc-sec-head">
+          <div class="mc-sec-title-wrap">
+            <span class="mc-sec-title">决斗者档案</span>
+            <span class="mc-sec-en">DUELIST RECORD</span>
           </div>
-          <span class="md-sec-sub" id="playerWinRate">尚未开战</span>
+          <span class="mc-sec-sub" id="playerWinRate">尚未开战</span>
         </div>
-        <div class="md-player-box">
-          <div class="md-kv-grid" id="playerGrid"></div>
-          <button class="md-pack-thumb" id="packThumb" type="button" title="点击打开卡组编辑器" style="display:none">
+        <div class="mc-player-box">
+          <div class="mc-kv-grid" id="playerGrid"></div>
+          <button class="mc-pack-thumb" id="packThumb" type="button" title="点击打开卡组编辑器" style="display:none">
             <img id="packThumbImg" alt="" />
             <span id="packThumbName"></span>
           </button>
@@ -1039,33 +1059,33 @@
       </section>
 
       <section aria-label="已结识决斗者">
-        <div class="md-sec-head">
-          <div class="md-sec-title-wrap">
-            <span class="md-sec-title">已结识决斗者</span>
-            <span class="md-sec-en">KNOWN DUELISTS</span>
+        <div class="mc-sec-head">
+          <div class="mc-sec-title-wrap">
+            <span class="mc-sec-title">已结识决斗者</span>
+            <span class="mc-sec-en">KNOWN DUELISTS</span>
           </div>
-          <div class="md-seg" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
-            <button class="md-sort-btn active" type="button" data-sort="default">默认</button>
-            <button class="md-sort-btn" type="button" data-sort="aff">好感</button>
-            <button class="md-sort-btn" type="button" data-sort="wins">胜场</button>
+          <div class="mc-seg" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
+            <button class="mc-sort-btn active" type="button" data-sort="default">默认</button>
+            <button class="mc-sort-btn" type="button" data-sort="aff">好感</button>
+            <button class="mc-sort-btn" type="button" data-sort="wins">胜场</button>
           </div>
         </div>
-        <div class="md-char-grid" id="charGrid"></div>
+        <div class="mc-char-grid" id="charGrid"></div>
       </section>
     </div>
   </div>
 </div>
 
 <!-- Full-Island Map Modal -->
-<div class="md-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
-  <div class="md-modal">
-    <div class="md-modal-head">
-      <div class="md-modal-title-wrap">
-        <span class="md-modal-title">决斗都市 · 全岛态势图</span>
+<div class="mc-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
+  <div class="mc-modal">
+    <div class="mc-modal-head">
+      <div class="mc-modal-title-wrap">
+        <span class="mc-modal-title">决斗都市 · 全岛态势图</span>
       </div>
-      <button class="md-pill-btn" id="btnCloseMap" type="button">关闭</button>
+      <button class="mc-act-btn" id="btnCloseMap" type="button">关闭</button>
     </div>
-    <div class="md-map-stage">
+    <div class="mc-map-stage">
       <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
       <div id="mapPinsLayer"></div>
     </div>
@@ -1073,27 +1093,27 @@
 </div>
 
 <!-- 2-Level Visual Appearance Studio Modal -->
-<div class="md-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观可视化配置">
-  <div class="md-modal">
-    <div class="md-modal-head">
-      <div class="md-modal-title-wrap">
-        <button class="md-pill-btn" id="btnAppBack" type="button" style="display:none">‹ 返回</button>
-        <span class="md-modal-title" id="appModalTitle">决斗外观整备</span>
+<div class="mc-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观可视化配置">
+  <div class="mc-modal">
+    <div class="mc-modal-head">
+      <div class="mc-modal-title-wrap">
+        <button class="mc-act-btn" id="btnAppBack" type="button" style="display:none">‹ 返回</button>
+        <span class="mc-modal-title" id="appModalTitle">决斗外观整备</span>
       </div>
-      <button class="md-pill-btn" id="btnCloseAppearance" type="button">关闭</button>
+      <button class="mc-act-btn" id="btnCloseAppearance" type="button">关闭</button>
     </div>
-    <div class="md-app-body" id="appBody">
-      <div class="md-tabs-pill" id="appTabs" role="tablist">
-        <button class="md-tab-btn active" type="button" data-apptab="near">我方外观</button>
-        <button class="md-tab-btn" type="button" data-apptab="far">对方外观</button>
-        <button class="md-tab-btn" type="button" data-apptab="fx">演出与速度</button>
+    <div class="mc-app-body" id="appBody">
+      <div class="mc-tabs" id="appTabs" role="tablist">
+        <button class="mc-tab-btn active" type="button" data-apptab="near">我方外观</button>
+        <button class="mc-tab-btn" type="button" data-apptab="far">对方外观</button>
+        <button class="mc-tab-btn" type="button" data-apptab="fx">演出与速度</button>
       </div>
-      <input class="md-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
-      <div id="appPanelContent"><div class="md-empty">正在加载外观图库…</div></div>
+      <input class="mc-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
+      <div id="appPanelContent"><div class="mc-empty">正在加载外观图库…</div></div>
     </div>
-    <div class="md-modal-foot">
+    <div class="mc-modal-foot">
       <span id="appSaveStatus">参数直存本地浏览器，下次开启决斗自动生效</span>
-      <button class="md-reset-btn" id="btnResetAppearance" type="button">恢复默认</button>
+      <button class="mc-reset-btn" id="btnResetAppearance" type="button">恢复默认</button>
     </div>
   </div>
 </div>
@@ -1178,12 +1198,12 @@
     return null;
   }
   function affinityStage(aff) {
-    if (aff < 20) return { label: '敌视', cls: 'st-hostile', aura: '#fb7185' };
-    if (aff < 40) return { label: '疏离', cls: 'st-cold',    aura: '#94a3b8' };
-    if (aff < 55) return { label: '初识', cls: 'st-neutral', aura: '#57b8ff' };
-    if (aff < 70) return { label: '友善', cls: 'st-warm',    aura: '#34d399' };
-    if (aff < 85) return { label: '信赖', cls: 'st-trust',   aura: '#e7c772' };
-    return               { label: '羁绊', cls: 'st-bond',    aura: '#f472b6' };
+    if (aff < 20) return { label: '敌视', cls: 'st-hostile', aura: '#ff7b95' };
+    if (aff < 40) return { label: '疏离', cls: 'st-cold',    aura: '#a6b0c5' };
+    if (aff < 55) return { label: '初识', cls: 'st-neutral', aura: '#a4ffff' };
+    if (aff < 70) return { label: '友善', cls: 'st-warm',    aura: '#6ef0c2' };
+    if (aff < 85) return { label: '信赖', cls: 'st-trust',   aura: '#f5de3e' };
+    return               { label: '羁绊', cls: 'st-bond',    aura: '#ff99d6' };
   }
   function showToast(msg) {
     toast.textContent = msg;
@@ -1224,9 +1244,9 @@
     document.getElementById('mapPinsLayer').innerHTML = REGIONS.map(function (r) {
       var isCur = r.key === activeRegion.key;
       return (
-        '<div class="md-map-pin' + (isCur ? ' current' : '') + '" style="left:' + r.x + '%;top:' + r.y + '%">' +
-          '<div class="md-map-pin-dot"></div>' +
-          '<div class="md-map-pin-label">' + esc(isCur ? ('当前 · ' + locText) : r.title) + '</div>' +
+        '<div class="mc-map-pin' + (isCur ? ' current' : '') + '" style="left:' + r.x + '%;top:' + r.y + '%">' +
+          '<div class="mc-map-pin-dot"></div>' +
+          '<div class="mc-map-pin-label">' + esc(isCur ? ('当前 · ' + locText) : r.title) + '</div>' +
         '</div>'
       );
     }).join('');
@@ -1334,7 +1354,7 @@
 
   function renderAppearanceView() {
     if (!appCatalog) {
-      appContent.innerHTML = '<div class="md-empty">正在加载外观图库…</div>';
+      appContent.innerHTML = '<div class="mc-empty">正在加载外观图库…</div>';
       return;
     }
 
@@ -1369,25 +1389,25 @@
 
       appModalTitle.textContent = '选择' + sideTag + meta.title + '（' + list.length + '）';
       if (list.length === 0) {
-        appContent.innerHTML = '<div class="md-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
+        appContent.innerHTML = '<div class="mc-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
         return;
       }
 
       appContent.innerHTML =
-        '<div class="md-picker-grid ' + meta.gridCls + '">' +
+        '<div class="mc-picker-grid ' + meta.gridCls + '">' +
         list.map(function (it) {
           var id = it[0], name = it[1], hasThumb = it[2];
           var isSel = String(id) === String(curVal);
           var imgHtml = hasThumb
-            ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="md-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
-            : ('<span class="md-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
+            ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="mc-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
+            : ('<span class="mc-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
           return (
-            '<button type="button" class="md-item-tile' + (isSel ? ' selected' : '') + '" data-pick-id="' + esc(id) + '">' +
-              '<div class="md-item-imgbox' + (meta.contain ? ' contain' : '') + '">' +
+            '<button type="button" class="mc-item-tile' + (isSel ? ' selected' : '') + '" data-pick-id="' + esc(id) + '">' +
+              '<div class="mc-item-imgbox' + (meta.contain ? ' contain' : '') + '">' +
                 imgHtml +
-                '<span class="md-item-check">已装备</span>' +
+                '<span class="mc-item-check">已装备</span>' +
               '</div>' +
-              '<div class="md-item-label" title="' + esc(name) + '">' + esc(name) + '</div>' +
+              '<div class="mc-item-label" title="' + esc(name) + '">' + esc(name) + '</div>' +
             '</button>'
           );
         }).join('') +
@@ -1408,12 +1428,12 @@
       if (!Number.isFinite(acc) || acc < 1 || acc > 5) acc = 2;
       var autoAcc = lsRead('mdpro3-DuelAutoAcc', false) === true;
       appContent.innerHTML =
-        '<div class="md-fx-list">' +
-          '<label class="md-fx-row"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
-          '<label class="md-fx-row"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
-          '<label class="md-fx-row"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
-          '<label class="md-fx-row"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
-          '<label class="md-fx-row"><span>决斗加速倍率（<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>）</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
+        '<div class="mc-fx-list">' +
+          '<label class="mc-fx-row"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
+          '<label class="mc-fx-row"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
+          '<label class="mc-fx-row"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
+          '<label class="mc-fx-row"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
+          '<label class="mc-fx-row"><span>决斗加速倍率（<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>）</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
         '</div>';
       document.getElementById('fxCloseup').onchange = function (e) { lsWrite('mdpro3-duel-closeup', e.target.checked); };
       document.getElementById('fxCoin').onchange = function (e) { lsWrite('mdpro3-duel-coin', e.target.checked); };
@@ -1430,7 +1450,7 @@
     var isNear = appTab === 'near';
     var order = ['fields', 'protectors', 'mates', 'graves', 'stands'];
     appContent.innerHTML =
-      '<div class="md-slot-grid">' +
+      '<div class="mc-slot-grid">' +
       order.map(function (cat) {
         var meta = CAT_META[cat];
         var val = getCurrentValue(cat, isNear);
@@ -1438,16 +1458,16 @@
         var hasThumb = item[2];
         var imgHtml = hasThumb
           ? ('<img src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
-          : ('<span class="md-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
+          : ('<span class="mc-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
         return (
-          '<button type="button" class="md-slot-card" data-open-cat="' + cat + '">' +
-            '<div class="md-slot-media' + (meta.contain ? ' contain' : '') + '">' +
+          '<button type="button" class="mc-slot-card" data-open-cat="' + cat + '">' +
+            '<div class="mc-slot-media' + (meta.contain ? ' contain' : '') + '">' +
               imgHtml +
-              '<span class="md-slot-badge">' + meta.title + '</span>' +
+              '<span class="mc-slot-badge">' + meta.title + '</span>' +
             '</div>' +
-            '<div class="md-slot-info">' +
-              '<span class="md-slot-name" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span>' +
-              '<span class="md-slot-cta">更换 ›</span>' +
+            '<div class="mc-slot-info">' +
+              '<span class="mc-slot-name" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span>' +
+              '<span class="mc-slot-cta">更换 ›</span>' +
             '</div>' +
           '</button>'
         );
@@ -1463,7 +1483,7 @@
     fetch('assets/appearance_catalog.json', { cache: 'default' })
       .then(function (r) { return r.json(); })
       .then(function (data) { appCatalog = data; renderAppearanceView(); })
-      .catch(function () { appContent.innerHTML = '<div class="md-empty">外观图库加载失败，请检查网络连接。</div>'; });
+      .catch(function () { appContent.innerHTML = '<div class="mc-empty">外观图库加载失败，请检查网络连接。</div>'; });
   }
 
   function render() {
@@ -1497,11 +1517,11 @@
     document.getElementById('playerWinRate').textContent = pWr !== null ? ('胜率 ' + pWr + '%') : '尚未开战';
 
     document.getElementById('playerGrid').innerHTML =
-      '<div class="md-kv"><div class="md-kv-k">决斗者姓名</div><div class="md-kv-v">' + esc(p['姓名'] || '未报姓名') + '</div></div>' +
-      '<div class="md-kv"><div class="md-kv-k">当前身份</div><div class="md-kv-v">' + esc(p['身份'] || '自由决斗者') + '</div></div>' +
-      '<div class="md-kv"><div class="md-kv-k">装备卡组</div><div class="md-kv-v gold">' + esc(pDeck || '待定卡组') + '</div></div>' +
-      '<div class="md-kv"><div class="md-kv-k">生涯战绩</div><div class="md-kv-v">' + pWins + ' 胜 / ' + pLoss + ' 负</div>' +
-        '<div class="md-wr-track"><div class="md-wr-fill" style="width:' + (pWr !== null ? pWr : 0) + '%"></div></div></div>';
+      '<div class="mc-kv"><div class="mc-kv-k">决斗者姓名</div><div class="mc-kv-v">' + esc(p['姓名'] || '未报姓名') + '</div></div>' +
+      '<div class="mc-kv"><div class="mc-kv-k">当前身份</div><div class="mc-kv-v">' + esc(p['身份'] || '自由决斗者') + '</div></div>' +
+      '<div class="mc-kv"><div class="mc-kv-k">装备卡组</div><div class="mc-kv-v yellow">' + esc(pDeck || '待定卡组') + '</div></div>' +
+      '<div class="mc-kv"><div class="mc-kv-k">生涯战绩</div><div class="mc-kv-v">' + pWins + ' 胜 / ' + pLoss + ' 负</div>' +
+        '<div class="mc-wr-track"><div class="mc-wr-fill" style="width:' + (pWr !== null ? pWr : 0) + '%"></div></div></div>';
 
     var packId = matchPack(pDeck);
     var packThumb = document.getElementById('packThumb');
@@ -1517,7 +1537,7 @@
     document.getElementById('sortGroup').style.display = names.length >= 2 ? 'inline-flex' : 'none';
     var charGrid = document.getElementById('charGrid');
     if (names.length === 0) {
-      charGrid.innerHTML = '<div class="md-empty">尚未结识具名决斗者——去街上逛逛，或者直接找人来一局决斗吧。</div>';
+      charGrid.innerHTML = '<div class="mc-empty">尚未结识具名决斗者——去街上逛逛，或者直接找人来一局决斗吧。</div>';
       return;
     }
 
@@ -1532,22 +1552,22 @@
       var cw = num(c['胜场'], 0), cl = num(c['败场'], 0), ct = cw + cl;
       var cwr = ct > 0 ? (' · ' + Math.round((cw / ct) * 100) + '%') : '';
       var cPack = matchPack(c['卡组'] || '');
-      var wmHtml = cPack ? ('<img class="md-char-wm" loading="lazy" src="assets/packs/' + cPack + '.webp" alt="" />') : '';
+      var wmHtml = cPack ? ('<img class="mc-char-wm" loading="lazy" src="assets/packs/' + cPack + '.webp" alt="" />') : '';
       return (
-        '<div class="md-char-card" style="--aura:' + stg.aura + '">' +
+        '<div class="mc-char-card" style="--aura:' + stg.aura + '">' +
           wmHtml +
-          '<div class="md-char-top">' +
-            '<span class="md-char-name">' + esc(name) + '</span>' +
-            '<span class="md-stage ' + stg.cls + '">' + stg.label + '</span>' +
+          '<div class="mc-char-top">' +
+            '<span class="mc-char-name">' + esc(name) + '</span>' +
+            '<span class="mc-stage ' + stg.cls + '">' + stg.label + '</span>' +
           '</div>' +
-          '<div class="md-char-meta">' +
-            '<span class="md-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
-            '<span class="md-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
+          '<div class="mc-char-meta">' +
+            '<span class="mc-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
+            '<span class="mc-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
           '</div>' +
-          '<div class="md-aff-row">' +
+          '<div class="mc-aff-row">' +
             '<span>好感</span>' +
-            '<div class="md-aff-track"><div class="md-aff-fill" style="width:' + aff + '%"></div></div>' +
-            '<span class="md-aff-num">' + aff + '</span>' +
+            '<div class="mc-aff-track"><div class="mc-aff-fill" style="width:' + aff + '%"></div></div>' +
+            '<span class="mc-aff-num">' + aff + '</span>' +
           '</div>' +
         '</div>'
       );
@@ -1585,10 +1605,10 @@
   appSearch.addEventListener('input', renderAppearanceView);
 
   appTabs.addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('.md-tab-btn') : null;
+    var btn = e.target && e.target.closest ? e.target.closest('.mc-tab-btn') : null;
     if (!btn) return;
     appTab = btn.getAttribute('data-apptab') || 'near';
-    appTabs.querySelectorAll('.md-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    appTabs.querySelectorAll('.mc-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     renderAppearanceView();
   });
 
@@ -1631,10 +1651,10 @@
   });
 
   document.getElementById('sortGroup').addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('.md-sort-btn') : null;
+    var btn = e.target && e.target.closest ? e.target.closest('.mc-sort-btn') : null;
     if (!btn) return;
     sortMode = btn.getAttribute('data-sort') || 'default';
-    document.querySelectorAll('.md-sort-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    document.querySelectorAll('.mc-sort-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     render();
   });
 
