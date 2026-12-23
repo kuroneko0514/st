@@ -6,26 +6,20 @@
 <title>大师决斗 · 决斗状态栏</title>
 <style>
   :root {
-    /* Fate/EXTRA Record (Moon Cell / SE.RA.PH) official palette */
-    --mc-black: #000107;
-    --mc-navy: #000f32;
-    --mc-deep: #001a58;
-    --mc-cobalt: #012f80;
-    --mc-blue-1: #428bf4;
-    --mc-blue-2: #a4ffff;
-    --mc-blue-3: #244477;
-    --mc-blue-4: #75b5ee;
-    --mc-blue-5: #a6b0c5;
-    --mc-blue-7: #0060fc;
-    --mc-text: #caf1ff;
-    --mc-white: #ffffff;
-    --mc-yellow-1: #f5de3e;
-    --mc-yellow-2: #f2e582;
-    --mc-line: rgba(66, 139, 244, 0.28);
-    --mc-line-hi: rgba(164, 255, 255, 0.55);
-    --mc-grad: linear-gradient(90deg, rgba(13, 40, 97, 0.84), rgba(11, 25, 49, 0.88));
-    --mc-grad-soft: linear-gradient(90deg, rgba(13, 40, 97, 0.54), rgba(4, 14, 38, 0.72));
-    --mc-divider: linear-gradient(90deg, transparent, #244477 20%, #428bf4 50%, #244477 80%, transparent);
+    --sea-top: #0c5d8f;
+    --sea-mid: #072d62;
+    --sea-deep: #04163a;
+    --sea-abyss: #020c24;
+    --aqua: #b8f3ff;
+    --aqua-line: rgba(184, 243, 255, 0.20);
+    --aqua-line-hi: rgba(184, 243, 255, 0.48);
+    --gold-bar: linear-gradient(90deg, #e5d178 0%, #cfb34f 100%);
+    --gold-ink: #08152c;
+    --gold-text: #f3df85;
+    --white: #ffffff;
+    --text: #e6f7ff;
+    --sub: rgba(196, 234, 255, 0.68);
+    --muted: rgba(168, 214, 245, 0.46);
     --font-serif: "Noto Serif SC", "Noto Serif JP", "Songti SC", "STSong", "SimSun", Georgia, serif;
     --font-sans: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
@@ -34,932 +28,824 @@
     margin: 0;
     padding: 0;
     background: transparent;
-    color: var(--mc-text);
+    color: var(--text);
     font-family: var(--font-sans);
     font-size: 13px;
-    line-height: 1.45;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     font-variant-numeric: tabular-nums;
   }
 
-  /* ===== Moon Cell Outer Frame ===== */
-  .mc-hud {
+  /* ===== Fate/EXTRA Record Luminous Deep-Sea Moonlight Canvas ===== */
+  .fer-hud {
     position: relative;
-    border: 1px solid rgba(66, 139, 244, 0.42);
-    border-radius: 1px;
+    border: 1px solid rgba(184, 243, 255, 0.24);
     background:
-      radial-gradient(85% 110% at 12% 0%, rgba(0, 96, 252, 0.22), transparent 56%),
-      radial-gradient(70% 80% at 92% 100%, rgba(164, 255, 255, 0.08), transparent 55%),
-      linear-gradient(180deg, #020b24 0%, #000617 55%, #000107 100%);
-    box-shadow:
-      0 18px 48px rgba(0, 1, 7, 0.78),
-      0 0 0 1px rgba(164, 255, 255, 0.06) inset;
+      /* Soft moonlight halo from top center */
+      radial-gradient(58% 42% at 54% -6%, rgba(170, 248, 255, 0.30) 0%, rgba(40, 166, 214, 0.16) 42%, transparent 74%),
+      /* Underwater caustic light rays */
+      linear-gradient(124deg, rgba(145, 244, 255, 0.08) 0%, transparent 24%, rgba(112, 224, 255, 0.06) 46%, transparent 66%),
+      linear-gradient(148deg, transparent 22%, rgba(96, 212, 255, 0.05) 48%, transparent 70%),
+      /* Deep luminous ocean-sapphire base */
+      linear-gradient(180deg, #0b4a7a 0%, #072c5e 34%, #051c47 72%, #031232 100%);
+    box-shadow: 0 20px 54px rgba(1, 10, 28, 0.56);
     overflow: hidden;
   }
-  /* Signature Fate/EXTRA Record vertical architectural guide lines */
-  .mc-grid-lines {
+  /* Whisper-thin vertical & horizontal Moon Cell coordinate grid */
+  .fer-grid {
     position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: 0;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 18%;
+    background-image:
+      linear-gradient(90deg, rgba(196, 242, 255, 0.065) 1px, transparent 1px),
+      linear-gradient(180deg, rgba(196, 242, 255, 0.045) 1px, transparent 1px);
+    background-size: 20% 72px;
+    background-position: 10% 0;
   }
-  .mc-grid-lines span {
-    width: 1px;
-    height: 100%;
-    background: rgba(202, 241, 255, 0.075);
-  }
-  /* 4px square luminous corner anchor nodes */
-  .mc-node {
-    position: absolute;
-    width: 4px;
-    height: 4px;
-    background: var(--mc-blue-2);
-    box-shadow: 0 0 8px rgba(164, 255, 255, 0.85);
-    pointer-events: none;
-    z-index: 6;
-  }
-  .mc-node.tl { top: -1px; left: -1px; background: var(--mc-yellow-1); box-shadow: 0 0 8px rgba(245, 222, 62, 0.9); }
-  .mc-node.tr { top: -1px; right: -1px; }
-  .mc-node.bl { bottom: -1px; left: -1px; }
-  .mc-node.br { bottom: -1px; right: -1px; background: var(--mc-yellow-1); box-shadow: 0 0 8px rgba(245, 222, 62, 0.9); }
 
-  /* ===== Collapsed Moon Cell Header Strip ===== */
-  .mc-bar {
+  /* ===== Collapsed Airy Header Bar ===== */
+  .fer-bar {
     position: relative;
     z-index: 2;
     width: 100%;
-    min-height: 48px;
+    min-height: 50px;
     border: 0;
     margin: 0;
-    padding: 10px 18px;
-    background: var(--mc-grad);
-    color: var(--mc-text);
+    padding: 12px 22px;
+    background: linear-gradient(180deg, rgba(184, 243, 255, 0.09), rgba(184, 243, 255, 0.02));
+    color: var(--white);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     cursor: pointer;
     text-align: left;
-    transition: background 0.2s ease;
+    transition: background 0.22s ease;
   }
-  .mc-bar:hover {
-    background: linear-gradient(90deg, rgba(20, 62, 146, 0.88), rgba(10, 32, 74, 0.92));
+  .fer-bar:hover {
+    background: linear-gradient(180deg, rgba(184, 243, 255, 0.14), rgba(184, 243, 255, 0.04));
   }
-  .mc-bar:focus-visible { outline: 1px solid var(--mc-yellow-1); outline-offset: -2px; }
-  .mc-bar-left, .mc-bar-right {
+  .fer-bar:focus-visible { outline: 1px solid var(--aqua); outline-offset: -2px; }
+  .fer-bar-left, .fer-bar-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
     flex-wrap: wrap;
   }
-  .mc-bar-right { justify-content: flex-end; gap: 7px; }
+  .fer-bar-right { justify-content: flex-end; gap: 14px; }
 
-  .mc-cursor {
+  /* Signature hollow circle endpoint */
+  .fer-ring {
     width: 7px;
     height: 7px;
     flex: 0 0 7px;
-    background: var(--mc-yellow-1);
-    box-shadow: 0 0 10px rgba(245, 222, 62, 0.85);
+    border-radius: 50%;
+    border: 1.4px solid var(--aqua);
+    box-shadow: 0 0 8px rgba(184, 243, 255, 0.7);
   }
-  .mc-loc {
+  .fer-loc {
     font-family: var(--font-serif);
-    font-weight: 700;
-    font-size: 14px;
-    letter-spacing: 0.06em;
-    color: var(--mc-white);
+    font-weight: 500;
+    font-size: 14.5px;
+    letter-spacing: 0.10em;
+    color: var(--white);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 260px;
   }
-  .mc-slash {
-    color: rgba(164, 255, 255, 0.36);
-    font-size: 11px;
-    font-weight: 300;
+  .fer-slash {
+    color: rgba(184, 243, 255, 0.42);
+    font-weight: 200;
+    font-size: 14px;
   }
-  .mc-time {
-    color: var(--mc-blue-4);
+  .fer-time {
     font-size: 12px;
-    letter-spacing: 0.04em;
+    font-weight: 300;
+    letter-spacing: 0.10em;
+    color: var(--sub);
     white-space: nowrap;
   }
-  .mc-tag {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 9px;
-    border-radius: 1px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+  .fer-stat-inline {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    color: var(--text);
     white-space: nowrap;
-    border: 1px solid rgba(66, 139, 244, 0.42);
-    background: rgba(0, 15, 50, 0.72);
-    color: var(--mc-text);
   }
-  .mc-tag-deck {
-    border-color: rgba(164, 255, 255, 0.42);
-    color: var(--mc-blue-2);
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .fer-stat-inline.gold { color: var(--gold-text); font-weight: 500; }
+  .fer-stat-sep {
+    width: 1px;
+    height: 11px;
+    background: rgba(184, 243, 255, 0.24);
   }
-  .mc-tag-rec {
-    border-color: rgba(245, 222, 62, 0.48);
-    background: rgba(245, 222, 62, 0.10);
-    color: var(--mc-yellow-2);
-  }
-  .mc-tag-chars {
-    border-color: rgba(66, 139, 244, 0.5);
-    color: #9cd4ff;
-  }
-  .mc-chev {
+  .fer-chev {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: 1px solid rgba(164, 255, 255, 0.32);
-    color: var(--mc-blue-2);
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, color 0.18s ease;
+    color: var(--aqua);
+    opacity: 0.8;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
   }
-  .mc-hud.open .mc-chev {
-    transform: rotate(180deg);
-    border-color: var(--mc-yellow-1);
-    color: var(--mc-yellow-1);
-  }
+  .fer-hud.open .fer-chev { transform: rotate(180deg); opacity: 1; }
 
-  /* ===== Body ===== */
-  .mc-body {
+  /* ===== Expanded Body ===== */
+  .fer-body {
     position: relative;
     z-index: 2;
     display: none;
-    border-top: 1px solid rgba(66, 139, 244, 0.35);
+    border-top: 1px solid var(--aqua-line);
   }
-  .mc-hud.open .mc-body { display: block; }
+  .fer-hud.open .fer-body { display: block; }
 
-  /* ===== Moon Cell Hero Scenic Banner ===== */
-  .mc-hero {
+  /* ===== Hero Scenic Strip (Seamless Blend into Ocean Light) ===== */
+  .fer-hero {
     position: relative;
-    min-height: 126px;
-    padding: 18px 20px;
+    min-height: 138px;
+    padding: 22px 24px 20px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 14px;
-    background-color: var(--mc-navy);
+    gap: 16px;
     background-size: cover;
     background-position: center;
     overflow: hidden;
   }
-  .mc-hero::before {
+  .fer-hero::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(90deg, rgba(0, 6, 23, 0.94) 0%, rgba(0, 15, 50, 0.62) 52%, rgba(0, 26, 88, 0.28) 100%),
-      linear-gradient(180deg, rgba(0, 15, 50, 0.22) 0%, rgba(0, 6, 23, 0.94) 100%);
+      linear-gradient(90deg, rgba(6, 44, 94, 0.90) 0%, rgba(7, 46, 96, 0.56) 52%, rgba(9, 64, 114, 0.28) 100%),
+      linear-gradient(180deg, rgba(11, 74, 122, 0.24) 0%, rgba(7, 44, 94, 0.88) 100%);
     pointer-events: none;
   }
-  .mc-hero::after {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 1px;
-    background: var(--mc-divider);
-    pointer-events: none;
-  }
-  .mc-hero-info { position: relative; z-index: 2; min-width: 0; }
-  .mc-hero-kicker {
-    display: inline-flex;
+  .fer-hero-info { position: relative; z-index: 2; min-width: 0; }
+  .fer-hero-eyebrow {
+    display: flex;
     align-items: center;
     gap: 8px;
-    font-family: var(--font-serif);
-    font-size: 10px;
-    font-weight: 600;
+    font-size: 10.5px;
+    font-weight: 300;
     letter-spacing: 0.26em;
-    color: var(--mc-blue-2);
-    text-transform: uppercase;
+    color: var(--aqua);
     margin-bottom: 6px;
   }
-  .mc-hero-kicker::before {
-    content: "";
-    width: 18px;
+  .fer-hero-eyebrow-line {
+    width: 28px;
     height: 1px;
-    background: var(--mc-yellow-1);
-    box-shadow: 0 0 6px rgba(245, 222, 62, 0.8);
+    background: rgba(184, 243, 255, 0.65);
   }
-  .mc-hero-loc {
+  .fer-hero-loc {
     font-family: var(--font-serif);
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    color: var(--mc-white);
-    text-shadow: 0 2px 18px rgba(0, 96, 252, 0.45);
+    font-size: 23px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    color: var(--white);
+    text-shadow: 0 2px 20px rgba(10, 120, 190, 0.55);
     word-break: break-word;
   }
-  .mc-hero-time {
-    display: inline-flex;
+  .fer-hero-rule {
+    margin-top: 8px;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 7px;
-    padding: 2px 10px;
-    border-left: 2px solid var(--mc-yellow-1);
-    background: rgba(0, 15, 50, 0.72);
-    font-size: 11.5px;
-    letter-spacing: 0.05em;
-    color: var(--mc-text);
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    color: rgba(226, 248, 255, 0.85);
   }
-  .mc-map-btn {
+  .fer-hero-rule::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    border: 1px solid var(--aqua);
+    flex: 0 0 5px;
+  }
+
+  /* Delicate hairline map link */
+  .fer-map-btn {
     position: relative;
     z-index: 2;
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 8px 15px;
-    border-radius: 1px;
-    border: 1px solid rgba(164, 255, 255, 0.55);
-    background: rgba(0, 15, 50, 0.78);
-    color: var(--mc-blue-2);
-    font-family: var(--font-serif);
+    gap: 8px;
+    padding: 8px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    background: rgba(7, 42, 88, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--white);
     font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-weight: 400;
+    letter-spacing: 0.14em;
     cursor: pointer;
-    overflow: hidden;
-    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
   }
-  .mc-map-btn:hover {
-    border-color: var(--mc-yellow-1);
-    background: rgba(0, 96, 252, 0.34);
-    color: var(--mc-yellow-1);
-    box-shadow: 0 0 18px rgba(0, 96, 252, 0.45);
+  .fer-map-btn:hover {
+    border-color: var(--gold-text);
+    background: rgba(184, 243, 255, 0.16);
+    color: var(--gold-text);
   }
 
-  /* ===== Content Wrapper ===== */
-  .mc-content {
-    padding: 16px 18px 18px;
+  /* ===== Main Airy Content ===== */
+  .fer-content {
+    padding: 20px 24px 24px;
     display: grid;
-    gap: 18px;
+    gap: 24px;
   }
 
-  /* ===== Moon Cell Command Panels ===== */
-  .mc-dock {
+  /* ===== Signature Fate/EXTRA Record Action Buttons ===== */
+  .fer-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 14px;
   }
-  .mc-cmd {
+  .fer-btn-gold {
     position: relative;
+    min-height: 46px;
+    padding: 10px 20px;
+    border: 0;
+    background: var(--gold-bar);
+    color: var(--gold-ink);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 54px;
-    padding: 10px 14px 10px 16px;
-    border-radius: 1px;
-    border: 1px solid rgba(66, 139, 244, 0.38);
-    background: var(--mc-grad-soft);
-    color: var(--mc-white);
     cursor: pointer;
-    text-align: left;
-    overflow: hidden;
-    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-  }
-  .mc-cmd::before {
-    content: "";
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    background: var(--mc-blue-2);
-    transition: background 0.2s ease, box-shadow 0.2s ease;
-  }
-  .mc-cmd.gold::before { background: var(--mc-yellow-1); }
-  .mc-cmd::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgba(0, 96, 252, 0.22), rgba(164, 255, 255, 0.08), transparent);
-    opacity: 0;
-    transition: opacity 0.22s ease;
-    pointer-events: none;
-  }
-  .mc-cmd:hover::after { opacity: 1; }
-  .mc-cmd:hover {
-    border-color: var(--mc-blue-2);
-    box-shadow: 0 0 20px rgba(0, 96, 252, 0.26);
-  }
-  .mc-cmd.gold:hover { border-color: var(--mc-yellow-1); }
-  .mc-cmd:focus-visible { outline: 1px solid var(--mc-yellow-1); outline-offset: 1px; }
-  .mc-cmd-left {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .mc-cmd-ico {
-    width: 28px;
-    height: 28px;
-    flex: 0 0 28px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(164, 255, 255, 0.34);
-    background: rgba(0, 15, 50, 0.72);
-    color: var(--mc-blue-2);
-  }
-  .mc-cmd.gold .mc-cmd-ico {
-    border-color: rgba(245, 222, 62, 0.45);
-    color: var(--mc-yellow-1);
-  }
-  .mc-cmd-title {
     font-family: var(--font-serif);
     font-size: 13.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--mc-white);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    transition: filter 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
   }
-  .mc-cmd-right {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto;
+  .fer-btn-gold:hover {
+    filter: brightness(1.07);
+    box-shadow: 0 8px 24px rgba(229, 209, 120, 0.28);
+    transform: translateY(-1px);
   }
-  .mc-mini-stack { display: flex; align-items: center; }
-  .mc-mini-thumb {
-    width: 32px;
-    height: 32px;
-    border: 1px solid rgba(164, 255, 255, 0.48);
-    background: #000b26;
-    object-fit: cover;
-    display: block;
-  }
-  .mc-mini-thumb + .mc-mini-thumb { margin-left: -6px; }
-  .mc-cmd-arrow {
-    color: var(--mc-blue-4);
+  .fer-btn-label {
     display: inline-flex;
-    transition: transform 0.18s ease, color 0.18s ease;
+    align-items: center;
+    gap: 10px;
   }
-  .mc-cmd:hover .mc-cmd-arrow { color: var(--mc-yellow-1); transform: translateX(3px); }
-
-  .mc-toast {
-    display: none;
-    padding: 7px 12px;
-    border: 1px solid rgba(164, 255, 255, 0.4);
-    background: rgba(0, 26, 88, 0.65);
-    color: var(--mc-blue-2);
-    font-size: 12px;
-    letter-spacing: 0.04em;
-    text-align: center;
+  .fer-btn-dash {
+    width: 16px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.72;
   }
-  .mc-toast.show { display: block; }
 
-  /* ===== Section Headings (Fate/EXTRA Record Editorial Style) ===== */
-  .mc-sec-head {
+  .fer-btn-glass {
     position: relative;
+    min-height: 46px;
+    padding: 8px 18px;
+    border: 1px solid rgba(184, 243, 255, 0.34);
+    background: rgba(184, 243, 255, 0.07);
+    color: var(--white);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 8px;
-    margin-bottom: 11px;
-  }
-  .mc-sec-head::after {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 1px;
-    background: var(--mc-divider);
-  }
-  .mc-sec-title-wrap { display: flex; align-items: baseline; gap: 10px; }
-  .mc-sec-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+    gap: 12px;
+    cursor: pointer;
     font-family: var(--font-serif);
     font-size: 13.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--mc-white);
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.16s ease;
   }
-  .mc-sec-title::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    background: var(--mc-yellow-1);
-    box-shadow: 0 0 8px rgba(245, 222, 62, 0.85);
+  .fer-btn-glass:hover {
+    border-color: var(--aqua);
+    background: rgba(184, 243, 255, 0.15);
+    transform: translateY(-1px);
   }
-  .mc-sec-en {
-    font-family: var(--font-serif);
-    font-size: 10px;
-    letter-spacing: 0.2em;
-    color: var(--mc-blue-4);
-    text-transform: uppercase;
-    opacity: 0.8;
-  }
-  .mc-sec-sub {
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--mc-yellow-1);
+  .fer-mini-stack { display: flex; align-items: center; gap: 6px; }
+  .fer-mini-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    background: rgba(4, 22, 58, 0.9);
+    object-fit: cover;
+    display: block;
   }
 
-  /* ===== Player Dossier ===== */
-  .mc-player-box {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: stretch;
-  }
-  .mc-kv-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
-    gap: 8px;
-    min-width: 0;
-  }
-  .mc-kv {
-    position: relative;
-    background: rgba(0, 20, 68, 0.42);
-    border: 1px solid rgba(66, 139, 244, 0.28);
-    padding: 9px 12px;
-    min-width: 0;
-  }
-  .mc-kv::before {
-    content: "";
-    position: absolute;
-    top: -1px; left: -1px;
-    width: 10px; height: 1px;
-    background: var(--mc-blue-2);
-  }
-  .mc-kv-k {
-    font-size: 10.5px;
-    color: var(--mc-blue-4);
+  .fer-toast {
+    display: none;
+    padding: 8px 14px;
+    border-left: 2px solid var(--aqua);
+    background: rgba(184, 243, 255, 0.09);
+    color: var(--aqua);
+    font-size: 12px;
     letter-spacing: 0.08em;
-    margin-bottom: 4px;
   }
-  .mc-kv-v {
+  .fer-toast.show { display: block; }
+
+  /* ===== Editorial Section Header with ○──── Line ===== */
+  .fer-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .fer-sec-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+  }
+  .fer-sec-title {
     font-family: var(--font-serif);
     font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--mc-white);
-    word-break: break-word;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--white);
+    white-space: nowrap;
   }
-  .mc-kv-v.yellow { color: var(--mc-yellow-1); text-shadow: 0 0 12px rgba(245, 222, 62, 0.25); }
-  .mc-wr-track {
-    margin-top: 8px;
-    height: 3px;
-    background: rgba(202, 241, 255, 0.12);
-    overflow: hidden;
+  .fer-sec-en {
+    font-size: 10px;
+    font-weight: 300;
+    letter-spacing: 0.24em;
+    color: var(--muted);
+    text-transform: uppercase;
+    white-space: nowrap;
   }
-  .mc-wr-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--mc-blue-1), var(--mc-blue-2), var(--mc-yellow-1));
-    box-shadow: 0 0 8px rgba(164, 255, 255, 0.7);
+  .fer-sec-rule {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(184, 243, 255, 0.34), rgba(184, 243, 255, 0.05));
+    min-width: 24px;
+  }
+  .fer-sec-meta {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.10em;
+    color: var(--gold-text);
+    white-space: nowrap;
   }
 
-  /* Sharp Booster Pack Frame */
-  .mc-pack-thumb {
+  /* ===== Borderless Player Dossier Strip ===== */
+  .fer-player-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 20px;
+    align-items: center;
+  }
+  .fer-kv-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+  .fer-kv {
+    padding: 4px 16px;
+    border-left: 1px solid rgba(184, 243, 255, 0.16);
+    min-width: 0;
+  }
+  .fer-kv:first-child { padding-left: 0; border-left: 0; }
+  .fer-kv-k {
+    font-size: 10.5px;
+    font-weight: 300;
+    letter-spacing: 0.14em;
+    color: var(--sub);
+    margin-bottom: 5px;
+  }
+  .fer-kv-v {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    color: var(--white);
+    word-break: break-word;
+  }
+  .fer-kv-v.gold { color: var(--gold-text); }
+  .fer-gauge {
+    margin-top: 8px;
+    height: 2px;
+    background: rgba(184, 243, 255, 0.16);
+    overflow: hidden;
+  }
+  .fer-gauge-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--aqua), var(--gold-text));
+  }
+
+  /* Floating Booster Pack (NO heavy box!) */
+  .fer-pack-float {
     position: relative;
-    width: 84px;
-    min-height: 106px;
-    border: 1px solid rgba(164, 255, 255, 0.42);
-    background:
-      radial-gradient(circle at 50% 42%, rgba(0, 96, 252, 0.28), transparent 68%),
-      linear-gradient(180deg, rgba(13, 40, 97, 0.78), rgba(0, 8, 28, 0.94));
-    padding: 6px 5px;
+    border: 0;
+    background: transparent;
+    padding: 2px 6px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 5px;
     cursor: pointer;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    transition: transform 0.2s ease;
   }
-  .mc-pack-thumb:hover {
-    border-color: var(--mc-yellow-1);
-    box-shadow: 0 0 18px rgba(245, 222, 62, 0.22);
-  }
-  .mc-pack-thumb img {
-    width: 100%;
-    height: 76px;
+  .fer-pack-float:hover { transform: translateY(-3px); }
+  .fer-pack-float img {
+    width: 64px;
+    height: 84px;
     object-fit: contain;
     display: block;
-    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.75));
+    filter: drop-shadow(0 8px 18px rgba(0, 12, 36, 0.72));
   }
-  .mc-pack-thumb span {
+  .fer-pack-float span {
     font-size: 10.5px;
-    font-weight: 600;
-    color: var(--mc-yellow-2);
-    max-width: 100%;
+    letter-spacing: 0.08em;
+    color: var(--sub);
+    max-width: 76px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* ===== Known Duelists Roster ===== */
-  .mc-seg {
+  /* ===== Known Duelists (Airy Translucent Editorial Grid) ===== */
+  .fer-sort {
     display: inline-flex;
-    border: 1px solid rgba(66, 139, 244, 0.36);
-    background: rgba(0, 12, 42, 0.7);
+    align-items: center;
+    gap: 12px;
   }
-  .mc-sort-btn {
+  .fer-sort-btn {
     border: 0;
-    border-right: 1px solid rgba(66, 139, 244, 0.22);
     background: transparent;
-    color: var(--mc-blue-4);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 3px 10px;
+    padding: 2px 0;
+    font-size: 11.5px;
+    font-weight: 400;
+    letter-spacing: 0.10em;
+    color: var(--muted);
     cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease;
+    border-bottom: 1px solid transparent;
+    transition: color 0.18s ease, border-color 0.18s ease;
   }
-  .mc-sort-btn:last-child { border-right: 0; }
-  .mc-sort-btn.active {
-    background: rgba(0, 96, 252, 0.38);
-    color: var(--mc-yellow-1);
+  .fer-sort-btn:hover { color: var(--text); }
+  .fer-sort-btn.active {
+    color: var(--gold-text);
+    border-bottom-color: var(--gold-text);
   }
 
-  .mc-char-grid {
+  .fer-char-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(234px, 1fr));
-    gap: 9px;
+    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    gap: 14px 18px;
   }
-  .mc-char-card {
+  .fer-char-card {
     position: relative;
-    background: rgba(0, 20, 68, 0.42);
-    border: 1px solid rgba(66, 139, 244, 0.28);
-    padding: 11px 13px 11px 16px;
+    padding: 13px 14px;
+    background: rgba(184, 243, 255, 0.045);
+    border-top: 1px solid rgba(184, 243, 255, 0.24);
+    border-bottom: 1px solid rgba(184, 243, 255, 0.08);
     display: grid;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
     overflow: hidden;
-    transition: border-color 0.18s ease, background 0.18s ease;
+    transition: background 0.2s ease, border-top-color 0.2s ease;
   }
-  .mc-char-card:hover {
-    border-color: var(--mc-blue-2);
-    background: rgba(13, 40, 97, 0.56);
+  .fer-char-card:hover {
+    background: rgba(184, 243, 255, 0.09);
+    border-top-color: var(--aqua);
   }
-  .mc-char-card::before {
-    content: "";
+  .fer-char-wm {
     position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    background: var(--aura, var(--mc-blue-2));
-    box-shadow: 0 0 10px var(--aura, var(--mc-blue-2));
-  }
-  .mc-char-wm {
-    position: absolute;
-    right: -4px;
+    right: 2px;
     bottom: -8px;
-    width: 64px;
-    height: 82px;
+    width: 60px;
+    height: 78px;
     object-fit: contain;
-    opacity: 0.13;
+    opacity: 0.12;
     pointer-events: none;
-    -webkit-mask-image: linear-gradient(135deg, transparent 10%, #000 75%);
-    mask-image: linear-gradient(135deg, transparent 10%, #000 75%);
+    -webkit-mask-image: linear-gradient(135deg, transparent 12%, #000 80%);
+    mask-image: linear-gradient(135deg, transparent 12%, #000 80%);
   }
-  .mc-char-top, .mc-char-meta, .mc-aff-row { position: relative; z-index: 1; }
-  .mc-char-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .mc-char-name {
+  .fer-char-top, .fer-char-meta, .fer-aff-row { position: relative; z-index: 1; }
+  .fer-char-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .fer-char-name {
     font-family: var(--font-serif);
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--mc-white);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--white);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .mc-stage {
-    padding: 1px 8px;
-    border-radius: 1px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+  .fer-stage {
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
     white-space: nowrap;
-    border: 1px solid currentColor;
-    background: rgba(0, 10, 32, 0.72);
   }
-  .st-hostile { color: #ff7b95; }
-  .st-cold    { color: #a6b0c5; }
-  .st-neutral { color: #a4ffff; }
-  .st-warm    { color: #6ef0c2; }
-  .st-trust   { color: #f5de3e; }
-  .st-bond    { color: #ff99d6; }
+  .st-hostile { color: #ff98ac; }
+  .st-cold    { color: rgba(196, 224, 248, 0.6); }
+  .st-neutral { color: var(--aqua); }
+  .st-warm    { color: #8af7d0; }
+  .st-trust   { color: var(--gold-text); }
+  .st-bond    { color: #ffb5e2; }
 
-  .mc-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-  .mc-char-deck { color: var(--mc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .mc-char-rec { color: var(--mc-yellow-2); font-weight: 600; font-size: 11.5px; white-space: nowrap; }
-  .mc-aff-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mc-blue-4); }
-  .mc-aff-track { flex: 1; height: 3px; background: rgba(202, 241, 255, 0.14); overflow: hidden; }
-  .mc-aff-fill { height: 100%; background: linear-gradient(90deg, var(--mc-blue-1), var(--aura, var(--mc-blue-2))); }
-  .mc-aff-num { color: var(--mc-white); font-weight: 700; min-width: 22px; text-align: right; }
-  .mc-empty {
-    padding: 20px 14px;
-    border: 1px dashed rgba(66, 139, 244, 0.36);
-    background: rgba(0, 15, 50, 0.35);
-    color: var(--mc-blue-4);
+  .fer-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .fer-char-deck { color: var(--sub); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .fer-char-rec { color: rgba(243, 223, 133, 0.9); font-size: 11.5px; letter-spacing: 0.04em; white-space: nowrap; }
+  .fer-aff-row { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .fer-aff-track { flex: 1; height: 2px; background: rgba(184, 243, 255, 0.15); overflow: hidden; }
+  .fer-aff-fill { height: 100%; background: linear-gradient(90deg, var(--aqua), var(--gold-text)); }
+  .fer-aff-num { color: var(--text); font-weight: 500; min-width: 20px; text-align: right; }
+  .fer-empty {
+    padding: 22px 14px;
+    border-top: 1px solid var(--aqua-line);
+    border-bottom: 1px solid var(--aqua-line);
+    color: var(--sub);
     font-size: 12.5px;
+    letter-spacing: 0.08em;
     text-align: center;
   }
 
-  /* ===== Moon Cell Modal Overlay ===== */
-  .mc-overlay {
+  /* ===== Luminous Deep-Sea Modal Overlay ===== */
+  .fer-overlay {
     display: none;
     position: fixed;
     inset: 0;
     z-index: 99;
-    background: rgba(0, 3, 12, 0.84);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(2, 12, 32, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     padding: 14px;
     align-items: center;
     justify-content: center;
   }
-  .mc-overlay.open { display: flex; }
-  .mc-modal {
+  .fer-overlay.open { display: flex; }
+  .fer-modal {
     position: relative;
-    width: min(740px, 100%);
+    width: min(760px, 100%);
     max-height: 92%;
     background:
-      radial-gradient(80% 55% at 50% 0%, rgba(0, 96, 252, 0.22), transparent 62%),
-      linear-gradient(180deg, #020d2a, #000412);
-    border: 1px solid rgba(164, 255, 255, 0.42);
-    border-radius: 1px;
+      radial-gradient(65% 45% at 50% -10%, rgba(164, 246, 255, 0.24), transparent 70%),
+      linear-gradient(180deg, #0a4674 0%, #062654 45%, #031336 100%);
+    border: 1px solid rgba(184, 243, 255, 0.34);
     overflow: hidden;
-    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.85), 0 0 28px rgba(0, 96, 252, 0.2);
+    box-shadow: 0 28px 72px rgba(1, 8, 24, 0.72);
     display: flex;
     flex-direction: column;
   }
-  .mc-modal-head {
+  .fer-modal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 12px 18px;
-    border-bottom: 1px solid rgba(66, 139, 244, 0.36);
-    background: var(--mc-grad);
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--aqua-line);
+    background: rgba(184, 243, 255, 0.06);
   }
-  .mc-modal-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .mc-modal-title {
+  .fer-modal-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .fer-modal-title {
     font-family: var(--font-serif);
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--mc-white);
+    font-size: 15.5px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--white);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .mc-act-btn {
-    border: 1px solid rgba(164, 255, 255, 0.45);
-    background: rgba(0, 15, 50, 0.78);
-    color: var(--mc-blue-2);
-    border-radius: 1px;
-    padding: 5px 13px;
+  .fer-ghost-btn {
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: transparent;
+    color: var(--white);
+    padding: 5px 14px;
     font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.10em;
     cursor: pointer;
-    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
   }
-  .mc-act-btn:hover {
-    border-color: var(--mc-yellow-1);
-    color: var(--mc-yellow-1);
-    background: rgba(0, 96, 252, 0.34);
+  .fer-ghost-btn:hover {
+    border-color: var(--gold-text);
+    color: var(--gold-text);
+    background: rgba(184, 243, 255, 0.10);
   }
 
   /* Map modal */
-  .mc-map-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; background: #000617; overflow: hidden; }
-  .mc-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .mc-map-pin {
+  .fer-map-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; background: #03112e; overflow: hidden; }
+  .fer-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fer-map-pin {
     position: absolute; transform: translate(-50%, -50%);
     display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none;
   }
-  .mc-map-pin-dot {
-    width: 8px; height: 8px; transform: rotate(45deg);
-    background: var(--mc-blue-2);
+  .fer-map-pin-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(184, 243, 255, 0.9);
     border: 1.5px solid #fff;
-    box-shadow: 0 0 8px rgba(164, 255, 255, 0.85);
+    box-shadow: 0 0 8px rgba(184, 243, 255, 0.85);
   }
-  .mc-map-pin-label {
-    padding: 2px 7px; border-radius: 1px;
-    background: rgba(0, 10, 32, 0.88);
-    border: 1px solid rgba(66, 139, 244, 0.45);
-    color: var(--mc-text); font-size: 10px; font-weight: 600; white-space: nowrap;
+  .fer-map-pin-label {
+    padding: 2px 8px;
+    background: rgba(4, 22, 58, 0.84);
+    border: 1px solid rgba(184, 243, 255, 0.34);
+    color: var(--text); font-size: 10px; letter-spacing: 0.06em; white-space: nowrap;
   }
-  .mc-map-pin.current { z-index: 4; }
-  .mc-map-pin.current .mc-map-pin-dot {
+  .fer-map-pin.current { z-index: 4; }
+  .fer-map-pin.current .fer-map-pin-dot {
     width: 12px; height: 12px;
-    background: var(--mc-yellow-1);
+    background: var(--gold-text);
     border: 2px solid #fff;
-    box-shadow: 0 0 18px rgba(245, 222, 62, 0.98);
+    box-shadow: 0 0 18px rgba(243, 223, 133, 0.98);
   }
-  .mc-map-pin.current .mc-map-pin-label {
-    padding: 2px 9px;
-    background: rgba(0, 15, 50, 0.95);
-    border: 1px solid var(--mc-yellow-1);
-    color: var(--mc-yellow-1); font-size: 11px; font-weight: 700;
+  .fer-map-pin.current .fer-map-pin-label {
+    padding: 2px 10px;
+    background: rgba(4, 22, 58, 0.94);
+    border: 1px solid var(--gold-text);
+    color: var(--gold-text); font-size: 11px; font-weight: 600;
   }
 
   /* ===== 2-Level Visual Appearance Studio ===== */
-  .mc-app-body {
-    padding: 15px 18px 18px;
+  .fer-app-body {
+    padding: 18px 20px 20px;
     overflow-y: auto;
     display: grid;
-    gap: 14px;
+    gap: 16px;
     min-height: 360px;
   }
-  .mc-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border: 1px solid rgba(66, 139, 244, 0.38);
-    background: rgba(0, 12, 40, 0.72);
+  .fer-tabs {
+    display: flex;
+    gap: 24px;
+    border-bottom: 1px solid var(--aqua-line);
+    padding-bottom: 2px;
   }
-  .mc-tab-btn {
+  .fer-tab-btn {
     border: 0;
-    border-right: 1px solid rgba(66, 139, 244, 0.24);
     background: transparent;
-    color: var(--mc-blue-4);
+    color: var(--sub);
     font-family: var(--font-serif);
-    font-size: 12.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    padding: 8px 10px;
+    font-size: 13.5px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    padding: 6px 2px 10px;
     cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -3px;
+    transition: color 0.18s ease, border-color 0.18s ease;
   }
-  .mc-tab-btn:last-child { border-right: 0; }
-  .mc-tab-btn.active {
-    background: linear-gradient(180deg, rgba(0, 96, 252, 0.42), rgba(0, 47, 128, 0.52));
-    color: var(--mc-yellow-1);
-    box-shadow: inset 0 -2px 0 var(--mc-yellow-1);
+  .fer-tab-btn:hover { color: var(--white); }
+  .fer-tab-btn.active {
+    color: var(--gold-text);
+    border-bottom-color: var(--gold-text);
   }
 
-  .mc-slot-grid {
+  .fer-slot-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+    gap: 12px;
   }
-  .mc-slot-card {
+  .fer-slot-card {
     display: flex;
     flex-direction: column;
-    border: 1px solid rgba(66, 139, 244, 0.34);
-    background: rgba(0, 20, 68, 0.48);
+    border: 1px solid rgba(184, 243, 255, 0.22);
+    background: rgba(184, 243, 255, 0.05);
     overflow: hidden;
     cursor: pointer;
     text-align: left;
     padding: 0;
-    color: var(--mc-text);
-    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    color: var(--text);
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.16s ease;
   }
-  .mc-slot-card:hover {
-    border-color: var(--mc-yellow-1);
-    box-shadow: 0 0 20px rgba(0, 96, 252, 0.3);
+  .fer-slot-card:hover {
+    border-color: var(--gold-text);
+    background: rgba(184, 243, 255, 0.11);
+    transform: translateY(-2px);
   }
-  .mc-slot-media {
+  .fer-slot-media {
     position: relative;
     width: 100%;
     height: 112px;
-    background: radial-gradient(circle at 50% 45%, rgba(0, 96, 252, 0.24), #000617);
+    background: radial-gradient(circle at 50% 45%, rgba(68, 184, 232, 0.22), rgba(3, 18, 50, 0.92));
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
   }
-  .mc-slot-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .mc-slot-media.contain img {
-    width: auto; max-width: 86%; max-height: 90%; object-fit: contain;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
+  .fer-slot-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fer-slot-media.contain img {
+    width: auto; max-width: 86%; max-height: 88%; object-fit: contain;
+    filter: drop-shadow(0 6px 14px rgba(0, 12, 36, 0.65));
   }
-  .mc-slot-badge {
-    position: absolute; top: 0; left: 0;
+  .fer-slot-badge {
+    position: absolute; top: 8px; left: 8px;
     padding: 2px 9px;
-    background: rgba(0, 15, 50, 0.88);
-    border-right: 1px solid rgba(164, 255, 255, 0.38);
-    border-bottom: 1px solid rgba(164, 255, 255, 0.38);
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--mc-blue-2);
+    background: rgba(4, 22, 58, 0.78);
+    backdrop-filter: blur(6px);
+    font-size: 10.5px; letter-spacing: 0.10em; color: var(--aqua);
   }
-  .mc-slot-info {
-    padding: 9px 12px;
+  .fer-slot-info {
+    padding: 10px 13px;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    border-top: 1px solid rgba(66, 139, 244, 0.22);
+    border-top: 1px solid rgba(184, 243, 255, 0.14);
   }
-  .mc-slot-name {
+  .fer-slot-name {
     font-family: var(--font-serif);
-    font-size: 13px; font-weight: 700; color: var(--mc-white);
+    font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--white);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .mc-slot-cta { font-size: 11.5px; color: var(--mc-blue-4); white-space: nowrap; }
-  .mc-slot-card:hover .mc-slot-cta { color: var(--mc-yellow-1); }
+  .fer-slot-cta { font-size: 11.5px; letter-spacing: 0.08em; color: var(--sub); white-space: nowrap; }
+  .fer-slot-card:hover .fer-slot-cta { color: var(--gold-text); }
 
-  .mc-search-bar {
+  .fer-search-bar {
     width: 100%;
-    padding: 9px 13px;
-    border-radius: 1px;
-    border: 1px solid rgba(66, 139, 244, 0.45);
-    background: rgba(0, 12, 42, 0.85);
-    color: var(--mc-white);
+    padding: 9px 14px;
+    border: 0;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.38);
+    background: rgba(184, 243, 255, 0.06);
+    color: var(--white);
     font-size: 13px;
+    letter-spacing: 0.06em;
   }
-  .mc-search-bar::placeholder { color: var(--mc-blue-5); }
-  .mc-search-bar:focus { outline: none; border-color: var(--mc-blue-2); box-shadow: 0 0 12px rgba(0, 96, 252, 0.32); }
+  .fer-search-bar::placeholder { color: var(--muted); }
+  .fer-search-bar:focus { outline: none; border-bottom-color: var(--gold-text); background: rgba(184, 243, 255, 0.10); }
 
-  .mc-picker-grid {
+  .fer-picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 9px;
+    gap: 10px;
   }
-  .mc-picker-grid.wide { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  .mc-item-tile {
+  .fer-picker-grid.wide { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .fer-item-tile {
     position: relative;
     display: flex; flex-direction: column;
-    border: 1px solid rgba(66, 139, 244, 0.28);
-    background: rgba(0, 18, 60, 0.46);
+    border: 1px solid rgba(184, 243, 255, 0.18);
+    background: rgba(184, 243, 255, 0.04);
     overflow: hidden;
-    cursor: pointer; padding: 0; color: var(--mc-text); text-align: left;
-    transition: border-color 0.16s ease, background 0.16s ease;
+    cursor: pointer; padding: 0; color: var(--text); text-align: left;
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
   }
-  .mc-item-tile:hover { border-color: var(--mc-blue-2); background: rgba(13, 40, 97, 0.62); }
-  .mc-item-tile.selected {
-    border-color: var(--mc-yellow-1);
-    box-shadow: 0 0 0 1px var(--mc-yellow-1), 0 0 18px rgba(245, 222, 62, 0.24);
-    background: rgba(245, 222, 62, 0.08);
+  .fer-item-tile:hover { border-color: var(--aqua); background: rgba(184, 243, 255, 0.11); transform: translateY(-2px); }
+  .fer-item-tile.selected {
+    border-color: var(--gold-text);
+    box-shadow: 0 0 0 1px var(--gold-text);
+    background: rgba(243, 223, 133, 0.10);
   }
-  .mc-item-imgbox {
+  .fer-item-imgbox {
     position: relative; width: 100%; aspect-ratio: 1 / 1;
-    background: radial-gradient(circle at 50% 45%, rgba(0, 96, 252, 0.22), #000617);
+    background: radial-gradient(circle at 50% 45%, rgba(68, 184, 232, 0.18), rgba(3, 18, 50, 0.9));
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-  .mc-picker-grid.wide .mc-item-imgbox { aspect-ratio: 16 / 10; }
-  .mc-picker-grid.portrait .mc-item-imgbox { aspect-ratio: 3 / 4; }
-  .mc-item-imgbox img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .mc-item-imgbox.contain img { width: auto; max-width: 86%; max-height: 88%; object-fit: contain; }
-  .mc-item-fallback { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: rgba(164, 255, 255, 0.34); letter-spacing: 0.06em; }
-  .mc-item-check {
+  .fer-picker-grid.wide .fer-item-imgbox { aspect-ratio: 16 / 10; }
+  .fer-picker-grid.portrait .fer-item-imgbox { aspect-ratio: 3 / 4; }
+  .fer-item-imgbox img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fer-item-imgbox.contain img { width: auto; max-width: 86%; max-height: 88%; object-fit: contain; }
+  .fer-item-fallback { font-family: var(--font-serif); font-size: 19px; font-weight: 400; color: rgba(184, 243, 255, 0.36); letter-spacing: 0.08em; }
+  .fer-item-check {
     position: absolute; top: 0; right: 0;
-    padding: 2px 7px;
-    background: var(--mc-yellow-1);
-    color: #000617; font-size: 10px; font-weight: 800; display: none;
+    padding: 2px 8px;
+    background: var(--gold-bar);
+    color: var(--gold-ink); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; display: none;
   }
-  .mc-item-tile.selected .mc-item-check { display: inline-block; }
-  .mc-item-label {
-    padding: 7px 8px; font-size: 11.5px; font-weight: 600; color: var(--mc-text);
+  .fer-item-tile.selected .fer-item-check { display: inline-block; }
+  .fer-item-label {
+    padding: 8px 8px; font-size: 11.5px; letter-spacing: 0.04em; color: var(--text);
     text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    border-top: 1px solid rgba(66, 139, 244, 0.16);
   }
 
-  .mc-fx-list { display: grid; gap: 8px; }
-  .mc-fx-row {
+  .fer-fx-list { display: grid; gap: 0; }
+  .fer-fx-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 11px 14px;
-    background: rgba(0, 20, 68, 0.45);
-    border: 1px solid rgba(66, 139, 244, 0.28);
-    font-size: 13px;
+    padding: 13px 4px;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.14);
+    font-size: 13px; letter-spacing: 0.06em;
   }
-  .mc-fx-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--mc-yellow-1); }
-  .mc-fx-row input[type="range"] { width: 140px; accent-color: var(--mc-yellow-1); }
+  .fer-fx-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #dfca6f; }
+  .fer-fx-row input[type="range"] { width: 140px; accent-color: #dfca6f; }
 
-  .mc-modal-foot {
+  .fer-modal-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 18px;
-    border-top: 1px solid rgba(66, 139, 244, 0.3);
-    background: rgba(0, 8, 28, 0.96);
-    font-size: 12px; color: var(--mc-blue-2);
+    padding: 11px 20px;
+    border-top: 1px solid var(--aqua-line);
+    background: rgba(3, 18, 50, 0.85);
+    font-size: 12px; letter-spacing: 0.06em; color: var(--aqua);
   }
-  .mc-reset-btn {
-    border: 1px solid rgba(255, 123, 149, 0.45);
-    background: rgba(255, 123, 149, 0.10);
-    color: #ffa3b6; border-radius: 1px; padding: 4px 12px;
-    font-size: 11.5px; font-weight: 600; cursor: pointer;
+  .fer-reset-btn {
+    border: 1px solid rgba(255, 168, 186, 0.45);
+    background: transparent;
+    color: #ffb8c6; padding: 4px 12px;
+    font-size: 11.5px; letter-spacing: 0.08em; cursor: pointer;
   }
 
-  @media (max-width: 540px) {
-    .mc-bar { padding: 9px 12px; }
-    .mc-loc { max-width: 145px; }
-    .mc-dock { grid-template-columns: 1fr; }
-    .mc-player-box { grid-template-columns: 1fr; }
-    .mc-pack-thumb {
-      width: 100%; min-height: 0; flex-direction: row; justify-content: flex-start; padding: 8px 12px; gap: 10px;
-    }
-    .mc-pack-thumb img { width: 42px; height: 56px; }
-    .mc-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .mc-picker-grid, .mc-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .mc-map-pin-label { font-size: 9px; padding: 1px 5px; }
+  @media (max-width: 600px) {
+    .fer-bar { padding: 10px 14px; }
+    .fer-loc { max-width: 145px; }
+    .fer-hero { padding: 16px 16px; }
+    .fer-content { padding: 16px 16px 18px; }
+    .fer-actions { grid-template-columns: 1fr; }
+    .fer-player-wrap { grid-template-columns: 1fr; }
+    .fer-kv-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
+    .fer-kv:nth-child(odd) { padding-left: 0; border-left: 0; }
+    .fer-pack-float { flex-direction: row; justify-content: flex-start; padding: 6px 0; gap: 12px; }
+    .fer-pack-float img { width: 44px; height: 58px; }
+    .fer-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fer-picker-grid, .fer-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fer-map-pin-label { font-size: 9px; padding: 1px 5px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
@@ -967,91 +853,72 @@
 </style>
 </head>
 <body>
-<div class="mc-hud" id="mdHud">
-  <div class="mc-grid-lines" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-  <span class="mc-node tl" aria-hidden="true"></span>
-  <span class="mc-node tr" aria-hidden="true"></span>
-  <span class="mc-node bl" aria-hidden="true"></span>
-  <span class="mc-node br" aria-hidden="true"></span>
+<div class="fer-hud" id="mdHud">
+  <div class="fer-grid" aria-hidden="true"></div>
 
-  <button class="mc-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
-    <div class="mc-bar-left">
-      <span class="mc-cursor" aria-hidden="true"></span>
-      <span class="mc-loc" id="sumLoc">决斗港 · 中央广场</span>
-      <span class="mc-slash" aria-hidden="true">/</span>
-      <span class="mc-time" id="sumTime">2026年5月16日 14:30</span>
+  <button class="fer-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
+    <div class="fer-bar-left">
+      <span class="fer-ring" aria-hidden="true"></span>
+      <span class="fer-loc" id="sumLoc">决斗港 · 中央广场</span>
+      <span class="fer-slash" aria-hidden="true">/</span>
+      <span class="fer-time" id="sumTime">2026年5月16日 14:30</span>
     </div>
-    <div class="mc-bar-right">
-      <span class="mc-tag mc-tag-deck" id="sumDeck">待定卡组</span>
-      <span class="mc-tag mc-tag-rec" id="sumRecord">0胜 · 0负</span>
-      <span class="mc-tag mc-tag-chars" id="sumChars">0 人</span>
-      <span class="mc-chev" aria-hidden="true">
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
+    <div class="fer-bar-right">
+      <span class="fer-stat-inline" id="sumDeck">待定卡组</span>
+      <span class="fer-stat-sep" aria-hidden="true"></span>
+      <span class="fer-stat-inline gold" id="sumRecord">0胜 0负</span>
+      <span class="fer-stat-sep" aria-hidden="true"></span>
+      <span class="fer-stat-inline" id="sumChars">0人</span>
+      <span class="fer-chev" aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.2 4.4L6 8.2L9.8 4.4" stroke="currentColor" stroke-width="1.3"/></svg>
       </span>
     </div>
   </button>
 
-  <div class="mc-body" id="mdBody">
-    <div class="mc-hero" id="sceneBanner">
-      <div class="mc-hero-info">
-        <div class="mc-hero-kicker">MASTER DUEL // RECORD</div>
-        <div class="mc-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
-        <div class="mc-hero-time">
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.4V8.2L10.6 9.6" stroke="currentColor" stroke-width="1.3"/></svg>
-          <span id="sceneTime">2026年5月16日 14:30</span>
-        </div>
+  <div class="fer-body" id="mdBody">
+    <div class="fer-hero" id="sceneBanner">
+      <div class="fer-hero-info">
+        <div class="fer-hero-eyebrow"><span class="fer-hero-eyebrow-line"></span><span>MASTER DUEL / RECORD</span></div>
+        <div class="fer-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
+        <div class="fer-hero-rule"><span id="sceneTime">2026年5月16日 14:30</span></div>
       </div>
-      <button class="mc-map-btn" id="btnWorldMap" type="button">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3.8L5.8 2.4L10.2 3.8L14 2.4V12.2L10.2 13.6L5.8 12.2L2 13.6V3.8Z" stroke="currentColor" stroke-width="1.3"/><path d="M5.8 2.4V12.2M10.2 3.8V13.6" stroke="currentColor" stroke-width="1.1"/></svg>
+      <button class="fer-map-btn" id="btnWorldMap" type="button">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3.8L5.8 2.4L10.2 3.8L14 2.4V12.2L10.2 13.6L5.8 12.2L2 13.6V3.8Z" stroke="currentColor" stroke-width="1.2"/><path d="M5.8 2.4V12.2M10.2 3.8V13.6" stroke="currentColor" stroke-width="1"/></svg>
         <span>全岛地图</span>
       </button>
     </div>
 
-    <div class="mc-content">
-      <div class="mc-dock">
-        <button class="mc-cmd gold" id="btnDeckEditor" type="button">
-          <div class="mc-cmd-left">
-            <span class="mc-cmd-ico" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><rect x="4" y="3" width="9" height="13" stroke="currentColor" stroke-width="1.4"/><path d="M13 5.5H16.5V17.5H8.5" stroke="currentColor" stroke-width="1.3"/></svg>
-            </span>
-            <div class="mc-cmd-title">卡组编辑器</div>
-          </div>
-          <span class="mc-cmd-arrow" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.5"/></svg>
+    <div class="fer-content">
+      <div class="fer-actions">
+        <button class="fer-btn-gold" id="btnDeckEditor" type="button">
+          <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>卡组编辑器</span></span>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+
+        <button class="fer-btn-glass" id="btnAppearance" type="button">
+          <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>场地 · 卡套 · 桌宠</span></span>
+          <span class="fer-mini-stack">
+            <img class="fer-mini-thumb" id="dockFieldThumb" alt="" style="display:none" />
+            <img class="fer-mini-thumb" id="dockMateThumb" alt="" style="display:none" />
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.3"/></svg>
           </span>
         </button>
-
-        <button class="mc-cmd" id="btnAppearance" type="button">
-          <div class="mc-cmd-left">
-            <span class="mc-cmd-ico" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><path d="M10 2.5L12.1 7.9L17.5 10L12.1 12.1L10 17.5L7.9 12.1L2.5 10L7.9 7.9L10 2.5Z" stroke="currentColor" stroke-width="1.4"/></svg>
-            </span>
-            <div class="mc-cmd-title">场地 · 卡套 · 桌宠</div>
-          </div>
-          <div class="mc-cmd-right">
-            <div class="mc-mini-stack">
-              <img class="mc-mini-thumb" id="dockFieldThumb" alt="" style="display:none" />
-              <img class="mc-mini-thumb" id="dockMateThumb" alt="" style="display:none" />
-            </div>
-            <span class="mc-cmd-arrow" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.5"/></svg>
-            </span>
-          </div>
-        </button>
       </div>
-      <div class="mc-toast" id="actionToast" role="status" aria-live="polite"></div>
+      <div class="fer-toast" id="actionToast" role="status" aria-live="polite"></div>
 
       <section aria-label="决斗者档案">
-        <div class="mc-sec-head">
-          <div class="mc-sec-title-wrap">
-            <span class="mc-sec-title">决斗者档案</span>
-            <span class="mc-sec-en">DUELIST RECORD</span>
+        <div class="fer-sec-head">
+          <div class="fer-sec-left">
+            <span class="fer-ring" aria-hidden="true"></span>
+            <span class="fer-sec-title">决斗者档案</span>
+            <span class="fer-sec-en">DUELIST</span>
+            <span class="fer-sec-rule" aria-hidden="true"></span>
           </div>
-          <span class="mc-sec-sub" id="playerWinRate">尚未开战</span>
+          <span class="fer-sec-meta" id="playerWinRate">尚未开战</span>
         </div>
-        <div class="mc-player-box">
-          <div class="mc-kv-grid" id="playerGrid"></div>
-          <button class="mc-pack-thumb" id="packThumb" type="button" title="点击打开卡组编辑器" style="display:none">
+        <div class="fer-player-wrap">
+          <div class="fer-kv-strip" id="playerGrid"></div>
+          <button class="fer-pack-float" id="packThumb" type="button" title="点击打开卡组编辑器" style="display:none">
             <img id="packThumbImg" alt="" />
             <span id="packThumbName"></span>
           </button>
@@ -1059,33 +926,36 @@
       </section>
 
       <section aria-label="已结识决斗者">
-        <div class="mc-sec-head">
-          <div class="mc-sec-title-wrap">
-            <span class="mc-sec-title">已结识决斗者</span>
-            <span class="mc-sec-en">KNOWN DUELISTS</span>
+        <div class="fer-sec-head">
+          <div class="fer-sec-left">
+            <span class="fer-ring" aria-hidden="true"></span>
+            <span class="fer-sec-title">已结识决斗者</span>
+            <span class="fer-sec-en">CHARACTER</span>
+            <span class="fer-sec-rule" aria-hidden="true"></span>
           </div>
-          <div class="mc-seg" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
-            <button class="mc-sort-btn active" type="button" data-sort="default">默认</button>
-            <button class="mc-sort-btn" type="button" data-sort="aff">好感</button>
-            <button class="mc-sort-btn" type="button" data-sort="wins">胜场</button>
+          <div class="fer-sort" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
+            <button class="fer-sort-btn active" type="button" data-sort="default">默认</button>
+            <button class="fer-sort-btn" type="button" data-sort="aff">好感</button>
+            <button class="fer-sort-btn" type="button" data-sort="wins">胜场</button>
           </div>
         </div>
-        <div class="mc-char-grid" id="charGrid"></div>
+        <div class="fer-char-grid" id="charGrid"></div>
       </section>
     </div>
   </div>
 </div>
 
 <!-- Full-Island Map Modal -->
-<div class="mc-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
-  <div class="mc-modal">
-    <div class="mc-modal-head">
-      <div class="mc-modal-title-wrap">
-        <span class="mc-modal-title">决斗都市 · 全岛态势图</span>
+<div class="fer-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
+  <div class="fer-modal">
+    <div class="fer-modal-head">
+      <div class="fer-modal-title-wrap">
+        <span class="fer-ring" aria-hidden="true"></span>
+        <span class="fer-modal-title">决斗都市 · 全岛态势图</span>
       </div>
-      <button class="mc-act-btn" id="btnCloseMap" type="button">关闭</button>
+      <button class="fer-ghost-btn" id="btnCloseMap" type="button">关闭</button>
     </div>
-    <div class="mc-map-stage">
+    <div class="fer-map-stage">
       <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
       <div id="mapPinsLayer"></div>
     </div>
@@ -1093,27 +963,28 @@
 </div>
 
 <!-- 2-Level Visual Appearance Studio Modal -->
-<div class="mc-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观可视化配置">
-  <div class="mc-modal">
-    <div class="mc-modal-head">
-      <div class="mc-modal-title-wrap">
-        <button class="mc-act-btn" id="btnAppBack" type="button" style="display:none">‹ 返回</button>
-        <span class="mc-modal-title" id="appModalTitle">决斗外观整备</span>
+<div class="fer-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观可视化配置">
+  <div class="fer-modal">
+    <div class="fer-modal-head">
+      <div class="fer-modal-title-wrap">
+        <button class="fer-ghost-btn" id="btnAppBack" type="button" style="display:none">‹ 返回</button>
+        <span class="fer-ring" id="appTitleRing" aria-hidden="true"></span>
+        <span class="fer-modal-title" id="appModalTitle">决斗外观整备</span>
       </div>
-      <button class="mc-act-btn" id="btnCloseAppearance" type="button">关闭</button>
+      <button class="fer-ghost-btn" id="btnCloseAppearance" type="button">关闭</button>
     </div>
-    <div class="mc-app-body" id="appBody">
-      <div class="mc-tabs" id="appTabs" role="tablist">
-        <button class="mc-tab-btn active" type="button" data-apptab="near">我方外观</button>
-        <button class="mc-tab-btn" type="button" data-apptab="far">对方外观</button>
-        <button class="mc-tab-btn" type="button" data-apptab="fx">演出与速度</button>
+    <div class="fer-app-body" id="appBody">
+      <div class="fer-tabs" id="appTabs" role="tablist">
+        <button class="fer-tab-btn active" type="button" data-apptab="near">我方外观</button>
+        <button class="fer-tab-btn" type="button" data-apptab="far">对方外观</button>
+        <button class="fer-tab-btn" type="button" data-apptab="fx">演出与速度</button>
       </div>
-      <input class="mc-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
-      <div id="appPanelContent"><div class="mc-empty">正在加载外观图库…</div></div>
+      <input class="fer-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
+      <div id="appPanelContent"><div class="fer-empty">正在加载外观图库…</div></div>
     </div>
-    <div class="mc-modal-foot">
+    <div class="fer-modal-foot">
       <span id="appSaveStatus">参数直存本地浏览器，下次开启决斗自动生效</span>
-      <button class="mc-reset-btn" id="btnResetAppearance" type="button">恢复默认</button>
+      <button class="fer-reset-btn" id="btnResetAppearance" type="button">恢复默认</button>
     </div>
   </div>
 </div>
@@ -1198,12 +1069,12 @@
     return null;
   }
   function affinityStage(aff) {
-    if (aff < 20) return { label: '敌视', cls: 'st-hostile', aura: '#ff7b95' };
-    if (aff < 40) return { label: '疏离', cls: 'st-cold',    aura: '#a6b0c5' };
-    if (aff < 55) return { label: '初识', cls: 'st-neutral', aura: '#a4ffff' };
-    if (aff < 70) return { label: '友善', cls: 'st-warm',    aura: '#6ef0c2' };
-    if (aff < 85) return { label: '信赖', cls: 'st-trust',   aura: '#f5de3e' };
-    return               { label: '羁绊', cls: 'st-bond',    aura: '#ff99d6' };
+    if (aff < 20) return { label: '敌视', cls: 'st-hostile' };
+    if (aff < 40) return { label: '疏离', cls: 'st-cold' };
+    if (aff < 55) return { label: '初识', cls: 'st-neutral' };
+    if (aff < 70) return { label: '友善', cls: 'st-warm' };
+    if (aff < 85) return { label: '信赖', cls: 'st-trust' };
+    return               { label: '羁绊', cls: 'st-bond' };
   }
   function showToast(msg) {
     toast.textContent = msg;
@@ -1244,9 +1115,9 @@
     document.getElementById('mapPinsLayer').innerHTML = REGIONS.map(function (r) {
       var isCur = r.key === activeRegion.key;
       return (
-        '<div class="mc-map-pin' + (isCur ? ' current' : '') + '" style="left:' + r.x + '%;top:' + r.y + '%">' +
-          '<div class="mc-map-pin-dot"></div>' +
-          '<div class="mc-map-pin-label">' + esc(isCur ? ('当前 · ' + locText) : r.title) + '</div>' +
+        '<div class="fer-map-pin' + (isCur ? ' current' : '') + '" style="left:' + r.x + '%;top:' + r.y + '%">' +
+          '<div class="fer-map-pin-dot"></div>' +
+          '<div class="fer-map-pin-label">' + esc(isCur ? ('当前 · ' + locText) : r.title) + '</div>' +
         '</div>'
       );
     }).join('');
@@ -1256,6 +1127,7 @@
   var appOverlay = document.getElementById('appearanceOverlay');
   var appModalTitle = document.getElementById('appModalTitle');
   var btnAppBack = document.getElementById('btnAppBack');
+  var appTitleRing = document.getElementById('appTitleRing');
   var appTabs = document.getElementById('appTabs');
   var appSearch = document.getElementById('appSearch');
   var appContent = document.getElementById('appPanelContent');
@@ -1354,7 +1226,7 @@
 
   function renderAppearanceView() {
     if (!appCatalog) {
-      appContent.innerHTML = '<div class="mc-empty">正在加载外观图库…</div>';
+      appContent.innerHTML = '<div class="fer-empty">正在加载外观图库…</div>';
       return;
     }
 
@@ -1366,6 +1238,7 @@
       var kw = String(appSearch.value || '').trim().toLowerCase();
 
       btnAppBack.style.display = 'inline-block';
+      appTitleRing.style.display = 'none';
       appTabs.style.display = 'none';
       appSearch.style.display = 'block';
 
@@ -1389,25 +1262,25 @@
 
       appModalTitle.textContent = '选择' + sideTag + meta.title + '（' + list.length + '）';
       if (list.length === 0) {
-        appContent.innerHTML = '<div class="mc-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
+        appContent.innerHTML = '<div class="fer-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
         return;
       }
 
       appContent.innerHTML =
-        '<div class="mc-picker-grid ' + meta.gridCls + '">' +
+        '<div class="fer-picker-grid ' + meta.gridCls + '">' +
         list.map(function (it) {
           var id = it[0], name = it[1], hasThumb = it[2];
           var isSel = String(id) === String(curVal);
           var imgHtml = hasThumb
-            ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="mc-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
-            : ('<span class="mc-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
+            ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="fer-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
+            : ('<span class="fer-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
           return (
-            '<button type="button" class="mc-item-tile' + (isSel ? ' selected' : '') + '" data-pick-id="' + esc(id) + '">' +
-              '<div class="mc-item-imgbox' + (meta.contain ? ' contain' : '') + '">' +
+            '<button type="button" class="fer-item-tile' + (isSel ? ' selected' : '') + '" data-pick-id="' + esc(id) + '">' +
+              '<div class="fer-item-imgbox' + (meta.contain ? ' contain' : '') + '">' +
                 imgHtml +
-                '<span class="mc-item-check">已装备</span>' +
+                '<span class="fer-item-check">已装备</span>' +
               '</div>' +
-              '<div class="mc-item-label" title="' + esc(name) + '">' + esc(name) + '</div>' +
+              '<div class="fer-item-label" title="' + esc(name) + '">' + esc(name) + '</div>' +
             '</button>'
           );
         }).join('') +
@@ -1416,7 +1289,8 @@
     }
 
     btnAppBack.style.display = 'none';
-    appTabs.style.display = 'grid';
+    appTitleRing.style.display = 'inline-block';
+    appTabs.style.display = 'flex';
     appSearch.style.display = 'none';
     appModalTitle.textContent = '决斗外观整备';
 
@@ -1428,12 +1302,12 @@
       if (!Number.isFinite(acc) || acc < 1 || acc > 5) acc = 2;
       var autoAcc = lsRead('mdpro3-DuelAutoAcc', false) === true;
       appContent.innerHTML =
-        '<div class="mc-fx-list">' +
-          '<label class="mc-fx-row"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
-          '<label class="mc-fx-row"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
-          '<label class="mc-fx-row"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
-          '<label class="mc-fx-row"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
-          '<label class="mc-fx-row"><span>决斗加速倍率（<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>）</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
+        '<div class="fer-fx-list">' +
+          '<label class="fer-fx-row"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
+          '<label class="fer-fx-row"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
+          '<label class="fer-fx-row"><span>掷骰子演出</span><input type="checkbox" id="fxDice"' + (dice ? ' checked' : '') + ' /></label>' +
+          '<label class="fer-fx-row"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
+          '<label class="fer-fx-row"><span>决斗加速倍率（<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>）</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
         '</div>';
       document.getElementById('fxCloseup').onchange = function (e) { lsWrite('mdpro3-duel-closeup', e.target.checked); };
       document.getElementById('fxCoin').onchange = function (e) { lsWrite('mdpro3-duel-coin', e.target.checked); };
@@ -1450,7 +1324,7 @@
     var isNear = appTab === 'near';
     var order = ['fields', 'protectors', 'mates', 'graves', 'stands'];
     appContent.innerHTML =
-      '<div class="mc-slot-grid">' +
+      '<div class="fer-slot-grid">' +
       order.map(function (cat) {
         var meta = CAT_META[cat];
         var val = getCurrentValue(cat, isNear);
@@ -1458,16 +1332,16 @@
         var hasThumb = item[2];
         var imgHtml = hasThumb
           ? ('<img src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
-          : ('<span class="mc-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
+          : ('<span class="fer-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
         return (
-          '<button type="button" class="mc-slot-card" data-open-cat="' + cat + '">' +
-            '<div class="mc-slot-media' + (meta.contain ? ' contain' : '') + '">' +
+          '<button type="button" class="fer-slot-card" data-open-cat="' + cat + '">' +
+            '<div class="fer-slot-media' + (meta.contain ? ' contain' : '') + '">' +
               imgHtml +
-              '<span class="mc-slot-badge">' + meta.title + '</span>' +
+              '<span class="fer-slot-badge">' + meta.title + '</span>' +
             '</div>' +
-            '<div class="mc-slot-info">' +
-              '<span class="mc-slot-name" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span>' +
-              '<span class="mc-slot-cta">更换 ›</span>' +
+            '<div class="fer-slot-info">' +
+              '<span class="fer-slot-name" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span>' +
+              '<span class="fer-slot-cta">更换 ›</span>' +
             '</div>' +
           '</button>'
         );
@@ -1483,7 +1357,7 @@
     fetch('assets/appearance_catalog.json', { cache: 'default' })
       .then(function (r) { return r.json(); })
       .then(function (data) { appCatalog = data; renderAppearanceView(); })
-      .catch(function () { appContent.innerHTML = '<div class="mc-empty">外观图库加载失败，请检查网络连接。</div>'; });
+      .catch(function () { appContent.innerHTML = '<div class="fer-empty">外观图库加载失败，请检查网络连接。</div>'; });
   }
 
   function render() {
@@ -1504,8 +1378,8 @@
     document.getElementById('sumLoc').textContent = loc;
     document.getElementById('sumTime').textContent = time;
     document.getElementById('sumDeck').textContent = pDeck || '待定卡组';
-    document.getElementById('sumRecord').textContent = pWins + '胜 · ' + pLoss + '负';
-    document.getElementById('sumChars').textContent = names.length + ' 人';
+    document.getElementById('sumRecord').textContent = pWins + '胜 ' + pLoss + '负';
+    document.getElementById('sumChars').textContent = names.length + '人';
 
     var region = matchRegion(loc);
     document.getElementById('sceneBanner').style.backgroundImage = 'url("' + region.img + '")';
@@ -1517,11 +1391,11 @@
     document.getElementById('playerWinRate').textContent = pWr !== null ? ('胜率 ' + pWr + '%') : '尚未开战';
 
     document.getElementById('playerGrid').innerHTML =
-      '<div class="mc-kv"><div class="mc-kv-k">决斗者姓名</div><div class="mc-kv-v">' + esc(p['姓名'] || '未报姓名') + '</div></div>' +
-      '<div class="mc-kv"><div class="mc-kv-k">当前身份</div><div class="mc-kv-v">' + esc(p['身份'] || '自由决斗者') + '</div></div>' +
-      '<div class="mc-kv"><div class="mc-kv-k">装备卡组</div><div class="mc-kv-v yellow">' + esc(pDeck || '待定卡组') + '</div></div>' +
-      '<div class="mc-kv"><div class="mc-kv-k">生涯战绩</div><div class="mc-kv-v">' + pWins + ' 胜 / ' + pLoss + ' 负</div>' +
-        '<div class="mc-wr-track"><div class="mc-wr-fill" style="width:' + (pWr !== null ? pWr : 0) + '%"></div></div></div>';
+      '<div class="fer-kv"><div class="fer-kv-k">决斗者姓名</div><div class="fer-kv-v">' + esc(p['姓名'] || '未报姓名') + '</div></div>' +
+      '<div class="fer-kv"><div class="fer-kv-k">当前身份</div><div class="fer-kv-v">' + esc(p['身份'] || '自由决斗者') + '</div></div>' +
+      '<div class="fer-kv"><div class="fer-kv-k">装备卡组</div><div class="fer-kv-v gold">' + esc(pDeck || '待定卡组') + '</div></div>' +
+      '<div class="fer-kv"><div class="fer-kv-k">生涯战绩</div><div class="fer-kv-v">' + pWins + ' 胜 / ' + pLoss + ' 负</div>' +
+        '<div class="fer-gauge"><div class="fer-gauge-fill" style="width:' + (pWr !== null ? pWr : 0) + '%"></div></div></div>';
 
     var packId = matchPack(pDeck);
     var packThumb = document.getElementById('packThumb');
@@ -1537,7 +1411,7 @@
     document.getElementById('sortGroup').style.display = names.length >= 2 ? 'inline-flex' : 'none';
     var charGrid = document.getElementById('charGrid');
     if (names.length === 0) {
-      charGrid.innerHTML = '<div class="mc-empty">尚未结识具名决斗者——去街上逛逛，或者直接找人来一局决斗吧。</div>';
+      charGrid.innerHTML = '<div class="fer-empty">尚未结识具名决斗者——去街上逛逛，或者直接找人来一局决斗吧。</div>';
       return;
     }
 
@@ -1552,22 +1426,22 @@
       var cw = num(c['胜场'], 0), cl = num(c['败场'], 0), ct = cw + cl;
       var cwr = ct > 0 ? (' · ' + Math.round((cw / ct) * 100) + '%') : '';
       var cPack = matchPack(c['卡组'] || '');
-      var wmHtml = cPack ? ('<img class="mc-char-wm" loading="lazy" src="assets/packs/' + cPack + '.webp" alt="" />') : '';
+      var wmHtml = cPack ? ('<img class="fer-char-wm" loading="lazy" src="assets/packs/' + cPack + '.webp" alt="" />') : '';
       return (
-        '<div class="mc-char-card" style="--aura:' + stg.aura + '">' +
+        '<div class="fer-char-card">' +
           wmHtml +
-          '<div class="mc-char-top">' +
-            '<span class="mc-char-name">' + esc(name) + '</span>' +
-            '<span class="mc-stage ' + stg.cls + '">' + stg.label + '</span>' +
+          '<div class="fer-char-top">' +
+            '<span class="fer-char-name">' + esc(name) + '</span>' +
+            '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
           '</div>' +
-          '<div class="mc-char-meta">' +
-            '<span class="mc-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
-            '<span class="mc-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
+          '<div class="fer-char-meta">' +
+            '<span class="fer-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
+            '<span class="fer-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
           '</div>' +
-          '<div class="mc-aff-row">' +
+          '<div class="fer-aff-row">' +
             '<span>好感</span>' +
-            '<div class="mc-aff-track"><div class="mc-aff-fill" style="width:' + aff + '%"></div></div>' +
-            '<span class="mc-aff-num">' + aff + '</span>' +
+            '<div class="fer-aff-track"><div class="fer-aff-fill" style="width:' + aff + '%"></div></div>' +
+            '<span class="fer-aff-num">' + aff + '</span>' +
           '</div>' +
         '</div>'
       );
@@ -1605,10 +1479,10 @@
   appSearch.addEventListener('input', renderAppearanceView);
 
   appTabs.addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('.mc-tab-btn') : null;
+    var btn = e.target && e.target.closest ? e.target.closest('.fer-tab-btn') : null;
     if (!btn) return;
     appTab = btn.getAttribute('data-apptab') || 'near';
-    appTabs.querySelectorAll('.mc-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    appTabs.querySelectorAll('.fer-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     renderAppearanceView();
   });
 
@@ -1651,10 +1525,10 @@
   });
 
   document.getElementById('sortGroup').addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('.mc-sort-btn') : null;
+    var btn = e.target && e.target.closest ? e.target.closest('.fer-sort-btn') : null;
     if (!btn) return;
     sortMode = btn.getAttribute('data-sort') || 'default';
-    document.querySelectorAll('.mc-sort-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    document.querySelectorAll('.fer-sort-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     render();
   });
 
