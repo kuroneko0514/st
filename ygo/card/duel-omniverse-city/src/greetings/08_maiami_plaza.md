@@ -24,17 +24,12 @@
   {
     "op": "replace",
     "path": "/世界/时间",
-    "value": "第1天 夜晚"
+    "value": "2026年5月16日 20:30"
   },
   {
     "op": "replace",
     "path": "/世界/地点",
     "value": "舞网市广场 · 露天娱乐决斗剧场"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/事件",
-    "value": "舞网夜场娱乐决斗开幕"
   }
 ]
 </JSONPatch>

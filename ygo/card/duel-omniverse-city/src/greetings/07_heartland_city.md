@@ -34,17 +34,12 @@
   {
     "op": "replace",
     "path": "/世界/时间",
-    "value": "第1天 傍晚"
+    "value": "2026年5月16日 17:45"
   },
   {
     "op": "replace",
     "path": "/世界/地点",
     "value": "心园市 · 九十九道场前商店街"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/事件",
-    "value": "心园市傍晚街头约战"
   }
 ]
 </JSONPatch>

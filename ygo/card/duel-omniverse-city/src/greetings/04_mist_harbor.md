@@ -34,17 +34,12 @@
   {
     "op": "replace",
     "path": "/世界/时间",
-    "value": "第1天 夜晚"
+    "value": "2026年5月16日 20:30"
   },
   {
     "op": "replace",
     "path": "/世界/地点",
     "value": "远海禁区 · 夜雾码头"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/事件",
-    "value": "夜雾旧码头传说"
   }
 ]
 </JSONPatch>

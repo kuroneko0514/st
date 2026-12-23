@@ -362,6 +362,42 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && pathname.startsWith('/preview/game/')) {
+      const rel = pathname.slice('/preview/game/'.length);
+      if (!rel || rel.includes('..') || rel.startsWith('/')) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid path' });
+      }
+      const gameRoot = path.resolve(__dirname, '..', '..', '..', 'dist', 'mdpro3-duel', 'game');
+      const fp = path.resolve(gameRoot, rel);
+      if (!fp.startsWith(gameRoot + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Game asset not found');
+        return;
+      }
+      const ext = path.extname(fp).toLowerCase();
+      const mimeMap = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'application/javascript; charset=utf-8',
+        '.mjs': 'application/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.wasm': 'application/wasm',
+        '.webp': 'image/webp',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.svg': 'image/svg+xml',
+        '.woff2': 'font/woff2',
+        '.mp3': 'audio/mpeg',
+        '.ogg': 'audio/ogg',
+      };
+      res.writeHead(200, {
+        'Content-Type': mimeMap[ext] || 'application/octet-stream',
+        'Cache-Control': 'no-store',
+      });
+      res.end(fs.readFileSync(fp));
+      return;
+    }
+
     if (req.method === 'GET' && pathname === '/preview/status') {
       const shell = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -374,11 +410,33 @@ const server = http.createServer(async (req, res) => {
   body { margin: 0; min-height: 100vh; background: #060913; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; }
   .bar { width: 100%; background: rgba(10, 15, 29, 0.94); border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .bar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .btn { padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(30, 41, 59, 0.7); color: #e2e8f0; font-size: 13px; cursor: pointer; text-decoration: none; }
+  .btn, .sel { padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(30, 41, 59, 0.75); color: #e2e8f0; font-size: 13px; cursor: pointer; text-decoration: none; }
   .btn.active { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
   .stage { width: 100%; max-width: 820px; padding: 24px 16px; transition: max-width 0.2s ease; }
   .stage.mobile { max-width: 390px; }
-  iframe { width: 100%; height: 680px; border: 0; background: transparent; }
+  iframe#frame { width: 100%; height: 760px; border: 0; background: transparent; }
+  dialog#gameDialog {
+    width: min(96vw, 1380px);
+    height: min(92vh, 860px);
+    padding: 0;
+    border: 1px solid rgba(232, 197, 107, 0.5);
+    border-radius: 10px;
+    background: #030712;
+    color: #fff;
+    overflow: hidden;
+  }
+  dialog#gameDialog::backdrop { background: rgba(2, 6, 18, 0.82); }
+  .dlg-head {
+    height: 40px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(90deg, #0b1630, #122142);
+    border-bottom: 1px solid rgba(114, 174, 255, 0.25);
+    font-size: 13px;
+  }
+  .dlg-frame { width: 100%; height: calc(100% - 40px); border: 0; display: block; background: #030712; }
 </style>
 </head>
 <body>
@@ -387,8 +445,19 @@ const server = http.createServer(async (req, res) => {
       <strong>大师决斗 · 状态栏实时预览</strong>
       <button class="btn active" id="btn-desk" type="button">桌面视图 (820px)</button>
       <button class="btn" id="btn-mob" type="button">手机视图 (390px)</button>
-      <button class="btn active" id="btn-rich" type="button">模拟数据 (含多角色)</button>
+      <button class="btn active" id="btn-rich" type="button">模拟数据 (6名角色)</button>
       <button class="btn" id="btn-empty" type="button">初入空态</button>
+      <select class="sel" id="sel-zone" title="切换地区测试地图标点">
+        <option value="决斗港 · 中央广场">决斗港 · 中央广场</option>
+        <option value="童实野旧城区 · 龟游戏屋">童实野旧城区</option>
+        <option value="现代区 · 大师竞技馆">大师竞技馆</option>
+        <option value="东南海岸 · 夜雾旧码头">夜雾旧码头</option>
+        <option value="决斗学院岛 · 红宿舍前空地">决斗学院岛</option>
+        <option value="新童实野高速区 · 卫星区修车厂">新童实野高速区</option>
+        <option value="心园市 · 九十九道场前商店街">心园市</option>
+        <option value="舞网市广场 · 露天娱乐决斗剧场">舞网市广场</option>
+        <option value="登城 · 连接港电子咖啡馆">登城 · 连接港</option>
+      </select>
     </div>
     <div class="bar-group">
       <a class="btn" href="/preview">开场页预览</a>
@@ -399,48 +468,87 @@ const server = http.createServer(async (req, res) => {
   <div class="stage" id="stage">
     <iframe id="frame" src="/preview/web/status_bar.html"></iframe>
   </div>
+
+  <dialog id="gameDialog">
+    <div class="dlg-head">
+      <strong id="dlgTitle">MDPro3 决斗扩展预览</strong>
+      <div class="bar-group">
+        <button class="btn" id="btnSwitchDeck" type="button">切到卡组编辑器</button>
+        <button class="btn" id="btnSwitchApp" type="button">切到场地·卡套·桌宠</button>
+        <button class="btn" id="btnCloseDlg" type="button">关闭</button>
+      </div>
+    </div>
+    <iframe id="gameFrame" class="dlg-frame" allow="autoplay; fullscreen"></iframe>
+  </dialog>
+
 <script>
+  const MANIFEST_URL = 'https://assets.kuroneko521.cc.cd/releases/w14-protectors-686d269b448fba2aeda93d5d/release.json';
   const RICH = {
-    '世界': { '时间': '第2天 傍晚', '地点': '现代牌店街 · 龙女仆女仆咖啡厅', '事件': '周末店赛四强战正在报名' },
+    '世界': { '时间': '2026年5月16日 17:45', '地点': '决斗港 · 中央广场' },
     '玩家': { '姓名': '游星', '身份': '跨世代流浪牌手', '卡组': '码丽丝', '胜场': 7, '败场': 2 },
     '角色': {
-      '小蓝': { '卡组': '龙女仆', '好感度': 76, '胜场': 18, '败场': 5 },
-      '零一': { '卡组': '闪刀姬', '好感度': 62, '胜场': 41, '败场': 9 },
-      '拉比林斯': { '卡组': '白银城', '好感度': 48, '胜场': 33, '败场': 7 },
-      '海马濑人': { '卡组': '青眼白龙', '好感度': 31, '胜场': 128, '败场': 11 }
+      '小蓝': { '卡组': '龙女仆', '好感度': 78, '胜场': 18, '败场': 5 },
+      '零一': { '卡组': '闪刀姬', '好感度': 64, '胜场': 41, '败场': 9 },
+      '爱丽丝': { '卡组': '码丽丝', '好感度': 88, '胜场': 52, '败场': 6 },
+      '拉比林斯': { '卡组': '白银城', '好感度': 51, '胜场': 33, '败场': 7 },
+      '小美人鱼': { '卡组': '珠泪哀歌族', '好感度': 43, '胜场': 29, '败场': 4 },
+      '海马濑人': { '卡组': '青眼白龙', '好感度': 28, '胜场': 128, '败场': 11 }
     }
   };
   const EMPTY = {
-    '世界': { '时间': '第1天 下午', '地点': '决斗港 · 中央广场', '事件': '决斗都市盛典开幕' },
+    '世界': { '时间': '2026年5月16日 14:30', '地点': '决斗港 · 中央广场' },
     '玩家': { '姓名': '', '身份': '', '卡组': '', '胜场': 0, '败场': 0 },
     '角色': {}
   };
-  let cur = RICH;
+  let mode = 'rich';
   const stage = document.getElementById('stage');
   const frame = document.getElementById('frame');
-  function applyMock() {
+  const selZone = document.getElementById('sel-zone');
+  const gameDialog = document.getElementById('gameDialog');
+  const gameFrame = document.getElementById('gameFrame');
+  const dlgTitle = document.getElementById('dlgTitle');
+  let gameLoaded = false;
+
+  function buildState() {
+    const base = JSON.parse(JSON.stringify(mode === 'rich' ? RICH : EMPTY));
+    base['世界']['地点'] = selZone.value;
+    return base;
+  }
+
+  function pushMock(open) {
     try {
-      frame.contentWindow.__MOCK_STATUS_STATE__ = cur;
-      const hud = frame.contentDocument.getElementById('mdHud');
-      const toggle = frame.contentDocument.getElementById('mdToggle');
-      if (hud && !hud.classList.contains('open')) toggle.click();
-      frame.contentWindow.dispatchEvent(new Event('resize'));
+      frame.contentWindow.postMessage({ type: 'md-status:set-mock', state: buildState(), open: Boolean(open) }, '*');
     } catch (_) {}
   }
-  frame.addEventListener('load', () => {
-    try {
-      frame.contentWindow.__MOCK_STATUS_STATE__ = cur;
-      const s = frame.contentDocument.createElement('script');
-      s.textContent = 'if(typeof $==="function"){$(function(){});}';
-      frame.contentDocument.body.appendChild(s);
-      setTimeout(applyMock, 420);
-    } catch (_) {}
-  });
-  window.addEventListener('message', (e) => {
-    if (e.data && String(e.data.type || '').startsWith('mdpro3-duel:')) {
-      console.info('[Preview Host Received]', e.data);
+
+  function openGameModal(openDeck) {
+    dlgTitle.textContent = openDeck ? 'MDPro3 · 卡组编辑器' : 'MDPro3 · 场地 / 卡套 / 桌宠外观设置';
+    const qs = new URLSearchParams({ duel: '1', engine: 'browser', hosted: '1', manifestURL: MANIFEST_URL }).toString();
+    if (!gameLoaded) {
+      gameFrame.src = '/preview/game/index.html?' + qs + (openDeck ? '#deck' : '');
+      gameLoaded = true;
+    } else if (gameFrame.contentWindow) {
+      gameFrame.contentWindow.postMessage({ type: openDeck ? 'mdpro3-duel:open-deck-editor' : 'mdpro3-duel:open-appearance' }, location.origin);
     }
+    if (!gameDialog.open) gameDialog.showModal();
+  }
+
+  frame.addEventListener('load', () => {
+    pushMock(true);
+    setTimeout(() => pushMock(true), 250);
   });
+
+  window.addEventListener('message', (e) => {
+    const t = e.data && e.data.type;
+    if (t === 'mdpro3-duel:open-deck-editor') openGameModal(true);
+    else if (t === 'mdpro3-duel:open-appearance') openGameModal(false);
+  });
+
+  document.getElementById('btnSwitchDeck').onclick = () => openGameModal(true);
+  document.getElementById('btnSwitchApp').onclick = () => openGameModal(false);
+  document.getElementById('btnCloseDlg').onclick = () => gameDialog.close();
+
+  selZone.onchange = () => pushMock(true);
   document.getElementById('btn-desk').onclick = function() {
     stage.classList.remove('mobile');
     this.classList.add('active');
@@ -452,16 +560,16 @@ const server = http.createServer(async (req, res) => {
     document.getElementById('btn-desk').classList.remove('active');
   };
   document.getElementById('btn-rich').onclick = function() {
-    cur = RICH;
+    mode = 'rich';
     this.classList.add('active');
     document.getElementById('btn-empty').classList.remove('active');
-    frame.src = '/preview/web/status_bar.html?t=' + Date.now();
+    pushMock(true);
   };
   document.getElementById('btn-empty').onclick = function() {
-    cur = EMPTY;
+    mode = 'empty';
     this.classList.add('active');
     document.getElementById('btn-rich').classList.remove('active');
-    frame.src = '/preview/web/status_bar.html?t=' + Date.now();
+    pushMock(true);
   };
 </script>
 </body>

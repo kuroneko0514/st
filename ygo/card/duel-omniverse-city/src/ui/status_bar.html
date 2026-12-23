@@ -13,7 +13,6 @@
     --md-gold: #e8c56b;
     --md-gold-dim: rgba(232, 197, 107, 0.34);
     --md-cyan: #48b3ff;
-    --md-cyan-dim: rgba(72, 179, 255, 0.26);
     --md-crimson: #e6395a;
     --md-text: #eef4ff;
     --md-sub: #9cb0d4;
@@ -113,14 +112,6 @@
     letter-spacing: 0.03em;
     white-space: nowrap;
   }
-  .md-pill-event {
-    background: rgba(232, 197, 107, 0.15);
-    color: #ffe39b;
-    border: 1px solid rgba(232, 197, 107, 0.36);
-    max-width: 190px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .md-pill-deck {
     background: rgba(72, 179, 255, 0.14);
     color: #a8dcff;
@@ -162,7 +153,7 @@
   .md-scene {
     position: relative;
     min-height: 92px;
-    padding: 12px 16px;
+    padding: 14px 16px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -177,8 +168,8 @@
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(90deg, rgba(5, 10, 24, 0.92) 0%, rgba(5, 10, 24, 0.68) 55%, rgba(5, 10, 24, 0.42) 100%),
-      linear-gradient(180deg, rgba(5, 10, 24, 0.15) 0%, rgba(5, 10, 24, 0.88) 100%);
+      linear-gradient(90deg, rgba(5, 10, 24, 0.90) 0%, rgba(5, 10, 24, 0.62) 55%, rgba(5, 10, 24, 0.30) 100%),
+      linear-gradient(180deg, rgba(5, 10, 24, 0.12) 0%, rgba(5, 10, 24, 0.85) 100%);
     pointer-events: none;
   }
   .md-scene-info {
@@ -201,25 +192,13 @@
     word-break: break-word;
   }
   .md-scene-meta {
-    margin-top: 4px;
+    margin-top: 3px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     font-size: 12px;
     color: #cbd9f5;
-  }
-  .md-event-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 9px;
-    border-radius: 3px;
-    background: rgba(232, 197, 107, 0.18);
-    border: 1px solid rgba(232, 197, 107, 0.42);
-    color: #ffeaad;
-    font-size: 11.5px;
-    font-weight: 600;
   }
 
   /* Quick action bar */
@@ -569,32 +548,47 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     pointer-events: none;
   }
   .md-map-pin-dot {
-    width: 14px;
-    height: 14px;
+    width: 10px;
+    height: 10px;
     transform: rotate(45deg);
-    background: linear-gradient(135deg, #fff5c8, var(--md-gold));
-    border: 2px solid #fff;
-    box-shadow: 0 0 14px rgba(232, 197, 107, 0.95);
+    background: rgba(148, 197, 255, 0.75);
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 8px rgba(72, 179, 255, 0.65);
   }
   .md-map-pin-label {
-    padding: 2px 8px;
+    padding: 1px 6px;
     border-radius: 3px;
-    background: rgba(5, 10, 24, 0.9);
+    background: rgba(5, 10, 24, 0.82);
+    border: 1px solid rgba(114, 174, 255, 0.36);
+    color: #cfe0ff;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .md-map-pin.current { z-index: 4; }
+  .md-map-pin.current .md-map-pin-dot {
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(135deg, #fff5c8, var(--md-gold));
+    border: 2px solid #fff;
+    box-shadow: 0 0 16px rgba(232, 197, 107, 0.98);
+  }
+  .md-map-pin.current .md-map-pin-label {
+    padding: 2px 8px;
+    background: rgba(5, 10, 24, 0.94);
     border: 1px solid var(--md-gold);
     color: #fff2c4;
     font-size: 11px;
     font-weight: 700;
-    white-space: nowrap;
   }
 
   @media (max-width: 520px) {
     .md-bar { padding: 8px 10px; }
     .md-loc { max-width: 155px; font-size: 13px; }
-    .md-pill-event { display: none; }
     .md-player-box { grid-template-columns: 1fr; }
     .md-pack-thumb {
       width: 100%;
@@ -606,6 +600,7 @@
     }
     .md-pack-thumb img { width: 42px; height: 56px; }
     .md-btn { flex: 1 1 100%; }
+    .md-map-pin-label { font-size: 9px; padding: 1px 4px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .md-chev, .md-btn, .md-pack-thumb, .md-bar { transition: none; }
@@ -619,8 +614,7 @@
       <span class="md-diamond" aria-hidden="true"></span>
       <span class="md-loc" id="sumLoc">决斗港 · 中央广场</span>
       <span class="md-sep" aria-hidden="true">/</span>
-      <span class="md-time" id="sumTime">第1天 下午</span>
-      <span class="md-pill md-pill-event" id="sumEvent" style="display:none"></span>
+      <span class="md-time" id="sumTime">2026年5月16日 14:30</span>
     </div>
     <div class="md-bar-right">
       <span class="md-pill md-pill-deck" id="sumDeck">待定卡组</span>
@@ -636,8 +630,7 @@
         <div class="md-scene-kicker">决斗都市 · 实时态势</div>
         <div class="md-scene-loc" id="sceneLoc">决斗港 · 中央广场</div>
         <div class="md-scene-meta">
-          <span id="sceneTime">第1天 下午</span>
-          <span class="md-event-tag" id="sceneEvent" style="display:none"></span>
+          <span id="sceneTime">2026年5月16日 14:30</span>
         </div>
       </div>
     </div>
@@ -662,7 +655,7 @@
       <section aria-label="决斗者档案">
         <div class="md-sec-head">
           <span class="md-sec-title">决斗者档案</span>
-          <span class="md-sec-sub" id="playerWinRate">生涯胜率 --</span>
+          <span class="md-sec-sub" id="playerWinRate">尚未开战</span>
         </div>
         <div class="md-player-box">
           <div class="md-kv-grid" id="playerGrid"></div>
@@ -694,12 +687,9 @@
       <span id="mapTitle">决斗都市 · 全岛态势图</span>
       <button class="md-map-close" id="btnCloseMap" type="button">关闭</button>
     </div>
-    <div class="md-map-stage">
+    <div class="md-map-stage" id="mapStage">
       <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
-      <div class="md-map-pin" id="mapPin" style="left:50%;top:64%">
-        <div class="md-map-pin-dot"></div>
-        <div class="md-map-pin-label" id="mapPinLabel">当前位置</div>
-      </div>
+      <div id="mapPinsLayer"></div>
     </div>
   </div>
 </div>
@@ -713,16 +703,17 @@
   var sortMode = 'default';
   var toastTimer = null;
 
+  /* Exact calibrated coordinates matching opening_page.html */
   var REGIONS = [
-    { key: 'harbor',    img: 'assets/regions/harbor.webp',    x: 49, y: 67, kws: ['决斗港', '中央广场', '港湾', '大竞技场', '喷泉'] },
-    { key: 'domino',    img: 'assets/regions/domino.webp',    x: 24, y: 54, kws: ['童实野', '龟记', '海马', '千年', '老城'] },
-    { key: 'academy',   img: 'assets/regions/academy.webp',   x: 19, y: 24, kws: ['决斗学院', '学院', '奥西里斯', '太阳神', '欧贝利斯克', '宿舍', '悬崖'] },
-    { key: 'neodomino', img: 'assets/regions/neodomino.webp', x: 46, y: 24, kws: ['新童实野', '卫星区', '汽修', '高速', '骑乘', '戴达罗斯'] },
-    { key: 'heartland', img: 'assets/regions/heartland.webp', x: 75, y: 22, kws: ['心园', '游乐园', '霓虹', '轨道', '星光'] },
-    { key: 'maiami',    img: 'assets/regions/maiami.webp',    x: 34, y: 40, kws: ['舞网', '游胜', 'LDS', '商业街', '动作决斗'] },
-    { key: 'modern',    img: 'assets/regions/modern.webp',    x: 63, y: 47, kws: ['现代', '牌店', '卡店', '女仆', '魔女', '白银', '虫惑', '甜点', '闪刀', '商店街'] },
-    { key: 'mistsea',   img: 'assets/regions/mistsea.webp',   x: 56, y: 84, kws: ['夜雾', '旧码头', '雾海', '海岸', '珠泪', '哀歌'] },
-    { key: 'dencity',   img: 'assets/regions/dencity.webp',   x: 82, y: 55, kws: ['Den City', 'VRAINS', 'LINK', '赛博', '数据', '码丽丝', '虚拟'] }
+    { key: 'plaza',   title: '决斗港中央广场', img: 'assets/regions/plaza.webp',   x: 45, y: 26, kws: ['决斗港', '中央广场', '商业街', '女仆', '魔女', '白银', '虫惑', '甜点', '闪刀', '卡店', '牌店', '喷泉', '迷宫洋馆'] },
+    { key: 'dm',      title: '童实野旧城区',   img: 'assets/regions/dm.webp',      x: 19, y: 36, kws: ['童实野', '龟游戏屋', '龟记', '海马', '千年', '幻想岛', '老城'] },
+    { key: 'arena',   title: '大师竞技馆',     img: 'assets/regions/arena.webp',   x: 58, y: 21, kws: ['大师竞技馆', '竞技馆', '巨蛋', '赏金擂台', '现代区'] },
+    { key: 'mist',    title: '夜雾旧码头',     img: 'assets/regions/mist.webp',    x: 83, y: 63, kws: ['夜雾', '旧码头', '雾海', '哀歌', '珠泪', '东南海岸', '远海禁区'] },
+    { key: 'gx',      title: '决斗学院岛',     img: 'assets/regions/gx.webp',      x: 24, y: 74, kws: ['决斗学院', '学院岛', '奥西里斯', '太阳神', '欧贝利斯克', '红宿舍', '蓝宿舍', '火山'] },
+    { key: 'five_ds', title: '新童实野高速区', img: 'assets/regions/five_ds.webp', x: 72, y: 29, kws: ['新童实野', '卫星区', '修车厂', '高速', '骑乘', '戴达罗斯', '大都会'] },
+    { key: 'zexal',   title: '心园市',         img: 'assets/regions/zexal.webp',   x: 83, y: 12, kws: ['心园', '九十九', '章鱼烧', '银河天文台', '超量'] },
+    { key: 'arcv',    title: '舞网市广场',     img: 'assets/regions/arcv.webp',    x: 85, y: 39, kws: ['舞网', '游胜', '狮子决斗塾', 'LDS', '娱乐决斗', '剧场'] },
+    { key: 'vrains',  title: '登城 · 连接港',  img: 'assets/regions/vrains.webp',  x: 92, y: 23, kws: ['登城', '连接港', 'Den City', 'VRAINS', 'LINK', '电子咖啡', '码丽丝', '数据塔'] }
   ];
 
   var PACK_MAP = [
@@ -773,23 +764,23 @@
   }
 
   function matchRegion(loc) {
-    var s = String(loc || '');
+    var s = String(loc || '').toLowerCase();
     for (var i = 0; i < REGIONS.length; i++) {
       var r = REGIONS[i];
       for (var j = 0; j < r.kws.length; j++) {
-        if (s.toLowerCase().indexOf(r.kws[j].toLowerCase()) !== -1) return r;
+        if (s.indexOf(r.kws[j].toLowerCase()) !== -1) return r;
       }
     }
     return REGIONS[0];
   }
 
   function matchPack(deckName) {
-    var s = String(deckName || '');
+    var s = String(deckName || '').toLowerCase();
     if (!s) return null;
     for (var i = 0; i < PACK_MAP.length; i++) {
       var p = PACK_MAP[i];
       for (var j = 0; j < p.kws.length; j++) {
-        if (s.toLowerCase().indexOf(p.kws[j].toLowerCase()) !== -1) return p.id;
+        if (s.indexOf(p.kws[j].toLowerCase()) !== -1) return p.id;
       }
     }
     return null;
@@ -824,7 +815,7 @@
         sent = true;
       } catch (_e) {}
     }
-    showToast(sent ? ('已向 MDPro3 决斗扩展请求打开「' + label + '」') : ('未能连接决斗扩展，请确认酒馆已启用 MDPro3 扩展'));
+    showToast(sent ? ('已请求打开「' + label + '」') : ('未能连接决斗扩展，请确认酒馆已启用 MDPro3 扩展'));
   }
 
   function readState() {
@@ -841,10 +832,25 @@
       }
     } catch (_err) {}
     return {
-      '世界': { '时间': '第1天 下午', '地点': '决斗港 · 中央广场', '事件': '决斗都市盛典开幕' },
+      '世界': { '时间': '2026年5月16日 14:30', '地点': '决斗港 · 中央广场' },
       '玩家': { '姓名': '', '身份': '', '卡组': '', '胜场': 0, '败场': 0 },
       '角色': {}
     };
+  }
+
+  function renderMapPins(activeRegion, locText) {
+    var layer = document.getElementById('mapPinsLayer');
+    if (!layer) return;
+    layer.innerHTML = REGIONS.map(function (r) {
+      var isCur = r.key === activeRegion.key;
+      var label = isCur ? ('当前 · ' + locText) : r.title;
+      return (
+        '<div class="md-map-pin' + (isCur ? ' current' : '') + '" style="left:' + r.x + '%;top:' + r.y + '%">' +
+          '<div class="md-map-pin-dot"></div>' +
+          '<div class="md-map-pin-label">' + esc(label) + '</div>' +
+        '</div>'
+      );
+    }).join('');
   }
 
   function render() {
@@ -855,8 +861,7 @@
     var names = Object.keys(chars);
 
     var loc = w['地点'] || '决斗都市';
-    var time = w['时间'] || '';
-    var evt = String(w['事件'] || '').trim();
+    var time = w['时间'] || '2026年5月16日 14:30';
     var pWins = num(p['胜场'], 0);
     var pLoss = num(p['败场'], 0);
     var pTotal = pWins + pLoss;
@@ -869,25 +874,11 @@
     document.getElementById('sumRecord').textContent = pWins + '胜 · ' + pLoss + '负';
     document.getElementById('sumChars').textContent = names.length + ' 人';
 
-    var sumEvent = document.getElementById('sumEvent');
-    var sceneEvent = document.getElementById('sceneEvent');
-    if (evt) {
-      sumEvent.textContent = evt;
-      sumEvent.style.display = 'inline-flex';
-      sceneEvent.textContent = '当前事件 · ' + evt;
-      sceneEvent.style.display = 'inline-flex';
-    } else {
-      sumEvent.style.display = 'none';
-      sceneEvent.style.display = 'none';
-    }
-
     var region = matchRegion(loc);
     document.getElementById('sceneBanner').style.backgroundImage = 'url("' + region.img + '")';
     document.getElementById('sceneLoc').textContent = loc;
-    document.getElementById('sceneTime').textContent = time || '时间未知';
-    document.getElementById('mapPin').style.left = region.x + '%';
-    document.getElementById('mapPin').style.top = region.y + '%';
-    document.getElementById('mapPinLabel').textContent = loc;
+    document.getElementById('sceneTime').textContent = time;
+    renderMapPins(region, loc);
 
     document.getElementById('playerWinRate').textContent = pWr !== null ? ('生涯胜率 ' + pWr + '%') : '尚未开战';
 
@@ -952,6 +943,21 @@
       );
     }).join('');
   }
+
+  window.__DO_STATUS_RENDER__ = render;
+
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'md-status:set-mock') {
+      window.__MOCK_STATUS_STATE__ = d.state || null;
+      if (d.open && !hud.classList.contains('open')) {
+        hud.classList.add('open');
+        toggle.setAttribute('aria-expanded', 'true');
+      }
+      render();
+    }
+  });
 
   toggle.addEventListener('click', function () {
     var open = hud.classList.toggle('open');

@@ -69,9 +69,8 @@ function normalizeRoot(raw) {
 
   return {
     世界: {
-      时间: toText(worldRaw.时间, '第1天 下午'),
+      时间: toText(worldRaw.时间, '2026年5月16日 14:30'),
       地点: toText(worldRaw.地点, '决斗港 · 中央广场'),
-      事件: toText(worldRaw.事件, ''),
     },
     玩家: {
       姓名: toText(playerRaw.姓名, ''),
@@ -89,9 +88,8 @@ export const Schema = z.preprocess(
   z.object({
     世界: z
       .object({
-        时间: z.string().prefault('第1天 下午'),
+        时间: z.string().prefault('2026年5月16日 14:30'),
         地点: z.string().prefault('决斗港 · 中央广场'),
-        事件: z.string().prefault(''),
       })
       .prefault({}),
     玩家: z

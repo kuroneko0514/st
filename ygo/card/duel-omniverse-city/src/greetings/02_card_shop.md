@@ -38,17 +38,12 @@
   {
     "op": "replace",
     "path": "/世界/时间",
-    "value": "第1天 下午"
+    "value": "2026年5月16日 14:30"
   },
   {
     "op": "replace",
     "path": "/世界/地点",
     "value": "童实野旧城区 · 街头卡店"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/事件",
-    "value": "龟游戏屋老街午后"
   }
 ]
 </JSONPatch>

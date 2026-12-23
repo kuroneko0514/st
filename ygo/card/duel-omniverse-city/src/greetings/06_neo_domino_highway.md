@@ -30,17 +30,12 @@
   {
     "op": "replace",
     "path": "/世界/时间",
-    "value": "第1天 傍晚"
+    "value": "2026年5月16日 17:45"
   },
   {
     "op": "replace",
     "path": "/世界/地点",
     "value": "新童实野高速区 · 卫星区修车厂外"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/事件",
-    "value": "高架赛道夜场开闸前夕"
   }
 ]
 </JSONPatch>
