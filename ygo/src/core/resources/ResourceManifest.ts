@@ -64,7 +64,7 @@ export function validateResourceDescriptor(value: unknown, version?: string): Re
       pack.prefix.split('/').some(p => p === '.' || p === '..') || typeof pack.root !== 'string' || !pack.root ||
       packs.some((other, otherIndex) => otherIndex !== index && typeof other?.prefix === 'string' && pack.prefix.startsWith(other.prefix))))
       throw Error('附加资源目录不完整或路径重叠。');
-    for (const pack of d.assetPacks) checkedResourceURL(pack.root, 'https://manifest.invalid/');
+    for (const pack of d.assetPacks) checkedResourceURL(pack.root, 'https://manifest.invalid/', true);
   }
   return d;
 }
