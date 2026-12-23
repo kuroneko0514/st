@@ -739,10 +739,56 @@
     transform: translateY(0) scale(1);
   }
   @keyframes ferViewSlide {
-    from { opacity: 0; transform: translateX(12px); }
+    from { opacity: 0; transform: translateX(16px); }
     to   { opacity: 1; transform: translateX(0); }
   }
-  .fer-slide-in { animation: ferViewSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .fer-slide-in { animation: ferViewSlide 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* Fate/EXTRA Record luminous veil sweep when entering Level 2 gallery */
+  .fer-stage-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 12;
+    opacity: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(164, 246, 255, 0.24) 42%, rgba(243, 223, 133, 0.32) 52%, transparent 100%);
+    transform: translateX(-110%) skewX(-14deg);
+  }
+  .fer-stage-veil.play {
+    animation: ferVeilSweep 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes ferVeilSweep {
+    0%   { opacity: 0.95; transform: translateX(-110%) skewX(-14deg); }
+    100% { opacity: 0;    transform: translateX(120%) skewX(-14deg); }
+  }
+
+  /* Staggered card materialization cascade in Level 2 & Level 1 */
+  @keyframes ferCardCascade {
+    0%   { opacity: 0; transform: translateY(14px) scale(0.96); clip-path: inset(0 0 28% 0); }
+    100% { opacity: 1; transform: translateY(0) scale(1); clip-path: inset(0 0 0 0); }
+  }
+  .fer-slot-card, .fer-item-tile {
+    animation: ferCardCascade 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 26ms);
+  }
+
+  /* Smooth hover zoom + silk sheen on preview images */
+  .fer-slot-media img, .fer-item-imgbox img {
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+  }
+  .fer-slot-card:hover .fer-slot-media img,
+  .fer-item-tile:hover .fer-item-imgbox img {
+    transform: scale(1.065);
+  }
+
+  /* Equip lock-in golden flash */
+  @keyframes ferEquipBurst {
+    0%   { box-shadow: 0 0 0 0 rgba(243, 223, 133, 0.85), inset 0 0 22px rgba(243, 223, 133, 0.55); }
+    100% { box-shadow: 0 0 0 12px rgba(243, 223, 133, 0), inset 0 0 0 rgba(243, 223, 133, 0); }
+  }
+  .fer-item-tile.equip-flash {
+    animation: ferEquipBurst 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .fer-modal-head {
     display: flex;
     align-items: center;
@@ -1128,6 +1174,7 @@
 <!-- 2-Level Visual Appearance Studio Modal -->
 <div class="fer-overlay" id="appearanceOverlay" role="dialog" aria-modal="true" aria-label="决斗外观可视化配置">
   <div class="fer-modal">
+    <div class="fer-stage-veil" id="appStageVeil" aria-hidden="true"></div>
     <div class="fer-modal-head">
       <div class="fer-modal-title-wrap">
         <button class="fer-ghost-btn" id="btnAppBack" type="button" style="display:none">‹ 返回</button>
@@ -1431,14 +1478,15 @@
 
       appContent.innerHTML =
         '<div class="fer-picker-grid fer-slide-in ' + meta.gridCls + '">' +
-        list.map(function (it) {
+        list.map(function (it, idx) {
           var id = it[0], name = it[1], hasThumb = it[2];
           var isSel = String(id) === String(curVal);
+          var stagger = Math.min(idx, 18);
           var imgHtml = hasThumb
             ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="fer-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
             : ('<span class="fer-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
           return (
-            '<button type="button" class="fer-item-tile' + (isSel ? ' selected' : '') + '" data-pick-id="' + esc(id) + '">' +
+            '<button type="button" class="fer-item-tile' + (isSel ? ' selected' : '') + '" style="--i:' + stagger + '" data-pick-id="' + esc(id) + '">' +
               '<div class="fer-item-imgbox' + (meta.contain ? ' contain' : '') + '">' +
                 imgHtml +
                 '<span class="fer-item-check">已装备</span>' +
@@ -1488,7 +1536,7 @@
     var order = ['fields', 'protectors', 'mates', 'graves', 'stands'];
     appContent.innerHTML =
       '<div class="fer-slot-grid fer-slide-in">' +
-      order.map(function (cat) {
+      order.map(function (cat, idx) {
         var meta = CAT_META[cat];
         var val = getCurrentValue(cat, isNear);
         var item = findItem(cat, val);
@@ -1497,7 +1545,7 @@
           ? ('<img src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
           : ('<span class="fer-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
         return (
-          '<button type="button" class="fer-slot-card" data-open-cat="' + cat + '">' +
+          '<button type="button" class="fer-slot-card" style="--i:' + idx + '" data-open-cat="' + cat + '">' +
             '<div class="fer-slot-media' + (meta.contain ? ' contain' : '') + '">' +
               imgHtml +
               '<span class="fer-slot-badge">' + meta.title + '</span>' +
@@ -1636,9 +1684,17 @@
   document.getElementById('btnCloseMap').addEventListener('click', function () { mapOverlay.classList.remove('open'); });
   mapOverlay.addEventListener('click', function (e) { if (e.target === mapOverlay) mapOverlay.classList.remove('open'); });
 
+  function triggerStageVeil() {
+    var veil = document.getElementById('appStageVeil');
+    if (!veil) return;
+    veil.classList.remove('play');
+    void veil.offsetWidth;
+    veil.classList.add('play');
+  }
+
   document.getElementById('btnCloseAppearance').addEventListener('click', function () { appOverlay.classList.remove('open'); });
   appOverlay.addEventListener('click', function (e) { if (e.target === appOverlay) appOverlay.classList.remove('open'); });
-  btnAppBack.addEventListener('click', function () { appCategory = null; appSearch.value = ''; renderAppearanceView(); });
+  btnAppBack.addEventListener('click', function () { appCategory = null; appSearch.value = ''; triggerStageVeil(); renderAppearanceView(); });
   appSearch.addEventListener('input', renderAppearanceView);
 
   appTabs.addEventListener('click', function (e) {
@@ -1646,6 +1702,7 @@
     if (!btn) return;
     appTab = btn.getAttribute('data-apptab') || 'near';
     appTabs.querySelectorAll('.fer-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    triggerStageVeil();
     renderAppearanceView();
   });
 
@@ -1654,14 +1711,20 @@
     if (slot) {
       appCategory = slot.getAttribute('data-open-cat');
       appSearch.value = '';
+      triggerStageVeil();
       renderAppearanceView();
+      document.getElementById('appBody').scrollTop = 0;
       return;
     }
     var tile = e.target && e.target.closest ? e.target.closest('[data-pick-id]') : null;
     if (tile && appCategory) {
       var val = tile.getAttribute('data-pick-id');
       setCurrentValue(appCategory, appTab === 'near', val);
-      renderAppearanceView();
+      appContent.querySelectorAll('.fer-item-tile.selected').forEach(function (el) { el.classList.remove('selected'); });
+      tile.classList.add('selected');
+      tile.classList.remove('equip-flash');
+      void tile.offsetWidth;
+      tile.classList.add('equip-flash');
     }
   });
 
