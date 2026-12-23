@@ -615,6 +615,7 @@ watch(
 );
 const nativeControls = ref<{
   openPhases(): void;
+  openAppearance(): void;
   chooseZone(zone: string): void;
   submitAction(responseId: string, actionId: string): void;
   dismissCard(): void;
@@ -1496,6 +1497,10 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('mdpro3:resources-retried', onResourcesRetried);
   disposeScene();
+});
+
+defineExpose({
+  openAppearance: () => nativeControls.value?.openAppearance(),
 });
 </script>
 

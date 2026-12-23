@@ -151,6 +151,8 @@ export function onActivate(): void {
         dialog.addEventListener('cancel', event => { event.preventDefault(); minimize(); }, { signal: gameLifetime.signal });
       } else if (openDeckEditor && frame?.contentWindow) {
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-deck-editor' }, location.origin);
+      } else if (!openDeckEditor && !directiveText && frame?.contentWindow) {
+        frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-appearance' }, location.origin);
       }
       if (!dialog.open) dialog.showModal();
       launch.textContent = '继续决斗';
@@ -208,9 +210,16 @@ export function onActivate(): void {
   listen(window, 'message', event => {
     const message = event as MessageEvent;
     if (message.origin !== location.origin) return;
-    if (message.data && typeof message.data === 'object' && (message.data as { type?: unknown }).type === 'mdpro3-duel:open-deck-editor') {
-      openDuelWindow(null, undefined, true);
-      return;
+    if (message.data && typeof message.data === 'object') {
+      const msgType = (message.data as { type?: unknown }).type;
+      if (msgType === 'mdpro3-duel:open-deck-editor') {
+        openDuelWindow(null, undefined, true);
+        return;
+      }
+      if (msgType === 'mdpro3-duel:open-appearance') {
+        openDuelWindow(null, undefined, false);
+        return;
+      }
     }
     if (!frame?.contentWindow || message.source !== frame.contentWindow) return;
     const data = parseFrameMessage(message.data);

@@ -3,199 +3,760 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>决斗都市 · 状态栏</title>
+<title>大师决斗 · 决斗状态栏</title>
 <style>
   :root {
-    --bg: #0c1018;
-    --panel: #131a27;
-    --panel-2: #192336;
-    --line: rgba(130, 168, 255, 0.22);
-    --blue: #2f74ff;
-    --red: #e02d4c;
-    --gold: #f1c862;
-    --text: #edf2ff;
-    --muted: #93a2c2;
+    --md-bg: #050a18;
+    --md-panel: #0a1326;
+    --md-panel-2: #0f1b34;
+    --md-border: rgba(114, 174, 255, 0.24);
+    --md-gold: #e8c56b;
+    --md-gold-dim: rgba(232, 197, 107, 0.34);
+    --md-cyan: #48b3ff;
+    --md-cyan-dim: rgba(72, 179, 255, 0.26);
+    --md-crimson: #e6395a;
+    --md-text: #eef4ff;
+    --md-sub: #9cb0d4;
+    --md-muted: #6c80a8;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     background: transparent;
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--md-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     font-size: 13px;
     line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
   }
-  .hud {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: linear-gradient(135deg, rgba(16, 22, 35, 0.96), rgba(11, 15, 24, 0.98));
+
+  .md-hud {
+    position: relative;
+    border: 1px solid var(--md-border);
+    border-radius: 8px;
+    background: linear-gradient(160deg, rgba(10, 19, 38, 0.97), rgba(5, 10, 24, 0.99));
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(232, 197, 107, 0.14);
     overflow: hidden;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   }
-  .hud-bar {
+  .md-hud::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, var(--md-cyan) 22%, var(--md-gold) 50%, var(--md-cyan) 78%, transparent 100%);
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Collapsed header bar */
+  .md-bar {
     width: 100%;
+    min-height: 44px;
     border: 0;
-    background: linear-gradient(90deg, rgba(47, 116, 255, 0.16), rgba(224, 45, 76, 0.10));
-    color: var(--text);
-    padding: 9px 12px;
+    margin: 0;
+    padding: 9px 14px;
+    background: linear-gradient(90deg, rgba(24, 52, 108, 0.34), rgba(10, 19, 38, 0.2) 55%, rgba(232, 197, 107, 0.1));
+    color: var(--md-text);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     cursor: pointer;
     text-align: left;
+    transition: background 0.18s ease;
   }
-  .hud-bar:hover {
-    background: linear-gradient(90deg, rgba(47, 116, 255, 0.24), rgba(224, 45, 76, 0.15));
+  .md-bar:hover {
+    background: linear-gradient(90deg, rgba(38, 82, 164, 0.42), rgba(14, 28, 56, 0.32) 55%, rgba(232, 197, 107, 0.16));
   }
-  .hud-left, .hud-right {
+  .md-bar:focus-visible {
+    outline: 2px solid var(--md-gold);
+    outline-offset: -2px;
+  }
+  .md-bar-left, .md-bar-right {
     display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
     flex-wrap: wrap;
   }
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
+  .md-bar-right { justify-content: flex-end; }
+  .md-diamond {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #fff1ba, var(--md-gold));
+    box-shadow: 0 0 8px rgba(232, 197, 107, 0.6);
   }
-  .badge-blue { background: rgba(47, 116, 255, 0.24); color: #9fc2ff; border: 1px solid rgba(47, 116, 255, 0.4); }
-  .badge-gold { background: rgba(241, 200, 98, 0.16); color: var(--gold); border: 1px solid rgba(241, 200, 98, 0.35); }
-  .badge-red { background: rgba(224, 45, 76, 0.18); color: #ff99ab; border: 1px solid rgba(224, 45, 76, 0.35); }
-  .loc {
-    font-weight: 600;
-    color: var(--text);
+  .md-loc {
+    font-weight: 700;
+    font-size: 13.5px;
+    letter-spacing: 0.03em;
+    color: #fff;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 280px;
+    max-width: 260px;
   }
-  .muted { color: var(--muted); font-size: 12px; }
-  .chev {
+  .md-sep { color: var(--md-muted); font-size: 11px; }
+  .md-time { color: var(--md-sub); font-size: 12px; white-space: nowrap; }
+  .md-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 3px;
     font-size: 11px;
-    color: var(--muted);
-    transition: transform 0.16s ease;
-    margin-left: 2px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
   }
-  .hud.open .chev { transform: rotate(180deg); }
-  .hud-body {
+  .md-pill-event {
+    background: rgba(232, 197, 107, 0.15);
+    color: #ffe39b;
+    border: 1px solid rgba(232, 197, 107, 0.36);
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .md-pill-deck {
+    background: rgba(72, 179, 255, 0.14);
+    color: #a8dcff;
+    border: 1px solid rgba(72, 179, 255, 0.32);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .md-pill-rec {
+    background: rgba(232, 197, 107, 0.12);
+    color: var(--md-gold);
+    border: 1px solid rgba(232, 197, 107, 0.28);
+  }
+  .md-pill-chars {
+    background: rgba(230, 57, 90, 0.16);
+    color: #ff9db1;
+    border: 1px solid rgba(230, 57, 90, 0.34);
+  }
+  .md-chev {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--md-gold);
+    font-size: 11px;
+    transition: transform 0.2s ease;
+  }
+  .md-hud.open .md-chev { transform: rotate(180deg); }
+
+  /* Body */
+  .md-body {
     display: none;
-    padding: 12px;
-    border-top: 1px solid var(--line);
-    background: rgba(11, 15, 24, 0.65);
+    border-top: 1px solid rgba(114, 174, 255, 0.18);
   }
-  .hud.open .hud-body { display: block; }
-  .section-title {
-    font-size: 11px;
+  .md-hud.open .md-body { display: block; }
+
+  /* Scenic district banner */
+  .md-scene {
+    position: relative;
+    min-height: 92px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    background-color: #071124;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+  }
+  .md-scene::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgba(5, 10, 24, 0.92) 0%, rgba(5, 10, 24, 0.68) 55%, rgba(5, 10, 24, 0.42) 100%),
+      linear-gradient(180deg, rgba(5, 10, 24, 0.15) 0%, rgba(5, 10, 24, 0.88) 100%);
+    pointer-events: none;
+  }
+  .md-scene-info {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+  }
+  .md-scene-kicker {
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--md-gold);
+    margin-bottom: 2px;
+  }
+  .md-scene-loc {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    word-break: break-word;
+  }
+  .md-scene-meta {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #cbd9f5;
+  }
+  .md-event-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 3px;
+    background: rgba(232, 197, 107, 0.18);
+    border: 1px solid rgba(232, 197, 107, 0.42);
+    color: #ffeaad;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  /* Quick action bar */
+  .md-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    background: rgba(7, 14, 30, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(114, 174, 255, 0.16);
+  }
+  .md-btn {
+    position: relative;
+    flex: 1 1 140px;
+    min-height: 38px;
+    padding: 7px 12px;
+    border-radius: 5px;
+    border: 1px solid rgba(114, 174, 255, 0.34);
+    background: linear-gradient(180deg, rgba(24, 48, 96, 0.72), rgba(12, 24, 52, 0.88));
+    color: #eef5ff;
+    font-size: 12.5px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: #8fb4ff;
-    margin: 0 0 8px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: border-color 0.16s ease, transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .md-btn:hover {
+    border-color: var(--md-gold);
+    background: linear-gradient(180deg, rgba(35, 68, 134, 0.85), rgba(16, 32, 68, 0.94));
+    box-shadow: 0 0 14px rgba(72, 179, 255, 0.22);
+    transform: translateY(-1px);
+  }
+  .md-btn:active { transform: translateY(0); }
+  .md-btn:focus-visible { outline: 2px solid var(--md-gold); outline-offset: 1px; }
+  .md-btn-gold {
+    border-color: rgba(232, 197, 107, 0.48);
+    background: linear-gradient(180deg, rgba(96, 74, 24, 0.56), rgba(42, 31, 10, 0.86));
+    color: #fff2c4;
+  }
+  .md-btn-gold:hover {
+    border-color: #ffe28c;
+    background: linear-gradient(180deg, rgba(124, 96, 32, 0.72), rgba(56, 42, 14, 0.92));
+    box-shadow: 0 0 14px rgba(232, 197, 107, 0.26);
+  }
+  .md-btn-ico { font-size: 14px; line-height: 1; }
+  .md-toast {
+    display: none;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: rgba(72, 179, 255, 0.12);
+    border: 1px solid rgba(72, 179, 255, 0.28);
+    color: #bce4ff;
+    font-size: 11.5px;
+    text-align: center;
+  }
+  .md-toast.show { display: block; }
+
+  /* Inner content */
+  .md-content {
+    padding: 12px 14px 14px;
+    display: grid;
+    gap: 14px;
+  }
+  .md-sec-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-  }
-  .player-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(114, 174, 255, 0.14);
   }
-  .kv {
-    background: var(--panel);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+  .md-sec-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--md-gold);
+  }
+  .md-sec-title::before {
+    content: "";
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, var(--md-gold), var(--md-cyan));
+  }
+  .md-sec-sub { font-size: 11px; color: var(--md-muted); }
+
+  /* Player dossier */
+  .md-player-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .md-kv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+    min-width: 0;
+  }
+  .md-kv {
+    background: linear-gradient(180deg, rgba(16, 29, 58, 0.78), rgba(10, 19, 38, 0.9));
+    border: 1px solid rgba(114, 174, 255, 0.14);
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  .md-kv-k {
+    font-size: 10.5px;
+    color: var(--md-muted);
+    letter-spacing: 0.06em;
+    margin-bottom: 3px;
+  }
+  .md-kv-v {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #fff;
+    word-break: break-word;
+  }
+  .md-wr-track {
+    margin-top: 6px;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+  .md-wr-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--md-cyan), var(--md-gold));
+  }
+  .md-pack-thumb {
+    width: 72px;
+    min-height: 98px;
+    border-radius: 6px;
+    border: 1px solid rgba(232, 197, 107, 0.36);
+    background: radial-gradient(circle at 50% 30%, rgba(45, 92, 178, 0.32), rgba(7, 14, 30, 0.96));
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, transform 0.14s ease;
+  }
+  .md-pack-thumb:hover {
+    border-color: #ffe28c;
+    transform: translateY(-2px);
+  }
+  .md-pack-thumb img {
+    width: 100%;
+    height: 78px;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+  }
+  .md-pack-thumb span {
+    font-size: 10px;
+    color: var(--md-gold);
+    text-align: center;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Duelist roster */
+  .md-sort-group {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .md-sort-btn {
+    border: 1px solid rgba(114, 174, 255, 0.22);
+    background: rgba(12, 24, 48, 0.7);
+    color: var(--md-sub);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .md-sort-btn.active {
+    border-color: var(--md-gold);
+    color: #fff2c4;
+    background: rgba(232, 197, 107, 0.16);
+  }
+  .md-char-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 9px;
+  }
+  .md-char-card {
+    background: linear-gradient(155deg, rgba(16, 30, 60, 0.84), rgba(9, 17, 36, 0.94));
+    border: 1px solid rgba(114, 174, 255, 0.2);
     border-radius: 7px;
-    padding: 7px 9px;
-  }
-  .kv-k { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
-  .kv-v { font-size: 13px; font-weight: 600; color: var(--text); word-break: break-word; }
-  .char-grid {
+    padding: 10px 11px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
   }
-  .char-card {
-    background: var(--panel-2);
-    border: 1px solid rgba(130, 168, 255, 0.18);
-    border-radius: 8px;
-    padding: 9px 10px;
-  }
-  .char-head {
+  .md-char-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    margin-bottom: 6px;
   }
-  .char-name { font-weight: 700; font-size: 13.5px; color: #fff; }
-  .char-rec { font-size: 11.5px; color: var(--gold); font-weight: 600; white-space: nowrap; }
-  .char-deck { font-size: 12px; color: #b9ccff; margin-bottom: 7px; }
-  .aff-row {
+  .md-char-name {
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .md-stage {
+    padding: 1px 7px;
+    border-radius: 3px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .st-hostile { background: rgba(230, 57, 90, 0.2); color: #ff9cb0; border: 1px solid rgba(230, 57, 90, 0.42); }
+  .st-cold    { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.34); }
+  .st-neutral { background: rgba(72, 179, 255, 0.16); color: #9cd7ff; border: 1px solid rgba(72, 179, 255, 0.36); }
+  .st-warm    { background: rgba(52, 211, 153, 0.16); color: #8ff0c9; border: 1px solid rgba(52, 211, 153, 0.36); }
+  .st-trust   { background: rgba(232, 197, 107, 0.18); color: #ffe69c; border: 1px solid rgba(232, 197, 107, 0.42); }
+  .st-bond    { background: rgba(244, 114, 182, 0.2); color: #ffc0e1; border: 1px solid rgba(244, 114, 182, 0.48); }
+
+  .md-char-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .md-char-deck {
+    color: #b7d6ff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .md-char-rec {
+    color: var(--md-gold);
+    font-weight: 700;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .md-aff-row {
     display: flex;
     align-items: center;
     gap: 7px;
     font-size: 11px;
-    color: var(--muted);
+    color: var(--md-sub);
   }
-  .aff-track {
+  .md-aff-track {
     flex: 1;
     height: 6px;
-    background: rgba(255, 255, 255, 0.09);
     border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08);
     overflow: hidden;
   }
-  .aff-fill {
+  .md-aff-fill {
     height: 100%;
     border-radius: 99px;
-    background: linear-gradient(90deg, var(--blue), #ff5b84);
+    background: linear-gradient(90deg, var(--md-cyan), #ff6ea9);
   }
-  .empty {
-    padding: 10px;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--muted);
+  .md-empty {
+    padding: 14px 12px;
+    border-radius: 6px;
+    border: 1px dashed rgba(114, 174, 255, 0.22);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--md-muted);
     font-size: 12px;
     text-align: center;
+  }
+
+  /* Map modal */
+  .md-map-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background: rgba(3, 7, 18, 0.88);
+    padding: 12px;
+    align-items: center;
+    justify-content: center;
+  }
+  .md-map-overlay.open { display: flex; }
+  .md-map-modal {
+    width: min(680px, 100%);
+    max-height: 92%;
+    background: #071024;
+    border: 1px solid rgba(232, 197, 107, 0.44);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72);
+    display: flex;
+    flex-direction: column;
+  }
+  .md-map-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 14px;
+    background: linear-gradient(90deg, rgba(24, 52, 108, 0.52), rgba(232, 197, 107, 0.14));
+    border-bottom: 1px solid rgba(114, 174, 255, 0.22);
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff2c4;
+  }
+  .md-map-close {
+    border: 1px solid rgba(232, 197, 107, 0.4);
+    background: rgba(10, 19, 38, 0.8);
+    color: #fff;
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .md-map-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    background: #040915;
+    overflow: hidden;
+  }
+  .md-map-stage img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .md-map-pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .md-map-pin-dot {
+    width: 14px;
+    height: 14px;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #fff5c8, var(--md-gold));
+    border: 2px solid #fff;
+    box-shadow: 0 0 14px rgba(232, 197, 107, 0.95);
+  }
+  .md-map-pin-label {
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: rgba(5, 10, 24, 0.9);
+    border: 1px solid var(--md-gold);
+    color: #fff2c4;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 520px) {
+    .md-bar { padding: 8px 10px; }
+    .md-loc { max-width: 155px; font-size: 13px; }
+    .md-pill-event { display: none; }
+    .md-player-box { grid-template-columns: 1fr; }
+    .md-pack-thumb {
+      width: 100%;
+      min-height: 0;
+      flex-direction: row;
+      justify-content: flex-start;
+      padding: 6px 10px;
+      gap: 10px;
+    }
+    .md-pack-thumb img { width: 42px; height: 56px; }
+    .md-btn { flex: 1 1 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .md-chev, .md-btn, .md-pack-thumb, .md-bar { transition: none; }
   }
 </style>
 </head>
 <body>
-<div class="hud" id="hud">
-  <button class="hud-bar" id="hudToggle" type="button" aria-expanded="false">
-    <div class="hud-left">
-      <span class="badge badge-blue">DUEL HUD</span>
-      <span class="loc" id="sumLoc">Omniverse Harbor</span>
-      <span class="muted" id="sumTime">Day 1</span>
+<div class="md-hud" id="mdHud">
+  <button class="md-bar" id="mdToggle" type="button" aria-expanded="false" aria-controls="mdBody">
+    <div class="md-bar-left">
+      <span class="md-diamond" aria-hidden="true"></span>
+      <span class="md-loc" id="sumLoc">决斗港 · 中央广场</span>
+      <span class="md-sep" aria-hidden="true">/</span>
+      <span class="md-time" id="sumTime">第1天 下午</span>
+      <span class="md-pill md-pill-event" id="sumEvent" style="display:none"></span>
     </div>
-    <div class="hud-right">
-      <span class="badge badge-gold" id="sumRecord">0W · 0L</span>
-      <span class="badge badge-red" id="sumChars">0 人</span>
-      <span class="chev">▼</span>
+    <div class="md-bar-right">
+      <span class="md-pill md-pill-deck" id="sumDeck">待定卡组</span>
+      <span class="md-pill md-pill-rec" id="sumRecord">0胜 · 0负</span>
+      <span class="md-pill md-pill-chars" id="sumChars">0 人</span>
+      <span class="md-chev" aria-hidden="true">▼</span>
     </div>
   </button>
-  <div class="hud-body" id="hudBody">
-    <div class="section-title"><span>World &amp; Player</span><span id="eventTag" class="muted"></span></div>
-    <div class="player-grid" id="playerGrid"></div>
-    <div class="section-title"><span>Known Duelists</span><span class="muted">卡组 · 好感 · 生涯总战绩</span></div>
-    <div class="char-grid" id="charGrid"></div>
+
+  <div class="md-body" id="mdBody">
+    <div class="md-scene" id="sceneBanner">
+      <div class="md-scene-info">
+        <div class="md-scene-kicker">决斗都市 · 实时态势</div>
+        <div class="md-scene-loc" id="sceneLoc">决斗港 · 中央广场</div>
+        <div class="md-scene-meta">
+          <span id="sceneTime">第1天 下午</span>
+          <span class="md-event-tag" id="sceneEvent" style="display:none"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="md-actions">
+      <button class="md-btn md-btn-gold" id="btnDeckEditor" type="button">
+        <span class="md-btn-ico" aria-hidden="true">🃏</span>
+        <span>卡组编辑器</span>
+      </button>
+      <button class="md-btn" id="btnAppearance" type="button">
+        <span class="md-btn-ico" aria-hidden="true">✦</span>
+        <span>场地 · 卡套 · 桌宠</span>
+      </button>
+      <button class="md-btn" id="btnWorldMap" type="button">
+        <span class="md-btn-ico" aria-hidden="true">🗺</span>
+        <span>决斗都市全图</span>
+      </button>
+      <div class="md-toast" id="actionToast" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="md-content">
+      <section aria-label="决斗者档案">
+        <div class="md-sec-head">
+          <span class="md-sec-title">决斗者档案</span>
+          <span class="md-sec-sub" id="playerWinRate">生涯胜率 --</span>
+        </div>
+        <div class="md-player-box">
+          <div class="md-kv-grid" id="playerGrid"></div>
+          <button class="md-pack-thumb" id="packThumb" type="button" title="点击打开卡组编辑器" style="display:none">
+            <img id="packThumbImg" alt="" />
+            <span id="packThumbName"></span>
+          </button>
+        </div>
+      </section>
+
+      <section aria-label="已结识决斗者">
+        <div class="md-sec-head">
+          <span class="md-sec-title">已结识决斗者</span>
+          <div class="md-sort-group" id="sortGroup" style="display:none" role="group" aria-label="排序方式">
+            <button class="md-sort-btn active" type="button" data-sort="default">默认</button>
+            <button class="md-sort-btn" type="button" data-sort="aff">好感</button>
+            <button class="md-sort-btn" type="button" data-sort="wins">胜场</button>
+          </div>
+        </div>
+        <div class="md-char-grid" id="charGrid"></div>
+      </section>
+    </div>
   </div>
 </div>
+
+<div class="md-map-overlay" id="mapOverlay" role="dialog" aria-modal="true" aria-label="决斗都市全图">
+  <div class="md-map-modal">
+    <div class="md-map-head">
+      <span id="mapTitle">决斗都市 · 全岛态势图</span>
+      <button class="md-map-close" id="btnCloseMap" type="button">关闭</button>
+    </div>
+    <div class="md-map-stage">
+      <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
+      <div class="md-map-pin" id="mapPin" style="left:50%;top:64%">
+        <div class="md-map-pin-dot"></div>
+        <div class="md-map-pin-label" id="mapPinLabel">当前位置</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
-  const hud = document.getElementById('hud');
-  const toggle = document.getElementById('hudToggle');
-  toggle.addEventListener('click', function () {
-    const open = hud.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
+  var hud = document.getElementById('mdHud');
+  var toggle = document.getElementById('mdToggle');
+  var toast = document.getElementById('actionToast');
+  var mapOverlay = document.getElementById('mapOverlay');
+  var sortMode = 'default';
+  var toastTimer = null;
+
+  var REGIONS = [
+    { key: 'harbor',    img: 'assets/regions/harbor.webp',    x: 49, y: 67, kws: ['决斗港', '中央广场', '港湾', '大竞技场', '喷泉'] },
+    { key: 'domino',    img: 'assets/regions/domino.webp',    x: 24, y: 54, kws: ['童实野', '龟记', '海马', '千年', '老城'] },
+    { key: 'academy',   img: 'assets/regions/academy.webp',   x: 19, y: 24, kws: ['决斗学院', '学院', '奥西里斯', '太阳神', '欧贝利斯克', '宿舍', '悬崖'] },
+    { key: 'neodomino', img: 'assets/regions/neodomino.webp', x: 46, y: 24, kws: ['新童实野', '卫星区', '汽修', '高速', '骑乘', '戴达罗斯'] },
+    { key: 'heartland', img: 'assets/regions/heartland.webp', x: 75, y: 22, kws: ['心园', '游乐园', '霓虹', '轨道', '星光'] },
+    { key: 'maiami',    img: 'assets/regions/maiami.webp',    x: 34, y: 40, kws: ['舞网', '游胜', 'LDS', '商业街', '动作决斗'] },
+    { key: 'modern',    img: 'assets/regions/modern.webp',    x: 63, y: 47, kws: ['现代', '牌店', '卡店', '女仆', '魔女', '白银', '虫惑', '甜点', '闪刀', '商店街'] },
+    { key: 'mistsea',   img: 'assets/regions/mistsea.webp',   x: 56, y: 84, kws: ['夜雾', '旧码头', '雾海', '海岸', '珠泪', '哀歌'] },
+    { key: 'dencity',   img: 'assets/regions/dencity.webp',   x: 82, y: 55, kws: ['Den City', 'VRAINS', 'LINK', '赛博', '数据', '码丽丝', '虚拟'] }
+  ];
+
+  var PACK_MAP = [
+    { id: 'maliss',       kws: ['码丽丝', 'Maliss', 'M∀LICE'] },
+    { id: 'tearlaments',  kws: ['珠泪', '哀歌'] },
+    { id: 'skystriker',   kws: ['闪刀'] },
+    { id: 'labrynth',     kws: ['白银城', '拉比林斯'] },
+    { id: 'blueeyes',     kws: ['青眼'] },
+    { id: 'darkmagician', kws: ['黑魔导', '黑魔术'] },
+    { id: 'redeyes',      kws: ['真红眼'] },
+    { id: 'hero',         kws: ['英雄', 'HERO'] },
+    { id: 'stardust',     kws: ['星尘', '废品', '同调士'] },
+    { id: 'utopia',       kws: ['希望皇', '霍普', '拟声'] },
+    { id: 'oddeyes',      kws: ['异色眼', '娱乐伙伴', '魔术师'] },
+    { id: 'code_talker',  kws: ['码语者', '电子界'] },
+    { id: 'dragonmaid',   kws: ['龙女仆'] },
+    { id: 'traptrix',     kws: ['虫惑魔'] },
+    { id: 'witchcrafter', kws: ['魔女术', '魔女工艺'] },
+    { id: 'madolche',     kws: ['魔偶甜点', '甜点'] },
+    { id: 'exosister',    kws: ['驱魔姐妹'] },
+    { id: 'eviltwin',     kws: ['直播双子', '双子'] },
+    { id: 'dinomorphia',  kws: ['恐啡肽'] },
+    { id: 'whiteforest',  kws: ['白森林'] },
+    { id: 'voiceless',    kws: ['肃声'] },
+    { id: 'snakeeye',     kws: ['蛇眼', '罪宝', '炎王'] },
+    { id: 'yubel',        kws: ['尤贝尔'] },
+    { id: 'tenpai',       kws: ['天杯龙', '灿幻'] },
+    { id: 'branded',      kws: ['烙印', '阿不思'] },
+    { id: 'kashtira',     kws: ['俱舍怒威'] },
+    { id: 'eldlich',      kws: ['黄金国', '黄金卿'] },
+    { id: 'dogmatika',    kws: ['教导'] },
+    { id: 'crusadia',     kws: ['圣像骑士'] },
+    { id: 'weather',      kws: ['天气'] }
+  ];
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -207,75 +768,228 @@
   }
 
   function num(v, d) {
-    const n = Number(v);
+    var n = Number(v);
     return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : d;
+  }
+
+  function matchRegion(loc) {
+    var s = String(loc || '');
+    for (var i = 0; i < REGIONS.length; i++) {
+      var r = REGIONS[i];
+      for (var j = 0; j < r.kws.length; j++) {
+        if (s.toLowerCase().indexOf(r.kws[j].toLowerCase()) !== -1) return r;
+      }
+    }
+    return REGIONS[0];
+  }
+
+  function matchPack(deckName) {
+    var s = String(deckName || '');
+    if (!s) return null;
+    for (var i = 0; i < PACK_MAP.length; i++) {
+      var p = PACK_MAP[i];
+      for (var j = 0; j < p.kws.length; j++) {
+        if (s.toLowerCase().indexOf(p.kws[j].toLowerCase()) !== -1) return p.id;
+      }
+    }
+    return null;
+  }
+
+  function affinityStage(aff) {
+    if (aff < 20) return { label: '敌视', cls: 'st-hostile' };
+    if (aff < 40) return { label: '疏离', cls: 'st-cold' };
+    if (aff < 55) return { label: '初识', cls: 'st-neutral' };
+    if (aff < 70) return { label: '友善', cls: 'st-warm' };
+    if (aff < 85) return { label: '信赖', cls: 'st-trust' };
+    return { label: '羁绊', cls: 'st-bond' };
+  }
+
+  function showToast(msg) {
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3200);
+  }
+
+  function postToDuelHost(type, label) {
+    var sent = false;
+    var targets = [];
+    try { if (window.top && window.top !== window) targets.push(window.top); } catch (_e) {}
+    try { if (window.parent && window.parent !== window && targets.indexOf(window.parent) === -1) targets.push(window.parent); } catch (_e) {}
+    targets.push(window);
+    for (var i = 0; i < targets.length; i++) {
+      try {
+        targets[i].postMessage({ type: type }, '*');
+        sent = true;
+      } catch (_e) {}
+    }
+    showToast(sent ? ('已向 MDPro3 决斗扩展请求打开「' + label + '」') : ('未能连接决斗扩展，请确认酒馆已启用 MDPro3 扩展'));
   }
 
   function readState() {
     try {
-      let vars = null;
+      if (window.__MOCK_STATUS_STATE__) return window.__MOCK_STATUS_STATE__;
+      var vars = null;
       if (typeof getVariables === 'function') {
-        const msgId = typeof getCurrentMessageId === 'function' ? getCurrentMessageId() : 'latest';
+        var msgId = typeof getCurrentMessageId === 'function' ? getCurrentMessageId() : 'latest';
         vars = getVariables({ type: 'message', message_id: msgId });
       }
-      const stat = (vars && vars.stat_data) ? vars.stat_data : vars;
+      var stat = (vars && vars.stat_data) ? vars.stat_data : vars;
       if (stat && typeof stat === 'object' && (stat['世界'] || stat['玩家'] || stat['角色'])) {
         return stat;
       }
     } catch (_err) {}
     return {
-      '世界': { '时间': '第1天 下午', '地点': '决斗港 · 中央广场', '事件': '' },
+      '世界': { '时间': '第1天 下午', '地点': '决斗港 · 中央广场', '事件': '决斗都市盛典开幕' },
       '玩家': { '姓名': '', '身份': '', '卡组': '', '胜场': 0, '败场': 0 },
-      '角色': {},
+      '角色': {}
     };
   }
 
   function render() {
-    const st = readState();
-    const w = st['世界'] || {};
-    const p = st['玩家'] || {};
-    const chars = (st['角色'] && typeof st['角色'] === 'object') ? st['角色'] : {};
-    const names = Object.keys(chars);
+    var st = readState();
+    var w = st['世界'] || {};
+    var p = st['玩家'] || {};
+    var chars = (st['角色'] && typeof st['角色'] === 'object') ? st['角色'] : {};
+    var names = Object.keys(chars);
 
-    document.getElementById('sumLoc').textContent = w['地点'] || '决斗都市';
-    document.getElementById('sumTime').textContent = w['时间'] || '';
-    document.getElementById('sumRecord').textContent = num(p['胜场'], 0) + '胜 · ' + num(p['败场'], 0) + '负';
+    var loc = w['地点'] || '决斗都市';
+    var time = w['时间'] || '';
+    var evt = String(w['事件'] || '').trim();
+    var pWins = num(p['胜场'], 0);
+    var pLoss = num(p['败场'], 0);
+    var pTotal = pWins + pLoss;
+    var pWr = pTotal > 0 ? Math.round((pWins / pTotal) * 100) : null;
+    var pDeck = String(p['卡组'] || '').trim();
+
+    document.getElementById('sumLoc').textContent = loc;
+    document.getElementById('sumTime').textContent = time;
+    document.getElementById('sumDeck').textContent = pDeck || '待定卡组';
+    document.getElementById('sumRecord').textContent = pWins + '胜 · ' + pLoss + '负';
     document.getElementById('sumChars').textContent = names.length + ' 人';
-    document.getElementById('eventTag').textContent = w['事件'] ? ('事件: ' + w['事件']) : '';
+
+    var sumEvent = document.getElementById('sumEvent');
+    var sceneEvent = document.getElementById('sceneEvent');
+    if (evt) {
+      sumEvent.textContent = evt;
+      sumEvent.style.display = 'inline-flex';
+      sceneEvent.textContent = '当前事件 · ' + evt;
+      sceneEvent.style.display = 'inline-flex';
+    } else {
+      sumEvent.style.display = 'none';
+      sceneEvent.style.display = 'none';
+    }
+
+    var region = matchRegion(loc);
+    document.getElementById('sceneBanner').style.backgroundImage = 'url("' + region.img + '")';
+    document.getElementById('sceneLoc').textContent = loc;
+    document.getElementById('sceneTime').textContent = time || '时间未知';
+    document.getElementById('mapPin').style.left = region.x + '%';
+    document.getElementById('mapPin').style.top = region.y + '%';
+    document.getElementById('mapPinLabel').textContent = loc;
+
+    document.getElementById('playerWinRate').textContent = pWr !== null ? ('生涯胜率 ' + pWr + '%') : '尚未开战';
 
     document.getElementById('playerGrid').innerHTML =
-      '<div class="kv"><div class="kv-k">姓名</div><div class="kv-v">' + esc(p['姓名'] || '未报姓名') + '</div></div>' +
-      '<div class="kv"><div class="kv-k">身份</div><div class="kv-v">' + esc(p['身份'] || '自由身份') + '</div></div>' +
-      '<div class="kv"><div class="kv-k">卡组</div><div class="kv-v">' + esc(p['卡组'] || '待定卡组') + '</div></div>' +
-      '<div class="kv"><div class="kv-k">战绩</div><div class="kv-v">' + num(p['胜场'], 0) + ' 胜 / ' + num(p['败场'], 0) + ' 负</div></div>';
+      '<div class="md-kv"><div class="md-kv-k">决斗者姓名</div><div class="md-kv-v">' + esc(p['姓名'] || '未报姓名') + '</div></div>' +
+      '<div class="md-kv"><div class="md-kv-k">当前身份</div><div class="md-kv-v">' + esc(p['身份'] || '自由决斗者') + '</div></div>' +
+      '<div class="md-kv"><div class="md-kv-k">装备卡组</div><div class="md-kv-v">' + esc(pDeck || '待定卡组') + '</div></div>' +
+      '<div class="md-kv"><div class="md-kv-k">生涯战绩</div><div class="md-kv-v">' + pWins + ' 胜 / ' + pLoss + ' 负</div>' +
+        '<div class="md-wr-track"><div class="md-wr-fill" style="width:' + (pWr !== null ? pWr : 0) + '%"></div></div></div>';
 
-    const charGrid = document.getElementById('charGrid');
+    var packId = matchPack(pDeck);
+    var packThumb = document.getElementById('packThumb');
+    if (packId) {
+      document.getElementById('packThumbImg').src = 'assets/packs/' + packId + '.webp';
+      document.getElementById('packThumbImg').alt = pDeck;
+      document.getElementById('packThumbName').textContent = pDeck;
+      packThumb.style.display = 'flex';
+    } else {
+      packThumb.style.display = 'none';
+    }
+
+    var sortGroup = document.getElementById('sortGroup');
+    sortGroup.style.display = names.length >= 2 ? 'inline-flex' : 'none';
+
+    var charGrid = document.getElementById('charGrid');
     if (names.length === 0) {
-      charGrid.innerHTML = '<div class="empty">尚未结识具名决斗者——去街上随便找个人来一把吧。</div>';
+      charGrid.innerHTML = '<div class="md-empty">尚未结识具名决斗者——去街上逛逛，或者直接找人来一局决斗吧。</div>';
       return;
     }
 
-    charGrid.innerHTML = names.map(function (name) {
-      const c = chars[name] || {};
-      const aff = Math.max(0, Math.min(100, Math.round(Number(c['好感度']) || 0)));
-      const cw = num(c['胜场'], 0);
-      const cl = num(c['败场'], 0);
+    var sorted = names.slice();
+    if (sortMode === 'aff') {
+      sorted.sort(function (a, b) { return (Number(chars[b]['好感度']) || 0) - (Number(chars[a]['好感度']) || 0); });
+    } else if (sortMode === 'wins') {
+      sorted.sort(function (a, b) { return num(chars[b]['胜场'], 0) - num(chars[a]['胜场'], 0); });
+    }
+
+    charGrid.innerHTML = sorted.map(function (name) {
+      var c = chars[name] || {};
+      var aff = Math.max(0, Math.min(100, Math.round(Number(c['好感度']) || 0)));
+      var stg = affinityStage(aff);
+      var cw = num(c['胜场'], 0);
+      var cl = num(c['败场'], 0);
+      var ct = cw + cl;
+      var cwr = ct > 0 ? (' · ' + Math.round((cw / ct) * 100) + '%') : '';
       return (
-        '<div class="char-card">' +
-          '<div class="char-head">' +
-            '<span class="char-name">' + esc(name) + '</span>' +
-            '<span class="char-rec">' + cw + '胜 · ' + cl + '负</span>' +
+        '<div class="md-char-card">' +
+          '<div class="md-char-top">' +
+            '<span class="md-char-name">' + esc(name) + '</span>' +
+            '<span class="md-stage ' + stg.cls + '">' + stg.label + '</span>' +
           '</div>' +
-          '<div class="char-deck">卡组：' + esc(c['卡组'] || '未知卡组') + '</div>' +
-          '<div class="aff-row">' +
-            '<span>好感度</span>' +
-            '<div class="aff-track"><div class="aff-fill" style="width:' + aff + '%"></div></div>' +
+          '<div class="md-char-meta">' +
+            '<span class="md-char-deck">卡组：' + esc(c['卡组'] || '未知卡组') + '</span>' +
+            '<span class="md-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
+          '</div>' +
+          '<div class="md-aff-row">' +
+            '<span>好感</span>' +
+            '<div class="md-aff-track"><div class="md-aff-fill" style="width:' + aff + '%"></div></div>' +
             '<span>' + aff + '</span>' +
           '</div>' +
         '</div>'
       );
     }).join('');
   }
+
+  toggle.addEventListener('click', function () {
+    var open = hud.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  document.getElementById('btnDeckEditor').addEventListener('click', function () {
+    postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器');
+  });
+  document.getElementById('packThumb').addEventListener('click', function () {
+    postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器');
+  });
+  document.getElementById('btnAppearance').addEventListener('click', function () {
+    postToDuelHost('mdpro3-duel:open-appearance', '场地 · 卡套 · 桌宠');
+  });
+  document.getElementById('btnWorldMap').addEventListener('click', function () {
+    mapOverlay.classList.add('open');
+  });
+  document.getElementById('btnCloseMap').addEventListener('click', function () {
+    mapOverlay.classList.remove('open');
+  });
+  mapOverlay.addEventListener('click', function (e) {
+    if (e.target === mapOverlay) mapOverlay.classList.remove('open');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && mapOverlay.classList.contains('open')) {
+      mapOverlay.classList.remove('open');
+    }
+  });
+  document.getElementById('sortGroup').addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.md-sort-btn') : null;
+    if (!btn) return;
+    sortMode = btn.getAttribute('data-sort') || 'default';
+    document.querySelectorAll('.md-sort-btn').forEach(function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+    render();
+  });
 
   function boot() {
     render();

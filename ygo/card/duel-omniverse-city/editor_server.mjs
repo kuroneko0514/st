@@ -314,6 +314,7 @@ const server = http.createServer(async (req, res) => {
       <button class="btn" id="btn-reload" type="button">刷新随机首图</button>
     </div>
     <div class="bar-group">
+      <a class="btn" href="/preview/status">状态栏预览</a>
       <a class="btn" href="/aces">选大怪立绘</a>
       <a class="btn" href="/">世界书编辑器</a>
       <a class="btn" href="/api/download" target="_blank">下载最新角色卡</a>
@@ -352,6 +353,115 @@ const server = http.createServer(async (req, res) => {
   };
   document.getElementById('btn-reload').onclick = () => {
     frame.src = '/preview/web/opening.html?t=' + Date.now();
+  };
+</script>
+</body>
+</html>`;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(shell);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/preview/status') {
+      const shell = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>大师决斗 · 状态栏实时预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #060913; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; }
+  .bar { width: 100%; background: rgba(10, 15, 29, 0.94); border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .bar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn { padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(30, 41, 59, 0.7); color: #e2e8f0; font-size: 13px; cursor: pointer; text-decoration: none; }
+  .btn.active { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+  .stage { width: 100%; max-width: 820px; padding: 24px 16px; transition: max-width 0.2s ease; }
+  .stage.mobile { max-width: 390px; }
+  iframe { width: 100%; height: 680px; border: 0; background: transparent; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="bar-group">
+      <strong>大师决斗 · 状态栏实时预览</strong>
+      <button class="btn active" id="btn-desk" type="button">桌面视图 (820px)</button>
+      <button class="btn" id="btn-mob" type="button">手机视图 (390px)</button>
+      <button class="btn active" id="btn-rich" type="button">模拟数据 (含多角色)</button>
+      <button class="btn" id="btn-empty" type="button">初入空态</button>
+    </div>
+    <div class="bar-group">
+      <a class="btn" href="/preview">开场页预览</a>
+      <a class="btn" href="/">世界书编辑器</a>
+      <a class="btn" href="/api/download" target="_blank">下载最新角色卡</a>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <iframe id="frame" src="/preview/web/status_bar.html"></iframe>
+  </div>
+<script>
+  const RICH = {
+    '世界': { '时间': '第2天 傍晚', '地点': '现代牌店街 · 龙女仆女仆咖啡厅', '事件': '周末店赛四强战正在报名' },
+    '玩家': { '姓名': '游星', '身份': '跨世代流浪牌手', '卡组': '码丽丝', '胜场': 7, '败场': 2 },
+    '角色': {
+      '小蓝': { '卡组': '龙女仆', '好感度': 76, '胜场': 18, '败场': 5 },
+      '零一': { '卡组': '闪刀姬', '好感度': 62, '胜场': 41, '败场': 9 },
+      '拉比林斯': { '卡组': '白银城', '好感度': 48, '胜场': 33, '败场': 7 },
+      '海马濑人': { '卡组': '青眼白龙', '好感度': 31, '胜场': 128, '败场': 11 }
+    }
+  };
+  const EMPTY = {
+    '世界': { '时间': '第1天 下午', '地点': '决斗港 · 中央广场', '事件': '决斗都市盛典开幕' },
+    '玩家': { '姓名': '', '身份': '', '卡组': '', '胜场': 0, '败场': 0 },
+    '角色': {}
+  };
+  let cur = RICH;
+  const stage = document.getElementById('stage');
+  const frame = document.getElementById('frame');
+  function applyMock() {
+    try {
+      frame.contentWindow.__MOCK_STATUS_STATE__ = cur;
+      const hud = frame.contentDocument.getElementById('mdHud');
+      const toggle = frame.contentDocument.getElementById('mdToggle');
+      if (hud && !hud.classList.contains('open')) toggle.click();
+      frame.contentWindow.dispatchEvent(new Event('resize'));
+    } catch (_) {}
+  }
+  frame.addEventListener('load', () => {
+    try {
+      frame.contentWindow.__MOCK_STATUS_STATE__ = cur;
+      const s = frame.contentDocument.createElement('script');
+      s.textContent = 'if(typeof $==="function"){$(function(){});}';
+      frame.contentDocument.body.appendChild(s);
+      setTimeout(applyMock, 420);
+    } catch (_) {}
+  });
+  window.addEventListener('message', (e) => {
+    if (e.data && String(e.data.type || '').startsWith('mdpro3-duel:')) {
+      console.info('[Preview Host Received]', e.data);
+    }
+  });
+  document.getElementById('btn-desk').onclick = function() {
+    stage.classList.remove('mobile');
+    this.classList.add('active');
+    document.getElementById('btn-mob').classList.remove('active');
+  };
+  document.getElementById('btn-mob').onclick = function() {
+    stage.classList.add('mobile');
+    this.classList.add('active');
+    document.getElementById('btn-desk').classList.remove('active');
+  };
+  document.getElementById('btn-rich').onclick = function() {
+    cur = RICH;
+    this.classList.add('active');
+    document.getElementById('btn-empty').classList.remove('active');
+    frame.src = '/preview/web/status_bar.html?t=' + Date.now();
+  };
+  document.getElementById('btn-empty').onclick = function() {
+    cur = EMPTY;
+    this.classList.add('active');
+    document.getElementById('btn-rich').classList.remove('active');
+    frame.src = '/preview/web/status_bar.html?t=' + Date.now();
   };
 </script>
 </body>

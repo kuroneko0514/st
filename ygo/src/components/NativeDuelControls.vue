@@ -1539,6 +1539,7 @@ function submitAction(responseId: string, actionId: string) {
 defineExpose({
   sourceSelectionStart,
   openPhases: () => sourceUI.value?.openPhases(),
+  openAppearance: () => { setup.value = true; },
   chooseZone,
   submitAction,
   inspectCard,

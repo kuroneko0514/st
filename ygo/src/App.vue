@@ -3,6 +3,7 @@
     <ResourceStatus />
     <DuelBoard3D
       v-if="fieldMounted"
+      ref="boardRef"
       v-show="!editingDeck"
       :active="!editingDeck"
       @debug-view="debugView = $event"
@@ -16,8 +17,9 @@
 <script setup lang="ts">
 import DuelBoard3D from './components/DuelBoard3D.vue';
 import ResourceStatus from './components/ResourceStatus.vue';
-import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
+import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
 const DeckEditor = defineAsyncComponent(() => import('./components/DeckEditor.vue'));
+const boardRef = ref<{ openAppearance(): void } | null>(null);
 const editingDeck = ref(window.location.hash === '#deck');
 const fieldMounted = ref(!editingDeck.value);
 const debugView = ref(new URLSearchParams(window.location.search).get('duel') !== '1');
@@ -30,6 +32,10 @@ function onHostMessage(event: MessageEvent) {
   const data = event.data as { type?: unknown } | null;
   if (data && data.type === 'mdpro3-duel:open-deck-editor') {
     editingDeck.value = true;
+  } else if (data && data.type === 'mdpro3-duel:open-appearance') {
+    editingDeck.value = false;
+    fieldMounted.value = true;
+    void nextTick(() => boardRef.value?.openAppearance());
   }
 }
 onMounted(() => window.addEventListener('message', onHostMessage));
