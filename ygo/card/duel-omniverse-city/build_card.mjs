@@ -220,21 +220,22 @@ function build() {
         }
       }
     }
+    const isNamed = name => Boolean(name) && !/^\d+$/.test(String(name).trim()) && !/^Grave_\d+$/i.test(String(name).trim());
     const ftTxt = fs.readFileSync(path.join(YGO_ROOT, 'src', 'core', 'field', 'FieldThemes.ts'), 'utf8');
     const fields = [];
     for (const m of ftTxt.matchAll(/"id":\s*"([^"]+)",\s*"name":\s*"([^"]+)"/g)) {
-      fields.push([m[1], m[2], thumbSets.fields.has(m[1]) ? 1 : 0]);
+      if (isNamed(m[2])) fields.push([m[1], m[2], thumbSets.fields.has(m[1]) ? 1 : 0]);
     }
     const gkRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'grave-kits', 'catalog.json'), 'utf8'));
-    const graves = gkRaw.map(x => [x.id, x.name, thumbSets.graves.has(String(x.id)) ? 1 : 0]);
+    const graves = gkRaw.filter(x => isNamed(x.name)).map(x => [x.id, x.name, thumbSets.graves.has(String(x.id)) ? 1 : 0]);
     const prRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'protectors', 'materials.json'), 'utf8'));
-    const protectors = (prRaw.items || []).map(x => [x.id, x.name, thumbSets.protectors.has(String(x.id)) ? 1 : 0]);
+    const protectors = (prRaw.items || []).filter(x => isNamed(x.name)).map(x => [x.id, x.name, thumbSets.protectors.has(String(x.id)) ? 1 : 0]);
     const mtRaw = JSON.parse(fs.readFileSync(path.join(YGO_ROOT, 'assets', 'mates', 'catalog.json'), 'utf8'));
     const mates = (mtRaw.mates || [])
-      .filter(x => x.available && !x.secondFace)
+      .filter(x => x.available && !x.secondFace && isNamed(x.name))
       .map(x => [x.id, x.name, thumbSets.mates.has(String(x.id)) ? 1 : 0]);
     const stands = (mtRaw.stands || [])
-      .filter(x => x.available)
+      .filter(x => x.available && isNamed(x.name))
       .map(x => [x.id, x.name, thumbSets.stands.has(String(x.id)) ? 1 : 0]);
     fs.writeFileSync(
       path.join(WEB_ASSETS_DIR, 'appearance_catalog.json'),
