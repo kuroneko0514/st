@@ -51,7 +51,7 @@
     overflow: hidden;
     box-shadow: 0 24px 64px rgba(1, 10, 28, 0.62);
   }
-  /* Whisper-thin Moon Cell architectural grid */
+  /* Whisper-thin Moon Cell architectural grid + entrance draw */
   .fer-bg-grid {
     position: absolute;
     inset: 0;
@@ -62,6 +62,41 @@
       linear-gradient(180deg, rgba(196, 242, 255, 0.042) 1px, transparent 1px);
     background-size: 20% 78px;
     background-position: 10% 0;
+    transform-origin: 50% 0%;
+    animation: ferGridDraw 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes ferGridDraw {
+    from { opacity: 0; transform: scaleY(0.08); }
+    to   { opacity: 1; transform: scaleY(1); }
+  }
+  /* Swaying diagonal underwater moonlight god-rays */
+  .fer-godrays {
+    position: absolute;
+    inset: -12% -10%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    transform: translate3d(var(--px-rays, 0px), var(--py-rays, 0px), 0);
+    will-change: transform;
+  }
+  .fer-godrays span {
+    position: absolute;
+    top: -18%;
+    left: var(--rx, 20%);
+    width: var(--rw, 160px);
+    height: 140%;
+    background: linear-gradient(180deg,
+      rgba(184, 246, 255, 0.16) 0%,
+      rgba(128, 224, 255, 0.065) 46%,
+      transparent 84%);
+    filter: blur(18px);
+    transform-origin: 50% 0%;
+    animation: ferRaySway var(--rd, 13s) ease-in-out var(--rdelay, 0s) infinite alternate;
+  }
+  @keyframes ferRaySway {
+    0%   { opacity: 0.42; transform: rotate(calc(var(--ra, 18deg) - 3.5deg)) translateX(-14px); }
+    50%  { opacity: 0.78; }
+    100% { opacity: 0.48; transform: rotate(calc(var(--ra, 18deg) + 3.5deg)) translateX(18px); }
   }
   /* Breathing Full-Moon Disc behind the 3D ace ring */
   .fer-moon-orb {
@@ -70,20 +105,25 @@
     left: 50%;
     width: min(460px, 76vw);
     height: min(460px, 76vw);
-    transform: translateX(-50%);
+    transform: translate3d(calc(-50% + var(--px-moon, 0px)), var(--py-moon, 0px), 0);
     border-radius: 50%;
     background: radial-gradient(circle at 50% 56%,
-      rgba(232, 253, 255, 0.42) 0%,
-      rgba(154, 240, 255, 0.24) 36%,
-      rgba(36, 148, 206, 0.09) 64%,
+      rgba(232, 253, 255, 0.44) 0%,
+      rgba(154, 240, 255, 0.25) 36%,
+      rgba(36, 148, 206, 0.095) 64%,
       transparent 76%);
     pointer-events: none;
     z-index: 0;
-    animation: ferMoonPulse 8s ease-in-out infinite;
+    will-change: transform, opacity;
+    animation: ferMoonBloom 1.4s cubic-bezier(0.22, 1, 0.36, 1) both, ferMoonPulse 8s ease-in-out 1.4s infinite;
+  }
+  @keyframes ferMoonBloom {
+    from { opacity: 0; filter: blur(14px); }
+    to   { opacity: 0.86; filter: blur(0px); }
   }
   @keyframes ferMoonPulse {
-    0%, 100% { opacity: 0.78; transform: translateX(-50%) scale(1); }
-    50%      { opacity: 1;    transform: translateX(-50%) scale(1.055); }
+    0%, 100% { opacity: 0.78; filter: brightness(0.98); }
+    50%      { opacity: 1;    filter: brightness(1.08); }
   }
   /* Live cursor underwater caustic spotlight */
   .fer-caustic-glow {
@@ -91,9 +131,72 @@
     inset: 0;
     pointer-events: none;
     z-index: 1;
-    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 24%), rgba(176, 248, 255, 0.14), transparent 66%);
+    background:
+      radial-gradient(380px circle at var(--mx, 50%) var(--my, 24%), rgba(176, 248, 255, 0.15), transparent 64%),
+      radial-gradient(150px circle at var(--mx, 50%) var(--my, 24%), rgba(243, 223, 133, 0.08), transparent 68%);
     opacity: var(--hovering, 0);
     transition: opacity 0.45s ease;
+  }
+  /* Floating Moon Cell geometric motes (hollow rings + micro-crosses) */
+  .fer-motes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+  }
+  .fer-motes span {
+    position: absolute;
+    bottom: -18px;
+    left: var(--x, 50%);
+    font-size: var(--sz, 9px);
+    line-height: 1;
+    color: var(--mc, rgba(184, 243, 255, 0.55));
+    text-shadow: 0 0 8px rgba(184, 243, 255, 0.6);
+    opacity: 0;
+    animation: ferMoteFloat var(--d, 18s) linear var(--dl, 0s) infinite;
+  }
+  @keyframes ferMoteFloat {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    14%  { opacity: 0.52; }
+    52%  { transform: translate3d(var(--dr, 18px), -340px, 0) rotate(90deg); opacity: 0.36; }
+    88%  { opacity: 0.16; }
+    100% { transform: translate3d(calc(var(--dr, 18px) * -0.4), -680px, 0) rotate(180deg); opacity: 0; }
+  }
+  /* Interactive water-surface click ripples */
+  .fer-ripple-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 35;
+    overflow: hidden;
+  }
+  .fer-ripple {
+    position: absolute;
+    width: 140px;
+    height: 140px;
+    margin-left: -70px;
+    margin-top: -70px;
+    border-radius: 50%;
+    border: 1px solid rgba(184, 243, 255, 0.72);
+    box-shadow: 0 0 18px rgba(184, 243, 255, 0.34), inset 0 0 12px rgba(243, 223, 133, 0.22);
+    animation: ferRippleOut 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .fer-ripple::after {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(243, 223, 133, 0.56);
+    animation: ferRippleInner 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes ferRippleOut {
+    0%   { transform: scale(0.12); opacity: 0.92; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+  @keyframes ferRippleInner {
+    0%   { transform: scale(0.25); opacity: 0.85; }
+    100% { transform: scale(1.35); opacity: 0; }
   }
   /* Rising underwater moonlight bubbles */
   .fer-bubbles {
@@ -178,6 +281,11 @@
     font-weight: 300;
     letter-spacing: 0.24em;
     color: rgba(212, 246, 255, 0.72);
+    animation: ferMetaDrop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+  }
+  @keyframes ferMetaDrop {
+    from { opacity: 0; transform: translateY(-8px); letter-spacing: 0.34em; }
+    to   { opacity: 1; transform: translateY(0); letter-spacing: 0.24em; }
   }
   .fer-top-meta-l {
     display: inline-flex;
@@ -191,6 +299,52 @@
     border: 1.2px solid var(--fer-aqua);
     box-shadow: 0 0 8px rgba(184, 243, 255, 0.8);
     display: inline-block;
+    animation: ferDotBreath 3.2s ease-in-out infinite;
+  }
+  @keyframes ferDotBreath {
+    0%, 100% { box-shadow: 0 0 6px rgba(184, 243, 255, 0.65); transform: scale(1); }
+    50%      { box-shadow: 0 0 14px rgba(184, 243, 255, 1); transform: scale(1.25); }
+  }
+  /* Minimal live orbiting ace telemetry readout */
+  .fer-ace-readout {
+    position: absolute;
+    top: 44px;
+    left: 22px;
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    pointer-events: none;
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    color: rgba(214, 246, 255, 0.78);
+    animation: ferMetaDrop 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+  }
+  .fer-ace-readout-tag {
+    color: var(--fer-gold-text);
+    font-family: var(--font-serif);
+    font-size: 9.5px;
+    letter-spacing: 0.22em;
+    opacity: 0.88;
+  }
+  .fer-ace-readout-line {
+    width: 22px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(243, 223, 133, 0.7), rgba(184, 243, 255, 0.25));
+  }
+  .fer-ace-readout-name {
+    font-family: var(--font-serif);
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    color: #ffffff;
+    text-shadow: 0 0 12px rgba(164, 246, 255, 0.45);
+  }
+  .fer-ace-readout-name.wipe {
+    animation: ferClipWipe 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes ferClipWipe {
+    from { opacity: 0; clip-path: inset(0 100% 0 0); transform: translateX(-6px); }
+    to   { opacity: 1; clip-path: inset(0 0 0 0); transform: translateX(0); }
   }
 
   .md-hero-bg-fx {
@@ -217,15 +371,20 @@
     top: 44%;
     width: min(530px, 88vw);
     height: min(530px, 88vw);
-    transform: translate(-50%, -50%);
-    opacity: 0.44;
+    transform: translate3d(calc(-50% + var(--px-ring, 0px)), calc(-50% + var(--py-ring, 0px)), 0);
+    opacity: 0.46;
+    will-change: transform;
     -webkit-mask-image: radial-gradient(circle, #000 42%, rgba(0, 0, 0, 0.48) 72%, transparent 98%);
     mask-image: radial-gradient(circle, #000 42%, rgba(0, 0, 0, 0.48) 72%, transparent 98%);
+    animation: ferCircleIn 1.3s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+  }
+  @keyframes ferCircleIn {
+    from { opacity: 0; filter: blur(6px); }
+    to   { opacity: 0.46; filter: blur(0); }
   }
   .md-ring-cw { transform-origin: 250px 250px; animation: md-spin-cw 110s linear infinite; }
   .md-ring-ccw { transform-origin: 250px 250px; animation: md-spin-ccw 150s linear infinite; }
   @keyframes md-spin-cw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  @keyframes md-spin-ccw { from { transform: rotate(0deg); } to { transform: rotate(0deg); } }
   @keyframes md-spin-ccw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 
   .md-carousel-stage {
@@ -277,7 +436,7 @@
     z-index: 2;
   }
 
-  /* Monumental Fate/EXTRA Record Title Lockup */
+  /* Monumental Fate/EXTRA Record Title Lockup + Cinematic Entrance */
   .md-logo-lockup {
     position: relative;
     z-index: 3;
@@ -288,6 +447,8 @@
     align-items: center;
     text-align: center;
     pointer-events: none;
+    transform: translate3d(var(--px-logo, 0px), var(--py-logo, 0px), 0);
+    will-change: transform;
   }
   .md-triangle-svg { display: none; }
   .md-ygo-logo {
@@ -297,6 +458,11 @@
     height: auto;
     display: block;
     filter: drop-shadow(0 6px 18px rgba(2, 14, 42, 0.85)) drop-shadow(0 0 14px rgba(184, 243, 255, 0.28));
+    animation: ferLogoUnveil 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+  }
+  @keyframes ferLogoUnveil {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); filter: blur(4px) drop-shadow(0 6px 18px rgba(2, 14, 42, 0.85)); }
+    to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0) drop-shadow(0 6px 18px rgba(2, 14, 42, 0.85)) drop-shadow(0 0 14px rgba(184, 243, 255, 0.28)); }
   }
   .md-title {
     position: relative;
@@ -310,6 +476,11 @@
     color: #ffffff;
     text-shadow: 0 2px 24px rgba(110, 224, 255, 0.52), 0 4px 14px rgba(2, 14, 42, 0.85);
     line-height: 1.15;
+    animation: ferTitleWipe 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  }
+  @keyframes ferTitleWipe {
+    from { opacity: 0; clip-path: inset(0 100% 0 0); letter-spacing: 0.36em; }
+    to   { opacity: 1; clip-path: inset(0 0 0 0); letter-spacing: 0.26em; }
   }
   /* Iconic Fate/EXTRA Record ○──── / ────○ ornament under title */
   .fer-title-ornament {
@@ -318,6 +489,11 @@
     align-items: center;
     gap: 10px;
     width: min(340px, 76vw);
+    animation: ferOrnDraw 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+  }
+  @keyframes ferOrnDraw {
+    from { opacity: 0; transform: scaleX(0.15); }
+    to   { opacity: 1; transform: scaleX(1); }
   }
   .fer-title-ornament i {
     width: 5px;
@@ -347,6 +523,11 @@
     letter-spacing: 0.38em;
     text-indent: 0.38em;
     color: rgba(212, 246, 255, 0.85);
+    animation: ferSubFade 0.5s ease 0.28s both;
+  }
+  @keyframes ferSubFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
 
   /* ===== Signature Fate/EXTRA Record Warm Champagne-Gold CTA Bar ===== */
@@ -354,6 +535,11 @@
     position: relative;
     z-index: 4;
     margin-top: 22px;
+    animation: ferCtaRise 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+  }
+  @keyframes ferCtaRise {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
   .md-cta {
     position: relative;
@@ -500,12 +686,40 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px;
   }
-  .md-field { display: flex; flex-direction: column; gap: 7px; }
+  .md-field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .md-field-input-wrap {
+    position: relative;
+  }
+  .md-field-input-wrap::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5px;
+    background: linear-gradient(90deg, rgba(184, 243, 255, 0.35), var(--fer-gold-text), rgba(184, 243, 255, 0.35));
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .md-field-input-wrap:focus-within::after {
+    transform: scaleX(1);
+  }
   .md-label {
     font-size: 11px;
     font-weight: 400;
     letter-spacing: 0.16em;
     color: var(--fer-aqua);
+    transition: color 0.22s ease;
+  }
+  .md-field:focus-within .md-label {
+    color: var(--fer-gold-text);
   }
   .md-input {
     width: 100%;
@@ -521,12 +735,14 @@
     transition: border-bottom-color 0.22s ease, background 0.22s ease;
   }
   .md-input:focus {
-    border-bottom-color: var(--fer-gold-text);
+    border-bottom-color: transparent;
     background: rgba(184, 243, 255, 0.05);
   }
 
   /* Floating Deck Equip Slot */
   .md-deck-slot {
+    position: relative;
+    overflow: hidden;
     appearance: none;
     width: 100%;
     border: 1px solid rgba(184, 243, 255, 0.26);
@@ -538,12 +754,26 @@
     cursor: pointer;
     text-align: left;
     color: #ffffff;
-    transition: border-color 0.22s ease, background 0.22s ease, transform 0.18s ease;
+    transition: border-color 0.24s ease, background 0.24s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease;
   }
+  .md-deck-slot::after {
+    content: "";
+    position: absolute;
+    top: -40%;
+    left: -50%;
+    width: 34%;
+    height: 180%;
+    background: linear-gradient(90deg, transparent, rgba(184, 243, 255, 0.22), transparent);
+    transform: skewX(-22deg);
+    transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .md-deck-slot:hover::after { left: 132%; }
   .md-deck-slot:hover {
     border-color: var(--fer-gold-text);
     background: rgba(184, 243, 255, 0.11);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(2, 14, 42, 0.45);
   }
   .md-slot-case {
     width: 68px;
@@ -560,6 +790,11 @@
     object-fit: contain;
     display: block;
     filter: drop-shadow(0 8px 16px rgba(1, 10, 28, 0.72));
+    animation: ferSlotFloat 4.6s ease-in-out infinite;
+  }
+  @keyframes ferSlotFloat {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-4px); }
   }
   .md-slot-info { flex: 1; min-width: 0; }
   .md-slot-jp {
@@ -674,6 +909,7 @@
   }
   .md-pack-card {
     position: relative;
+    overflow: hidden;
     appearance: none;
     border: 1px solid rgba(184, 243, 255, 0.18);
     background: rgba(184, 243, 255, 0.045);
@@ -685,28 +921,60 @@
     cursor: pointer;
     color: #ffffff;
     text-align: center;
-    transition: border-color 0.22s ease, background 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition: border-color 0.22s ease, background 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+    animation: ferPackCascade 0.46s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 28ms) both;
   }
+  @keyframes ferPackCascade {
+    from { opacity: 0; clip-path: inset(100% 0 0 0); transform: translateY(12px); }
+    to   { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
+  }
+  /* Dynamic 3D holographic specular sheen */
+  .md-pack-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(150px circle at var(--hx, 50%) var(--hy, 30%), rgba(255, 255, 255, 0.24), rgba(184, 243, 255, 0.10) 45%, transparent 72%);
+    transition: opacity 0.24s ease;
+    z-index: 2;
+  }
+  .md-pack-card:hover::before { opacity: 1; }
   .md-pack-card:hover {
     border-color: var(--fer-aqua);
     background: rgba(184, 243, 255, 0.11);
-    transform: translateY(-5px);
-    box-shadow: 0 14px 28px rgba(2, 14, 42, 0.48);
+    box-shadow: 0 16px 32px rgba(2, 14, 42, 0.56), 0 0 18px rgba(184, 243, 255, 0.16);
   }
+  .md-pack-card.selected,
   .md-pack-card[aria-pressed="true"] {
     border-color: var(--fer-gold-text);
     background: rgba(243, 223, 133, 0.11);
-    box-shadow: 0 0 0 1px var(--fer-gold-text);
+    box-shadow: 0 0 0 1px var(--fer-gold-text), 0 12px 26px rgba(231, 211, 124, 0.2);
+  }
+  .md-pack-card.fer-equip-flash {
+    animation: ferEquipBurst 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes ferEquipBurst {
+    0%   { box-shadow: 0 0 0 0 rgba(243, 223, 133, 0.9), inset 0 0 24px rgba(243, 223, 133, 0.5); }
+    100% { box-shadow: 0 0 0 14px rgba(243, 223, 133, 0), inset 0 0 0 rgba(243, 223, 133, 0); }
   }
   .md-pk-equipped {
+    display: none;
     position: absolute;
     top: 0; right: 0;
+    z-index: 3;
     padding: 2px 7px;
     background: var(--fer-gold-bar);
     color: var(--fer-gold-ink);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
+  }
+  .md-pack-card.selected .md-pk-equipped,
+  .md-pack-card[aria-pressed="true"] .md-pk-equipped {
+    display: block;
   }
   .md-pk-img-wrap {
     position: relative;
@@ -808,6 +1076,67 @@
     inset: 0;
     pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 62%, rgba(3, 17, 48, 0.44) 100%);
+  }
+  /* Moon Cell Sonar Scanline on entering Step 3 */
+  .fer-map-scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -18%;
+    height: 18%;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    background: linear-gradient(180deg, transparent 0%, rgba(184, 243, 255, 0.18) 72%, rgba(243, 223, 133, 0.52) 98%, transparent 100%);
+  }
+  .fer-map-scanline.scan {
+    animation: ferMapScan 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes ferMapScan {
+    0%   { opacity: 0.95; top: -18%; }
+    85%  { opacity: 0.65; }
+    100% { opacity: 0;    top: 104%; }
+  }
+  /* Dynamic Moon Cell Coordinate Crosshair Reticle */
+  .fer-map-reticle {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .fer-map-reticle.active { opacity: 1; }
+  .fer-ret-h, .fer-ret-v {
+    position: absolute;
+    background: rgba(184, 243, 255, 0.34);
+    transition: top 0.34s cubic-bezier(0.22, 1, 0.36, 1), left 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-ret-h { left: 0; right: 0; height: 1px; top: var(--ry, 50%); }
+  .fer-ret-v { top: 0; bottom: 0; width: 1px; left: var(--rx, 50%); }
+  .fer-ret-ring {
+    position: absolute;
+    left: var(--rx, 50%);
+    top: var(--ry, 50%);
+    width: 46px;
+    height: 46px;
+    margin-left: -23px;
+    margin-top: -23px;
+    border-radius: 50%;
+    border: 1px dashed rgba(243, 223, 133, 0.68);
+    box-shadow: 0 0 18px rgba(184, 243, 255, 0.32);
+    transition: top 0.34s cubic-bezier(0.22, 1, 0.36, 1), left 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: md-spin-cw 14s linear infinite;
+  }
+  .fer-ret-coord {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: rgba(184, 243, 255, 0.85);
+    text-shadow: 0 2px 8px rgba(1, 10, 28, 0.9);
   }
   .md-region-svg { display: none; }
 
@@ -951,7 +1280,24 @@
     background: #031232;
     box-shadow: 0 8px 20px rgba(1, 10, 28, 0.55);
   }
-  .md-spawn-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .md-spawn-thumb-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform-origin: 50% 45%;
+  }
+  .md-spawn-thumb-wrap.reveal img {
+    animation: ferThumbWipe 0.65s cubic-bezier(0.22, 1, 0.36, 1) both, ferKenBurns 16s ease-in-out 0.65s infinite alternate;
+  }
+  @keyframes ferThumbWipe {
+    from { clip-path: inset(0 100% 0 0); transform: scale(1.08); }
+    to   { clip-path: inset(0 0 0 0); transform: scale(1); }
+  }
+  @keyframes ferKenBurns {
+    from { transform: scale(1) translate3d(0, 0, 0); }
+    to   { transform: scale(1.07) translate3d(-1.5%, -1%, 0); }
+  }
   .md-drawer-cta { width: 100%; min-width: 0; padding: 11px 16px; min-height: 44px; }
 
   @media (max-width: 560px) {
@@ -1056,6 +1402,11 @@
 <body>
 <div class="md-root" id="do-opening-root" data-opening="duel-omniverse-md">
   <div class="fer-bg-grid" aria-hidden="true"></div>
+  <div class="fer-godrays" aria-hidden="true">
+    <span style="--rx:14%;--rw:170px;--ra:16deg;--rd:14s;--rdelay:0s"></span>
+    <span style="--rx:46%;--rw:210px;--ra:20deg;--rd:18s;--rdelay:-5s"></span>
+    <span style="--rx:78%;--rw:150px;--ra:14deg;--rd:15s;--rdelay:-9s"></span>
+  </div>
   <div class="fer-moon-orb" aria-hidden="true"></div>
   <div class="fer-caustic-glow" aria-hidden="true"></div>
   <div class="fer-bubbles" aria-hidden="true">
@@ -1066,6 +1417,13 @@
     <i style="--bx:71%;--bs:5px;--bd:15s;--bdelay:-11s;--bdrift:14px;--bo:0.30"></i>
     <i style="--bx:86%;--bs:8px;--bd:20s;--bdelay:-6s;--bdrift:-10px;--bo:0.24"></i>
   </div>
+  <div class="fer-motes" aria-hidden="true">
+    <span style="--x:16%;--sz:9px;--d:19s;--dl:-2s;--dr:16px;--mc:rgba(184,243,255,0.58)">○</span>
+    <span style="--x:33%;--sz:10px;--d:22s;--dl:-7s;--dr:-18px;--mc:rgba(243,223,133,0.54)">+</span>
+    <span style="--x:64%;--sz:8px;--d:17s;--dl:-4s;--dr:14px;--mc:rgba(184,243,255,0.52)">○</span>
+    <span style="--x:81%;--sz:10px;--d:24s;--dl:-12s;--dr:-14px;--mc:rgba(243,223,133,0.48)">+</span>
+  </div>
+  <div class="fer-ripple-layer" id="fer-ripple-layer" aria-hidden="true"></div>
   <div class="fer-page-veil" id="fer-page-veil" aria-hidden="true"></div>
 
   <!-- ==================== STEP 1: COVER ==================== -->
@@ -1074,6 +1432,11 @@
       <div class="fer-top-meta" aria-hidden="true">
         <span class="fer-top-meta-l"><span class="fer-ring-dot"></span><span>DUEL CITY / 2026</span></span>
         <span>MASTER DUEL // RECORD</span>
+      </div>
+      <div class="fer-ace-readout" aria-hidden="true">
+        <span class="fer-ace-readout-tag">SUMMON</span>
+        <span class="fer-ace-readout-line"></span>
+        <span class="fer-ace-readout-name" id="fer-ace-name">—</span>
       </div>
       <div class="md-hero-bg-fx" aria-hidden="true">
         <div class="md-hero-rays"></div>
@@ -1136,11 +1499,11 @@
         <div class="md-form-row2">
           <div class="md-field">
             <label class="md-label" for="do-name">决斗者姓名</label>
-            <input class="md-input" id="do-name" type="text" maxlength="24" />
+            <div class="md-field-input-wrap"><input class="md-input" id="do-name" type="text" maxlength="24" /></div>
           </div>
           <div class="md-field">
             <label class="md-label" for="do-role">初始身份</label>
-            <input class="md-input" id="do-role" type="text" maxlength="32" />
+            <div class="md-field-input-wrap"><input class="md-input" id="do-role" type="text" maxlength="32" /></div>
           </div>
         </div>
 
@@ -1219,6 +1582,13 @@
         <div class="md-map-frame" id="md-map-frame">
           <img class="md-map-img" src="assets/duel_city_map.webp" alt="决斗都市全岛世界大地图" />
           <div class="md-map-vignette" aria-hidden="true"></div>
+          <div class="fer-map-scanline" id="fer-map-scanline" aria-hidden="true"></div>
+          <div class="fer-map-reticle" id="fer-map-reticle" aria-hidden="true">
+            <div class="fer-ret-h"></div>
+            <div class="fer-ret-v"></div>
+            <div class="fer-ret-ring"></div>
+            <div class="fer-ret-coord" id="fer-ret-coord">X:00.0 // Y:00.0</div>
+          </div>
           <svg class="md-region-svg" id="md-region-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
           <div id="md-map-pins"></div>
 
@@ -1484,6 +1854,14 @@
       renderCustomRow();
       renderPackGrid();
     }
+    if (currentStep === '3') {
+      var scanEl = document.getElementById('fer-map-scanline');
+      if (scanEl) {
+        scanEl.classList.remove('scan');
+        void scanEl.offsetWidth;
+        scanEl.classList.add('scan');
+      }
+    }
     setStatus(status2, '', '');
     setStatus(statusDeck, '', '');
     setStatus(status3, '', '');
@@ -1497,6 +1875,8 @@
   var orbitRaf = null;
   var lastTick = 0;
   var lastCenterAce = -1;
+  var orbitHoverSlow = false;
+  var aceNameEl = document.getElementById('fer-ace-name');
   var shuffleBag = [];
 
   function refillBag(excludeSet) {
@@ -1598,6 +1978,12 @@
     }
     if (bestAce >= 0 && bestAce !== lastCenterAce) {
       lastCenterAce = bestAce;
+      if (aceNameEl && ACES[bestAce]) {
+        aceNameEl.textContent = ACES[bestAce].name || '—';
+        aceNameEl.classList.remove('wipe');
+        void aceNameEl.offsetWidth;
+        aceNameEl.classList.add('wipe');
+      }
     }
   }
 
@@ -1609,7 +1995,7 @@
     if (!lastTick) lastTick = ts;
     var dt = Math.min((ts - lastTick) / 1000, 0.08);
     lastTick = ts;
-    var baseSpeed = 0.065; // stately, cinematic slow orbit
+    var baseSpeed = orbitHoverSlow ? 0.024 : 0.065; // hover gently slows so player can admire current ace
     var step = (baseSpeed + orbitBoost) * dt;
     orbitAngle += step;
     if (orbitBoost > 0.001) {
@@ -1644,6 +2030,8 @@
     startAuto();
   }
   stageEl.addEventListener('click', cycleAce);
+  stageEl.addEventListener('pointerenter', function () { orbitHoverSlow = true; });
+  stageEl.addEventListener('pointerleave', function () { orbitHoverSlow = false; });
   logoEl.addEventListener('click', cycleAce);
   window.addEventListener('resize', layoutOrbit);
 
@@ -1847,6 +2235,8 @@
     addCard.appendChild(addJp);
     addCard.appendChild(addNm);
     addCard.appendChild(addMeta);
+    addCard.style.setProperty('--i', '0');
+    attachPackHoloTilt(addCard);
     addCard.addEventListener('click', function () {
       openNativeDeckEditor('');
     });
@@ -1928,6 +2318,7 @@
       card.appendChild(nm);
       card.appendChild(meta);
       card.appendChild(acts);
+      attachPackHoloTilt(card);
 
       card.addEventListener('click', function () {
         selectBrowserDeckKey(key);
@@ -1941,6 +2332,26 @@
     });
   }
 
+  var isFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function attachPackHoloTilt(card) {
+    if (!isFinePointer || reduceMotion) return;
+    card.addEventListener('pointermove', function (e) {
+      var r = card.getBoundingClientRect();
+      var nx = (e.clientX - r.left) / r.width;
+      var ny = (e.clientY - r.top) / r.height;
+      var rx = (0.5 - ny) * 12;
+      var ry = (nx - 0.5) * 14;
+      card.style.setProperty('--hx', (nx * 100).toFixed(1) + '%');
+      card.style.setProperty('--hy', (ny * 100).toFixed(1) + '%');
+      card.style.transform = 'perspective(680px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) translateY(-5px)';
+    });
+    card.addEventListener('pointerleave', function () {
+      card.style.transform = '';
+    });
+  }
+
   function renderPackGrid() {
     packGridEl.textContent = '';
     var q = deckSearch.trim().toLowerCase();
@@ -1948,11 +2359,12 @@
       if (q && !(d.name.toLowerCase().includes(q) || d.jp.toLowerCase().includes(q))) return false;
       return true;
     });
-    list.forEach(function (d) {
+    list.forEach(function (d, idx) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'md-pack-card' + (selectedDeckName === d.name ? ' selected' : '');
       btn.style.setProperty('--pk-glow', d.color + '55');
+      btn.style.setProperty('--i', String(Math.min(idx, 15)));
 
       var eq = document.createElement('span');
       eq.className = 'md-pk-equipped';
@@ -1978,7 +2390,11 @@
       btn.appendChild(jp);
       btn.appendChild(nm);
 
+      attachPackHoloTilt(btn);
       btn.addEventListener('click', function () {
+        btn.classList.remove('fer-equip-flash');
+        void btn.offsetWidth;
+        btn.classList.add('fer-equip-flash');
         openOfficialPackInEditor(d);
       });
       packGridEl.appendChild(btn);
@@ -2071,13 +2487,37 @@
   ];
 
   var regionSvgEl = document.getElementById('md-region-svg');
+  var mapReticleEl = document.getElementById('fer-map-reticle');
+  var mapRetCoordEl = document.getElementById('fer-ret-coord');
   var hoveredRegionId = '';
+
+  function moveMapReticle(sc, show) {
+    if (!mapReticleEl) return;
+    if (!show || !sc) {
+      mapReticleEl.classList.remove('active');
+      return;
+    }
+    mapReticleEl.style.setProperty('--rx', sc.x + '%');
+    mapReticleEl.style.setProperty('--ry', sc.y + '%');
+    if (mapRetCoordEl) {
+      mapRetCoordEl.textContent = 'SECTOR // X:' + sc.x.toFixed(1) + '  Y:' + sc.y.toFixed(1) + '  [' + sc.title + ']';
+    }
+    mapReticleEl.classList.add('active');
+  }
 
   /* ---- Interactive 9-District World Map Pins & Hit Regions ---- */
   function syncRegionStates() {
     mapPinsEl.querySelectorAll('.md-pin').forEach(function (el) {
       el.classList.toggle('is-hover', el.dataset.region === hoveredRegionId);
     });
+    if (hoveredRegionId) {
+      var hSc = SCENES.find(function (s) { return s.id === hoveredRegionId; });
+      if (hSc) moveMapReticle(hSc, true);
+    } else if (mapDrawerEl.classList.contains('open') && SCENES[selectedIdx]) {
+      moveMapReticle(SCENES[selectedIdx], true);
+    } else {
+      moveMapReticle(null, false);
+    }
   }
 
   function renderRegions() {
@@ -2122,6 +2562,12 @@
     if (REGIONS_ART && REGIONS_ART[sc.id]) {
       spawnThumbEl.src = REGIONS_ART[sc.id];
       spawnThumbEl.alt = sc.title;
+      var thumbWrap = spawnThumbEl.parentElement;
+      if (thumbWrap) {
+        thumbWrap.classList.remove('reveal');
+        void thumbWrap.offsetWidth;
+        thumbWrap.classList.add('reveal');
+      }
     }
     startLabel.textContent = '降临此处';
     mapPinsEl.querySelectorAll('.md-pin').forEach(function (b, i) {
@@ -2315,21 +2761,90 @@
   renderDeckSlot();
   startAuto();
 
-  /* Fate/EXTRA Record cursor caustic light & veil sweep */
+  /* Fate/EXTRA Record living underwater parallax, click water-ripple, magnetic CTA & veil sweep */
   (function () {
     var rootEl = document.getElementById('do-opening-root');
     var veilEl = document.getElementById('fer-page-veil');
+    var rippleLayer = document.getElementById('fer-ripple-layer');
+
+    // 1. Multi-depth silky lerp mouse parallax + live caustic spotlight
+    var targetNx = 0, targetNy = 0;
+    var curNx = 0, curNy = 0;
+    var parallaxRaf = null;
+
+    function stepParallax() {
+      curNx += (targetNx - curNx) * 0.07;
+      curNy += (targetNy - curNy) * 0.07;
+      if (rootEl) {
+        rootEl.style.setProperty('--px-moon', (curNx * 16).toFixed(2) + 'px');
+        rootEl.style.setProperty('--py-moon', (curNy * 12).toFixed(2) + 'px');
+        rootEl.style.setProperty('--px-ring', (curNx * -22).toFixed(2) + 'px');
+        rootEl.style.setProperty('--py-ring', (curNy * -16).toFixed(2) + 'px');
+        rootEl.style.setProperty('--px-rays', (curNx * 12).toFixed(2) + 'px');
+        rootEl.style.setProperty('--py-rays', (curNy * 8).toFixed(2) + 'px');
+        rootEl.style.setProperty('--px-logo', (curNx * 6).toFixed(2) + 'px');
+        rootEl.style.setProperty('--py-logo', (curNy * 4).toFixed(2) + 'px');
+      }
+      if (Math.abs(targetNx - curNx) > 0.002 || Math.abs(targetNy - curNy) > 0.002) {
+        parallaxRaf = requestAnimationFrame(stepParallax);
+      } else {
+        parallaxRaf = null;
+      }
+    }
+
     if (rootEl) {
       rootEl.addEventListener('pointermove', function (e) {
         var r = rootEl.getBoundingClientRect();
-        rootEl.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        rootEl.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        var lx = e.clientX - r.left;
+        var ly = e.clientY - r.top;
+        rootEl.style.setProperty('--mx', lx + 'px');
+        rootEl.style.setProperty('--my', ly + 'px');
         rootEl.style.setProperty('--hovering', '1');
+        if (isFinePointer && !reduceMotion) {
+          targetNx = (lx / r.width - 0.5) * 2;
+          targetNy = (ly / r.height - 0.5) * 2;
+          if (!parallaxRaf) parallaxRaf = requestAnimationFrame(stepParallax);
+        }
       });
       rootEl.addEventListener('pointerleave', function () {
         rootEl.style.setProperty('--hovering', '0');
+        targetNx = 0;
+        targetNy = 0;
+        if (isFinePointer && !reduceMotion && !parallaxRaf) {
+          parallaxRaf = requestAnimationFrame(stepParallax);
+        }
+      });
+
+      // 2. Water-surface concentric click ripple anywhere on the sanctuary
+      if (rippleLayer && !reduceMotion) {
+        rootEl.addEventListener('pointerdown', function (e) {
+          var r = rootEl.getBoundingClientRect();
+          var rip = document.createElement('span');
+          rip.className = 'fer-ripple';
+          rip.style.left = (e.clientX - r.left) + 'px';
+          rip.style.top = (e.clientY - r.top) + 'px';
+          rippleLayer.appendChild(rip);
+          setTimeout(function () { if (rip.parentNode) rip.parentNode.removeChild(rip); }, 900);
+        });
+      }
+    }
+
+    // 3. Subtle magnetic pull on champagne-gold CTA bars
+    if (isFinePointer && !reduceMotion) {
+      document.querySelectorAll('.md-cta').forEach(function (btn) {
+        btn.addEventListener('pointermove', function (e) {
+          var r = btn.getBoundingClientRect();
+          var dx = ((e.clientX - r.left) / r.width - 0.5) * 8;
+          var dy = ((e.clientY - r.top) / r.height - 0.5) * 5;
+          btn.style.transform = 'translate3d(' + dx.toFixed(1) + 'px,' + (dy - 1.5).toFixed(1) + 'px,0)';
+        });
+        btn.addEventListener('pointerleave', function () {
+          btn.style.transform = '';
+        });
       });
     }
+
+    // 4. Page transition Moon Cell veil sweep
     if (veilEl && typeof MutationObserver !== 'undefined') {
       var obs = new MutationObserver(function () {
         veilEl.classList.remove('play');
