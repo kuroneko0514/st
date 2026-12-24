@@ -436,7 +436,7 @@
     z-index: 2;
   }
 
-  /* Monumental Fate/EXTRA Record Title Lockup + Cinematic Entrance */
+  /* Monumental Fate/EXTRA Record Title Lockup */
   .md-logo-lockup {
     position: relative;
     z-index: 3;
@@ -447,8 +447,6 @@
     align-items: center;
     text-align: center;
     pointer-events: none;
-    transform: translate3d(var(--px-logo, 0px), var(--py-logo, 0px), 0);
-    will-change: transform;
   }
   .md-triangle-svg { display: none; }
   .md-ygo-logo {
@@ -458,11 +456,6 @@
     height: auto;
     display: block;
     filter: drop-shadow(0 6px 18px rgba(2, 14, 42, 0.85)) drop-shadow(0 0 14px rgba(184, 243, 255, 0.28));
-    animation: ferLogoUnveil 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
-  }
-  @keyframes ferLogoUnveil {
-    from { opacity: 0; transform: translateY(10px) scale(0.96); filter: blur(4px) drop-shadow(0 6px 18px rgba(2, 14, 42, 0.85)); }
-    to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0) drop-shadow(0 6px 18px rgba(2, 14, 42, 0.85)) drop-shadow(0 0 14px rgba(184, 243, 255, 0.28)); }
   }
   .md-title {
     position: relative;
@@ -1128,16 +1121,6 @@
     transition: top 0.34s cubic-bezier(0.22, 1, 0.36, 1), left 0.34s cubic-bezier(0.22, 1, 0.36, 1);
     animation: md-spin-cw 14s linear infinite;
   }
-  .fer-ret-coord {
-    position: absolute;
-    bottom: 10px;
-    left: 12px;
-    font-family: var(--font-sans);
-    font-size: 10px;
-    letter-spacing: 0.2em;
-    color: rgba(184, 243, 255, 0.85);
-    text-shadow: 0 2px 8px rgba(1, 10, 28, 0.9);
-  }
   .md-region-svg { display: none; }
 
   .md-pin {
@@ -1587,7 +1570,6 @@
             <div class="fer-ret-h"></div>
             <div class="fer-ret-v"></div>
             <div class="fer-ret-ring"></div>
-            <div class="fer-ret-coord" id="fer-ret-coord">X:00.0 // Y:00.0</div>
           </div>
           <svg class="md-region-svg" id="md-region-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
           <div id="md-map-pins"></div>
@@ -1621,16 +1603,8 @@
       <div class="md-action-deck" style="margin-top:16px">
         <div class="md-sub-links">
           <button type="button" class="md-link-btn" id="md-back-step2">← 修改登记档案</button>
-          <span class="md-sub-dot" aria-hidden="true">◆</span>
-          <button type="button" class="md-link-btn" id="md-toggle-zones" aria-expanded="false" aria-controls="md-drawer-zones">
-            <span>✦ 决斗都市七大分区速览</span>
-          </button>
         </div>
       </div>
-
-      <section class="md-drawer" id="md-drawer-zones" aria-label="七大分区速览">
-        <div class="md-zone-grid" id="md-zone-grid"></div>
-      </section>
 
       <div class="md-status" id="do-status-3" role="status" aria-live="polite"></div>
     </div>
@@ -1824,9 +1798,6 @@
   var spawnThumbEl = document.getElementById('md-spawn-thumb');
   var startBtn = document.getElementById('md-start-btn');
   var startLabel = document.getElementById('md-start-label');
-  var toggleZones = document.getElementById('md-toggle-zones');
-  var drawerZones = document.getElementById('md-drawer-zones');
-  var zoneGrid = document.getElementById('md-zone-grid');
 
   var status2 = document.getElementById('do-status-2');
   var statusDeck = document.getElementById('do-status-deck');
@@ -2488,7 +2459,6 @@
 
   var regionSvgEl = document.getElementById('md-region-svg');
   var mapReticleEl = document.getElementById('fer-map-reticle');
-  var mapRetCoordEl = document.getElementById('fer-ret-coord');
   var hoveredRegionId = '';
 
   function moveMapReticle(sc, show) {
@@ -2499,9 +2469,6 @@
     }
     mapReticleEl.style.setProperty('--rx', sc.x + '%');
     mapReticleEl.style.setProperty('--ry', sc.y + '%');
-    if (mapRetCoordEl) {
-      mapRetCoordEl.textContent = 'SECTOR // X:' + sc.x.toFixed(1) + '  Y:' + sc.y.toFixed(1) + '  [' + sc.title + ']';
-    }
     mapReticleEl.classList.add('active');
   }
 
@@ -2741,12 +2708,6 @@
 
   startBtn.addEventListener('click', enterSelectedScene);
 
-  toggleZones.addEventListener('click', function () {
-    var open = !drawerZones.classList.contains('open');
-    drawerZones.classList.toggle('open', open);
-    toggleZones.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-
   [nameInput, roleInput].forEach(function (el) {
     el.addEventListener('input', saveDraft);
   });
@@ -2755,7 +2716,6 @@
 
   initOrbit();
   renderCards();
-  renderZones();
   selectScene(0, false);
   loadDraft();
   renderDeckSlot();
@@ -2782,8 +2742,6 @@
         rootEl.style.setProperty('--py-ring', (curNy * -16).toFixed(2) + 'px');
         rootEl.style.setProperty('--px-rays', (curNx * 12).toFixed(2) + 'px');
         rootEl.style.setProperty('--py-rays', (curNy * 8).toFixed(2) + 'px');
-        rootEl.style.setProperty('--px-logo', (curNx * 6).toFixed(2) + 'px');
-        rootEl.style.setProperty('--py-logo', (curNy * 4).toFixed(2) + 'px');
       }
       if (Math.abs(targetNx - curNx) > 0.002 || Math.abs(targetNy - curNy) > 0.002) {
         parallaxRaf = requestAnimationFrame(stepParallax);
