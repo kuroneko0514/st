@@ -52,6 +52,7 @@ export function onActivate(): void {
   details.append(body); panel.append(details); container.append(panel);
 
   let dialog: HTMLDialogElement | undefined, frame: HTMLIFrameElement | undefined;
+  let frameStandaloneDeck = false;
   let gameLifetime: AbortController | undefined;
   let lastFocus: HTMLElement | null = null;
   let pendingLaunchDirective: DuelLaunchRequest | undefined;
@@ -80,6 +81,7 @@ export function onActivate(): void {
     gameLifetime?.abort(); gameLifetime = undefined;
     pendingLaunchDirective = undefined;
     frameReady = false;
+    frameStandaloneDeck = false;
     if (frame) {
       try { (frame.contentWindow as GameWindow | null)?.__MDPRO3_DISPOSE_GAME__?.(); }
       catch (error) { console.warn('[MDPro3-ST] Game cleanup failed; removing its browsing context', error); }
@@ -131,6 +133,9 @@ export function onActivate(): void {
       if (typeof HTMLDialogElement === 'undefined' || typeof HTMLDialogElement.prototype.showModal !== 'function')
         throw Error('当前浏览器缺少对话框支持，请升级浏览器后重试。');
       lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : launch;
+      if (dialog && frameStandaloneDeck && !openDeckEditor) {
+        end();
+      }
       if (!dialog) {
         const manifestURL = readSettings(context().extensionSettings[EXTENSION_ID]).manifestURL;
         if (location.protocol === 'https:' && new URL(manifestURL).protocol === 'http:')
@@ -143,8 +148,10 @@ export function onActivate(): void {
         const url = new URL('./game/index.html', import.meta.url);
         const params: Record<string, string> = { duel: '1', engine: 'browser', hosted: '1', manifestURL, extensionVersion: EXTENSION_VERSION, build: BUILD_ID };
         if (openDeckEditor) params.standalone = '1';
+        else if (directiveText && targetKey) params.autostart = '1';
         url.search = new URLSearchParams(params).toString();
         if (openDeckEditor) url.hash = '#deck';
+        frameStandaloneDeck = openDeckEditor;
         frame.src = url.href;
         dialog.append(header, frame); document.body.append(dialog);
         gameLifetime = new AbortController();

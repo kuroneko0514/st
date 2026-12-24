@@ -822,8 +822,10 @@ const info = shallowRef<NativeInfo | null>(null),
   busy = ref(false),
   error = ref(''),
   notice = ref('');
+const autoStartParam = new URLSearchParams(location.search).get('autostart') === '1';
 const connected = computed(() => !!info.value),
-  setup = ref(true),
+  setup = ref(!autoStartParam),
+  pendingAutoStart = ref(false),
   seed = ref(savedSetup.seed),
   noShuffle = ref(savedSetup.noShuffle);
 const capabilities = computed(() => {
@@ -1285,9 +1287,43 @@ async function loadDeck(side: number) {
 function retryDeckLoads() {
   for (const [side, failure] of deckErrors.value.entries()) if (failure) void loadDeck(side);
 }
+const BROWSER_DECK_LIB_KEY = 'mdpro3-st.deck-library.v1';
+
+function loadActiveBrowserPlayerDeck(): boolean {
+  try {
+    const raw = localStorage.getItem(BROWSER_DECK_LIB_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as {
+      selected?: unknown;
+      decks?: Record<string, { name?: unknown; main?: unknown; extra?: unknown; side?: unknown }>;
+    } | null;
+    const selectedKey = typeof parsed?.selected === 'string' ? parsed.selected : '';
+    const entry = selectedKey && parsed?.decks && typeof parsed.decks === 'object' ? parsed.decks[selectedKey] : undefined;
+    if (!entry || !Array.isArray(entry.main)) return false;
+    const toIds = (list: unknown) =>
+      Array.isArray(list) ? list.map(Number).filter(n => Number.isInteger(n) && n > 0) : [];
+    const main = toIds(entry.main);
+    if (main.length === 0) return false;
+    const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : '自定义卡组';
+    const text = writeYdk({
+      ...emptyDeck(name),
+      main,
+      extra: toIds(entry.extra),
+      side: toIds(entry.side),
+    });
+    if (!text.trim()) return false;
+    setDeck(0, CUSTOM_DUEL_DECK, text);
+    return true;
+  } catch (cause) {
+    console.warn('[NativeDuel] 浏览器卡组库读取失败', cause);
+    return false;
+  }
+}
+
 async function connect() {
   await run(async () => {
     info.value = await client.connect();
+    loadActiveBrowserPlayerDeck();
     const playerDeck = info.value.decks.includes(duelDefaults.playerDeck)
       ? duelDefaults.playerDeck
       : info.value.ai_deck;
@@ -1316,9 +1352,14 @@ async function start() {
   if (props.appearanceBusy || !decksReady.value) return;
   await run(async () => {
     const selectedDecks = (loadedDecks.value as LoadedDeck[]).map(deck => deck.text);
-    await startSession(selectedDecks, opponent.value, botStrategy.value, {
-      firstPlayer: firstPlayer.value, opponentName: opponentName.value || undefined,
-    }, target);
+    try {
+      await startSession(selectedDecks, opponent.value, botStrategy.value, {
+        firstPlayer: firstPlayer.value, opponentName: opponentName.value || undefined,
+      }, target);
+    } catch (cause) {
+      if (!disposed && (!state.value?.session || state.value.winner)) setup.value = true;
+      throw cause;
+    }
   });
 }
 const reportBinding = shallowRef<{ session: string; target: BattleReportChatTarget | null; options: DuelStartOptions }>();
@@ -1597,22 +1638,32 @@ function validChatKey(key: unknown): key is string {
 function syncHostSetup() {
   if (disposed) return;
   const target = refreshChatTarget();
-  if (!target || !setup.value || busy.value || !connected.value) return;
+  if (!target || busy.value || !connected.value) return;
   const pending = pendingLaunchDirective.value;
-  if (pending && pending.targetKey === target.key) {
+  const activeSession = Boolean(state.value?.session && !state.value?.winner);
+  if (pending && pending.targetKey === target.key && !activeSession) {
     explicitDirectiveActive = true;
     pendingLaunchDirective.value = undefined;
     manualSetupEdited.value = false;
     withAutoSetup(() => {
+      loadActiveBrowserPlayerDeck();
       opponent.value = 'pilot';
       applyDirective(pending.directive, parseDuelDirective(pending.directive)?.strength);
       rollOpponentDeck();
     });
-  } else if (hostContextReady.value && !explicitDirectiveActive) {
+    setup.value = false;
+    pendingAutoStart.value = true;
+  } else if (setup.value && hostContextReady.value && !explicitDirectiveActive) {
     syncDirectiveFromChat(!manualSetupEdited.value, false);
   }
 }
 watch([setup, busy, connected, hostContextReady, pendingLaunchDirective], syncHostSetup);
+watch([pendingAutoStart, connected, decksReady, () => props.appearanceBusy, busy], () => {
+  if (disposed || !pendingAutoStart.value) return;
+  if (!connected.value || !decksReady.value || props.appearanceBusy || busy.value) return;
+  pendingAutoStart.value = false;
+  void start();
+});
 onMounted(() => {
   try {
     const saved = localStorage.getItem('ygo.chainTiming');
