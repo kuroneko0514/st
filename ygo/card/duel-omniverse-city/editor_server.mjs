@@ -31,6 +31,120 @@ const ACES_HTML_PATH = path.join(__dirname, 'aces_picker.html');
 const ACES_POOL_PATH = path.join(SRC_DIR, 'ui', 'opening_aces_pool.json');
 const ACES_SEL_PATH = path.join(SRC_DIR, 'ui', 'opening_aces.json');
 const ACES_POOL_DIR = path.join(SRC_DIR, 'ui', 'assets', 'pool');
+const CAST_PICKER_HTML_PATH = path.join(__dirname, 'cast_picker.html');
+const CAST_SEL_PATH = path.join(SRC_DIR, 'ui', 'cast_gallery_selection.json');
+const CAST_GALLERY_ROOT = '/home/shengyi/something/comfyui-stack/gallery_data/images/colab_cli';
+
+const CAST_CATALOG = [
+  // 珠泪哀歌族
+  { slug: 'kitkallos', name: '水仙女人鱼', era: 'mist', eraLabel: '珠泪哀歌族', kw: ['kitkallos'] },
+  { slug: 'rulkallos', name: '鲁莎卡人鱼', era: 'mist', eraLabel: '珠泪哀歌族', kw: ['rulkallos'] },
+  { slug: 'merrli', name: '梅洛人鱼', era: 'mist', eraLabel: '珠泪哀歌族', kw: ['merrli'] },
+  { slug: 'scheiren', name: '塞壬人鱼', era: 'mist', eraLabel: '珠泪哀歌族', kw: ['scheiren'] },
+  { slug: 'havnis', name: '小美人鱼', era: 'mist', eraLabel: '珠泪哀歌族', kw: ['havnis'] },
+  // 决斗港现代妹卡
+  { slug: 'alice', name: '爱丽丝（码丽丝）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['alice'] },
+  { slug: 'labrynth', name: '拉比林斯（白银城）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['labrynth'] },
+  { slug: 'lisette', name: '莉泽特（白森林）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['lisette'] },
+  { slug: 'lo', name: '洛（肃声）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['_lo_', '_lo.'] },
+  { slug: 'martha', name: '玛尔法（驱魔姐妹）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['martha'] },
+  { slug: 'raye', name: '零一（闪刀姬）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['raye'] },
+  { slug: 'sera', name: '塞拉（虫惑魔）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['sera'] },
+  { slug: 'kisikil', name: '姬丝基勒（小红）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['kisikil'] },
+  { slug: 'lilla', name: '璃拉（小蓝）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['lilla'] },
+  { slug: 'verre', name: '薇儿（魔女术）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['verre'] },
+  { slug: 'xiaolan', name: '小蓝（半龙女仆）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['xiaolan'] },
+  { slug: 'botan', name: '牡丹（六花）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['botan'] },
+  { slug: 'magileine', name: '玛德莲（魔偶甜点）', era: 'modern', eraLabel: '决斗港妹卡', kw: ['magileine'] },
+  // DM
+  { slug: 'dm_yami_yugi', name: '暗游戏', era: 'dm', eraLabel: 'DM', kw: ['dm_yami_yugi'] },
+  { slug: 'dm_yugi', name: '武藤游戏', era: 'dm', eraLabel: 'DM', kw: ['dm_yugi'] },
+  { slug: 'dm_kaiba', name: '海马濑人', era: 'dm', eraLabel: 'DM', kw: ['dm_kaiba'] },
+  { slug: 'dm_jonouchi', name: '城之内克也', era: 'dm', eraLabel: 'DM', kw: ['dm_jonouchi'] },
+  { slug: 'dm_anzu', name: '真崎杏子', era: 'dm', eraLabel: 'DM', kw: ['dm_anzu'] },
+  { slug: 'dm_mai', name: '孔雀舞', era: 'dm', eraLabel: 'DM', kw: ['dm_mai'] },
+  { slug: 'dm_ishizu', name: '伊西丝', era: 'dm', eraLabel: 'DM', kw: ['dm_ishizu'] },
+  { slug: 'dm_marik', name: '马利克', era: 'dm', eraLabel: 'DM', kw: ['dm_marik'] },
+  { slug: 'dm_bakura', name: '暗貘良', era: 'dm', eraLabel: 'DM', kw: ['dm_bakura'] },
+  { slug: 'dm_pegasus', name: '贝卡斯', era: 'dm', eraLabel: 'DM', kw: ['dm_pegasus'] },
+  { slug: 'dm_rishid', name: '利希德', era: 'dm', eraLabel: 'DM', kw: ['dm_rishid'] },
+  // GX
+  { slug: 'gx_judai', name: '游城十代', era: 'gx', eraLabel: 'GX', kw: ['gx_judai'] },
+  { slug: 'gx_asuka', name: '天上院明日香', era: 'gx', eraLabel: 'GX', kw: ['gx_asuka'] },
+  { slug: 'gx_johan', name: '约翰', era: 'gx', eraLabel: 'GX', kw: ['gx_johan'] },
+  { slug: 'gx_yubel', name: '尤贝尔', era: 'gx', eraLabel: 'GX', kw: ['gx_yubel'] },
+  { slug: 'gx_ryo', name: '丸藤亮', era: 'gx', eraLabel: 'GX', kw: ['gx_ryo'] },
+  { slug: 'gx_cronos', name: '库洛诺斯', era: 'gx', eraLabel: 'GX', kw: ['gx_cronos'] },
+  // 5D's
+  { slug: '5ds_yusei', name: '不动游星', era: '5ds', eraLabel: "5D's", kw: ['5ds_yusei'] },
+  { slug: '5ds_jack', name: '杰克·阿特拉斯', era: '5ds', eraLabel: "5D's", kw: ['5ds_jack'] },
+  { slug: '5ds_aki', name: '十六夜秋', era: '5ds', eraLabel: "5D's", kw: ['5ds_aki'] },
+  { slug: '5ds_crow', name: '克罗', era: '5ds', eraLabel: "5D's", kw: ['5ds_crow'] },
+  { slug: '5ds_bruno', name: '布鲁诺', era: '5ds', eraLabel: "5D's", kw: ['5ds_bruno'] },
+  // ZEXAL
+  { slug: 'zexal_yuma', name: '九十九游马', era: 'zexal', eraLabel: 'ZEXAL', kw: ['zexal_yuma'] },
+  { slug: 'zexal_kotori', name: '观月小鸟', era: 'zexal', eraLabel: 'ZEXAL', kw: ['zexal_kotori'] },
+  { slug: 'zexal_kaito', name: '天城快斗', era: 'zexal', eraLabel: 'ZEXAL', kw: ['zexal_kaito'] },
+  { slug: 'zexal_shark', name: '神代凌牙', era: 'zexal', eraLabel: 'ZEXAL', kw: ['zexal_shark'] },
+  { slug: 'zexal_astral', name: '星光体', era: 'zexal', eraLabel: 'ZEXAL', kw: ['zexal_astral'] },
+  // ARC-V
+  { slug: 'arcv_yuya', name: '榊游矢', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_yuya'] },
+  { slug: 'arcv_yuzu', name: '柊柚子', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_yuzu'] },
+  { slug: 'arcv_reiji', name: '赤马零儿', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_reiji'] },
+  { slug: 'arcv_shun', name: '黑咲隼', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_shun'] },
+  { slug: 'arcv_yugo', name: '游吾', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_yugo'] },
+  { slug: 'arcv_yuri', name: '游里', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_yuri'] },
+  { slug: 'arcv_gongenzaka', name: '权现坂', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_gongenzaka'] },
+  { slug: 'arcv_sawatari', name: '泽渡慎吾', era: 'arcv', eraLabel: 'ARC-V', kw: ['arcv_sawatari'] },
+  // VRAINS
+  { slug: 'vrains_yusaku', name: '藤木游作', era: 'vrains', eraLabel: 'VRAINS', kw: ['vrains_yusaku'] },
+  { slug: 'vrains_ryoken', name: '鸿上了见', era: 'vrains', eraLabel: 'VRAINS', kw: ['vrains_ryoken'] },
+  { slug: 'vrains_aoi', name: '财前葵', era: 'vrains', eraLabel: 'VRAINS', kw: ['vrains_aoi'] },
+  { slug: 'vrains_emma', name: '别所艾玛', era: 'vrains', eraLabel: 'VRAINS', kw: ['vrains_emma'] },
+  { slug: 'vrains_takeru', name: '穗村尊', era: 'vrains', eraLabel: 'VRAINS', kw: ['vrains_takeru'] },
+  { slug: 'vrains_ai', name: 'Ai', era: 'vrains', eraLabel: 'VRAINS', kw: ['vrains_ai'] },
+];
+
+function batchLabelFor(dirName) {
+  if (dirName.startsWith('ygo_cast_')) return '15张系列';
+  if (dirName.includes('vol3')) return '剧情Vol3';
+  if (dirName.includes('vol2')) return '剧情Vol2';
+  if (dirName.includes('story_scenes')) return '剧情Vol1';
+  if (dirName.includes('duelcity_waifus')) return '日常立绘';
+  if (dirName.includes('tearlaments_il')) return '珠泪IL';
+  if (dirName.includes('tearlaments_kf')) return '珠泪MOSS';
+  return dirName;
+}
+
+function scanCastGalleryGroups() {
+  const bySlug = new Map(CAST_CATALOG.map(c => [c.slug, { ...c, images: [] }]));
+  if (!fs.existsSync(CAST_GALLERY_ROOT)) return [...bySlug.values()];
+  const dirs = fs.readdirSync(CAST_GALLERY_ROOT, { withFileTypes: true })
+    .filter(d => d.isDirectory() && d.name.startsWith('ygo_'))
+    .map(d => d.name)
+    .sort();
+  for (const dirName of dirs) {
+    const fullDir = path.join(CAST_GALLERY_ROOT, dirName);
+    const files = fs.readdirSync(fullDir).filter(f => f.endsWith('.png')).sort();
+    const batchTag = batchLabelFor(dirName);
+    const directSlug = dirName.startsWith('ygo_cast_') ? dirName.slice('ygo_cast_'.length) : null;
+    for (const file of files) {
+      const rel = `${dirName}/${file}`;
+      if (directSlug && bySlug.has(directSlug)) {
+        bySlug.get(directSlug).images.push({ rel, file, batchTag });
+        continue;
+      }
+      const lower = file.toLowerCase();
+      for (const c of CAST_CATALOG) {
+        if (c.kw.some(k => lower.includes(k))) {
+          bySlug.get(c.slug).images.push({ rel, file, batchTag });
+          break;
+        }
+      }
+    }
+  }
+  return [...bySlug.values()].filter(g => g.images.length > 0);
+}
 
 const HOST = process.env.CARD_STUDIO_HOST || '100.77.15.86';
 const PORT = Number(process.env.CARD_STUDIO_PORT || 8792);
@@ -197,6 +311,62 @@ const server = http.createServer(async (req, res) => {
       const html = fs.readFileSync(ACES_HTML_PATH, 'utf8');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(html);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/cast-picker') {
+      const html = fs.readFileSync(CAST_PICKER_HTML_PATH, 'utf8');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(html);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/cast-img/')) {
+      const rel = decodeURIComponent(pathname.slice('/cast-img/'.length));
+      const parts = rel.split('/');
+      if (parts.length !== 2 || !parts[0].startsWith('ygo_') || !/^[a-zA-Z0-9._-]+$/.test(parts[0]) || !/^[a-zA-Z0-9._-]+\.png$/.test(parts[1])) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid cast image path' });
+      }
+      const root = path.resolve(CAST_GALLERY_ROOT);
+      const fp = path.resolve(root, parts[0], parts[1]);
+      if (!fp.startsWith(root + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      fs.createReadStream(fp).pipe(res);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/cast-picker') {
+      const groups = scanCastGalleryGroups();
+      const selection = fs.existsSync(CAST_SEL_PATH) ? readJsonFile(CAST_SEL_PATH) : { updatedAt: null, characters: {} };
+      sendJson(res, 200, { ok: true, groups, selection });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/cast-picker/save') {
+      const body = await readBody(req);
+      const groups = scanCastGalleryGroups();
+      const validBySlug = new Map(groups.map(g => [g.slug, new Set(g.images.map(im => im.rel))]));
+      const rawChars = (body && typeof body.characters === 'object' && body.characters) ? body.characters : {};
+      const cleanChars = {};
+      let totalSelected = 0;
+      for (const [slug, validSet] of validBySlug.entries()) {
+        const rec = rawChars[slug];
+        if (!rec || typeof rec !== 'object') continue;
+        const sel = Array.isArray(rec.selected)
+          ? [...new Set(rec.selected.map(String).filter(r => validSet.has(r)))]
+          : [];
+        if (sel.length === 0) continue;
+        const cover = (typeof rec.cover === 'string' && sel.includes(rec.cover)) ? rec.cover : sel[0];
+        cleanChars[slug] = { cover, selected: sel };
+        totalSelected += sel.length;
+      }
+      const payload = { updatedAt: new Date().toISOString(), totalSelected, characters: cleanChars };
+      writeJsonFile(CAST_SEL_PATH, payload);
+      sendJson(res, 200, { ok: true, totalSelected, charactersCount: Object.keys(cleanChars).length });
       return;
     }
 

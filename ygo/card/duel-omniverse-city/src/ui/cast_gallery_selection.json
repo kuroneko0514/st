@@ -1,0 +1,640 @@
+{
+  "updatedAt": "2026-12-26T04:38:06.074Z",
+  "totalSelected": 344,
+  "characters": {
+    "kitkallos": {
+      "cover": "ygo_cast_kitkallos/02_storm_maelstrom_kitkallos.png",
+      "selected": [
+        "ygo_cast_kitkallos/02_storm_maelstrom_kitkallos.png",
+        "ygo_cast_kitkallos/01_misty_parley_kitkallos.png",
+        "ygo_cast_kitkallos/05_dawn_shallows_kitkallos.png",
+        "ygo_cast_kitkallos/06_shipwreck_reef_kitkallos.png",
+        "ygo_cast_kitkallos/07_harbor_fireworks_kitkallos.png",
+        "ygo_cast_kitkallos/08_coral_sanctuary_kitkallos.png",
+        "ygo_cast_kitkallos/09_rain_on_sea_kitkallos.png",
+        "ygo_cast_kitkallos/10_pearl_offering_kitkallos.png",
+        "ygo_cast_kitkallos/11_sunny_cove_splash_kitkallos.png",
+        "ygo_cast_kitkallos/12_abyssal_throne_kitkallos.png",
+        "ygo_cast_kitkallos/13_twilight_tidepool_kitkallos.png",
+        "ygo_story_scenes_il_20261224/11_kitkallos_misty_ship_parley.png",
+        "ygo_story_vol2_il_20261224/01_kitkallos_duel_maelstrom.png",
+        "ygo_tearlaments_il_20261224/02_kitkallos_sunken_chapel_il.png"
+      ]
+    },
+    "rulkallos": {
+      "cover": "ygo_cast_rulkallos/03_cardpose_rulkallos_s3.png",
+      "selected": [
+        "ygo_cast_rulkallos/03_cardpose_rulkallos_s3.png",
+        "ygo_cast_rulkallos/05_battle_tidal_slash.png",
+        "ygo_cast_rulkallos/04_cardpose_rulkallos_s4.png",
+        "ygo_cast_rulkallos/01_cardpose_rulkallos_s1.png",
+        "ygo_cast_rulkallos/10_battle_stained_glass_burst.png"
+      ]
+    },
+    "merrli": {
+      "cover": "ygo_cast_merrli/01_misty_parley_merrli.png",
+      "selected": [
+        "ygo_cast_merrli/01_misty_parley_merrli.png",
+        "ygo_cast_merrli/02_storm_maelstrom_merrli.png",
+        "ygo_cast_merrli/03_starlit_mirror_merrli.png",
+        "ygo_cast_merrli/04_sunken_cathedral_merrli.png",
+        "ygo_cast_merrli/08_coral_sanctuary_merrli.png",
+        "ygo_cast_merrli/10_pearl_offering_merrli.png",
+        "ygo_cast_merrli/11_sunny_cove_splash_merrli.png",
+        "ygo_cast_merrli/14_aurora_sea_merrli.png",
+        "ygo_story_scenes_il_20261224/12_merrli_mist_harbor_peek.png",
+        "ygo_tearlaments_il_20261224/03_merrli_cage_hammer_il.png"
+      ]
+    },
+    "scheiren": {
+      "cover": "ygo_cast_scheiren/03_starlit_mirror_scheiren.png",
+      "selected": [
+        "ygo_cast_scheiren/03_starlit_mirror_scheiren.png",
+        "ygo_cast_scheiren/04_sunken_cathedral_scheiren.png",
+        "ygo_cast_scheiren/06_shipwreck_reef_scheiren.png",
+        "ygo_cast_scheiren/07_harbor_fireworks_scheiren.png",
+        "ygo_cast_scheiren/08_coral_sanctuary_scheiren.png",
+        "ygo_cast_scheiren/09_rain_on_sea_scheiren.png",
+        "ygo_cast_scheiren/10_pearl_offering_scheiren.png",
+        "ygo_cast_scheiren/11_sunny_cove_splash_scheiren.png",
+        "ygo_cast_scheiren/13_twilight_tidepool_scheiren.png",
+        "ygo_cast_scheiren/14_aurora_sea_scheiren.png",
+        "ygo_cast_scheiren/15_harbor_dock_peek_scheiren.png",
+        "ygo_tearlaments_il_20261224/05_scheiren_abyss_elegance_il.png"
+      ]
+    },
+    "havnis": {
+      "cover": "ygo_cast_havnis/04_sunken_cathedral_havnis.png",
+      "selected": [
+        "ygo_cast_havnis/04_sunken_cathedral_havnis.png",
+        "ygo_cast_havnis/05_dawn_shallows_havnis.png",
+        "ygo_cast_havnis/07_harbor_fireworks_havnis.png",
+        "ygo_cast_havnis/09_rain_on_sea_havnis.png",
+        "ygo_cast_havnis/10_pearl_offering_havnis.png",
+        "ygo_cast_havnis/11_sunny_cove_splash_havnis.png",
+        "ygo_story_vol2_il_20261224/03_havnis_coral_ripple.png",
+        "ygo_story_vol3_il_20261224/06_havnis_dawn_sea_glass.png"
+      ]
+    },
+    "alice": {
+      "cover": "ygo_cast_alice/01_morning_opening_alice.png",
+      "selected": [
+        "ygo_cast_alice/01_morning_opening_alice.png",
+        "ygo_cast_alice/02_duel_table_focus_alice.png",
+        "ygo_cast_alice/05_rooftop_breeze_alice.png",
+        "ygo_cast_alice/06_night_neon_street_alice.png",
+        "ygo_cast_alice/08_snowy_winter_lantern_alice.png",
+        "ygo_cast_alice/09_midnight_desk_lamp_alice.png",
+        "ygo_cast_alice/10_harbor_fireworks_night_alice.png",
+        "ygo_cast_alice/11_sunny_cafe_break_alice.png",
+        "ygo_cast_alice/13_arena_spotlight_alice.png",
+        "ygo_cast_alice/14_twilight_seawall_alice.png",
+        "ygo_duelcity_waifus_il_20261224/01_alice_maliss_pocketwatch_il.png",
+        "ygo_story_scenes_il_20261224/01_alice_sunset_train_rush.png"
+      ]
+    },
+    "labrynth": {
+      "cover": "ygo_cast_labrynth/02_duel_table_focus_labrynth.png",
+      "selected": [
+        "ygo_cast_labrynth/02_duel_table_focus_labrynth.png",
+        "ygo_cast_labrynth/11_sunny_cafe_break_labrynth.png",
+        "ygo_cast_labrynth/13_arena_spotlight_labrynth.png",
+        "ygo_duelcity_waifus_il_20261224/03_labrynth_silver_mansion_il.png",
+        "ygo_cast_labrynth/01_morning_opening_labrynth.png"
+      ]
+    },
+    "lisette": {
+      "cover": "ygo_cast_lisette/01_morning_opening_lisette.png",
+      "selected": [
+        "ygo_cast_lisette/01_morning_opening_lisette.png",
+        "ygo_cast_lisette/03_rainy_window_shelter_lisette.png",
+        "ygo_cast_lisette/04_sunset_harbor_train_lisette.png",
+        "ygo_cast_lisette/05_rooftop_breeze_lisette.png",
+        "ygo_cast_lisette/06_night_neon_street_lisette.png",
+        "ygo_cast_lisette/09_midnight_desk_lamp_lisette.png",
+        "ygo_cast_lisette/10_harbor_fireworks_night_lisette.png",
+        "ygo_cast_lisette/11_sunny_cafe_break_lisette.png",
+        "ygo_cast_lisette/14_twilight_seawall_lisette.png",
+        "ygo_duelcity_waifus_il_20261224/04_lisette_whiteforest_cafe_il.png",
+        "ygo_story_scenes_il_20261224/06_lisette_rainy_night_bookcafe.png",
+        "ygo_story_vol2_il_20261224/11_lisette_rainy_shelf_sunbeam.png",
+        "ygo_story_vol2_il_20261224/12_lisette_twilight_chalkboard.png",
+        "ygo_story_vol3_il_20261224/07_lisette_autumn_ginkgo_bench.png"
+      ]
+    },
+    "lo": {
+      "cover": "ygo_cast_lo/01_morning_opening_lo.png",
+      "selected": [
+        "ygo_cast_lo/01_morning_opening_lo.png",
+        "ygo_cast_lo/03_rainy_window_shelter_lo.png",
+        "ygo_cast_lo/04_sunset_harbor_train_lo.png",
+        "ygo_cast_lo/06_night_neon_street_lo.png",
+        "ygo_cast_lo/07_autumn_ginkgo_park_lo.png",
+        "ygo_cast_lo/09_midnight_desk_lamp_lo.png",
+        "ygo_cast_lo/14_twilight_seawall_lo.png",
+        "ygo_duelcity_waifus_il_20261224/05_lo_voiceless_seaside_il.png",
+        "ygo_story_vol2_il_20261224/14_lo_protecting_duel_stand.png"
+      ]
+    },
+    "martha": {
+      "cover": "ygo_cast_martha/02_duel_table_focus_martha.png",
+      "selected": [
+        "ygo_cast_martha/02_duel_table_focus_martha.png",
+        "ygo_cast_martha/06_night_neon_street_martha.png",
+        "ygo_cast_martha/10_harbor_fireworks_night_martha.png",
+        "ygo_story_scenes_il_20261224/04_martha_rainy_alley_cats.png"
+      ]
+    },
+    "raye": {
+      "cover": "ygo_cast_raye/01_morning_opening_raye.png",
+      "selected": [
+        "ygo_cast_raye/01_morning_opening_raye.png",
+        "ygo_cast_raye/08_snowy_winter_lantern_raye.png",
+        "ygo_cast_raye/09_midnight_desk_lamp_raye.png",
+        "ygo_cast_raye/12_post_rain_puddle_raye.png",
+        "ygo_cast_raye/15_cherry_blossom_morning_raye.png",
+        "ygo_story_vol3_il_20261224/02_raye_coastal_train_sunset.png"
+      ]
+    },
+    "sera": {
+      "cover": "ygo_cast_sera/01_morning_opening_sera.png",
+      "selected": [
+        "ygo_cast_sera/01_morning_opening_sera.png",
+        "ygo_cast_sera/02_duel_table_focus_sera.png",
+        "ygo_cast_sera/04_sunset_harbor_train_sera.png",
+        "ygo_cast_sera/05_rooftop_breeze_sera.png",
+        "ygo_cast_sera/08_snowy_winter_lantern_sera.png",
+        "ygo_cast_sera/09_midnight_desk_lamp_sera.png",
+        "ygo_cast_sera/13_arena_spotlight_sera.png",
+        "ygo_duelcity_waifus_il_20261224/09_sera_traptrix_greenhouse_il.png",
+        "ygo_story_scenes_il_20261224/05_sera_rainy_greenhouse_tea.png",
+        "ygo_story_vol3_il_20261224/10_sera_midnight_bloom_greenhouse.png"
+      ]
+    },
+    "kisikil": {
+      "cover": "ygo_cast_kisikil/15_cherry_blossom_morning_kisikil.png",
+      "selected": [
+        "ygo_cast_kisikil/15_cherry_blossom_morning_kisikil.png",
+        "ygo_duelcity_waifus_il_20261224/10_kisikil_neon_stream_il.png",
+        "ygo_cast_kisikil/13_arena_spotlight_kisikil.png",
+        "ygo_cast_kisikil/12_post_rain_puddle_kisikil.png",
+        "ygo_cast_kisikil/06_night_neon_street_kisikil.png",
+        "ygo_cast_kisikil/05_rooftop_breeze_kisikil.png",
+        "ygo_cast_kisikil/04_sunset_harbor_train_kisikil.png",
+        "ygo_cast_kisikil/01_morning_opening_kisikil.png"
+      ]
+    },
+    "lilla": {
+      "cover": "ygo_cast_lilla/01_morning_opening_lilla.png",
+      "selected": [
+        "ygo_cast_lilla/01_morning_opening_lilla.png",
+        "ygo_cast_lilla/04_sunset_harbor_train_lilla.png",
+        "ygo_cast_lilla/05_rooftop_breeze_lilla.png",
+        "ygo_cast_lilla/06_night_neon_street_lilla.png",
+        "ygo_cast_lilla/09_midnight_desk_lamp_lilla.png",
+        "ygo_cast_lilla/14_twilight_seawall_lilla.png",
+        "ygo_duelcity_waifus_il_20261224/11_lilla_neon_stream_il.png",
+        "ygo_cast_lilla/02_duel_table_focus_lilla.png"
+      ]
+    },
+    "verre": {
+      "cover": "ygo_cast_verre/09_midnight_desk_lamp_verre.png",
+      "selected": [
+        "ygo_cast_verre/09_midnight_desk_lamp_verre.png",
+        "ygo_cast_verre/10_harbor_fireworks_night_verre.png",
+        "ygo_cast_verre/11_sunny_cafe_break_verre.png",
+        "ygo_cast_verre/13_arena_spotlight_verre.png",
+        "ygo_cast_verre/14_twilight_seawall_verre.png",
+        "ygo_duelcity_waifus_il_20261224/12_verre_witchcrafter_workshop_il.png",
+        "ygo_story_scenes_il_20261224/08_verre_midnight_craft_lamp.png",
+        "ygo_story_vol2_il_20261224/18_verre_upstairs_napping_cocoa.png"
+      ]
+    },
+    "xiaolan": {
+      "cover": "ygo_cast_xiaolan/01_morning_opening_xiaolan.png",
+      "selected": [
+        "ygo_cast_xiaolan/01_morning_opening_xiaolan.png",
+        "ygo_cast_xiaolan/05_rooftop_breeze_xiaolan.png",
+        "ygo_cast_xiaolan/10_harbor_fireworks_night_xiaolan.png",
+        "ygo_cast_xiaolan/14_twilight_seawall_xiaolan.png",
+        "ygo_duelcity_waifus_il_20261224/13_xiaolan_laundry_teahouse_il.png",
+        "ygo_story_scenes_il_20261224/09_xiaolan_latenight_ramen_stall.png",
+        "ygo_story_vol3_il_20261224/12_xiaolan_harbor_bike_delivery.png"
+      ]
+    },
+    "botan": {
+      "cover": "ygo_duelcity_waifus_il_20261224/02_botan_rikka_florist_il.png",
+      "selected": [
+        "ygo_duelcity_waifus_il_20261224/02_botan_rikka_florist_il.png"
+      ]
+    },
+    "magileine": {
+      "cover": "ygo_duelcity_waifus_il_20261224/06_magileine_madolche_patisserie_il.png",
+      "selected": [
+        "ygo_duelcity_waifus_il_20261224/06_magileine_madolche_patisserie_il.png"
+      ]
+    },
+    "dm_yami_yugi": {
+      "cover": "ygo_cast_dm_yami_yugi/15_victory_horizon_dm_yami_yugi.png",
+      "selected": [
+        "ygo_cast_dm_yami_yugi/15_victory_horizon_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/14_post_rain_sunbreak_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/13_festival_fireworks_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/12_ancient_ruins_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/09_snowy_evening_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/07_starlit_bridge_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/05_rooftop_twilight_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/04_cardshop_counter_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/02_sunset_harbor_dm_yami_yugi.png",
+        "ygo_cast_dm_yami_yugi/01_arena_draw_dm_yami_yugi.png"
+      ]
+    },
+    "dm_yugi": {
+      "cover": "ygo_cast_dm_yugi/15_victory_horizon_dm_yugi.png",
+      "selected": [
+        "ygo_cast_dm_yugi/15_victory_horizon_dm_yugi.png",
+        "ygo_cast_dm_yugi/11_morning_train_dm_yugi.png",
+        "ygo_cast_dm_yugi/06_cafe_deck_tuning_dm_yugi.png",
+        "ygo_cast_dm_yugi/02_sunset_harbor_dm_yugi.png",
+        "ygo_cast_dm_yugi/01_arena_draw_dm_yugi.png"
+      ]
+    },
+    "dm_kaiba": {
+      "cover": "ygo_cast_dm_kaiba/02_sunset_harbor_dm_kaiba.png",
+      "selected": [
+        "ygo_cast_dm_kaiba/02_sunset_harbor_dm_kaiba.png",
+        "ygo_cast_dm_kaiba/09_snowy_evening_dm_kaiba.png",
+        "ygo_cast_dm_kaiba/12_ancient_ruins_dm_kaiba.png",
+        "ygo_cast_dm_kaiba/15_victory_horizon_dm_kaiba.png"
+      ]
+    },
+    "dm_jonouchi": {
+      "cover": "ygo_cast_dm_jonouchi/04_street_dusk_dm_jonouchi.png",
+      "selected": [
+        "ygo_cast_dm_jonouchi/04_street_dusk_dm_jonouchi.png",
+        "ygo_cast_dm_jonouchi/05_rainy_alley_dm_jonouchi.png",
+        "ygo_cast_dm_jonouchi/11_autumn_avenue_dm_jonouchi.png",
+        "ygo_cast_dm_jonouchi/12_ancient_ruins_dm_jonouchi.png",
+        "ygo_cast_dm_jonouchi/13_storm_standoff_dm_jonouchi.png",
+        "ygo_cast_dm_jonouchi/15_victory_horizon_dm_jonouchi.png"
+      ]
+    },
+    "dm_anzu": {
+      "cover": "ygo_cast_dm_anzu/03_sunset_harbor_dm_anzu.png",
+      "selected": [
+        "ygo_cast_dm_anzu/03_sunset_harbor_dm_anzu.png",
+        "ygo_cast_dm_anzu/04_cafe_afternoon_dm_anzu.png",
+        "ygo_cast_dm_anzu/05_rainy_umbrella_dm_anzu.png",
+        "ygo_cast_dm_anzu/08_library_study_dm_anzu.png",
+        "ygo_cast_dm_anzu/09_tournament_stage_dm_anzu.png",
+        "ygo_cast_dm_anzu/01_hero_portrait_dm_anzu.png"
+      ]
+    },
+    "dm_mai": {
+      "cover": "ygo_cast_dm_mai/01_hero_portrait_dm_mai.png",
+      "selected": [
+        "ygo_cast_dm_mai/01_hero_portrait_dm_mai.png",
+        "ygo_cast_dm_mai/03_sunset_harbor_dm_mai.png",
+        "ygo_cast_dm_mai/10_festival_yukata_dm_mai.png",
+        "ygo_cast_dm_mai/12_moonlit_garden_dm_mai.png",
+        "ygo_cast_dm_mai/13_morning_window_dm_mai.png",
+        "ygo_cast_dm_mai/15_victory_horizon_dm_mai.png"
+      ]
+    },
+    "dm_ishizu": {
+      "cover": "ygo_cast_dm_ishizu/06_cafe_deck_tuning_dm_ishizu.png",
+      "selected": [
+        "ygo_cast_dm_ishizu/06_cafe_deck_tuning_dm_ishizu.png",
+        "ygo_cast_dm_ishizu/08_autumn_park_dm_ishizu.png",
+        "ygo_cast_dm_ishizu/10_dramatic_closeup_dm_ishizu.png",
+        "ygo_cast_dm_ishizu/13_festival_fireworks_dm_ishizu.png"
+      ]
+    },
+    "dm_marik": {
+      "cover": "ygo_cast_dm_marik/07_starlit_bridge_dm_marik.png",
+      "selected": [
+        "ygo_cast_dm_marik/07_starlit_bridge_dm_marik.png",
+        "ygo_cast_dm_marik/11_morning_train_dm_marik.png"
+      ]
+    },
+    "dm_bakura": {
+      "cover": "ygo_cast_dm_bakura/01_hero_portrait_dm_bakura.png",
+      "selected": [
+        "ygo_cast_dm_bakura/01_hero_portrait_dm_bakura.png",
+        "ygo_cast_dm_bakura/02_duel_draw_dm_bakura.png",
+        "ygo_cast_dm_bakura/03_sunset_harbor_dm_bakura.png",
+        "ygo_cast_dm_bakura/05_rainy_alley_dm_bakura.png",
+        "ygo_cast_dm_bakura/06_rooftop_night_dm_bakura.png",
+        "ygo_cast_dm_bakura/11_autumn_avenue_dm_bakura.png",
+        "ygo_cast_dm_bakura/12_ancient_ruins_dm_bakura.png",
+        "ygo_cast_dm_bakura/13_storm_standoff_dm_bakura.png"
+      ]
+    },
+    "dm_rishid": {
+      "cover": "ygo_cast_dm_rishid/01_hero_portrait_dm_rishid.png",
+      "selected": [
+        "ygo_cast_dm_rishid/01_hero_portrait_dm_rishid.png",
+        "ygo_cast_dm_rishid/04_street_dusk_dm_rishid.png",
+        "ygo_cast_dm_rishid/07_deck_prep_dm_rishid.png"
+      ]
+    },
+    "gx_judai": {
+      "cover": "ygo_cast_gx_judai/02_sunset_harbor_gx_judai.png",
+      "selected": [
+        "ygo_cast_gx_judai/02_sunset_harbor_gx_judai.png",
+        "ygo_cast_gx_judai/01_arena_draw_gx_judai.png",
+        "ygo_cast_gx_judai/05_rooftop_twilight_gx_judai.png",
+        "ygo_cast_gx_judai/07_starlit_bridge_gx_judai.png",
+        "ygo_cast_gx_judai/10_dramatic_closeup_gx_judai.png"
+      ]
+    },
+    "gx_asuka": {
+      "cover": "ygo_cast_gx_asuka/03_sunset_harbor_gx_asuka.png",
+      "selected": [
+        "ygo_cast_gx_asuka/03_sunset_harbor_gx_asuka.png",
+        "ygo_cast_gx_asuka/05_rainy_umbrella_gx_asuka.png",
+        "ygo_cast_gx_asuka/08_library_study_gx_asuka.png",
+        "ygo_cast_gx_asuka/09_tournament_stage_gx_asuka.png",
+        "ygo_cast_gx_asuka/10_festival_yukata_gx_asuka.png",
+        "ygo_cast_gx_asuka/12_moonlit_garden_gx_asuka.png",
+        "ygo_cast_gx_asuka/13_morning_window_gx_asuka.png"
+      ]
+    },
+    "gx_johan": {
+      "cover": "ygo_cast_gx_johan/01_arena_draw_gx_johan.png",
+      "selected": [
+        "ygo_cast_gx_johan/01_arena_draw_gx_johan.png",
+        "ygo_cast_gx_johan/04_cardshop_counter_gx_johan.png",
+        "ygo_cast_gx_johan/09_snowy_evening_gx_johan.png"
+      ]
+    },
+    "gx_yubel": {
+      "cover": "ygo_cast_gx_yubel/01_arena_draw_gx_yubel.png",
+      "selected": [
+        "ygo_cast_gx_yubel/01_arena_draw_gx_yubel.png",
+        "ygo_cast_gx_yubel/05_rooftop_twilight_gx_yubel.png",
+        "ygo_cast_gx_yubel/10_dramatic_closeup_gx_yubel.png",
+        "ygo_cast_gx_yubel/12_ancient_ruins_gx_yubel.png",
+        "ygo_cast_gx_yubel/06_cafe_deck_tuning_gx_yubel.png"
+      ]
+    },
+    "gx_ryo": {
+      "cover": "ygo_cast_gx_ryo/01_hero_portrait_gx_ryo.png",
+      "selected": [
+        "ygo_cast_gx_ryo/01_hero_portrait_gx_ryo.png",
+        "ygo_cast_gx_ryo/04_street_dusk_gx_ryo.png",
+        "ygo_cast_gx_ryo/08_tournament_arena_gx_ryo.png",
+        "ygo_cast_gx_ryo/10_cafe_break_gx_ryo.png",
+        "ygo_cast_gx_ryo/13_storm_standoff_gx_ryo.png",
+        "ygo_cast_gx_ryo/14_dramatic_closeup_gx_ryo.png"
+      ]
+    },
+    "gx_cronos": {
+      "cover": "ygo_cast_gx_cronos/04_street_dusk_gx_cronos.png",
+      "selected": [
+        "ygo_cast_gx_cronos/04_street_dusk_gx_cronos.png",
+        "ygo_cast_gx_cronos/07_deck_prep_gx_cronos.png",
+        "ygo_cast_gx_cronos/09_bridge_sunrise_gx_cronos.png",
+        "ygo_cast_gx_cronos/13_storm_standoff_gx_cronos.png",
+        "ygo_cast_gx_cronos/14_dramatic_closeup_gx_cronos.png",
+        "ygo_cast_gx_cronos/01_hero_portrait_gx_cronos.png"
+      ]
+    },
+    "5ds_yusei": {
+      "cover": "ygo_cast_5ds_yusei/01_arena_draw_5ds_yusei.png",
+      "selected": [
+        "ygo_cast_5ds_yusei/01_arena_draw_5ds_yusei.png",
+        "ygo_cast_5ds_yusei/07_starlit_bridge_5ds_yusei.png",
+        "ygo_cast_5ds_yusei/09_snowy_evening_5ds_yusei.png",
+        "ygo_cast_5ds_yusei/10_dramatic_closeup_5ds_yusei.png",
+        "ygo_cast_5ds_yusei/13_festival_fireworks_5ds_yusei.png",
+        "ygo_cast_5ds_yusei/14_post_rain_sunbreak_5ds_yusei.png",
+        "ygo_cast_5ds_yusei/15_victory_horizon_5ds_yusei.png"
+      ]
+    },
+    "5ds_jack": {
+      "cover": "ygo_cast_5ds_jack/02_duel_draw_5ds_jack.png",
+      "selected": [
+        "ygo_cast_5ds_jack/02_duel_draw_5ds_jack.png",
+        "ygo_cast_5ds_jack/03_sunset_harbor_5ds_jack.png",
+        "ygo_cast_5ds_jack/08_tournament_arena_5ds_jack.png",
+        "ygo_cast_5ds_jack/09_bridge_sunrise_5ds_jack.png",
+        "ygo_cast_5ds_jack/15_victory_horizon_5ds_jack.png"
+      ]
+    },
+    "5ds_aki": {
+      "cover": "ygo_cast_5ds_aki/07_cherry_blossom_5ds_aki.png",
+      "selected": [
+        "ygo_cast_5ds_aki/07_cherry_blossom_5ds_aki.png",
+        "ygo_cast_5ds_aki/13_morning_window_5ds_aki.png",
+        "ygo_cast_5ds_aki/15_victory_horizon_5ds_aki.png",
+        "ygo_cast_5ds_aki/05_rainy_umbrella_5ds_aki.png",
+        "ygo_cast_5ds_aki/09_tournament_stage_5ds_aki.png"
+      ]
+    },
+    "5ds_crow": {
+      "cover": "ygo_cast_5ds_crow/01_arena_draw_5ds_crow.png",
+      "selected": [
+        "ygo_cast_5ds_crow/01_arena_draw_5ds_crow.png",
+        "ygo_cast_5ds_crow/02_sunset_harbor_5ds_crow.png",
+        "ygo_cast_5ds_crow/09_snowy_evening_5ds_crow.png",
+        "ygo_cast_5ds_crow/10_dramatic_closeup_5ds_crow.png",
+        "ygo_cast_5ds_crow/12_ancient_ruins_5ds_crow.png"
+      ]
+    },
+    "5ds_bruno": {
+      "cover": "ygo_cast_5ds_bruno/02_duel_draw_5ds_bruno.png",
+      "selected": [
+        "ygo_cast_5ds_bruno/02_duel_draw_5ds_bruno.png",
+        "ygo_cast_5ds_bruno/04_street_dusk_5ds_bruno.png",
+        "ygo_cast_5ds_bruno/08_tournament_arena_5ds_bruno.png",
+        "ygo_cast_5ds_bruno/09_bridge_sunrise_5ds_bruno.png",
+        "ygo_cast_5ds_bruno/11_autumn_avenue_5ds_bruno.png",
+        "ygo_cast_5ds_bruno/15_victory_horizon_5ds_bruno.png"
+      ]
+    },
+    "zexal_yuma": {
+      "cover": "ygo_cast_zexal_yuma/01_arena_draw_zexal_yuma.png",
+      "selected": [
+        "ygo_cast_zexal_yuma/01_arena_draw_zexal_yuma.png",
+        "ygo_cast_zexal_yuma/10_dramatic_closeup_zexal_yuma.png",
+        "ygo_cast_zexal_yuma/12_ancient_ruins_zexal_yuma.png"
+      ]
+    },
+    "zexal_kotori": {
+      "cover": "ygo_cast_zexal_kotori/01_hero_portrait_zexal_kotori.png",
+      "selected": [
+        "ygo_cast_zexal_kotori/01_hero_portrait_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/04_cafe_afternoon_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/07_cherry_blossom_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/08_library_study_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/09_tournament_stage_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/10_festival_yukata_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/11_winter_snow_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/13_morning_window_zexal_kotori.png",
+        "ygo_cast_zexal_kotori/14_dramatic_closeup_zexal_kotori.png"
+      ]
+    },
+    "zexal_kaito": {
+      "cover": "ygo_cast_zexal_kaito/04_cardshop_counter_zexal_kaito.png",
+      "selected": [
+        "ygo_cast_zexal_kaito/04_cardshop_counter_zexal_kaito.png",
+        "ygo_cast_zexal_kaito/06_cafe_deck_tuning_zexal_kaito.png",
+        "ygo_cast_zexal_kaito/08_autumn_park_zexal_kaito.png"
+      ]
+    },
+    "zexal_shark": {
+      "cover": "ygo_cast_zexal_shark/01_hero_portrait_zexal_shark.png",
+      "selected": [
+        "ygo_cast_zexal_shark/01_hero_portrait_zexal_shark.png",
+        "ygo_cast_zexal_shark/03_sunset_harbor_zexal_shark.png"
+      ]
+    },
+    "zexal_astral": {
+      "cover": "ygo_cast_zexal_astral/04_street_dusk_zexal_astral.png",
+      "selected": [
+        "ygo_cast_zexal_astral/04_street_dusk_zexal_astral.png",
+        "ygo_cast_zexal_astral/05_rainy_alley_zexal_astral.png",
+        "ygo_cast_zexal_astral/15_victory_horizon_zexal_astral.png",
+        "ygo_cast_zexal_astral/01_hero_portrait_zexal_astral.png"
+      ]
+    },
+    "arcv_yuya": {
+      "cover": "ygo_cast_arcv_yuya/01_arena_draw_arcv_yuya.png",
+      "selected": [
+        "ygo_cast_arcv_yuya/01_arena_draw_arcv_yuya.png",
+        "ygo_cast_arcv_yuya/02_sunset_harbor_arcv_yuya.png",
+        "ygo_cast_arcv_yuya/07_starlit_bridge_arcv_yuya.png",
+        "ygo_cast_arcv_yuya/09_snowy_evening_arcv_yuya.png",
+        "ygo_cast_arcv_yuya/13_festival_fireworks_arcv_yuya.png"
+      ]
+    },
+    "arcv_yuzu": {
+      "cover": "ygo_cast_arcv_yuzu/01_hero_portrait_arcv_yuzu.png",
+      "selected": [
+        "ygo_cast_arcv_yuzu/01_hero_portrait_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/03_sunset_harbor_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/04_cafe_afternoon_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/05_rainy_umbrella_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/06_starry_rooftop_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/08_library_study_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/10_festival_yukata_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/11_winter_snow_arcv_yuzu.png",
+        "ygo_cast_arcv_yuzu/13_morning_window_arcv_yuzu.png"
+      ]
+    },
+    "arcv_reiji": {
+      "cover": "ygo_cast_arcv_reiji/01_hero_portrait_arcv_reiji.png",
+      "selected": [
+        "ygo_cast_arcv_reiji/01_hero_portrait_arcv_reiji.png",
+        "ygo_cast_arcv_reiji/03_sunset_harbor_arcv_reiji.png",
+        "ygo_cast_arcv_reiji/15_victory_horizon_arcv_reiji.png"
+      ]
+    },
+    "arcv_shun": {
+      "cover": "ygo_cast_arcv_shun/01_hero_portrait_arcv_shun.png",
+      "selected": [
+        "ygo_cast_arcv_shun/01_hero_portrait_arcv_shun.png"
+      ]
+    },
+    "arcv_yugo": {
+      "cover": "ygo_cast_arcv_yugo/01_arena_draw_arcv_yugo.png",
+      "selected": [
+        "ygo_cast_arcv_yugo/01_arena_draw_arcv_yugo.png",
+        "ygo_cast_arcv_yugo/02_sunset_harbor_arcv_yugo.png",
+        "ygo_cast_arcv_yugo/05_rooftop_twilight_arcv_yugo.png",
+        "ygo_cast_arcv_yugo/06_cafe_deck_tuning_arcv_yugo.png",
+        "ygo_cast_arcv_yugo/07_starlit_bridge_arcv_yugo.png"
+      ]
+    },
+    "arcv_yuri": {
+      "cover": "ygo_cast_arcv_yuri/02_sunset_harbor_arcv_yuri.png",
+      "selected": [
+        "ygo_cast_arcv_yuri/02_sunset_harbor_arcv_yuri.png",
+        "ygo_cast_arcv_yuri/07_starlit_bridge_arcv_yuri.png",
+        "ygo_cast_arcv_yuri/10_dramatic_closeup_arcv_yuri.png",
+        "ygo_cast_arcv_yuri/15_victory_horizon_arcv_yuri.png",
+        "ygo_cast_arcv_yuri/01_arena_draw_arcv_yuri.png"
+      ]
+    },
+    "arcv_gongenzaka": {
+      "cover": "ygo_cast_arcv_gongenzaka/01_arena_draw_arcv_gongenzaka.png",
+      "selected": [
+        "ygo_cast_arcv_gongenzaka/01_arena_draw_arcv_gongenzaka.png",
+        "ygo_cast_arcv_gongenzaka/02_sunset_harbor_arcv_gongenzaka.png",
+        "ygo_cast_arcv_gongenzaka/08_autumn_park_arcv_gongenzaka.png",
+        "ygo_cast_arcv_gongenzaka/10_dramatic_closeup_arcv_gongenzaka.png",
+        "ygo_cast_arcv_gongenzaka/12_ancient_ruins_arcv_gongenzaka.png"
+      ]
+    },
+    "arcv_sawatari": {
+      "cover": "ygo_cast_arcv_sawatari/03_sunset_harbor_arcv_sawatari.png",
+      "selected": [
+        "ygo_cast_arcv_sawatari/03_sunset_harbor_arcv_sawatari.png"
+      ]
+    },
+    "vrains_yusaku": {
+      "cover": "ygo_cast_vrains_yusaku/01_arena_draw_vrains_yusaku.png",
+      "selected": [
+        "ygo_cast_vrains_yusaku/01_arena_draw_vrains_yusaku.png",
+        "ygo_cast_vrains_yusaku/07_starlit_bridge_vrains_yusaku.png"
+      ]
+    },
+    "vrains_ryoken": {
+      "cover": "ygo_cast_vrains_ryoken/01_arena_draw_vrains_ryoken.png",
+      "selected": [
+        "ygo_cast_vrains_ryoken/01_arena_draw_vrains_ryoken.png",
+        "ygo_cast_vrains_ryoken/07_starlit_bridge_vrains_ryoken.png",
+        "ygo_cast_vrains_ryoken/08_autumn_park_vrains_ryoken.png",
+        "ygo_cast_vrains_ryoken/12_ancient_ruins_vrains_ryoken.png",
+        "ygo_cast_vrains_ryoken/13_festival_fireworks_vrains_ryoken.png",
+        "ygo_cast_vrains_ryoken/14_post_rain_sunbreak_vrains_ryoken.png"
+      ]
+    },
+    "vrains_aoi": {
+      "cover": "ygo_cast_vrains_aoi/02_sunset_harbor_vrains_aoi.png",
+      "selected": [
+        "ygo_cast_vrains_aoi/02_sunset_harbor_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/04_cardshop_counter_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/05_rooftop_twilight_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/06_cafe_deck_tuning_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/07_starlit_bridge_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/09_snowy_evening_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/11_morning_train_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/13_festival_fireworks_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/14_post_rain_sunbreak_vrains_aoi.png",
+        "ygo_cast_vrains_aoi/15_victory_horizon_vrains_aoi.png"
+      ]
+    },
+    "vrains_emma": {
+      "cover": "ygo_cast_vrains_emma/01_arena_draw_vrains_emma.png",
+      "selected": [
+        "ygo_cast_vrains_emma/01_arena_draw_vrains_emma.png",
+        "ygo_cast_vrains_emma/04_cardshop_counter_vrains_emma.png",
+        "ygo_cast_vrains_emma/05_rooftop_twilight_vrains_emma.png",
+        "ygo_cast_vrains_emma/06_cafe_deck_tuning_vrains_emma.png",
+        "ygo_cast_vrains_emma/07_starlit_bridge_vrains_emma.png",
+        "ygo_cast_vrains_emma/09_snowy_evening_vrains_emma.png",
+        "ygo_cast_vrains_emma/11_morning_train_vrains_emma.png",
+        "ygo_cast_vrains_emma/12_ancient_ruins_vrains_emma.png",
+        "ygo_cast_vrains_emma/13_festival_fireworks_vrains_emma.png",
+        "ygo_cast_vrains_emma/15_victory_horizon_vrains_emma.png"
+      ]
+    },
+    "vrains_takeru": {
+      "cover": "ygo_cast_vrains_takeru/07_starlit_bridge_vrains_takeru.png",
+      "selected": [
+        "ygo_cast_vrains_takeru/07_starlit_bridge_vrains_takeru.png",
+        "ygo_cast_vrains_takeru/10_dramatic_closeup_vrains_takeru.png"
+      ]
+    },
+    "vrains_ai": {
+      "cover": "ygo_cast_vrains_ai/02_sunset_harbor_vrains_ai.png",
+      "selected": [
+        "ygo_cast_vrains_ai/02_sunset_harbor_vrains_ai.png",
+        "ygo_cast_vrains_ai/07_starlit_bridge_vrains_ai.png",
+        "ygo_cast_vrains_ai/12_ancient_ruins_vrains_ai.png"
+      ]
+    }
+  }
+}

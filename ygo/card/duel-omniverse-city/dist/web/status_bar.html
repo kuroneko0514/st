@@ -656,7 +656,156 @@
     mask-image: linear-gradient(135deg, transparent 12%, #000 80%);
   }
   .fer-char-card:hover .fer-char-wm { opacity: 0.22; transform: translateY(-2px) scale(1.04); }
+  .fer-char-card.has-art {
+    grid-template-columns: 52px 1fr;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+  }
+  .fer-char-portrait {
+    position: relative;
+    z-index: 1;
+    width: 52px;
+    height: 68px;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(243, 223, 133, 0.35);
+    background: rgba(4, 18, 44, 0.7);
+    box-shadow: 0 4px 12px rgba(2, 10, 28, 0.45);
+    flex-shrink: 0;
+  }
+  .fer-char-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    display: block;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-char-card:hover .fer-char-portrait img { transform: scale(1.07); }
+  .fer-char-body {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+  .fer-char-cg-pill {
+    font-size: 10px;
+    color: var(--gold-text);
+    opacity: 0.78;
+    letter-spacing: 0.06em;
+  }
   .fer-char-top, .fer-char-meta, .fer-aff-row { position: relative; z-index: 1; }
+
+  /* ===== Cast Gallery Modal & Lightbox ===== */
+  .fer-cast-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .fer-cast-tile {
+    position: relative;
+    border: 1px solid rgba(184, 243, 255, 0.2);
+    background: rgba(10, 28, 62, 0.55);
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+    color: var(--text);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .fer-cast-tile:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold-text);
+    box-shadow: 0 8px 22px rgba(2, 12, 34, 0.5);
+  }
+  .fer-cast-thumb {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    object-position: center top;
+    display: block;
+    background: rgba(4, 14, 34, 0.7);
+  }
+  .fer-cast-cap {
+    padding: 7px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 12px;
+    background: linear-gradient(180deg, rgba(6, 18, 44, 0.75), rgba(4, 14, 36, 0.96));
+  }
+  .fer-cast-cname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    color: var(--white);
+  }
+  .fer-cast-cnt {
+    font-size: 10.5px;
+    color: var(--gold-text);
+    white-space: nowrap;
+  }
+  .fer-cg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .fer-cg-card {
+    border: 1px solid rgba(184, 243, 255, 0.22);
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgba(6, 18, 44, 0.7);
+    cursor: zoom-in;
+    padding: 0;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .fer-cg-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold-text);
+  }
+  .fer-cg-card img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    display: block;
+  }
+  .fer-lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(2, 8, 22, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+  }
+  .fer-lightbox.open { display: flex; }
+  .fer-lightbox img {
+    max-width: min(94vw, 1180px);
+    max-height: 82vh;
+    object-fit: contain;
+    border-radius: 4px;
+    border: 1px solid rgba(243, 223, 133, 0.35);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+  }
+  .fer-lb-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12.5px;
+    color: var(--text);
+  }
   .fer-char-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .fer-char-name {
     font-family: var(--font-serif);
@@ -1111,6 +1260,14 @@
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.3"/></svg>
           </span>
         </button>
+
+        <button class="fer-btn-glass" id="btnCastGallery" type="button">
+          <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>角色图鉴</span></span>
+          <span class="fer-mini-stack">
+            <span style="font-size:11px;color:var(--gold-text)" id="castBadgeCount"></span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.3"/></svg>
+          </span>
+        </button>
       </div>
       <div class="fer-toast" id="actionToast" role="status" aria-live="polite"></div>
 
@@ -1196,6 +1353,49 @@
       <span id="appSaveStatus">参数直存本地浏览器，下次开启决斗自动生效</span>
       <button class="fer-reset-btn" id="btnResetAppearance" type="button">恢复默认</button>
     </div>
+  </div>
+</div>
+
+<!-- Character Cast CG Gallery Modal -->
+<div class="fer-overlay" id="castOverlay" role="dialog" aria-modal="true" aria-label="决斗都市角色图鉴">
+  <div class="fer-modal">
+    <div class="fer-modal-head">
+      <div class="fer-modal-title-wrap">
+        <button class="fer-ghost-btn" id="btnCastBack" type="button" style="display:none">‹ 返回全览</button>
+        <span class="fer-ring" aria-hidden="true"></span>
+        <span class="fer-modal-title" id="castModalTitle">角色图鉴 · 全世代画廊</span>
+      </div>
+      <button class="fer-ghost-btn" id="btnCloseCast" type="button">关闭</button>
+    </div>
+    <div class="fer-app-body" id="castBody">
+      <div class="fer-tabs" id="castEraTabs" role="tablist" style="flex-wrap:wrap">
+        <button class="fer-tab-btn active" type="button" data-era="all">全部</button>
+        <button class="fer-tab-btn" type="button" data-era="mist">珠泪哀歌族</button>
+        <button class="fer-tab-btn" type="button" data-era="modern">决斗港妹卡</button>
+        <button class="fer-tab-btn" type="button" data-era="dm">DM</button>
+        <button class="fer-tab-btn" type="button" data-era="gx">GX</button>
+        <button class="fer-tab-btn" type="button" data-era="5ds">5D's</button>
+        <button class="fer-tab-btn" type="button" data-era="zexal">ZEXAL</button>
+        <button class="fer-tab-btn" type="button" data-era="arcv">ARC-V</button>
+        <button class="fer-tab-btn" type="button" data-era="vrains">VRAINS</button>
+      </div>
+      <input class="fer-search-bar" id="castSearch" type="search" placeholder="搜索角色名（如：水仙女、爱丽丝、暗游戏、明日香、十六夜秋…）" />
+      <div id="castPanelContent"><div class="fer-empty">正在加载角色图鉴…</div></div>
+    </div>
+    <div class="fer-modal-foot">
+      <span id="castFootInfo">点击角色卡片可展开全部精选立绘与剧情 CG</span>
+    </div>
+  </div>
+</div>
+
+<!-- Full-screen CG Lightbox -->
+<div class="fer-lightbox" id="castLightbox" role="dialog" aria-modal="true" aria-label="立绘大图预览">
+  <img id="castLbImg" alt="" />
+  <div class="fer-lb-bar">
+    <button class="fer-ghost-btn" id="btnLbPrev" type="button">‹ 上一张</button>
+    <span id="castLbCaption"></span>
+    <button class="fer-ghost-btn" id="btnLbNext" type="button">下一张 ›</button>
+    <button class="fer-ghost-btn" id="btnLbClose" type="button">关闭</button>
   </div>
 </div>
 
@@ -1638,26 +1838,204 @@
       var cwr = ct > 0 ? (' · ' + Math.round((cw / ct) * 100) + '%') : '';
       var cPack = matchPack(c['卡组'] || '');
       var wmHtml = cPack ? ('<img class="fer-char-wm" loading="lazy" src="assets/packs/' + cPack + '.webp" alt="" />') : '';
+      var castHit = matchCastEntry(name);
+      var portraitHtml = castHit
+        ? ('<div class="fer-char-portrait"><img loading="lazy" src="' + esc(castHit.cover) + '" alt="' + esc(name) + '" /></div>')
+        : '';
+      var cgHint = castHit ? (' <span class="fer-char-cg-pill">· 图鉴 ' + castHit.images.length + '</span>') : '';
       return (
-        '<div class="fer-char-card">' +
+        '<div class="fer-char-card' + (castHit ? ' has-art' : '') + '"' + (castHit ? (' data-cast-slug="' + esc(castHit.slug) + '" title="点击查看 ' + esc(castHit.name) + ' 全部图鉴"') : '') + '>' +
           wmHtml +
-          '<div class="fer-char-top">' +
-            '<span class="fer-char-name">' + esc(name) + '</span>' +
-            '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
-          '</div>' +
-          '<div class="fer-char-meta">' +
-            '<span class="fer-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
-            '<span class="fer-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
-          '</div>' +
-          '<div class="fer-aff-row">' +
-            '<span>好感</span>' +
-            '<div class="fer-aff-track"><div class="fer-aff-fill" style="width:' + aff + '%"></div></div>' +
-            '<span class="fer-aff-num">' + aff + '</span>' +
+          portraitHtml +
+          '<div class="fer-char-body">' +
+            '<div class="fer-char-top">' +
+              '<span class="fer-char-name">' + esc(name) + cgHint + '</span>' +
+              '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
+            '</div>' +
+            '<div class="fer-char-meta">' +
+              '<span class="fer-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
+              '<span class="fer-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
+            '</div>' +
+            '<div class="fer-aff-row">' +
+              '<span>好感</span>' +
+              '<div class="fer-aff-track"><div class="fer-aff-fill" style="width:' + aff + '%"></div></div>' +
+              '<span class="fer-aff-num">' + aff + '</span>' +
+            '</div>' +
           '</div>' +
         '</div>'
       );
     }).join('');
   }
+
+  /* ===== Character Cast CG Gallery ===== */
+  var castCatalog = null;
+  var castEra = 'all';
+  var castActiveSlug = null;
+  var lbImages = [];
+  var lbIndex = 0;
+  var lbTitle = '';
+  var castOverlay = document.getElementById('castOverlay');
+  var castPanel = document.getElementById('castPanelContent');
+  var castSearch = document.getElementById('castSearch');
+  var castEraTabs = document.getElementById('castEraTabs');
+  var btnCastBack = document.getElementById('btnCastBack');
+  var castModalTitle = document.getElementById('castModalTitle');
+  var castFootInfo = document.getElementById('castFootInfo');
+  var castLightbox = document.getElementById('castLightbox');
+  var castLbImg = document.getElementById('castLbImg');
+  var castLbCaption = document.getElementById('castLbCaption');
+
+  function matchCastEntry(rawName) {
+    if (!castCatalog || !Array.isArray(castCatalog.characters) || !rawName) return null;
+    var s = String(rawName).trim().toLowerCase();
+    if (!s) return null;
+    var list = castCatalog.characters;
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (item.name.toLowerCase() === s) return item;
+      var al = item.aliases || [];
+      for (var j = 0; j < al.length; j++) {
+        if (al[j].toLowerCase() === s) return item;
+      }
+    }
+    for (var i2 = 0; i2 < list.length; i2++) {
+      var item2 = list[i2];
+      var al2 = item2.aliases || [];
+      for (var j2 = 0; j2 < al2.length; j2++) {
+        var a = al2[j2].toLowerCase();
+        if (a.length >= 2 && (s.indexOf(a) !== -1 || a.indexOf(s) !== -1)) return item2;
+      }
+    }
+    return null;
+  }
+
+  function loadCastCatalog() {
+    if (castCatalog) return Promise.resolve(castCatalog);
+    return fetch('assets/cast_gallery.json', { cache: 'default' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && Array.isArray(data.characters)) {
+          castCatalog = data;
+          var badge = document.getElementById('castBadgeCount');
+          if (badge) badge.textContent = data.characters.length + '人 · ' + (data.totalImages || 0) + '图';
+          render();
+        }
+        return castCatalog;
+      })
+      .catch(function () { return null; });
+  }
+
+  function renderCastView() {
+    if (!castCatalog || !Array.isArray(castCatalog.characters)) {
+      castPanel.innerHTML = '<div class="fer-empty">正在加载角色图鉴…</div>';
+      return;
+    }
+    var list = castCatalog.characters;
+    if (castActiveSlug) {
+      var ch = list.find(function (x) { return x.slug === castActiveSlug; });
+      if (!ch) { castActiveSlug = null; renderCastView(); return; }
+      btnCastBack.style.display = 'inline-flex';
+      castEraTabs.style.display = 'none';
+      castSearch.style.display = 'none';
+      castModalTitle.textContent = ch.name + ' · 精选图鉴（' + ch.images.length + ' 张）';
+      castFootInfo.textContent = ch.eraLabel + ' · 点击任意插画可全屏缩放与左右翻页';
+      castPanel.innerHTML = '<div class="fer-cg-grid">' + ch.images.map(function (src, idx) {
+        return '<button class="fer-cg-card" type="button" data-lb-idx="' + idx + '">' +
+          '<img loading="lazy" src="' + esc(src) + '" alt="' + esc(ch.name) + ' #' + (idx + 1) + '" />' +
+        '</button>';
+      }).join('') + '</div>';
+      return;
+    }
+
+    btnCastBack.style.display = 'none';
+    castEraTabs.style.display = 'flex';
+    castSearch.style.display = 'block';
+    castModalTitle.textContent = '角色图鉴 · 全世代画廊';
+    var q = (castSearch.value || '').trim().toLowerCase();
+    var filtered = list.filter(function (item) {
+      if (castEra !== 'all' && item.era !== castEra) return false;
+      if (!q) return true;
+      if (item.name.toLowerCase().indexOf(q) !== -1 || item.eraLabel.toLowerCase().indexOf(q) !== -1) return true;
+      return (item.aliases || []).some(function (a) { return a.toLowerCase().indexOf(q) !== -1; });
+    });
+    castFootInfo.textContent = '共 ' + filtered.length + ' 位角色 · 点击任意角色展开全部精选立绘';
+    if (filtered.length === 0) {
+      castPanel.innerHTML = '<div class="fer-empty">没有匹配的角色</div>';
+      return;
+    }
+    castPanel.innerHTML = '<div class="fer-cast-grid">' + filtered.map(function (item) {
+      return '<button class="fer-cast-tile" type="button" data-open-cast="' + esc(item.slug) + '">' +
+        '<img class="fer-cast-thumb" loading="lazy" src="' + esc(item.cover) + '" alt="' + esc(item.name) + '" />' +
+        '<div class="fer-cast-cap">' +
+          '<span class="fer-cast-cname">' + esc(item.name) + '</span>' +
+          '<span class="fer-cast-cnt">' + item.images.length + '张</span>' +
+        '</div>' +
+      '</button>';
+    }).join('') + '</div>';
+  }
+
+  function openCastModal(slug) {
+    castActiveSlug = slug || null;
+    castOverlay.classList.add('open');
+    loadCastCatalog().then(renderCastView);
+  }
+
+  function openLightbox(images, idx, title) {
+    lbImages = images || [];
+    lbIndex = Math.max(0, Math.min(idx || 0, lbImages.length - 1));
+    lbTitle = title || '';
+    updateLightbox();
+    castLightbox.classList.add('open');
+  }
+
+  function updateLightbox() {
+    if (!lbImages.length) return;
+    castLbImg.src = lbImages[lbIndex];
+    castLbCaption.textContent = lbTitle + '  (' + (lbIndex + 1) + ' / ' + lbImages.length + ')';
+  }
+
+  document.getElementById('btnCastGallery').addEventListener('click', function () { openCastModal(null); });
+  document.getElementById('btnCloseCast').addEventListener('click', function () { castOverlay.classList.remove('open'); });
+  castOverlay.addEventListener('click', function (e) { if (e.target === castOverlay) castOverlay.classList.remove('open'); });
+  btnCastBack.addEventListener('click', function () { castActiveSlug = null; renderCastView(); });
+  castSearch.addEventListener('input', renderCastView);
+  castEraTabs.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-era]') : null;
+    if (!btn) return;
+    castEra = btn.getAttribute('data-era') || 'all';
+    castEraTabs.querySelectorAll('.fer-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    renderCastView();
+  });
+  castPanel.addEventListener('click', function (e) {
+    var openTile = e.target && e.target.closest ? e.target.closest('[data-open-cast]') : null;
+    if (openTile) {
+      castActiveSlug = openTile.getAttribute('data-open-cast');
+      renderCastView();
+      document.getElementById('castBody').scrollTop = 0;
+      return;
+    }
+    var cgBtn = e.target && e.target.closest ? e.target.closest('[data-lb-idx]') : null;
+    if (cgBtn && castActiveSlug && castCatalog) {
+      var ch = castCatalog.characters.find(function (x) { return x.slug === castActiveSlug; });
+      if (ch) openLightbox(ch.images, Number(cgBtn.getAttribute('data-lb-idx')) || 0, ch.name);
+    }
+  });
+  document.getElementById('charGrid').addEventListener('click', function (e) {
+    var card = e.target && e.target.closest ? e.target.closest('[data-cast-slug]') : null;
+    if (card) openCastModal(card.getAttribute('data-cast-slug'));
+  });
+  document.getElementById('btnLbPrev').addEventListener('click', function () {
+    if (!lbImages.length) return;
+    lbIndex = (lbIndex - 1 + lbImages.length) % lbImages.length;
+    updateLightbox();
+  });
+  document.getElementById('btnLbNext').addEventListener('click', function () {
+    if (!lbImages.length) return;
+    lbIndex = (lbIndex + 1) % lbImages.length;
+    updateLightbox();
+  });
+  document.getElementById('btnLbClose').addEventListener('click', function () { castLightbox.classList.remove('open'); });
+  castLightbox.addEventListener('click', function (e) { if (e.target === castLightbox) castLightbox.classList.remove('open'); });
 
   window.__DO_STATUS_RENDER__ = render;
   window.addEventListener('message', function (e) {
@@ -1740,8 +2118,16 @@
   });
 
   document.addEventListener('keydown', function (e) {
+    if (castLightbox.classList.contains('open')) {
+      if (e.key === 'Escape') { castLightbox.classList.remove('open'); return; }
+      if (e.key === 'ArrowLeft') { document.getElementById('btnLbPrev').click(); return; }
+      if (e.key === 'ArrowRight') { document.getElementById('btnLbNext').click(); return; }
+    }
     if (e.key === 'Escape') {
-      if (appOverlay.classList.contains('open')) {
+      if (castOverlay.classList.contains('open')) {
+        if (castActiveSlug) { castActiveSlug = null; renderCastView(); }
+        else castOverlay.classList.remove('open');
+      } else if (appOverlay.classList.contains('open')) {
         if (appCategory) { appCategory = null; appSearch.value = ''; renderAppearanceView(); }
         else appOverlay.classList.remove('open');
       } else if (mapOverlay.classList.contains('open')) {
@@ -1776,6 +2162,7 @@
   });
 
   function boot() {
+    loadCastCatalog();
     render();
     try {
       if (typeof eventOn === 'function' && window.Mvu && window.Mvu.events) {

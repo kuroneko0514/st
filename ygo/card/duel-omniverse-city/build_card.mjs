@@ -246,6 +246,110 @@ function build() {
     console.warn('[build_card] appearance_catalog.json generation skipped:', err?.message || err);
   }
 
+  // Publish curated character cast gallery (WebP portraits + CGs + cast_gallery.json)
+  try {
+    const castManifestPath = path.join(SRC_DIR, 'ui', 'cast_gallery_manifest.json');
+    const castSrcRoot = path.join(SRC_DIR, 'ui', 'assets', 'cast');
+    const castDstRoot = path.join(WEB_ASSETS_DIR, 'cast');
+    if (fs.existsSync(castManifestPath) && fs.existsSync(castSrcRoot)) {
+      const CAST_META = [
+        { slug: 'kitkallos', name: '水仙女人鱼', era: 'mist', eraLabel: '珠泪哀歌族', aliases: ['水仙女', '水仙女人鱼', '珠泪哀歌族·水仙女人鱼', '基特卡洛斯'] },
+        { slug: 'rulkallos', name: '鲁莎卡人鱼', era: 'mist', eraLabel: '珠泪哀歌族', aliases: ['鲁莎卡', '鲁莎卡人鱼', '珠泪哀歌族·鲁莎卡人鱼'] },
+        { slug: 'merrli', name: '梅洛人鱼', era: 'mist', eraLabel: '珠泪哀歌族', aliases: ['梅洛', '梅洛人鱼', '珠泪哀歌族·梅洛人鱼'] },
+        { slug: 'scheiren', name: '塞壬人鱼', era: 'mist', eraLabel: '珠泪哀歌族', aliases: ['塞壬', '塞壬人鱼', '珠泪哀歌族·塞壬人鱼'] },
+        { slug: 'havnis', name: '小美人鱼', era: 'mist', eraLabel: '珠泪哀歌族', aliases: ['小美人鱼', '哈弗人鱼', '珠泪哀歌族·小美人鱼'] },
+        { slug: 'alice', name: '爱丽丝（码丽丝）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['爱丽丝', '白兔', '码丽丝', '白皇后'] },
+        { slug: 'labrynth', name: '拉比林斯（白银城）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['拉比林斯', '白银城', '白银城之拉比林斯', '白银姬'] },
+        { slug: 'lisette', name: '莉泽特（白森林）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['莉泽特', '白森林', '白森林的莉泽特'] },
+        { slug: 'lo', name: '洛（肃声）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['洛', '肃声', '肃声之祈祷者 洛'] },
+        { slug: 'martha', name: '玛尔法（驱魔姐妹）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['玛尔法', '驱魔姐妹', '驱魔姐妹·玛尔法'] },
+        { slug: 'raye', name: '零一（闪刀姬）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['零一', '零衣', '闪刀姬', '闪刀姬-零衣'] },
+        { slug: 'sera', name: '塞拉（虫惑魔）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['塞拉', '虫惑魔', '塞拉之虫惑魔'] },
+        { slug: 'kisikil', name: '姬丝基勒（小红）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['姬丝基勒', '小红', '直播双子'] },
+        { slug: 'lilla', name: '璃拉（小蓝）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['璃拉', '小蓝（双子）', '邪恶双子'] },
+        { slug: 'verre', name: '薇儿（魔女术）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['薇儿', '魔女术', '魔女术工匠·薇儿'] },
+        { slug: 'xiaolan', name: '小蓝（半龙女仆）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['小蓝', '洗衣龙女', '半龙女仆'] },
+        { slug: 'botan', name: '牡丹（六花）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['牡丹', '六花', '六花圣'] },
+        { slug: 'magileine', name: '玛德莲（魔偶甜点）', era: 'modern', eraLabel: '决斗港妹卡', aliases: ['玛德莲', '魔偶甜点', '布丁公主'] },
+        { slug: 'dm_yami_yugi', name: '暗游戏', era: 'dm', eraLabel: 'DM', aliases: ['暗游戏', '阿图姆', '法老王'] },
+        { slug: 'dm_yugi', name: '武藤游戏', era: 'dm', eraLabel: 'DM', aliases: ['武藤游戏', '表游戏', '游戏'] },
+        { slug: 'dm_kaiba', name: '海马濑人', era: 'dm', eraLabel: 'DM', aliases: ['海马濑人', '海马', '社长'] },
+        { slug: 'dm_jonouchi', name: '城之内克也', era: 'dm', eraLabel: 'DM', aliases: ['城之内克也', '城之内'] },
+        { slug: 'dm_anzu', name: '真崎杏子', era: 'dm', eraLabel: 'DM', aliases: ['真崎杏子', '杏子'] },
+        { slug: 'dm_mai', name: '孔雀舞', era: 'dm', eraLabel: 'DM', aliases: ['孔雀舞', '舞'] },
+        { slug: 'dm_ishizu', name: '伊西丝', era: 'dm', eraLabel: 'DM', aliases: ['伊西丝', '伊西丝·伊修达尔'] },
+        { slug: 'dm_marik', name: '马利克', era: 'dm', eraLabel: 'DM', aliases: ['马利克', '暗马利克'] },
+        { slug: 'dm_bakura', name: '暗貘良', era: 'dm', eraLabel: 'DM', aliases: ['暗貘良', '貘良了', '貘良'] },
+        { slug: 'dm_pegasus', name: '贝卡斯', era: 'dm', eraLabel: 'DM', aliases: ['贝卡斯', '帕伽索斯'] },
+        { slug: 'dm_rishid', name: '利希德', era: 'dm', eraLabel: 'DM', aliases: ['利希德'] },
+        { slug: 'gx_judai', name: '游城十代', era: 'gx', eraLabel: 'GX', aliases: ['游城十代', '十代'] },
+        { slug: 'gx_asuka', name: '天上院明日香', era: 'gx', eraLabel: 'GX', aliases: ['天上院明日香', '明日香'] },
+        { slug: 'gx_johan', name: '约翰', era: 'gx', eraLabel: 'GX', aliases: ['约翰', '约翰·安德森'] },
+        { slug: 'gx_yubel', name: '尤贝尔', era: 'gx', eraLabel: 'GX', aliases: ['尤贝尔'] },
+        { slug: 'gx_ryo', name: '丸藤亮', era: 'gx', eraLabel: 'GX', aliases: ['丸藤亮', '凯撒亮', '地狱凯撒'] },
+        { slug: 'gx_cronos', name: '库洛诺斯', era: 'gx', eraLabel: 'GX', aliases: ['库洛诺斯', '库洛诺斯教授'] },
+        { slug: '5ds_yusei', name: '不动游星', era: '5ds', eraLabel: "5D's", aliases: ['不动游星', '游星'] },
+        { slug: '5ds_jack', name: '杰克·阿特拉斯', era: '5ds', eraLabel: "5D's", aliases: ['杰克', '杰克·阿特拉斯'] },
+        { slug: '5ds_aki', name: '十六夜秋', era: '5ds', eraLabel: "5D's", aliases: ['十六夜秋', '黑蔷薇魔女'] },
+        { slug: '5ds_crow', name: '克罗', era: '5ds', eraLabel: "5D's", aliases: ['克罗', '克罗·霍根'] },
+        { slug: '5ds_bruno', name: '布鲁诺', era: '5ds', eraLabel: "5D's", aliases: ['布鲁诺', '安提诺米'] },
+        { slug: 'zexal_yuma', name: '九十九游马', era: 'zexal', eraLabel: 'ZEXAL', aliases: ['九十九游马', '游马'] },
+        { slug: 'zexal_kotori', name: '观月小鸟', era: 'zexal', eraLabel: 'ZEXAL', aliases: ['观月小鸟', '小鸟'] },
+        { slug: 'zexal_kaito', name: '天城快斗', era: 'zexal', eraLabel: 'ZEXAL', aliases: ['天城快斗', '快斗'] },
+        { slug: 'zexal_shark', name: '神代凌牙', era: 'zexal', eraLabel: 'ZEXAL', aliases: ['神代凌牙', '凌牙', '鲨鱼'] },
+        { slug: 'zexal_astral', name: '星光体', era: 'zexal', eraLabel: 'ZEXAL', aliases: ['星光体', '阿斯特拉尔'] },
+        { slug: 'arcv_yuya', name: '榊游矢', era: 'arcv', eraLabel: 'ARC-V', aliases: ['榊游矢', '游矢'] },
+        { slug: 'arcv_yuzu', name: '柊柚子', era: 'arcv', eraLabel: 'ARC-V', aliases: ['柊柚子', '柚子'] },
+        { slug: 'arcv_reiji', name: '赤马零儿', era: 'arcv', eraLabel: 'ARC-V', aliases: ['赤马零儿', '零儿'] },
+        { slug: 'arcv_shun', name: '黑咲隼', era: 'arcv', eraLabel: 'ARC-V', aliases: ['黑咲隼', '隼'] },
+        { slug: 'arcv_yugo', name: '游吾', era: 'arcv', eraLabel: 'ARC-V', aliases: ['游吾'] },
+        { slug: 'arcv_yuri', name: '游里', era: 'arcv', eraLabel: 'ARC-V', aliases: ['游里'] },
+        { slug: 'arcv_gongenzaka', name: '权现坂', era: 'arcv', eraLabel: 'ARC-V', aliases: ['权现坂', '权现坂升'] },
+        { slug: 'arcv_sawatari', name: '泽渡慎吾', era: 'arcv', eraLabel: 'ARC-V', aliases: ['泽渡慎吾', '泽渡'] },
+        { slug: 'vrains_yusaku', name: '藤木游作', era: 'vrains', eraLabel: 'VRAINS', aliases: ['藤木游作', '游作', 'Playmaker'] },
+        { slug: 'vrains_ryoken', name: '鸿上了见', era: 'vrains', eraLabel: 'VRAINS', aliases: ['鸿上了见', '了见', '左轮', 'Revolver'] },
+        { slug: 'vrains_aoi', name: '财前葵', era: 'vrains', eraLabel: 'VRAINS', aliases: ['财前葵', '葵', 'Blue Angel', '蓝色天使'] },
+        { slug: 'vrains_emma', name: '别所艾玛', era: 'vrains', eraLabel: 'VRAINS', aliases: ['别所艾玛', '艾玛', '幽灵女孩', 'Ghost Girl'] },
+        { slug: 'vrains_takeru', name: '穗村尊', era: 'vrains', eraLabel: 'VRAINS', aliases: ['穗村尊', '尊', 'Soulburner'] },
+        { slug: 'vrains_ai', name: 'Ai', era: 'vrains', eraLabel: 'VRAINS', aliases: ['Ai', 'AI', '伊格尼斯'] },
+      ];
+      const rawCast = JSON.parse(fs.readFileSync(castManifestPath, 'utf8'));
+      const charsObj = rawCast.characters || {};
+      const castItems = [];
+      let copiedCount = 0;
+      for (const metaItem of CAST_META) {
+        const entry = charsObj[metaItem.slug];
+        if (!entry || !Array.isArray(entry.images) || entry.images.length === 0) continue;
+        const dstSlugDir = path.join(castDstRoot, metaItem.slug);
+        fs.mkdirSync(dstSlugDir, { recursive: true });
+        for (const rel of entry.images) {
+          const fname = path.basename(rel);
+          const sFile = path.join(castSrcRoot, metaItem.slug, fname);
+          if (fs.existsSync(sFile)) {
+            fs.copyFileSync(sFile, path.join(dstSlugDir, fname));
+            copiedCount++;
+          }
+        }
+        castItems.push({
+          slug: metaItem.slug,
+          name: metaItem.name,
+          era: metaItem.era,
+          eraLabel: metaItem.eraLabel,
+          aliases: metaItem.aliases,
+          cover: entry.cover || entry.images[0],
+          images: entry.images,
+        });
+      }
+      fs.writeFileSync(
+        path.join(WEB_ASSETS_DIR, 'cast_gallery.json'),
+        JSON.stringify({ updatedAt: rawCast.updatedAt, totalImages: copiedCount, characters: castItems }),
+        'utf8'
+      );
+    }
+  } catch (err) {
+    console.warn('[build_card] cast_gallery.json generation skipped:', err?.message || err);
+  }
+
   const acesPool = JSON.parse(readText('ui/opening_aces_pool.json'));
   const acesSel = JSON.parse(readText('ui/opening_aces.json'));
   const selectedIds = Array.isArray(acesSel.selected) && acesSel.selected.length > 0
