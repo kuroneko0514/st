@@ -356,8 +356,8 @@
   /* ===== Signature Fate/EXTRA Record Action Buttons ===== */
   .fer-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
   .fer-btn-gold {
     position: relative;
@@ -612,19 +612,25 @@
   .fer-char-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    align-items: start;
     gap: 14px 18px;
   }
   .fer-char-card {
     position: relative;
-    padding: 13px 14px;
+    padding: 0;
     background: rgba(184, 243, 255, 0.045);
     border-top: 1px solid rgba(184, 243, 255, 0.24);
     border-bottom: 1px solid rgba(184, 243, 255, 0.08);
-    display: grid;
-    gap: 8px;
+    display: block;
     min-width: 0;
     overflow: hidden;
     transition: background 0.24s ease, border-top-color 0.24s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  }
+  .fer-char-card.expanded {
+    grid-column: 1 / -1;
+    background: rgba(184, 243, 255, 0.075);
+    border-top-color: var(--gold-text);
+    box-shadow: 0 12px 30px rgba(2, 14, 42, 0.46);
   }
   .fer-char-card::before {
     content: "";
@@ -642,6 +648,28 @@
     transform: translateY(-2px);
     box-shadow: 0 10px 26px rgba(2, 14, 42, 0.42);
   }
+  .fer-char-card.expanded:hover {
+    transform: none;
+  }
+  .fer-char-head {
+    position: relative;
+    z-index: 1;
+    padding: 13px 14px;
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .fer-char-card.has-art .fer-char-head {
+    grid-template-columns: 52px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .fer-char-card.has-art .fer-char-head:focus-visible {
+    outline: 1px solid var(--aqua);
+    outline-offset: -2px;
+  }
   .fer-char-wm {
     position: absolute;
     right: 2px;
@@ -656,12 +684,6 @@
     mask-image: linear-gradient(135deg, transparent 12%, #000 80%);
   }
   .fer-char-card:hover .fer-char-wm { opacity: 0.22; transform: translateY(-2px) scale(1.04); }
-  .fer-char-card.has-art {
-    grid-template-columns: 52px 1fr;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
-  }
   .fer-char-portrait {
     position: relative;
     z-index: 1;
@@ -690,11 +712,99 @@
     gap: 7px;
     min-width: 0;
   }
-  .fer-char-cg-pill {
-    font-size: 10px;
+  .fer-char-top-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .fer-char-drop-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border: 1px solid rgba(243, 223, 133, 0.32);
+    background: rgba(243, 223, 133, 0.08);
     color: var(--gold-text);
-    opacity: 0.78;
+    font-size: 10px;
     letter-spacing: 0.06em;
+    white-space: nowrap;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .fer-char-card:hover .fer-char-drop-hint,
+  .fer-char-card.expanded .fer-char-drop-hint {
+    background: rgba(243, 223, 133, 0.16);
+    border-color: rgba(243, 223, 133, 0.65);
+  }
+  .fer-char-drop-chev {
+    display: inline-flex;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-char-card.expanded .fer-char-drop-chev {
+    transform: rotate(180deg);
+  }
+  /* Inline Character Illustration Dropdown Drawer */
+  .fer-char-drawer {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-char-card.expanded .fer-char-drawer {
+    grid-template-rows: 1fr;
+  }
+  .fer-char-drawer-inner {
+    overflow: hidden;
+    border-top: 1px solid transparent;
+    transition: border-top-color 0.25s ease;
+  }
+  .fer-char-card.expanded .fer-char-drawer-inner {
+    border-top-color: rgba(184, 243, 255, 0.18);
+  }
+  .fer-char-stage {
+    position: relative;
+    padding: 12px 14px;
+    background:
+      radial-gradient(65% 55% at 50% 42%, rgba(72, 190, 238, 0.14), rgba(3, 14, 38, 0.72));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .fer-char-art-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    border: 1px solid rgba(184, 243, 255, 0.22);
+    border-radius: 4px;
+    background: rgba(2, 10, 28, 0.68);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .fer-char-art-btn:hover {
+    border-color: var(--gold-text);
+    box-shadow: 0 8px 26px rgba(1, 10, 30, 0.58);
+  }
+  .fer-char-art-btn:focus-visible {
+    outline: 1px solid var(--gold-text);
+    outline-offset: 2px;
+  }
+  .fer-char-art {
+    display: block;
+    max-width: 100%;
+    max-height: 380px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fer-char-art.is-switching {
+    opacity: 0.25;
+    transform: scale(0.985);
   }
   .fer-char-top, .fer-char-meta, .fer-aff-row { position: relative; z-index: 1; }
 
@@ -1184,6 +1294,7 @@
     .fer-hero { padding: 16px 16px; }
     .fer-content { padding: 16px 16px 18px; }
     .fer-actions { grid-template-columns: 1fr; }
+    .fer-char-art { max-height: 290px; }
     .fer-player-wrap { grid-template-columns: 1fr; }
     .fer-kv-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
     .fer-kv:nth-child(odd) { padding-left: 0; border-left: 0; }
@@ -1839,39 +1950,104 @@
       var cPack = matchPack(c['卡组'] || '');
       var wmHtml = cPack ? ('<img class="fer-char-wm" loading="lazy" src="assets/packs/' + cPack + '.webp" alt="" />') : '';
       var castHit = matchCastEntry(name);
+      var isExpanded = Boolean(castHit && expandedChars[name]);
+      var curIdx = castHit ? getCharImgIndex(name, castHit) : 0;
+      var curSrc = castHit ? castHit.images[curIdx] : '';
+      var totalImgs = castHit ? castHit.images.length : 0;
       var portraitHtml = castHit
         ? ('<div class="fer-char-portrait"><img loading="lazy" src="' + esc(castHit.cover) + '" alt="' + esc(name) + '" /></div>')
         : '';
-      var cgHint = castHit ? (' <span class="fer-char-cg-pill">· 图鉴 ' + castHit.images.length + '</span>') : '';
+      var dropBadgeHtml = castHit
+        ? ('<span class="fer-char-drop-hint"><span>' + totalImgs + '图</span><span class="fer-char-drop-chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.2 4.4L6 8.2L9.8 4.4" stroke="currentColor" stroke-width="1.4"/></svg></span></span>')
+        : '';
+      var drawerHtml = castHit
+        ? (
+          '<div class="fer-char-drawer">' +
+            '<div class="fer-char-drawer-inner">' +
+              '<div class="fer-char-stage">' +
+                '<button class="fer-char-art-btn" type="button" data-shuffle-char="' + esc(name) + '" data-cast-slug="' + esc(castHit.slug) + '" title="' + (totalImgs > 1 ? '点击随机切换到下一张插图' : esc(name)) + '">' +
+                  '<img class="fer-char-art" src="' + esc(isExpanded ? curSrc : '') + '" data-src="' + esc(curSrc) + '" alt="' + esc(name) + ' 插图" />' +
+                '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        )
+        : '';
       return (
-        '<div class="fer-char-card' + (castHit ? ' has-art' : '') + '"' + (castHit ? (' data-cast-slug="' + esc(castHit.slug) + '" title="点击查看 ' + esc(castHit.name) + ' 全部图鉴"') : '') + '>' +
+        '<div class="fer-char-card' + (castHit ? ' has-art' : '') + (isExpanded ? ' expanded' : '') + '" data-char-name="' + esc(name) + '"' + (castHit ? (' data-cast-slug="' + esc(castHit.slug) + '"') : '') + '>' +
           wmHtml +
-          portraitHtml +
-          '<div class="fer-char-body">' +
-            '<div class="fer-char-top">' +
-              '<span class="fer-char-name">' + esc(name) + cgHint + '</span>' +
-              '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
-            '</div>' +
-            '<div class="fer-char-meta">' +
-              '<span class="fer-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
-              '<span class="fer-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
-            '</div>' +
-            '<div class="fer-aff-row">' +
-              '<span>好感</span>' +
-              '<div class="fer-aff-track"><div class="fer-aff-fill" style="width:' + aff + '%"></div></div>' +
-              '<span class="fer-aff-num">' + aff + '</span>' +
+          '<div class="fer-char-head"' + (castHit ? (' role="button" tabindex="0" aria-expanded="' + (isExpanded ? 'true' : 'false') + '" data-toggle-char="' + esc(name) + '" title="点击展开或收起 ' + esc(name) + ' 的插图"') : '') + '>' +
+            portraitHtml +
+            '<div class="fer-char-body">' +
+              '<div class="fer-char-top">' +
+                '<span class="fer-char-name">' + esc(name) + '</span>' +
+                '<span class="fer-char-top-right">' +
+                  dropBadgeHtml +
+                  '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
+                '</span>' +
+              '</div>' +
+              '<div class="fer-char-meta">' +
+                '<span class="fer-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
+                '<span class="fer-char-rec">' + cw + '胜 ' + cl + '负' + cwr + '</span>' +
+              '</div>' +
+              '<div class="fer-aff-row">' +
+                '<span>好感</span>' +
+                '<div class="fer-aff-track"><div class="fer-aff-fill" style="width:' + aff + '%"></div></div>' +
+                '<span class="fer-aff-num">' + aff + '</span>' +
+              '</div>' +
             '</div>' +
           '</div>' +
+          drawerHtml +
         '</div>'
       );
     }).join('');
   }
 
-  /* ===== Character Cast CG Gallery ===== */
+  /* ===== Character Cast CG Gallery & Inline Dropdown Randomizer ===== */
   var castCatalog = null;
   var castEra = 'all';
   var castActiveSlug = null;
+  var expandedChars = Object.create(null);
+  var charImgIndex = Object.create(null);
+  var charShufflePools = Object.create(null);
   var lbImages = [];
+
+  function findCastBySlug(slug) {
+    if (!castCatalog || !Array.isArray(castCatalog.characters) || !slug) return null;
+    for (var i = 0; i < castCatalog.characters.length; i++) {
+      if (castCatalog.characters[i].slug === slug) return castCatalog.characters[i];
+    }
+    return null;
+  }
+
+  function getCharImgIndex(charKey, castHit) {
+    if (!castHit || !Array.isArray(castHit.images) || !castHit.images.length) return 0;
+    var cur = charImgIndex[charKey];
+    if (typeof cur === 'number' && cur >= 0 && cur < castHit.images.length) return cur;
+    charImgIndex[charKey] = 0;
+    return 0;
+  }
+
+  function pickRandomNextIndex(charKey, castHit) {
+    var len = (castHit && Array.isArray(castHit.images)) ? castHit.images.length : 0;
+    if (len <= 1) return 0;
+    var cur = getCharImgIndex(charKey, castHit);
+    var pool = charShufflePools[charKey];
+    if (!Array.isArray(pool) || pool.length === 0) {
+      pool = [];
+      for (var i = 0; i < len; i++) {
+        if (i !== cur) pool.push(i);
+      }
+      charShufflePools[charKey] = pool;
+    }
+    var pickPos = Math.floor(Math.random() * pool.length);
+    var nextIdx = pool.splice(pickPos, 1)[0];
+    if (nextIdx === cur) {
+      nextIdx = (cur + 1) % len;
+    }
+    charImgIndex[charKey] = nextIdx;
+    return nextIdx;
+  }
   var lbIndex = 0;
   var lbTitle = '';
   var castOverlay = document.getElementById('castOverlay');
@@ -2020,9 +2196,61 @@
       if (ch) openLightbox(ch.images, Number(cgBtn.getAttribute('data-lb-idx')) || 0, ch.name);
     }
   });
-  document.getElementById('charGrid').addEventListener('click', function (e) {
-    var card = e.target && e.target.closest ? e.target.closest('[data-cast-slug]') : null;
-    if (card) openCastModal(card.getAttribute('data-cast-slug'));
+  function toggleCharCard(card, charKey) {
+    if (!card || !charKey) return;
+    var willOpen = !card.classList.contains('expanded');
+    expandedChars[charKey] = willOpen;
+    card.classList.toggle('expanded', willOpen);
+    var head = card.querySelector('.fer-char-head');
+    if (head) head.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      var artImg = card.querySelector('.fer-char-art');
+      if (artImg && !artImg.getAttribute('src') && artImg.getAttribute('data-src')) {
+        artImg.setAttribute('src', artImg.getAttribute('data-src'));
+      }
+    }
+  }
+
+  function shuffleCharCardImage(card, charKey, slug) {
+    var ch = findCastBySlug(slug);
+    if (!ch || !ch.images || ch.images.length <= 1) return;
+    var nextIdx = pickRandomNextIndex(charKey, ch);
+    var nextSrc = ch.images[nextIdx];
+    var img = card.querySelector('.fer-char-art');
+    if (img) {
+      img.classList.add('is-switching');
+      var finish = function () {
+        img.classList.remove('is-switching');
+      };
+      img.onload = finish;
+      img.onerror = finish;
+      img.setAttribute('data-src', nextSrc);
+      img.setAttribute('src', nextSrc);
+      if (img.complete) setTimeout(finish, 80);
+    }
+  }
+
+  var charGridEl = document.getElementById('charGrid');
+  charGridEl.addEventListener('click', function (e) {
+    var artBtn = e.target && e.target.closest ? e.target.closest('[data-shuffle-char]') : null;
+    if (artBtn) {
+      e.stopPropagation();
+      var aCard = artBtn.closest('.fer-char-card');
+      shuffleCharCardImage(aCard, artBtn.getAttribute('data-shuffle-char'), artBtn.getAttribute('data-cast-slug'));
+      return;
+    }
+    var head = e.target && e.target.closest ? e.target.closest('[data-toggle-char]') : null;
+    if (head) {
+      var card = head.closest('.fer-char-card');
+      toggleCharCard(card, head.getAttribute('data-toggle-char'));
+    }
+  });
+  charGridEl.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var head = e.target && e.target.closest ? e.target.closest('[data-toggle-char]') : null;
+    if (!head) return;
+    e.preventDefault();
+    toggleCharCard(head.closest('.fer-char-card'), head.getAttribute('data-toggle-char'));
   });
   document.getElementById('btnLbPrev').addEventListener('click', function () {
     if (!lbImages.length) return;
