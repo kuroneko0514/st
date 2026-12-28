@@ -481,12 +481,6 @@
     flex-shrink: 0;
   }
   .fer-mini-thumb + .fer-mini-thumb { margin-left: -6px; }
-  .fer-cast-badge {
-    font-size: clamp(10.5px, 1.25vw, 11.5px);
-    letter-spacing: 0.04em;
-    color: var(--gold-text);
-    white-space: nowrap;
-  }
 
   .fer-toast {
     display: none;
@@ -753,37 +747,6 @@
     gap: 7px;
     min-width: 0;
   }
-  .fer-char-top-right {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    flex-shrink: 0;
-  }
-  .fer-char-drop-hint {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 1px 6px;
-    border: 1px solid rgba(243, 223, 133, 0.32);
-    background: rgba(243, 223, 133, 0.08);
-    color: var(--gold-text);
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-    transition: background 0.2s ease, border-color 0.2s ease;
-  }
-  .fer-char-card:hover .fer-char-drop-hint,
-  .fer-char-card.expanded .fer-char-drop-hint {
-    background: rgba(243, 223, 133, 0.16);
-    border-color: rgba(243, 223, 133, 0.65);
-  }
-  .fer-char-drop-chev {
-    display: inline-flex;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .fer-char-card.expanded .fer-char-drop-chev {
-    transform: rotate(180deg);
-  }
   /* Inline Character Illustration Dropdown Drawer */
   .fer-char-drawer {
     position: relative;
@@ -885,7 +848,7 @@
     padding: 7px 8px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 4px;
     font-size: 12px;
     background: linear-gradient(180deg, rgba(6, 18, 44, 0.75), rgba(4, 14, 36, 0.96));
@@ -896,11 +859,6 @@
     white-space: nowrap;
     font-weight: 500;
     color: var(--white);
-  }
-  .fer-cast-cnt {
-    font-size: 10.5px;
-    color: var(--gold-text);
-    white-space: nowrap;
   }
   .fer-cg-grid {
     display: grid;
@@ -974,6 +932,7 @@
     font-weight: 400;
     letter-spacing: 0.08em;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .st-hostile { color: #ff98ac; }
   .st-cold    { color: rgba(196, 224, 248, 0.6); }
@@ -1438,10 +1397,7 @@
 
         <button class="fer-btn-glass" id="btnCastGallery" type="button">
           <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>角色图鉴</span></span>
-          <span class="fer-mini-stack">
-            <span class="fer-cast-badge" id="castBadgeCount"></span>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.3"/></svg>
-          </span>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.3"/></svg>
         </button>
       </div>
       <div class="fer-toast" id="actionToast" role="status" aria-live="polite"></div>
@@ -2024,9 +1980,6 @@
       var portraitHtml = castHit
         ? ('<div class="fer-char-portrait"><img loading="lazy" src="' + esc(castHit.cover) + '" alt="' + esc(name) + '" /></div>')
         : '';
-      var dropBadgeHtml = castHit
-        ? ('<span class="fer-char-drop-hint"><span>' + totalImgs + '图</span><span class="fer-char-drop-chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.2 4.4L6 8.2L9.8 4.4" stroke="currentColor" stroke-width="1.4"/></svg></span></span>')
-        : '';
       var drawerHtml = castHit
         ? (
           '<div class="fer-char-drawer">' +
@@ -2048,10 +2001,7 @@
             '<div class="fer-char-body">' +
               '<div class="fer-char-top">' +
                 '<span class="fer-char-name">' + esc(name) + '</span>' +
-                '<span class="fer-char-top-right">' +
-                  dropBadgeHtml +
-                  '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
-                '</span>' +
+                '<span class="fer-stage ' + stg.cls + '">' + stg.label + '</span>' +
               '</div>' +
               '<div class="fer-char-meta">' +
                 '<span class="fer-char-deck">' + esc(c['卡组'] || '未知卡组') + '</span>' +
@@ -2159,8 +2109,6 @@
       .then(function (data) {
         if (data && Array.isArray(data.characters)) {
           castCatalog = data;
-          var badge = document.getElementById('castBadgeCount');
-          if (badge) badge.textContent = data.characters.length + '人 · ' + (data.totalImages || 0) + '图';
           render();
         }
         return castCatalog;
@@ -2180,7 +2128,7 @@
       btnCastBack.style.display = 'inline-flex';
       castEraTabs.style.display = 'none';
       castSearch.style.display = 'none';
-      castModalTitle.textContent = ch.name + ' · 精选图鉴（' + ch.images.length + ' 张）';
+      castModalTitle.textContent = ch.name + ' · 精选图鉴';
       castFootInfo.textContent = ch.eraLabel + ' · 点击任意插画可全屏缩放与左右翻页';
       castPanel.innerHTML = '<div class="fer-cg-grid">' + ch.images.map(function (src, idx) {
         return '<button class="fer-cg-card" type="button" data-lb-idx="' + idx + '">' +
@@ -2211,7 +2159,6 @@
         '<img class="fer-cast-thumb" loading="lazy" src="' + esc(item.cover) + '" alt="' + esc(item.name) + '" />' +
         '<div class="fer-cast-cap">' +
           '<span class="fer-cast-cname">' + esc(item.name) + '</span>' +
-          '<span class="fer-cast-cnt">' + item.images.length + '张</span>' +
         '</div>' +
       '</button>';
     }).join('') + '</div>';
