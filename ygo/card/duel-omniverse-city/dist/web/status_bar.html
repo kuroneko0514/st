@@ -124,13 +124,14 @@
     min-height: 50px;
     border: 0;
     margin: 0;
-    padding: 12px 22px;
+    padding: 11px clamp(14px, 2.6vw, 22px);
     background: linear-gradient(180deg, rgba(184, 243, 255, 0.09), rgba(184, 243, 255, 0.02));
     color: var(--white);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 8px 14px;
+    flex-wrap: wrap;
     cursor: pointer;
     text-align: left;
     transition: background 0.22s ease;
@@ -142,11 +143,11 @@
   .fer-bar-left, .fer-bar-right {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px 10px;
     min-width: 0;
-    flex-wrap: wrap;
   }
-  .fer-bar-right { justify-content: flex-end; gap: 14px; }
+  .fer-bar-left { flex: 1 1 auto; overflow: hidden; }
+  .fer-bar-right { flex: 0 0 auto; justify-content: flex-end; gap: 10px; margin-left: auto; }
 
   /* Signature hollow circle endpoint with soft pulse */
   .fer-ring {
@@ -174,43 +175,50 @@
   .fer-loc {
     font-family: var(--font-serif);
     font-weight: 500;
-    font-size: 14.5px;
-    letter-spacing: 0.10em;
+    font-size: clamp(13px, 2vw, 14.5px);
+    letter-spacing: clamp(0.04em, 0.14vw, 0.10em);
     color: var(--white);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 260px;
+    min-width: 0;
   }
   .fer-slash {
     color: rgba(184, 243, 255, 0.42);
     font-weight: 200;
-    font-size: 14px;
+    font-size: 13px;
+    flex-shrink: 0;
   }
   .fer-time {
-    font-size: 12px;
+    font-size: clamp(11px, 1.5vw, 12px);
     font-weight: 300;
-    letter-spacing: 0.10em;
+    letter-spacing: clamp(0.03em, 0.12vw, 0.09em);
     color: var(--sub);
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .fer-stat-inline {
-    font-size: 12px;
+    font-size: clamp(11px, 1.5vw, 12px);
     font-weight: 400;
-    letter-spacing: 0.08em;
+    letter-spacing: clamp(0.03em, 0.1vw, 0.08em);
     color: var(--text);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
   }
-  .fer-stat-inline.gold { color: var(--gold-text); font-weight: 500; }
+  .fer-stat-inline.gold { color: var(--gold-text); font-weight: 500; flex-shrink: 0; }
   .fer-stat-sep {
     width: 1px;
     height: 11px;
     background: rgba(184, 243, 255, 0.24);
+    flex-shrink: 0;
   }
   .fer-chev {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     color: var(--aqua);
     opacity: 0.8;
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
@@ -257,12 +265,13 @@
   /* ===== Hero Scenic Strip (Seamless Blend into Ocean Light) ===== */
   .fer-hero {
     position: relative;
-    min-height: 138px;
-    padding: 22px 24px 20px;
+    min-height: clamp(114px, 16vw, 138px);
+    padding: clamp(16px, 2.6vw, 22px) clamp(16px, 2.8vw, 24px) clamp(15px, 2.2vw, 20px);
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px 16px;
+    flex-wrap: wrap;
     background-size: cover;
     background-position: center;
     overflow: hidden;
@@ -276,40 +285,44 @@
       linear-gradient(180deg, rgba(11, 74, 122, 0.24) 0%, rgba(7, 44, 94, 0.88) 100%);
     pointer-events: none;
   }
-  .fer-hero-info { position: relative; z-index: 2; min-width: 0; }
+  .fer-hero-info { position: relative; z-index: 2; min-width: 0; flex: 1 1 200px; }
   .fer-hero-eyebrow {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 10.5px;
+    font-size: clamp(9.5px, 1.3vw, 10.5px);
     font-weight: 300;
-    letter-spacing: 0.26em;
+    letter-spacing: clamp(0.12em, 0.35vw, 0.26em);
     color: var(--aqua);
-    margin-bottom: 6px;
+    margin-bottom: 5px;
+    white-space: nowrap;
   }
   .fer-hero-eyebrow-line {
-    width: 28px;
+    width: clamp(18px, 3vw, 28px);
     height: 1px;
     background: rgba(184, 243, 255, 0.65);
+    flex-shrink: 0;
   }
   .fer-hero-loc {
     font-family: var(--font-serif);
-    font-size: 23px;
+    font-size: clamp(18px, 3vw, 23px);
     font-weight: 400;
-    letter-spacing: 0.12em;
+    line-height: 1.28;
+    letter-spacing: clamp(0.05em, 0.2vw, 0.12em);
     color: var(--white);
     text-shadow: 0 2px 20px rgba(10, 120, 190, 0.55);
     word-break: break-word;
   }
   .fer-hero-rule {
-    margin-top: 8px;
+    margin-top: 7px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 12px;
+    gap: 8px;
+    font-size: clamp(11px, 1.5vw, 12px);
     font-weight: 300;
-    letter-spacing: 0.12em;
+    letter-spacing: clamp(0.05em, 0.16vw, 0.12em);
     color: rgba(226, 248, 255, 0.85);
+    white-space: nowrap;
   }
   .fer-hero-rule::before {
     content: "";
@@ -327,16 +340,17 @@
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
+    gap: 7px;
+    padding: 7px clamp(11px, 1.8vw, 16px);
     border: 1px solid rgba(255, 255, 255, 0.36);
     background: rgba(7, 42, 88, 0.45);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     color: var(--white);
-    font-size: 12px;
+    font-size: clamp(11px, 1.5vw, 12px);
     font-weight: 400;
-    letter-spacing: 0.14em;
+    letter-spacing: clamp(0.06em, 0.18vw, 0.14em);
+    white-space: nowrap;
     cursor: pointer;
     transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
   }
@@ -348,34 +362,36 @@
 
   /* ===== Main Airy Content ===== */
   .fer-content {
-    padding: 20px 24px 24px;
+    padding: clamp(14px, 2.4vw, 20px) clamp(14px, 2.8vw, 24px) clamp(18px, 2.8vw, 24px);
     display: grid;
-    gap: 24px;
+    gap: clamp(18px, 2.6vw, 24px);
   }
 
   /* ===== Signature Fate/EXTRA Record Action Buttons ===== */
   .fer-actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
   }
   .fer-btn-gold {
     position: relative;
-    min-height: 46px;
-    padding: 10px 20px;
+    min-height: 44px;
+    padding: 8px clamp(12px, 1.8vw, 18px);
     border: 0;
     background: var(--gold-bar);
     color: var(--gold-ink);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
+    min-width: 0;
     cursor: pointer;
     overflow: hidden;
     font-family: var(--font-serif);
-    font-size: 13.5px;
+    font-size: clamp(12.5px, 1.45vw, 13.5px);
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: clamp(0.05em, 0.14vw, 0.12em);
+    white-space: nowrap;
     transition: filter 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
   }
   .fer-btn-gold::after, .fer-btn-glass::after {
@@ -397,20 +413,29 @@
   .fer-btn-label {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .fer-btn-label > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .fer-btn-dash {
-    width: 16px;
+    width: 12px;
     height: 1px;
+    flex: 0 0 auto;
     background: currentColor;
     opacity: 0.72;
     transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
   }
   .fer-btn-gold:hover .fer-btn-dash, .fer-btn-glass:hover .fer-btn-dash {
-    width: 28px;
+    width: 20px;
     opacity: 1;
   }
   .fer-btn-gold svg, .fer-btn-glass svg {
+    flex-shrink: 0;
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .fer-btn-gold:hover svg, .fer-btn-glass:hover svg {
@@ -419,21 +444,23 @@
 
   .fer-btn-glass {
     position: relative;
-    min-height: 46px;
-    padding: 8px 18px;
+    min-height: 44px;
+    padding: 8px clamp(11px, 1.6vw, 16px);
     border: 1px solid rgba(184, 243, 255, 0.34);
     background: rgba(184, 243, 255, 0.07);
     color: var(--white);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
+    min-width: 0;
     cursor: pointer;
     overflow: hidden;
     font-family: var(--font-serif);
-    font-size: 13.5px;
+    font-size: clamp(12.5px, 1.45vw, 13.5px);
     font-weight: 500;
-    letter-spacing: 0.12em;
+    letter-spacing: clamp(0.04em, 0.12vw, 0.10em);
+    white-space: nowrap;
     transition: border-color 0.22s ease, background 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
   }
   .fer-btn-glass:hover {
@@ -442,15 +469,23 @@
     box-shadow: 0 8px 24px rgba(10, 140, 210, 0.24);
     transform: translateY(-1px);
   }
-  .fer-mini-stack { display: flex; align-items: center; gap: 6px; }
+  .fer-mini-stack { display: flex; align-items: center; gap: 5px; flex-shrink: 0; white-space: nowrap; }
   .fer-mini-thumb {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.45);
     background: rgba(4, 22, 58, 0.9);
     object-fit: cover;
     display: block;
+    flex-shrink: 0;
+  }
+  .fer-mini-thumb + .fer-mini-thumb { margin-left: -6px; }
+  .fer-cast-badge {
+    font-size: clamp(10.5px, 1.25vw, 11.5px);
+    letter-spacing: 0.04em;
+    color: var(--gold-text);
+    white-space: nowrap;
   }
 
   .fer-toast {
@@ -481,16 +516,16 @@
   }
   .fer-sec-title {
     font-family: var(--font-serif);
-    font-size: 14px;
+    font-size: clamp(13px, 1.8vw, 14px);
     font-weight: 500;
-    letter-spacing: 0.14em;
+    letter-spacing: clamp(0.08em, 0.18vw, 0.14em);
     color: var(--white);
     white-space: nowrap;
   }
   .fer-sec-en {
     font-size: 10px;
     font-weight: 300;
-    letter-spacing: 0.24em;
+    letter-spacing: 0.22em;
     color: var(--muted);
     text-transform: uppercase;
     white-space: nowrap;
@@ -499,21 +534,22 @@
     flex: 1;
     height: 1px;
     background: linear-gradient(90deg, rgba(184, 243, 255, 0.34), rgba(184, 243, 255, 0.05));
-    min-width: 24px;
+    min-width: 16px;
   }
   .fer-sec-meta {
-    font-size: 12px;
+    font-size: clamp(11px, 1.5vw, 12px);
     font-weight: 400;
-    letter-spacing: 0.10em;
+    letter-spacing: clamp(0.04em, 0.12vw, 0.10em);
     color: var(--gold-text);
     white-space: nowrap;
+    flex-shrink: 0;
   }
 
   /* ===== Borderless Player Dossier Strip ===== */
   .fer-player-wrap {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 20px;
+    gap: 16px 20px;
     align-items: center;
   }
   .fer-kv-strip {
@@ -522,7 +558,7 @@
     gap: 0;
   }
   .fer-kv {
-    padding: 4px 16px;
+    padding: 4px clamp(10px, 1.8vw, 16px);
     border-left: 1px solid rgba(184, 243, 255, 0.16);
     min-width: 0;
   }
@@ -530,17 +566,19 @@
   .fer-kv-k {
     font-size: 10.5px;
     font-weight: 300;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     color: var(--sub);
     margin-bottom: 5px;
+    white-space: nowrap;
   }
   .fer-kv-v {
     font-family: var(--font-serif);
-    font-size: 15px;
+    font-size: clamp(13.5px, 1.8vw, 15px);
     font-weight: 500;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
     color: var(--white);
-    word-break: break-word;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
   }
   .fer-kv-v.gold { color: var(--gold-text); }
   .fer-gauge {
@@ -589,7 +627,8 @@
   .fer-sort {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: clamp(8px, 1.5vw, 12px);
+    flex-shrink: 0;
   }
   .fer-sort-btn {
     border: 0;
@@ -597,8 +636,9 @@
     padding: 2px 0;
     font-size: 11.5px;
     font-weight: 400;
-    letter-spacing: 0.10em;
+    letter-spacing: 0.08em;
     color: var(--muted);
+    white-space: nowrap;
     cursor: pointer;
     border-bottom: 1px solid transparent;
     transition: color 0.18s ease, border-color 0.18s ease;
@@ -612,8 +652,9 @@
   .fer-char-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    grid-auto-flow: dense;
     align-items: start;
-    gap: 14px 18px;
+    gap: 14px 16px;
   }
   .fer-char-card {
     position: relative;
@@ -916,13 +957,14 @@
     font-size: 12.5px;
     color: var(--text);
   }
-  .fer-char-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .fer-char-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
   .fer-char-name {
     font-family: var(--font-serif);
-    font-size: 15px;
+    font-size: clamp(13.5px, 1.8vw, 15px);
     font-weight: 500;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     color: var(--white);
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -930,7 +972,7 @@
   .fer-stage {
     font-size: 11px;
     font-weight: 400;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     white-space: nowrap;
   }
   .st-hostile { color: #ff98ac; }
@@ -940,10 +982,10 @@
   .st-trust   { color: var(--gold-text); }
   .st-bond    { color: #ffb5e2; }
 
-  .fer-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-  .fer-char-deck { color: var(--sub); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .fer-char-rec { color: rgba(243, 223, 133, 0.9); font-size: 11.5px; letter-spacing: 0.04em; white-space: nowrap; }
-  .fer-aff-row { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .fer-char-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: clamp(11px, 1.45vw, 12px); min-width: 0; }
+  .fer-char-deck { color: var(--sub); letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .fer-char-rec { color: rgba(243, 223, 133, 0.9); font-size: clamp(10.5px, 1.35vw, 11.5px); letter-spacing: 0.02em; white-space: nowrap; flex-shrink: 0; }
+  .fer-aff-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); white-space: nowrap; }
   .fer-aff-track { flex: 1; height: 2px; background: rgba(184, 243, 255, 0.15); overflow: hidden; }
   .fer-aff-fill { height: 100%; background: linear-gradient(90deg, var(--aqua), var(--gold-text)); }
   .fer-aff-num { color: var(--text); font-weight: 500; min-width: 20px; text-align: right; }
@@ -1053,16 +1095,16 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 14px 20px;
+    padding: 12px clamp(14px, 2.6vw, 20px);
     border-bottom: 1px solid var(--aqua-line);
     background: rgba(184, 243, 255, 0.06);
   }
-  .fer-modal-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .fer-modal-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .fer-modal-title {
     font-family: var(--font-serif);
-    font-size: 15.5px;
+    font-size: clamp(13.5px, 2vw, 15.5px);
     font-weight: 500;
-    letter-spacing: 0.14em;
+    letter-spacing: clamp(0.05em, 0.18vw, 0.14em);
     color: var(--white);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1072,9 +1114,11 @@
     border: 1px solid rgba(255, 255, 255, 0.34);
     background: transparent;
     color: var(--white);
-    padding: 5px 14px;
-    font-size: 12px;
-    letter-spacing: 0.10em;
+    padding: 5px clamp(10px, 1.8vw, 14px);
+    font-size: clamp(11px, 1.5vw, 12px);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    flex-shrink: 0;
     cursor: pointer;
     transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
   }
@@ -1127,7 +1171,8 @@
   }
   .fer-tabs {
     display: flex;
-    gap: 24px;
+    gap: 6px clamp(12px, 2.4vw, 22px);
+    flex-wrap: wrap;
     border-bottom: 1px solid var(--aqua-line);
     padding-bottom: 2px;
   }
@@ -1136,10 +1181,11 @@
     background: transparent;
     color: var(--sub);
     font-family: var(--font-serif);
-    font-size: 13.5px;
+    font-size: clamp(12px, 1.7vw, 13.5px);
     font-weight: 400;
-    letter-spacing: 0.14em;
-    padding: 6px 2px 10px;
+    letter-spacing: clamp(0.04em, 0.16vw, 0.12em);
+    padding: 5px 2px 8px;
+    white-space: nowrap;
     cursor: pointer;
     border-bottom: 2px solid transparent;
     margin-bottom: -3px;
@@ -1275,34 +1321,52 @@
   .fer-fx-row input[type="range"] { width: 140px; accent-color: #dfca6f; }
 
   .fer-modal-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 11px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
+    padding: 10px clamp(14px, 2.6vw, 20px);
     border-top: 1px solid var(--aqua-line);
     background: rgba(3, 18, 50, 0.85);
-    font-size: 12px; letter-spacing: 0.06em; color: var(--aqua);
+    font-size: clamp(11px, 1.5vw, 12px); letter-spacing: 0.05em; color: var(--aqua);
   }
   .fer-reset-btn {
     border: 1px solid rgba(255, 168, 186, 0.45);
     background: transparent;
     color: #ffb8c6; padding: 4px 12px;
-    font-size: 11.5px; letter-spacing: 0.08em; cursor: pointer;
+    font-size: 11.5px; letter-spacing: 0.08em; white-space: nowrap; flex-shrink: 0; cursor: pointer;
   }
 
-  @media (max-width: 600px) {
-    .fer-bar { padding: 10px 14px; }
-    .fer-loc { max-width: 145px; }
-    .fer-hero { padding: 16px 16px; }
-    .fer-content { padding: 16px 16px 18px; }
-    .fer-actions { grid-template-columns: 1fr; }
-    .fer-char-art { max-height: 290px; }
-    .fer-player-wrap { grid-template-columns: 1fr; }
+  /* Mid-width (typical SillyTavern desktop chat column / tablet: 521px - 780px) */
+  @media (max-width: 780px) {
+    .fer-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fer-actions .fer-btn-gold { grid-column: 1 / -1; }
     .fer-kv-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
     .fer-kv:nth-child(odd) { padding-left: 0; border-left: 0; }
-    .fer-pack-float { flex-direction: row; justify-content: flex-start; padding: 6px 0; gap: 12px; }
+  }
+
+  /* Compact narrow / mobile (<= 520px) */
+  @media (max-width: 520px) {
+    .fer-bar { padding: 10px 14px; }
+    .fer-bar-left { flex-basis: 100%; }
+    .fer-bar-right { width: 100%; justify-content: flex-start; gap: 8px; }
+    .fer-bar-right .fer-chev { margin-left: auto; }
+    .fer-actions { grid-template-columns: 1fr; }
+    .fer-actions .fer-btn-gold { grid-column: auto; }
+    .fer-sec-en { display: none; }
+    .fer-char-grid { grid-template-columns: 1fr; gap: 11px; }
+    .fer-char-head { padding: 11px 12px; }
+    .fer-char-card.has-art .fer-char-head { grid-template-columns: 46px minmax(0, 1fr); gap: 10px; }
+    .fer-char-portrait { width: 46px; height: 60px; }
+    .fer-char-art { max-height: 290px; }
+    .fer-player-wrap { grid-template-columns: 1fr; }
+    .fer-pack-float { flex-direction: row; justify-content: flex-start; padding: 4px 0; gap: 12px; }
     .fer-pack-float img { width: 44px; height: 58px; }
+    .fer-pack-float span { max-width: none; }
     .fer-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fer-picker-grid, .fer-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fer-cast-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; }
+    .fer-cg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .fer-app-body { padding: 14px 14px 16px; }
     .fer-map-pin-label { font-size: 9px; padding: 1px 5px; }
+    .fer-lb-bar { flex-wrap: wrap; justify-content: center; gap: 8px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -1364,7 +1428,7 @@
         </button>
 
         <button class="fer-btn-glass" id="btnAppearance" type="button">
-          <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>场地 · 卡套 · 桌宠</span></span>
+          <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>场地·卡套·桌宠</span></span>
           <span class="fer-mini-stack">
             <img class="fer-mini-thumb" id="dockFieldThumb" alt="" style="display:none" />
             <img class="fer-mini-thumb" id="dockMateThumb" alt="" style="display:none" />
@@ -1375,7 +1439,7 @@
         <button class="fer-btn-glass" id="btnCastGallery" type="button">
           <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>角色图鉴</span></span>
           <span class="fer-mini-stack">
-            <span style="font-size:11px;color:var(--gold-text)" id="castBadgeCount"></span>
+            <span class="fer-cast-badge" id="castBadgeCount"></span>
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5L10.5 8L5.5 12.5" stroke="currentColor" stroke-width="1.3"/></svg>
           </span>
         </button>
