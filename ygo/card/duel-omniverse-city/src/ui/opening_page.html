@@ -1029,7 +1029,8 @@
   }
   .md-pk-actions {
     display: flex;
-    gap: 5px;
+    flex-wrap: wrap;
+    gap: 4px;
     width: 100%;
     justify-content: center;
     margin-top: 2px;
@@ -1039,11 +1040,201 @@
     background: rgba(4, 22, 58, 0.72);
     color: var(--fer-aqua);
     font-size: 10.5px;
-    padding: 2px 7px;
+    padding: 2px 6px;
+    white-space: nowrap;
     cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
   }
   .md-pk-mini:hover { border-color: var(--fer-gold-text); color: var(--fer-gold-text); }
+  .md-pk-mini.sleeve { border-color: rgba(243, 223, 133, 0.48); color: var(--fer-gold-text); background: rgba(243, 223, 133, 0.10); }
+  .md-pk-mini.sleeve:hover { border-color: #fff3b0; background: rgba(243, 223, 133, 0.20); color: #fff7cc; }
   .md-pk-mini.del { border-color: rgba(255, 152, 172, 0.42); color: #ffa6b8; }
+
+  /* ===== Deck Cover / Sleeve Picker Modal ===== */
+  .md-cover-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(2, 10, 28, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .md-cover-overlay.open { display: flex; }
+  .md-cover-modal {
+    width: min(760px, 96vw);
+    max-height: 86vh;
+    max-height: 86dvh;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(184, 243, 255, 0.38);
+    background: linear-gradient(160deg, rgba(6, 28, 72, 0.96), rgba(3, 14, 40, 0.98));
+    box-shadow: 0 24px 60px rgba(0, 6, 22, 0.78);
+    color: #eef8ff;
+    overflow: hidden;
+  }
+  .md-cover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.22);
+    background: rgba(4, 20, 56, 0.85);
+  }
+  .md-cover-title {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--fer-gold-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .md-cover-close {
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(184, 243, 255, 0.36);
+    background: rgba(8, 32, 82, 0.75);
+    color: #d8f4ff;
+    font-size: 18px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .md-cover-close:hover { border-color: var(--fer-gold-text); color: var(--fer-gold-text); }
+  .md-cover-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.14);
+  }
+  .md-cover-tabs { display: flex; gap: 6px; }
+  .md-cover-tab {
+    border: 1px solid rgba(184, 243, 255, 0.30);
+    background: rgba(4, 22, 58, 0.68);
+    color: rgba(214, 244, 255, 0.82);
+    padding: 5px 12px;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+  }
+  .md-cover-tab.active {
+    border-color: var(--fer-gold-text);
+    background: linear-gradient(135deg, rgba(243, 223, 133, 0.24), rgba(184, 243, 255, 0.12));
+    color: var(--fer-gold-text);
+  }
+  .md-cover-search {
+    flex: 1;
+    min-width: 160px;
+    max-width: 260px;
+    border: 1px solid rgba(184, 243, 255, 0.30);
+    background: rgba(2, 14, 42, 0.78);
+    color: #ffffff;
+    padding: 5px 10px;
+    font-size: 12px;
+    outline: none;
+  }
+  .md-cover-search:focus { border-color: var(--fer-gold-text); }
+  .md-cover-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 16px;
+  }
+  .md-cover-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 10px;
+  }
+  .md-cover-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 6px 7px;
+    border: 1px solid rgba(184, 243, 255, 0.20);
+    background: rgba(6, 26, 68, 0.56);
+    color: #e6f6ff;
+    cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+  .md-cover-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--fer-aqua);
+    background: rgba(14, 46, 108, 0.68);
+  }
+  .md-cover-item.selected {
+    border-color: var(--fer-gold-text);
+    background: rgba(243, 223, 133, 0.14);
+    box-shadow: 0 0 18px rgba(243, 223, 133, 0.24);
+  }
+  .md-cover-item img {
+    width: 100%;
+    aspect-ratio: 3 / 4.2;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 4px 10px rgba(0, 8, 24, 0.6));
+  }
+  .md-cover-item span {
+    width: 100%;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .md-cover-tag {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 1px 5px;
+    background: var(--fer-gold-text);
+    color: #091632;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .md-cover-empty {
+    padding: 36px 12px;
+    text-align: center;
+    font-size: 12.5px;
+    color: rgba(184, 243, 255, 0.7);
+  }
+  .md-cover-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid rgba(184, 243, 255, 0.20);
+    background: rgba(3, 16, 46, 0.88);
+    font-size: 11.5px;
+    color: rgba(184, 243, 255, 0.78);
+  }
+  .md-cover-reset {
+    border: 1px solid rgba(255, 168, 186, 0.45);
+    background: transparent;
+    color: #ffb8c6;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .md-cover-reset:hover { border-color: #ffd0da; color: #ffe3e9; }
 
   /* ===== STEP 3: WORLD MAP (Moon Cell Cartography) ===== */
   .md-map-viewport { position: relative; width: 100%; }
@@ -1610,6 +1801,28 @@
     </div>
   </section>
 
+  <!-- ==================== DECK COVER / SLEEVE PICKER MODAL ==================== -->
+  <div class="md-cover-overlay" id="md-cover-overlay" role="dialog" aria-modal="true" aria-label="调整卡组卡套">
+    <div class="md-cover-modal">
+      <div class="md-cover-head">
+        <span class="md-cover-title" id="md-cover-title">调整卡组卡套</span>
+        <button type="button" class="md-cover-close" id="md-cover-close" aria-label="关闭">×</button>
+      </div>
+      <div class="md-cover-bar">
+        <div class="md-cover-tabs">
+          <button type="button" class="md-cover-tab active" id="md-cover-tab-protector">官方卡套</button>
+          <button type="button" class="md-cover-tab" id="md-cover-tab-pack">卡包封面</button>
+        </div>
+        <input class="md-cover-search" id="md-cover-search" type="search" placeholder="搜索卡套或卡包名…" />
+      </div>
+      <div class="md-cover-body" id="md-cover-body"></div>
+      <div class="md-cover-foot">
+        <span id="md-cover-info">选择官方卡套时将同步为该卡组的对局卡背</span>
+        <button type="button" class="md-cover-reset" id="md-cover-reset">恢复默认</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script>
@@ -1623,6 +1836,8 @@
   var REGIONS_ART = {{REGIONS_ART_JSON}};
   var CUSTOM_PACK = '{{CUSTOM_PACK}}';
   var DECK_LIB_KEY = 'mdpro3-st.deck-library.v1';
+  var DECK_COVERS_KEY = 'mdpro3-st.deck-covers.v1';
+  var PROTECTOR_PREF_KEY = 'mdpro3-protector-appearance';
 
   var SCENES = [
     {
@@ -2044,6 +2259,97 @@
     }
   }
 
+  function readDeckCovers() {
+    try {
+      var raw = localStorage.getItem(DECK_COVERS_KEY);
+      if (!raw) return {};
+      var obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  function writeDeckCovers(map) {
+    try {
+      localStorage.setItem(DECK_COVERS_KEY, JSON.stringify(map || {}));
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function syncPlayerProtectorPref(protectorId) {
+    var pid = Number(protectorId);
+    if (!pid || !isFinite(pid)) return;
+    try {
+      var cur = JSON.parse(localStorage.getItem(PROTECTOR_PREF_KEY) || 'null');
+      var farId = (Array.isArray(cur) && typeof cur[1] === 'number') ? cur[1] : 1070001;
+      localStorage.setItem(PROTECTOR_PREF_KEY, JSON.stringify([pid, farId]));
+    } catch (_e) {}
+  }
+
+  function matchOfficialDeckForCustom(key, deckName) {
+    if (key && key.indexOf('pack_') === 0) {
+      var pid = key.slice(5);
+      for (var i = 0; i < DECKS.length; i++) {
+        if (DECKS[i].id === pid) return DECKS[i];
+      }
+    }
+    var low = String(deckName || '').trim().toLowerCase();
+    if (!low) return null;
+    for (var j = 0; j < DECKS.length; j++) {
+      if (DECKS[j].name.toLowerCase() === low) return DECKS[j];
+    }
+    for (var k = 0; k < DECKS.length; k++) {
+      var dn = DECKS[k].name.toLowerCase();
+      if (dn.length >= 2 && (low.indexOf(dn) !== -1 || dn.indexOf(low) !== -1)) return DECKS[k];
+    }
+    return null;
+  }
+
+  function resolveCustomDeckCover(key, deck) {
+    var covers = readDeckCovers();
+    if (key && covers[key] && covers[key].src) {
+      return covers[key];
+    }
+    if (deck && typeof deck.protector === 'number' && deck.protector !== 1070001) {
+      return {
+        type: 'protector',
+        id: deck.protector,
+        src: 'assets/cosmetics/protectors/' + deck.protector + '.webp',
+        label: ''
+      };
+    }
+    var matched = matchOfficialDeckForCustom(key, deck && deck.name);
+    if (matched) {
+      return { type: 'pack', id: matched.id, src: matched.pack, label: matched.name };
+    }
+    return { type: 'pack', id: 'custom', src: CUSTOM_PACK, label: 'Master Pack' };
+  }
+
+  function resolveDeckCoverByName(nm) {
+    if (!nm) return null;
+    var lib = readBrowserDeckLib();
+    var decks = lib.decks || {};
+    var key = '';
+    if (lib.selected && decks[lib.selected] && String(decks[lib.selected].name || '').trim() === nm) {
+      key = lib.selected;
+    } else {
+      var keys = Object.keys(decks);
+      for (var i = 0; i < keys.length; i++) {
+        if (decks[keys[i]] && String(decks[keys[i]].name || '').trim() === nm) {
+          key = keys[i];
+          break;
+        }
+      }
+    }
+    if (key) {
+      return resolveCustomDeckCover(key, decks[key]);
+    }
+    return null;
+  }
+
   function openNativeDeckEditor(deckKey) {
     if (deckKey) selectBrowserDeckKey(deckKey);
     var launched = false;
@@ -2144,11 +2450,12 @@
 
   function renderDeckSlot() {
     var d = findDeckByName(selectedDeckName);
+    var customCover = resolveDeckCoverByName(selectedDeckName);
     slotCase.textContent = '';
     var img = document.createElement('img');
     if (d) {
       slotEl.style.setProperty('--slot-color', d.color + '66');
-      img.src = d.pack;
+      img.src = (customCover && customCover.src) ? customCover.src : d.pack;
       img.alt = d.name;
       slotCase.appendChild(img);
       slotJp.textContent = d.jp;
@@ -2157,7 +2464,7 @@
       slotBtn.textContent = '更换卡组';
     } else if (selectedDeckName) {
       slotEl.style.setProperty('--slot-color', 'rgba(232, 185, 72, 0.42)');
-      img.src = CUSTOM_PACK;
+      img.src = (customCover && customCover.src) ? customCover.src : CUSTOM_PACK;
       img.alt = selectedDeckName;
       slotCase.appendChild(img);
       slotJp.textContent = 'カスタムデッキ';
@@ -2238,11 +2545,13 @@
       eq.className = 'md-pk-equipped';
       eq.textContent = 'EQUIPPED';
 
+      var cover = resolveCustomDeckCover(key, deck);
       var wrap = document.createElement('div');
       wrap.className = 'md-pk-img-wrap';
       var img = document.createElement('img');
-      img.src = CUSTOM_PACK;
+      img.src = cover.src || CUSTOM_PACK;
       img.alt = dName;
+      img.onerror = function () { if (img.src !== CUSTOM_PACK) img.src = CUSTOM_PACK; };
       wrap.appendChild(img);
 
       var jp = document.createElement('div');
@@ -2269,6 +2578,14 @@
         ev.stopPropagation();
         openNativeDeckEditor(key);
       });
+      var sleeveBtn = document.createElement('button');
+      sleeveBtn.type = 'button';
+      sleeveBtn.className = 'md-pk-mini sleeve';
+      sleeveBtn.textContent = '卡套';
+      sleeveBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        openCoverPicker(key, dName);
+      });
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'md-pk-mini del';
@@ -2279,6 +2596,11 @@
         delete cur.decks[key];
         if (cur.selected === key) cur.selected = '';
         writeBrowserDeckLib(cur);
+        var covers = readDeckCovers();
+        if (covers[key]) {
+          delete covers[key];
+          writeDeckCovers(covers);
+        }
         if (selectedDeckName === dName) {
           selectedDeckName = '';
           saveDraft();
@@ -2287,6 +2609,7 @@
         renderCustomRow();
       });
       acts.appendChild(editBtn);
+      acts.appendChild(sleeveBtn);
       acts.appendChild(delBtn);
 
       card.appendChild(eq);
@@ -2299,6 +2622,11 @@
 
       card.addEventListener('click', function () {
         selectBrowserDeckKey(key);
+        if (cover && cover.type === 'protector' && cover.id) {
+          syncPlayerProtectorPref(cover.id);
+        } else if (deck && typeof deck.protector === 'number' && deck.protector !== 1070001) {
+          syncPlayerProtectorPref(deck.protector);
+        }
         selectedDeckName = dName;
         saveDraft();
         renderDeckSlot();
@@ -2308,6 +2636,202 @@
       customRowEl.appendChild(card);
     });
   }
+
+  /* ---- Custom Deck Cover / Sleeve Picker Modal ---- */
+  var coverOverlay = document.getElementById('md-cover-overlay');
+  var coverTitleEl = document.getElementById('md-cover-title');
+  var coverBodyEl = document.getElementById('md-cover-body');
+  var coverSearchEl = document.getElementById('md-cover-search');
+  var coverInfoEl = document.getElementById('md-cover-info');
+  var coverTabProt = document.getElementById('md-cover-tab-protector');
+  var coverTabPack = document.getElementById('md-cover-tab-pack');
+  var coverCloseBtn = document.getElementById('md-cover-close');
+  var coverResetBtn = document.getElementById('md-cover-reset');
+  var coverTargetKey = '';
+  var coverTargetName = '';
+  var coverTab = 'protector';
+  var coverProtectorsCache = null;
+
+  function loadProtectorCatalog() {
+    if (coverProtectorsCache) return Promise.resolve(coverProtectorsCache);
+    return fetch('assets/appearance_catalog.json', { cache: 'default' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && Array.isArray(data.protectors)) {
+          coverProtectorsCache = data.protectors;
+        }
+        return coverProtectorsCache;
+      })
+      .catch(function () { return null; });
+  }
+
+  function closeCoverPicker() {
+    if (coverOverlay) coverOverlay.classList.remove('open');
+    coverTargetKey = '';
+  }
+
+  function applyDeckCoverChoice(choice) {
+    if (!coverTargetKey) return;
+    var covers = readDeckCovers();
+    var lib = readBrowserDeckLib();
+    var deck = lib.decks && lib.decks[coverTargetKey];
+    if (choice) {
+      covers[coverTargetKey] = choice;
+      writeDeckCovers(covers);
+      if (choice.type === 'protector' && choice.id) {
+        if (deck) {
+          deck.protector = Number(choice.id);
+          writeBrowserDeckLib(lib);
+        }
+        syncPlayerProtectorPref(choice.id);
+      }
+      setStatus(statusDeck, 'info', '已将「' + coverTargetName + '」的卡套更换为：' + (choice.label || choice.id));
+    } else {
+      delete covers[coverTargetKey];
+      writeDeckCovers(covers);
+      if (deck) {
+        deck.protector = 1070001;
+        writeBrowserDeckLib(lib);
+      }
+      setStatus(statusDeck, 'info', '已恢复「' + coverTargetName + '」的默认卡套。');
+    }
+    renderDeckSlot();
+    renderCustomRow();
+    closeCoverPicker();
+  }
+
+  function renderCoverPickerBody() {
+    if (!coverBodyEl) return;
+    coverTabProt.classList.toggle('active', coverTab === 'protector');
+    coverTabPack.classList.toggle('active', coverTab === 'pack');
+    var q = (coverSearchEl.value || '').trim().toLowerCase();
+    var lib = readBrowserDeckLib();
+    var curCover = resolveCustomDeckCover(coverTargetKey, lib.decks && lib.decks[coverTargetKey]);
+
+    if (coverTab === 'pack') {
+      var packList = DECKS.map(function (d) {
+        return { id: d.id, label: d.name, sub: d.jp || '', src: d.pack };
+      });
+      packList.unshift({ id: 'custom', label: 'Master Pack（默认）', sub: 'master pack', src: CUSTOM_PACK });
+      var filteredPacks = packList.filter(function (item) {
+        if (!q) return true;
+        return item.label.toLowerCase().indexOf(q) !== -1 || item.sub.toLowerCase().indexOf(q) !== -1 || item.id.toLowerCase().indexOf(q) !== -1;
+      });
+      coverInfoEl.textContent = '共 ' + filteredPacks.length + ' 款主题卡包封面';
+      coverBodyEl.textContent = '';
+      if (!filteredPacks.length) {
+        var empP = document.createElement('div');
+        empP.className = 'md-cover-empty';
+        empP.textContent = '没有匹配的卡包封面';
+        coverBodyEl.appendChild(empP);
+        return;
+      }
+      var gridP = document.createElement('div');
+      gridP.className = 'md-cover-grid';
+      filteredPacks.forEach(function (item) {
+        var isSel = curCover && curCover.type === 'pack' && String(curCover.id) === String(item.id);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'md-cover-item' + (isSel ? ' selected' : '');
+        if (isSel) {
+          var tag = document.createElement('span');
+          tag.className = 'md-cover-tag';
+          tag.textContent = '已选';
+          btn.appendChild(tag);
+        }
+        var im = document.createElement('img');
+        im.loading = 'lazy';
+        im.src = item.src;
+        im.alt = item.label;
+        var sp = document.createElement('span');
+        sp.textContent = item.label;
+        btn.appendChild(im);
+        btn.appendChild(sp);
+        btn.addEventListener('click', function () {
+          applyDeckCoverChoice({ type: 'pack', id: item.id, src: item.src, label: item.label });
+        });
+        gridP.appendChild(btn);
+      });
+      coverBodyEl.appendChild(gridP);
+      return;
+    }
+
+    if (!coverProtectorsCache) {
+      coverBodyEl.innerHTML = '<div class="md-cover-empty">正在加载官方卡套图鉴…</div>';
+      loadProtectorCatalog().then(function () {
+        if (coverTargetKey && coverTab === 'protector') renderCoverPickerBody();
+      });
+      return;
+    }
+
+    var filteredProt = coverProtectorsCache.filter(function (row) {
+      if (!q) return true;
+      return String(row[1] || '').toLowerCase().indexOf(q) !== -1 || String(row[0]).indexOf(q) !== -1;
+    });
+    coverInfoEl.textContent = '共 ' + filteredProt.length + ' 款官方卡套 · 选中将同步为对局卡背';
+    coverBodyEl.textContent = '';
+    if (!filteredProt.length) {
+      var emp = document.createElement('div');
+      emp.className = 'md-cover-empty';
+      emp.textContent = '没有匹配的官方卡套';
+      coverBodyEl.appendChild(emp);
+      return;
+    }
+    var grid = document.createElement('div');
+    grid.className = 'md-cover-grid';
+    filteredProt.forEach(function (row) {
+      var pid = row[0];
+      var pname = row[1] || String(pid);
+      var psrc = 'assets/cosmetics/protectors/' + pid + '.webp';
+      var isSel = curCover && curCover.type === 'protector' && String(curCover.id) === String(pid);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'md-cover-item' + (isSel ? ' selected' : '');
+      if (isSel) {
+        var tag = document.createElement('span');
+        tag.className = 'md-cover-tag';
+        tag.textContent = '已选';
+        btn.appendChild(tag);
+      }
+      var im = document.createElement('img');
+      im.loading = 'lazy';
+      im.src = psrc;
+      im.alt = pname;
+      var sp = document.createElement('span');
+      sp.textContent = pname;
+      btn.appendChild(im);
+      btn.appendChild(sp);
+      btn.addEventListener('click', function () {
+        applyDeckCoverChoice({ type: 'protector', id: pid, src: psrc, label: pname });
+      });
+      grid.appendChild(btn);
+    });
+    coverBodyEl.appendChild(grid);
+  }
+
+  function openCoverPicker(key, name) {
+    coverTargetKey = key;
+    coverTargetName = name || key;
+    coverTitleEl.textContent = '调整卡组卡套 · ' + coverTargetName;
+    coverSearchEl.value = '';
+    coverTab = 'protector';
+    coverOverlay.classList.add('open');
+    renderCoverPickerBody();
+  }
+
+  if (coverCloseBtn) coverCloseBtn.addEventListener('click', closeCoverPicker);
+  if (coverOverlay) {
+    coverOverlay.addEventListener('click', function (ev) {
+      if (ev.target === coverOverlay) closeCoverPicker();
+    });
+  }
+  if (coverTabProt) coverTabProt.addEventListener('click', function () { coverTab = 'protector'; renderCoverPickerBody(); });
+  if (coverTabPack) coverTabPack.addEventListener('click', function () { coverTab = 'pack'; renderCoverPickerBody(); });
+  if (coverSearchEl) coverSearchEl.addEventListener('input', renderCoverPickerBody);
+  if (coverResetBtn) coverResetBtn.addEventListener('click', function () { applyDeckCoverChoice(null); });
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && coverOverlay && coverOverlay.classList.contains('open')) closeCoverPicker();
+  });
 
   var isFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2692,11 +3216,13 @@
     renderPackGrid();
   });
   window.addEventListener('storage', function (ev) {
-    if (ev.key === DECK_LIB_KEY) {
+    if (ev.key === DECK_LIB_KEY || ev.key === DECK_COVERS_KEY) {
+      renderDeckSlot();
       if (currentStep === 'deck') renderCustomRow();
     }
   });
   window.addEventListener('focus', function () {
+    renderDeckSlot();
     if (currentStep === 'deck') renderCustomRow();
   });
 

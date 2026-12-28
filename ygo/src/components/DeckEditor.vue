@@ -23,6 +23,7 @@
               <option v-for="b in store.banlists" :key="b.name">{{ b.name }}</option>
             </select></label
           >
+          <button @click="openDialog('protector')">卡套</button>
           <button @click="sortDeck">排序</button>
           <button class="save-button" :disabled="!store.ready || saving" @click="save">
             保存<span v-if="store.dirty"> *</span>
@@ -117,6 +118,7 @@
         </header>
         <div v-if="menu" class="deck-menu">
           <button @click="openDialog('library')">卡组列表</button>
+          <button @click="openDialog('protector')">卡组卡套</button>
           <button @click="sortDeck">排序</button><button @click="shuffle">打乱主卡组</button
           ><button @click="store.undo()" :disabled="!store.past.length">撤销</button
           ><button @click="store.redo()" :disabled="!store.future.length">重做</button>
@@ -445,6 +447,33 @@
         </ul>
         <p v-else>卡组张数、卡片分区与同名卡数量检查通过。</p></template
       >
+      <template v-else-if="dialogKind === 'protector'">
+        <input v-model="protectorQuery" class="protector-search" type="search" aria-label="搜索卡套" placeholder="搜索卡套名称或编号…" />
+        <p v-if="protectorLoading">正在加载卡套列表…</p>
+        <p v-else-if="!filteredProtectors.length">没有匹配的卡套</p>
+        <div v-else class="protector-grid">
+          <button
+            v-for="item in pageProtectors"
+            :key="item.id"
+            class="protector-tile"
+            :aria-pressed="store.deck.protector === item.id"
+            @click="selectProtector(item)"
+          >
+            <div class="protector-thumb">
+              <img v-if="protectorThumb(item.image)" :src="protectorThumb(item.image)" :alt="item.name" />
+            </div>
+            <span>{{ item.name }}</span>
+          </button>
+        </div>
+        <footer class="protector-footer">
+          <div v-if="protectorPageCount > 1" class="protector-pager">
+            <button :disabled="protectorPage === 0" aria-label="上一页卡套" @click="protectorPage--">‹</button>
+            <span>{{ protectorPage + 1 }} / {{ protectorPageCount }}</span>
+            <button :disabled="protectorPage + 1 >= protectorPageCount" aria-label="下一页卡套" @click="protectorPage++">›</button>
+          </div>
+          <button @click="closeDialog">关闭</button>
+        </footer>
+      </template>
       <template v-else-if="dialogKind === 'zoom' && selectedCard"
         ><div class="zoom-card"><DeckCard :card="selectedCard" :code="selectedCard.id" :base="base" :finish="store.finishFor(selectedCard.id)" /></div
       ></template>
@@ -501,7 +530,8 @@ const host = ref<HTMLElement>(),
   dialog = ref<HTMLDialogElement>(),
   collectionScroll = ref<HTMLElement>();
 const scale = ref(1),
-  stageHeight = ref(1080);
+  stageHeight = ref(1080),
+  stageOffsetX = ref(0);
 const compact = ref(false), inspecting = ref(false);
 function jumpToSection(section: Section) {
   host.value?.querySelector(`[data-deck-section="${section}"]`)?.scrollIntoView({ block: 'start' });
@@ -509,6 +539,7 @@ function jumpToSection(section: Section) {
 const stageStyle = computed(() => compact.value ? {} : {
   width: '1920px',
   height: `${stageHeight.value}px`,
+  left: `${stageOffsetX.value}px`,
   transform: `scale(${scale.value})`,
 });
 const sectionNames: Record<Section, string> = { main: '主卡组', extra: '额外卡组', side: '副卡组' };
@@ -766,11 +797,16 @@ async function deleteCurrentDeck() {
   }
 }
 const saving = ref(false);
+let pendingProtectorCover: { id: number; label: string } | null = null;
 async function save() {
   if (saving.value) return false;
   saving.value = true;
   try {
     await store.save();
+    if (pendingProtectorCover && store.selectedKey) {
+      syncProtectorPreferences(pendingProtectorCover.id, pendingProtectorCover.label);
+      pendingProtectorCover = null;
+    }
     notify('卡组已保存到当前浏览器');
     return true;
   } catch (cause) {
@@ -973,9 +1009,79 @@ function dropOutside() {
   if (d?.section !== undefined) remove(d.section, d.index!);
 }
 
+interface ProtectorOption {
+  id: number;
+  name: string;
+  image: string;
+}
+const protectorOptions = ref<ProtectorOption[]>([]);
+const protectorLoading = ref(false);
+const protectorQuery = ref('');
+const protectorPage = ref(0);
+const protectorPageSize = 18;
+const filteredProtectors = computed(() => {
+  const q = protectorQuery.value.trim().toLowerCase();
+  if (!q) return protectorOptions.value;
+  return protectorOptions.value.filter(item => item.name.toLowerCase().includes(q) || String(item.id).includes(q));
+});
+const protectorPageCount = computed(() => Math.max(1, Math.ceil(filteredProtectors.value.length / protectorPageSize)));
+const pageProtectors = computed(() =>
+  filteredProtectors.value.slice(protectorPage.value * protectorPageSize, (protectorPage.value + 1) * protectorPageSize),
+);
+watch(protectorQuery, () => { protectorPage.value = 0; });
+function protectorThumb(image: string) {
+  return image ? resourceImageURL(assetURL('protectors/' + image)) : undefined;
+}
+async function loadProtectorOptions() {
+  if (protectorOptions.value.length || protectorLoading.value) return;
+  protectorLoading.value = true;
+  try {
+    const mod = await import('../../assets/protectors/materials.json');
+    const packet = (mod.default ?? mod) as {
+      items: Array<{ id: number; name: string; material: string }>;
+      materials: Record<string, { textures?: Record<string, { image?: { path?: string } }> }>;
+    };
+    protectorOptions.value = packet.items.map(item => {
+      const mat = packet.materials[item.material];
+      const tex = mat?.textures?._MainTex ?? (mat?.textures ? Object.values(mat.textures)[0] : undefined);
+      return { id: item.id, name: item.name, image: tex?.image?.path ?? '' };
+    });
+  } catch (cause) {
+    console.warn('[DeckEditor] Could not load protector catalog', cause);
+    notify('卡套列表加载失败');
+  } finally {
+    protectorLoading.value = false;
+  }
+}
+function syncProtectorPreferences(id: number, label: string) {
+  try {
+    const rawPref = JSON.parse(localStorage.getItem('mdpro3-protector-appearance') ?? 'null');
+    const farId = Array.isArray(rawPref) && typeof rawPref[1] === 'number' ? rawPref[1] : 1070001;
+    localStorage.setItem('mdpro3-protector-appearance', JSON.stringify([id, farId]));
+  } catch {}
+  try {
+    const key = store.selectedKey;
+    if (key) {
+      const rawCovers = JSON.parse(localStorage.getItem('mdpro3-st.deck-covers.v1') ?? '{}');
+      const map = rawCovers && typeof rawCovers === 'object' && !Array.isArray(rawCovers) ? rawCovers : {};
+      map[key] = { type: 'protector', id, src: `assets/cosmetics/protectors/${id}.webp`, label };
+      localStorage.setItem('mdpro3-st.deck-covers.v1', JSON.stringify(map));
+    }
+  } catch {}
+}
+function selectProtector(item: ProtectorOption) {
+  const next = cloneDeck(store.deck);
+  next.protector = item.id;
+  store.commit(next);
+  pendingProtectorCover = { id: item.id, label: item.name };
+  syncProtectorPreferences(item.id, item.name);
+  notify(`已更换卡组卡套：${item.name}`);
+  closeDialog();
+}
 const dialogKind = ref('');
 const dialogTitles: Record<string, string> = {
   library: '卡组列表',
+  protector: '卡组卡套',
   import: '导入卡组',
   unsaved: '保存修改',
   clear: '清空卡组',
@@ -985,6 +1091,11 @@ const dialogTitles: Record<string, string> = {
 let pendingAction: (() => void) | undefined;
 async function openDialog(kind: string) {
   if (kind !== 'import') invalidateImportRead();
+  if (kind === 'protector') {
+    protectorQuery.value = '';
+    protectorPage.value = 0;
+    void loadProtectorOptions();
+  }
   dialogKind.value = kind;
   menu.value = false;
   await nextTick();
@@ -1096,12 +1207,12 @@ onMounted(() => {
     const { width, height } = entry.contentRect;
     compact.value = width <= 960 || height <= 500 || window.matchMedia('(pointer: coarse)').matches;
     if (!compact.value) inspecting.value = false;
-    scale.value = compact.value ? 1 : Math.max(0.1, (Number.isFinite(entry.contentRect.width) ? entry.contentRect.width : 0) / 1920);
-    stageHeight.value = Math.max(
-      850,
-      (Number.isFinite(entry.contentRect.height) && entry.contentRect.height > 0 ? entry.contentRect.height : 0) /
-        scale.value,
-    );
+    const rawW = Number.isFinite(width) && width > 0 ? width : 1920;
+    const rawH = Number.isFinite(height) && height > 0 ? height : 1080;
+    const minStageH = 880;
+    scale.value = compact.value ? 1 : Math.max(0.1, Math.min(rawW / 1920, rawH / minStageH));
+    stageHeight.value = compact.value ? rawH : Math.max(minStageH, rawH / scale.value);
+    stageOffsetX.value = compact.value ? 0 : Math.max(0, (rawW - 1920 * scale.value) / 2);
   });
   if (host.value) {
     observer.observe(host.value);

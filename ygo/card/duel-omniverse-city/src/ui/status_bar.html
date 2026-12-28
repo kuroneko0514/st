@@ -1943,11 +1943,37 @@
         '<div class="fer-gauge"><div class="fer-gauge-fill" style="width:' + (pWr !== null ? pWr : 0) + '%"></div></div></div>';
 
     var packId = matchPack(pDeck);
+    var customCoverSrc = '';
+    try {
+      var deckLib = lsRead('mdpro3-st.deck-library.v1', null);
+      var deckCovers = lsRead('mdpro3-st.deck-covers.v1', null);
+      if (deckLib && deckLib.decks && typeof deckLib.decks === 'object') {
+        var matchKey = '';
+        if (deckLib.selected && deckLib.decks[deckLib.selected]) {
+          var selDeck = deckLib.decks[deckLib.selected];
+          if (!pDeck || String(selDeck.name || '').trim() === String(pDeck).trim()) matchKey = deckLib.selected;
+        }
+        if (!matchKey && pDeck) {
+          var dkKeys = Object.keys(deckLib.decks);
+          for (var di = 0; di < dkKeys.length; di++) {
+            var dkObj = deckLib.decks[dkKeys[di]];
+            if (dkObj && String(dkObj.name || '').trim() === String(pDeck).trim()) { matchKey = dkKeys[di]; break; }
+          }
+        }
+        if (matchKey) {
+          if (deckCovers && deckCovers[matchKey] && deckCovers[matchKey].src) {
+            customCoverSrc = deckCovers[matchKey].src;
+          } else if (deckLib.decks[matchKey] && typeof deckLib.decks[matchKey].protector === 'number' && deckLib.decks[matchKey].protector !== 1070001) {
+            customCoverSrc = 'assets/cosmetics/protectors/' + deckLib.decks[matchKey].protector + '.webp';
+          }
+        }
+      }
+    } catch (_eCov) {}
     var packThumb = document.getElementById('packThumb');
-    if (packId) {
-      document.getElementById('packThumbImg').src = 'assets/packs/' + packId + '.webp';
-      document.getElementById('packThumbImg').alt = pDeck;
-      document.getElementById('packThumbName').textContent = pDeck;
+    if (customCoverSrc || packId) {
+      document.getElementById('packThumbImg').src = customCoverSrc || ('assets/packs/' + packId + '.webp');
+      document.getElementById('packThumbImg').alt = pDeck || '当前卡组';
+      document.getElementById('packThumbName').textContent = pDeck || '当前卡组';
       packThumb.style.display = 'flex';
     } else {
       packThumb.style.display = 'none';
