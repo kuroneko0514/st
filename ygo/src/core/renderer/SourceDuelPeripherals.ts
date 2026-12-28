@@ -297,9 +297,38 @@ export class SourceDuelPeripherals {
     }, { gpu: 0, cpu: 0 });
   }
   private get mateViews() { return this.mates.flatMap((mate, side) => this.forms[side] ? [...this.forms[side]!.values()] : mate ? [mate] : []); }
-  get shadowCasters(): THREE.Mesh[] { return [...this.mateViews, ...this.stands].flatMap(v => v?.view.meshes.filter(m => m.castShadow) ?? []); }
+  get shadowCasters(): THREE.Mesh[] {
+    const activeViews = this.matesEnabled ? [...this.mateViews, ...this.stands] : [...this.stands];
+    return activeViews.flatMap(v => v?.view.meshes.filter(m => m.castShadow) ?? []);
+  }
   get depthTransparentObjects(): THREE.Object3D[] { return [...this.colliders, ...this.guides.flatMap(g => g?.view.renderObjects ?? []), ...[...this.mateViews, ...this.stands, ...this.effects.map(e => e.view)].flatMap(m => m?.view.particles.flatMap(p => p.renderObject ? [p.renderObject] : []) ?? [])]; }
   private disposed = false;
+  private matesEnabled = true;
+
+  public setMatesEnabled(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (next === this.matesEnabled) return;
+    this.matesEnabled = next;
+    this.applyMateVisibility();
+  }
+
+  public isMatesEnabled(): boolean {
+    return this.matesEnabled;
+  }
+
+  private applyMateVisibility(): void {
+    for (const side of [0, 1] as const) {
+      if (this.forms[side]) {
+        const activeMate = this.mates[side];
+        for (const view of this.forms[side]!.values()) {
+          view.view.group.visible = this.matesEnabled && view === activeMate;
+        }
+      } else if (this.mates[side]) {
+        this.mates[side]!.view.group.visible = this.matesEnabled;
+      }
+    }
+    for (const collider of this.colliders) collider.visible = this.matesEnabled;
+  }
   private fields: Array<THREE.Group | undefined> = [];
   private sockets: Array<{ stand: THREE.Object3D; mate: THREE.Object3D }> = [];
   private mates: Array<PeripheralView | undefined> = [];
@@ -344,8 +373,9 @@ export class SourceDuelPeripherals {
         this.mates[side] = new PeripheralView('M09755_Model', this.library, this.inputs());
         this.createCollider(side);
         this.attach(side);
-        this.stands[side]!.trigger('StartToPhase1'); this.mates[side]!.playMate('Entry');
+        this.stands[side]!.trigger('StartToPhase1'); if (this.matesEnabled) this.mates[side]!.playMate('Entry');
       }
+      this.applyMateVisibility();
       if (this.guideDesired !== undefined) this.setPlayableGuide(this.guideDesired);
     });
   }
@@ -424,20 +454,21 @@ export class SourceDuelPeripherals {
       this.forms[side] = rule ? forms : undefined;
       if (rule) {
         this.premium[side] = new SourcePremiumMate(rule, side, forms, (active, overlap) => {
-          forms.forEach((view, formId) => { view.view.group.visible = formId === active || formId === overlap; });
+          forms.forEach((view, formId) => { view.view.group.visible = this.matesEnabled && (formId === active || formId === overlap); });
           this.mates[side] = forms.get(active)!;
           const collider = this.colliders.find(c => c.userData.mateSide === side);
           if (collider) this.mates[side]!.view.root.add(collider);
         }, (path, label, origin) => this.spawnEffect(side, path, label, origin), () => { this.randomDelay[side] = 20 + Math.random() * 50; });
-        forms.forEach((view, formId) => { view.view.group.visible = formId === rule.baseId; });
+        forms.forEach((view, formId) => { view.view.group.visible = this.matesEnabled && formId === rule.baseId; });
       }
     }
     slots[side] = next; this.choices[side][kind] = rule?.baseId ?? id;
     this.attach(side);
     if (kind === 'mate') {
-      if (next) { this.createCollider(side); next.playMate(this.outcomes[side] ?? 'Entry'); }
+      if (next) { this.createCollider(side); if (this.matesEnabled) next.playMate(this.outcomes[side] ?? 'Entry'); }
       if (rule && this.history.length) this.restorePremium(side);
       this.randomDelay[side] = 20 + Math.random() * 50;
+      this.applyMateVisibility();
     } else if (next) {
       if (this.outcomes[side] === 'Defeat') next.trigger('DamagePhase4ToEnd');
     }
@@ -528,7 +559,7 @@ export class SourceDuelPeripherals {
     this.mates[side]?.playMate(action);
     this.randomDelay[side] = 20 + Math.random() * 50;
   }
-  tap(raycaster: THREE.Raycaster) { const hit = raycaster.intersectObjects(this.colliders, false)[0]; if (!hit) return false; const side = hit.object.userData.mateSide as Side;
+  tap(raycaster: THREE.Raycaster) { if (!this.matesEnabled) return false; const hit = raycaster.intersectObjects(this.colliders, false)[0]; if (!hit) return false; const side = hit.object.userData.mateSide as Side;
     if (this.clock - this.mateTapTime[side] >= 1) { this.mateTapTime[side] = this.clock; this.mateAction(side, 'Tap'); } return true; }
   reset() { this.guideShowing.fill(false); this.guidePlayingTarget.fill(false); this.guideBusy.fill(0); this.guideLasted.fill(0); this.guideDesired = undefined;
     this.clearEffects(); this.eventCursor = undefined; this.syncedHistory = 0; this.history=[]; this.turn = 0; this.turnPlayer = 0; this.lp = [8000, 8000]; this.premium.forEach(p => p?.reset());
@@ -545,13 +576,15 @@ export class SourceDuelPeripherals {
         this.guidePlayingTarget[side] = this.guideShowing[side]; this.guides[side]?.trigger(this.guideShowing[side] ? 'Change' : 'Out'); this.guideBusy[side] = 1;
       }
       this.guideLasted[side] = this.guideShowing[side] ? this.guideLasted[side] + unscaled : 0;
-      this.premium[side]?.update(delta, unscaled);
-      this.randomDelay[side] -= delta; if (this.randomDelay[side] <= 0) this.mateAction(side, 'Random');
       this.guides[side]?.update(delta, camera, inputs);
-      // These views are children of the field sockets in DuelBGManager;
-      // SetBgTimeScale traverses them too. Guide and swap effects are separate roots.
-      if (this.forms[side]) { for (const form of this.forms[side]!.values()) if (form.view.group.visible) form.update(delta, camera, inputs, backgroundDelta); }
-      else this.mates[side]?.update(delta, camera, inputs, backgroundDelta);
+      if (this.matesEnabled) {
+        this.premium[side]?.update(delta, unscaled);
+        this.randomDelay[side] -= delta; if (this.randomDelay[side] <= 0) this.mateAction(side, 'Random');
+        // These views are children of the field sockets in DuelBGManager;
+        // SetBgTimeScale traverses them too. Guide and swap effects are separate roots.
+        if (this.forms[side]) { for (const form of this.forms[side]!.values()) if (form.view.group.visible) form.update(delta, camera, inputs, backgroundDelta); }
+        else this.mates[side]?.update(delta, camera, inputs, backgroundDelta);
+      }
       this.stands[side]?.update(delta, camera, inputs, backgroundDelta);
       if (this.guideLasted[side] > 10 && !this.guideBusy[side]) { this.guides[side]?.trigger('Notice'); this.guideLasted[side] = 0; }
     }

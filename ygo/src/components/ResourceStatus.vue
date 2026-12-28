@@ -1,6 +1,6 @@
 <template>
-  <aside v-if="loading || count || progress.storageWarning || recovered || retryError" class="resource-status" aria-label="资源加载状态" aria-live="polite">
-    <span v-if="loading">正在准备资源 {{ progress.loaded }} · 本地读取 {{ progress.hits }} · 网络请求 {{ progress.network }} · 待载入 {{ progress.active + progress.queued }}</span>
+  <aside v-if="(!props.hideLoading && loading) || count || progress.storageWarning || recovered || retryError" class="resource-status" aria-label="资源加载状态" aria-live="polite">
+    <span v-if="!props.hideLoading && loading">正在准备资源 {{ progress.loaded }} · 本地读取 {{ progress.hits }} · 网络请求 {{ progress.network }} · 待载入 {{ progress.active + progress.queued }}</span>
     <span v-if="count">{{ count }} 项资源未能加载</span>
     <button type="button" v-if="count || retryError" :disabled="retrying" @click="retry">{{ retrying ? '正在重试…' : '重试失败资源' }}</button>
     <span v-if="retryError">{{ retryError }}</span>
@@ -13,6 +13,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { onResourceProgress, resourceProgress } from '../core/resources/ResourceLoader';
 import { retryMediaResources } from '../core/resources/ResourceMedia';
 import { retryResourceStyles } from '../core/resources/ResourceStyles';
+const props = withDefaults(defineProps<{ hideLoading?: boolean }>(), { hideLoading: false });
 const progress = ref(resourceProgress()), retrying = ref(false), recovered = ref(false);
 const retryError = ref('');
 const count = computed(() => Object.keys(progress.value.failures).length);

@@ -52,6 +52,7 @@ export function onActivate(): void {
   details.append(body); panel.append(details); container.append(panel);
 
   let dialog: HTMLDialogElement | undefined, frame: HTMLIFrameElement | undefined;
+  let header: HTMLElement | undefined, headerToggle: HTMLButtonElement | undefined;
   let frameStandaloneDeck = false;
   let gameLifetime: AbortController | undefined;
   let lastFocus: HTMLElement | null = null;
@@ -70,9 +71,26 @@ export function onActivate(): void {
       chat: current.chat ?? [],
     });
   };
+  const postHostVisibility = (visible: boolean) => {
+    if (!frameReady || !frame?.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage({ type: 'mdpro3-duel:host-visibility', visible }, location.origin);
+    } catch (error) {
+      console.warn('[MDPro3-ST] 无法同步决斗可见状态', error);
+    }
+  };
+  const setHeaderExpanded = (expanded: boolean) => {
+    if (!header || !headerToggle) return;
+    header.dataset.expanded = expanded ? 'true' : 'false';
+    headerToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    headerToggle.setAttribute('aria-label', expanded ? '收起 MDPro3 决斗栏' : '展开 MDPro3 决斗栏');
+    headerToggle.textContent = expanded ? '‹' : '☰';
+  };
   const minimize = () => {
     if (!dialog) return;
+    setHeaderExpanded(false);
     dialog.close(); launch.textContent = '继续决斗';
+    postHostVisibility(false);
     status.textContent = '决斗已收起，本局和音频继续运行。';
     syncRenderedDuelCards();
     lastFocus?.focus();
@@ -87,6 +105,7 @@ export function onActivate(): void {
       catch (error) { console.warn('[MDPro3-ST] Game cleanup failed; removing its browsing context', error); }
       frame.remove(); frame = undefined;
     }
+    header = undefined; headerToggle = undefined;
     dialog?.close(); dialog?.remove(); dialog = undefined;
     launch.textContent = '打开决斗'; status.textContent = '本局已结束并关闭。重新打开将创建新的游戏。';
     syncRenderedDuelCards();
@@ -109,6 +128,7 @@ export function onActivate(): void {
       if (!frameReady || !frame?.contentWindow) return;
       if (pendingLaunchDirective) frame.contentWindow.postMessage(pendingLaunchDirective, location.origin);
       frame.contentWindow.postMessage({ type: 'mdpro3-duel:chat-updated', targetKey }, location.origin);
+      postHostVisibility(Boolean(dialog?.open));
     } catch (error) {
       console.warn('[MDPro3-ST] 无法同步决斗窗口', error);
     }
@@ -141,9 +161,15 @@ export function onActivate(): void {
         if (location.protocol === 'https:' && new URL(manifestURL).protocol === 'http:')
           throw Error('HTTPS 酒馆无法加载 HTTP 资源，请使用 HTTPS 资源清单。');
         dialog = element('dialog'); dialog.id = 'mdpro3-duel-window'; dialog.setAttribute('aria-label', 'MDPro3 决斗');
-        const header = element('header'), hide = element('button', '收起'), stop = element('button', '结束并关闭');
+        header = element('header');
+        headerToggle = element('button', '☰');
+        headerToggle.type = 'button';
+        headerToggle.className = 'mdpro3-header-toggle';
+        headerToggle.title = '展开或收起顶部栏';
+        const hide = element('button', '收起'), stop = element('button', '结束并关闭');
         hide.type = stop.type = 'button'; stop.title = '释放游戏、音频和对局 Worker；本局不保留';
-        header.append(element('strong', 'MDPro3 决斗'), hide, stop);
+        header.append(headerToggle, element('strong', 'MDPro3 决斗'), hide, stop);
+        setHeaderExpanded(false);
         frame = element('iframe'); frame.title = 'MDPro3 游戏'; frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true;
         const url = new URL('./game/index.html', import.meta.url);
         const params: Record<string, string> = { duel: '1', engine: 'browser', hosted: '1', manifestURL, extensionVersion: EXTENSION_VERSION, build: BUILD_ID };
@@ -155,15 +181,32 @@ export function onActivate(): void {
         frame.src = url.href;
         dialog.append(header, frame); document.body.append(dialog);
         gameLifetime = new AbortController();
+        headerToggle.addEventListener('click', () => setHeaderExpanded(header?.dataset.expanded !== 'true'), { signal: gameLifetime.signal });
         hide.addEventListener('click', minimize, { signal: gameLifetime.signal });
         stop.addEventListener('click', end, { signal: gameLifetime.signal });
         dialog.addEventListener('cancel', event => { event.preventDefault(); minimize(); }, { signal: gameLifetime.signal });
+        dialog.addEventListener('pointerdown', event => {
+          if (header?.dataset.expanded === 'true' && event.target instanceof Node && !header.contains(event.target)) {
+            setHeaderExpanded(false);
+          }
+        }, { signal: gameLifetime.signal });
+        window.addEventListener('blur', () => {
+          if (document.activeElement === frame) setHeaderExpanded(false);
+        }, { signal: gameLifetime.signal });
+        const landscapeMedia = typeof window.matchMedia === 'function'
+          ? window.matchMedia('(orientation: landscape) and (max-height: 540px), (orientation: landscape) and (pointer: coarse) and (max-height: 620px)')
+          : undefined;
+        landscapeMedia?.addEventListener?.('change', () => setHeaderExpanded(false), { signal: gameLifetime.signal });
       } else if (openDeckEditor && frame?.contentWindow) {
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-deck-editor' }, location.origin);
       } else if (!openDeckEditor && !directiveText && frame?.contentWindow) {
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-appearance' }, location.origin);
       }
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        setHeaderExpanded(false);
+        dialog.showModal();
+      }
+      postHostVisibility(true);
       launch.textContent = '继续决斗';
       if (directiveText && targetKey) {
         pendingLaunchDirective = {

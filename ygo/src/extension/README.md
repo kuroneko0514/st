@@ -39,7 +39,7 @@ https://github.com/kuroneko0514/st-ygo
 完整媒体仍使用固定版本的资源服务，打开酒馆不会下载整套素材：
 
 ```text
-https://assets.kuroneko521.cc.cd/releases/w14-protectors-686d269b448fba2aeda93d5d/release.json
+https://assets.kuroneko521.cc.cd/releases/w15-ktx2-90b1181e79ca459165add3c5/release.json
 ```
 
 启用 `CacheStorage` 时，已经下载并通过 SHA-256 校验的资源会保存在浏览器本地，后续优先复用；固定版本清单也优先读取本地。程序不再按旧的 512MiB／4096 项上限自动淘汰资源。缺少或校验损坏的资源才重新下载；浏览器清理站点数据、存储空间不足或隐私模式可能影响缓存保留。

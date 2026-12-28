@@ -6,6 +6,15 @@
     <p>准备完成后开始决斗。未预见的临时素材仍会自动补载。</p>
     <button type="button" @click="preloadController?.abort()">取消准备</button>
   </section>
+  <div
+    v-else-if="(pendingAutoStart || (autoStartParam && busy)) && !state?.session && !setup && !error"
+    class="native-autostart-banner"
+    role="status"
+    aria-live="polite"
+  >
+    <strong>{{ pendingAutoStart ? '正在初始化决斗场…' : '正在开局…' }}</strong>
+    <span>{{ opponentName ? `即将对战 ${opponentName}` : '正在载入对局配置与场地' }}</span>
+  </div>
   <SourceDuelUI
     v-if="!debug"
     ref="sourceUI"
@@ -606,7 +615,13 @@ const props = withDefaults(
     accelerationSpeed?: number;
     accelerating?: boolean;
     playbackControls?: boolean;
-    prepareDuel?: (decks: readonly string[], windbot: boolean, notify: DuelPreloadNotify, signal: AbortSignal) => Promise<void>;
+    prepareDuel?: (
+      decks: readonly string[],
+      windbot: boolean,
+      notify: DuelPreloadNotify,
+      signal: AbortSignal,
+      meta?: { opponentMode?: 'pilot' | 'manual'; botStrategy?: string; hintText?: string },
+    ) => Promise<void>;
     present?: (
       state: NativeState,
       player: number,
@@ -1078,11 +1093,15 @@ const inspected = shallowRef<NativeCard | null>(null),
 let disposed = false;
 const preload = ref<DuelPreloadProgress | null>(null), preloadFailed = ref(false);
 let preloadController: AbortController | undefined;
-async function prepareStart(selectedDecks: readonly string[], windbot: boolean) {
+async function prepareStart(
+  selectedDecks: readonly string[],
+  windbot: boolean,
+  meta?: { opponentMode?: 'pilot' | 'manual'; botStrategy?: string; hintText?: string },
+) {
   if (!props.prepareDuel) return;
   const controller = new AbortController(); preloadController = controller; preloadFailed.value = false;
   try {
-    await props.prepareDuel(selectedDecks, windbot, (value: DuelPreloadProgress) => { if (!disposed && !controller.signal.aborted) preload.value = value; }, controller.signal);
+    await props.prepareDuel(selectedDecks, windbot, (value: DuelPreloadProgress) => { if (!disposed && !controller.signal.aborted) preload.value = value; }, controller.signal, meta);
     if (disposed || controller.signal.aborted) throw new DOMException('开局准备已取消', 'AbortError');
   } catch (error) { preloadFailed.value = !controller.signal.aborted; throw error; }
   finally { preload.value = null; if (preloadController === controller) preloadController = undefined; }
@@ -1389,7 +1408,14 @@ async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', s
   };
   const startSeed = duelStartSeed(seed.value, props.debug);
   const shuffleDisabled = !!props.debug && noShuffle.value;
-  await prepareStart(selectedDecks, false);
+  const hintText = [directiveInput.value, options.opponentName, deckNames.value[1] === CUSTOM_DUEL_DECK ? '' : deckNames.value[1]]
+    .filter(Boolean)
+    .join(' ');
+  await prepareStart(selectedDecks, false, {
+    opponentMode: mode,
+    botStrategy: strategy,
+    hintText,
+  });
   const next = await client.start(selectedDecks, mode, startSeed, shuffleDisabled,
     supported.strategy && mode === 'pilot' ? strategy : undefined, startOptions);
   if (disposed) return;
@@ -1696,6 +1722,9 @@ onBeforeUnmount(() => {
 .native-preload { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: #080c16f5; color: #eee; font: 16px system-ui; text-align: center; }
 .native-preload strong { font-size: 24px; }.native-preload p { margin: 0; }.native-preload progress { width: min(500px, 80vw); height: 18px; }
 .native-preload button { padding: 9px 20px; color: #eee; background: #253149; border: 1px solid #8a9cba; cursor: pointer; }
+.native-autostart-banner { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 80; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 26px; border: 1px solid rgba(154, 184, 226, 0.55); background: rgba(8, 12, 22, 0.88); color: #eef4ff; font: 15px/1.4 system-ui; text-align: center; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
+.native-autostart-banner strong { font-size: 18px; }
+.native-autostart-banner span { font-size: 13px; color: #b8d2f4; }
 .debug-life-layer {
   position: absolute;
   inset: 0;

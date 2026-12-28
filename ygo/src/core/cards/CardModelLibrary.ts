@@ -447,6 +447,7 @@ export class CardModelLibrary {
         scene: nativeScene,
         particleStreams: streams,
         trail,
+        cardFrontMipmap: front,
         presentation: this.base.endsWith('/mates') || this.manifest.startsWith('Grave_') || this.base.endsWith('/protectors') || this.base.endsWith('/duel-presentation') || ['xyz.json.gz', 'xyz-in.json.gz', 'card-token.json.gz', 'break-release.json.gz', 'card-material.json.gz', 'blue-eyes-final.json.gz', 'attack.json.gz', 'position.json.gz', 'phase-banner.json.gz', 'card-effects.json.gz', 'card-status.json.gz', 'cinematics-28.json.gz'].includes(this.manifest),
       });
     } catch (error) {

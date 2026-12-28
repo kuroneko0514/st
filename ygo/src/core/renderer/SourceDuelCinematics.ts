@@ -89,6 +89,46 @@ export class SourceDuelCinematics {
   private deckKeys?: Set<number>;
   // Avoid rewarming a budget victim on every unchanged field snapshot.
   private budgetVictims = new Set<number>();
+  public cutinEnabled = true;
+  public cardEffectsEnabled = true;
+  public summonEffectsEnabled = true;
+
+  public setPresentationOptions(options: {
+    cutinEnabled?: boolean;
+    cardEffectsEnabled?: boolean;
+    summonEffectsEnabled?: boolean;
+  }): void {
+    if (options.cutinEnabled !== undefined && options.cutinEnabled !== this.cutinEnabled) {
+      this.cutinEnabled = Boolean(options.cutinEnabled);
+      if (!this.cutinEnabled) this.unloadCutins();
+    }
+    if (options.cardEffectsEnabled !== undefined && options.cardEffectsEnabled !== this.cardEffectsEnabled) {
+      this.cardEffectsEnabled = Boolean(options.cardEffectsEnabled);
+      if (!this.cardEffectsEnabled) this.cardEffects.clear();
+    }
+    if (options.summonEffectsEnabled !== undefined) {
+      this.summonEffectsEnabled = Boolean(options.summonEffectsEnabled);
+    }
+  }
+
+  /** Immediately release cached Spine cut-in views, templates, and atlas VRAM. */
+  public unloadCutins(): void {
+    for (const s of this.spines) s.view.dispose();
+    this.spines = [];
+    for (const view of this.warmCutins.values()) view.dispose();
+    this.warmCutins.clear();
+    for (const templates of this.cutinTemplates.values()) {
+      for (const template of templates.values()) {
+        this.reusable.delete(template);
+        this.entries = this.entries.filter(e => e.view !== template);
+        template.dispose();
+      }
+    }
+    this.cutinTemplates.clear();
+    this.cutinRenderReady.clear();
+    this.budgetVictims.clear();
+    this.cutins.evictAll();
+  }
   private deckGeneration = 0;
   private static readonly atlasBudget = 96 * 1024 * 1024;
   private warmCutins = new Map<number, SourceCutinView>();
@@ -219,7 +259,7 @@ export class SourceDuelCinematics {
     const shouldPrepare = (code: number) => {
       if (!code) return false;
       if (!this.faces.get(code)?.deref()) return true;
-      if (!this.cutins.has(code)) return false;
+      if (!this.cutinEnabled || !this.cutins.has(code)) return false;
       const key = this.cutins.originalCode(code);
       return !this.budgetVictims.has(key) && !this.cutinRenderReady.has(key);
     };
@@ -285,7 +325,7 @@ export class SourceDuelCinematics {
       if (strict) throw error;
     };
     await Promise.all([
-      this.cutins.has(card.code) ? this.prepareCutin(card, signal).catch(fail) : undefined,
+      this.cutinEnabled && this.cutins.has(card.code) ? this.prepareCutin(card, signal).catch(fail) : undefined,
       this.cards
         .faceTexture(this.input(card))
         .then(t => {
@@ -728,13 +768,13 @@ export class SourceDuelCinematics {
         heavy = level > 6 || (!!(type & 0x800000) && level > 3) || (!!(type & 0x4000000) && level > 2);
       if (!this.previewing) this.cards.prepareSummonOrigin(this.input(card), position, q, heavy);
     }, view);
-    if (this.cutins.has(card.code))
+    if (this.cutinEnabled && this.cutins.has(card.code))
       this.later(start, () => {
         void this.showCutin(card).catch(e => this.fault(e));
       }, view);
     // StartCardSequence owns the final field flight; reserve the original
     // cut-in interval before NativeDuelPlayback starts the landing move.
-    return start + (this.cutins.has(card.code) ? 1.6 : 0.5);
+    return start + (this.cutinEnabled && this.cutins.has(card.code) ? 1.6 : 0.5);
   }
   /** TimelineHelper's left-down branch seeks this summon only, then releases its message wait. */
   skipSummon(): boolean {
@@ -783,7 +823,7 @@ export class SourceDuelCinematics {
     }
   }
   private async showCutin(card: CinematicCard) {
-    if (!this.cutins.has(card.code)) return 0;
+    if (!this.cutinEnabled || !this.cutins.has(card.code)) return 0;
     const epoch = this.epoch,
       warm = this.warmCutins.get(this.cutins.originalCode(card.code)),
       spine = warm && !this.spines.some(s => s.view === warm) ? warm : await this.cutins.create(card.code);
@@ -887,8 +927,13 @@ export class SourceDuelCinematics {
               !((address.position ?? 0) & 10) && (known.type ?? this.catalog.get(known.code)?.type ?? 0) & 0x1000000)
             this.pendulumTargets.push({ ...this.data(known), ...address });
         }
-        if (this.pendulumTargets.length === 2 && this.pendulumTargets[0].controller === this.pendulumTargets[1].controller)
+        if (this.pendulumTargets.length === 2 && this.pendulumTargets[0].controller === this.pendulumTargets[1].controller) {
+          if (!this.summonEffectsEnabled) {
+            this.pendulumTargets = [];
+            return 0;
+          }
           return this.showPendulum();
+        }
       }
       const specialBattle = this.handlesBattle(event);
       this.attack.event(event);
@@ -932,8 +977,16 @@ export class SourceDuelCinematics {
         if (to.location === 4 && from.location !== 4 && to.position & 5) {
           const target = card(9),
             kind = materialKind(target.type ?? 0, this.materials[0]?.reason ?? reason);
-          if (reason & 0x800 && kind && this.materials.length) return this.showMaterials(kind, target);
-          if ((from.location === 2 || reason & 0x800) && this.cutins.has(code)) {
+          if (reason & 0x800 && kind && this.materials.length) {
+            if (this.summonEffectsEnabled) return this.showMaterials(kind, target);
+            this.materials = [];
+            if (this.cutinEnabled && this.cutins.has(code)) {
+              void this.showCutin(target).catch(e => this.fault(e));
+              return 1.6;
+            }
+            return 0;
+          }
+          if ((from.location === 2 || reason & 0x800) && this.cutinEnabled && this.cutins.has(code)) {
             void this.showCutin(target).catch(e => this.fault(e));
             return 1.6;
           }
@@ -943,7 +996,7 @@ export class SourceDuelCinematics {
       else if (event.opcode === 72) {
         this.resolvingCode = this.chainRelations.activationCode(b[1]) ?? 0;
         this.chainResolveDelay = this.showChain(b[1]);
-        if (!(originalCardEffectCodes as readonly number[]).includes(this.resolvingCode)) return this.chainResolveDelay;
+        if (!this.cardEffectsEnabled || !(originalCardEffectCodes as readonly number[]).includes(this.resolvingCode)) return this.chainResolveDelay;
         const cards = this.cards.presentationCards(),
           resolution = this.chainRelations.resolution(b[1], cards, (state.fieldEvents ?? []).filter(e => e.index > event.index));
         if (!resolution) return this.chainResolveDelay;

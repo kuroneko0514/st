@@ -13,6 +13,7 @@
 #mdpro3-duel-window > header { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 6px 12px; background: #171923; color: #eee; font: 14px system-ui; }
 #mdpro3-duel-window > header strong { margin-right: auto; }
 #mdpro3-duel-window > header button { flex: none; min-height: 34px; padding: 5px 12px; font: inherit; color: #fff; background: #282d40; border: 1px solid #72788d; border-radius: 4px; cursor: pointer; }
+#mdpro3-duel-window > header .mdpro3-header-toggle { display: none; }
 #mdpro3-duel-window > iframe { width: 100%; min-height: 0; flex: 1 1 auto; border: 0; background: #030712; }
 
 @media (max-width: 960px), (max-height: 500px), (pointer: coarse) {
@@ -29,4 +30,66 @@
     touch-action: manipulation;
   }
   #mdpro3-duel-settings .mdpro3-duel-settings-body > .menu_button { max-width: 100%; white-space: normal; }
+}
+
+@media (orientation: landscape) and (max-height: 540px),
+  (orientation: landscape) and (pointer: coarse) and (max-height: 620px) {
+  #mdpro3-duel-window > header {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 6px);
+    left: calc(env(safe-area-inset-left, 0px) + 6px);
+    z-index: 20;
+    box-sizing: border-box;
+    width: auto;
+    max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 12px);
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+    background: transparent;
+    border-radius: 10px;
+  }
+  #mdpro3-duel-window > header .mdpro3-header-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
+    border-radius: 10px;
+    background: rgba(23, 25, 35, 0.72);
+    border-color: rgba(114, 120, 141, 0.7);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0.82;
+    line-height: 1;
+    font-size: 16px;
+    touch-action: manipulation;
+  }
+  #mdpro3-duel-window > header:not([data-expanded="true"]) > :not(.mdpro3-header-toggle) {
+    display: none;
+  }
+  #mdpro3-duel-window > header[data-expanded="true"] {
+    padding: 4px 6px;
+    background: rgba(23, 25, 35, 0.94);
+    border: 1px solid rgba(114, 120, 141, 0.75);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  #mdpro3-duel-window > header[data-expanded="true"] .mdpro3-header-toggle {
+    opacity: 1;
+    background: #282d40;
+    border-radius: 6px;
+  }
+  #mdpro3-duel-window > header[data-expanded="true"] strong {
+    margin-right: 4px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  #mdpro3-duel-window > header[data-expanded="true"] button:not(.mdpro3-header-toggle) {
+    padding: 4px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
 }

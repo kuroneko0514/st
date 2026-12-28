@@ -1,8 +1,9 @@
 export const EXTENSION_ID = 'mdpro3-duel';
-export const EXTENSION_VERSION = '0.1.17';
-export const RESOURCE_VERSION = 'w14-protectors-686d269b448fba2aeda93d5d';
+export const EXTENSION_VERSION = '0.1.25';
+export const RESOURCE_VERSION = 'w15-ktx2-90b1181e79ca459165add3c5';
 export const DEFAULT_MANIFEST = `https://assets.kuroneko521.cc.cd/releases/${RESOURCE_VERSION}/release.json`;
 const PREVIOUS_DEFAULT_MANIFESTS = new Set([
+  'https://assets.kuroneko521.cc.cd/releases/w14-protectors-686d269b448fba2aeda93d5d/release.json',
   'https://assets.kuroneko521.cc.cd/releases/w14-graves-e8ad35a1baf58f7a2ddebf5f/release.json',
   'https://assets.cloudxu.de5.net/releases/w14-graves-e8ad35a1baf58f7a2ddebf5f/release.json',
   'https://assets.cloudxu.de5.net/releases/w12-85f0c7db432f62264c0c68e9/release.json',

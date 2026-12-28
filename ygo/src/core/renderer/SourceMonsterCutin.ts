@@ -1,6 +1,7 @@
 import { deferredResource } from '../resources/DeferredResource';
 import { resourceFetch } from '../resources/ResourceLoader';
 import { ResourceTextureLoader } from '../resources/ResourceMedia';
+import { applyCompressedTextureToTarget } from '../resources/Ktx2TextureSupport';
 import { assetURL } from "../resources/ResourceConfig";
 import * as THREE from 'three';
 import { SkeletonMesh } from '../../../vendor/spine/node_modules/@esotericsoftware/spine-threejs/dist/SkeletonMesh.js';
@@ -164,6 +165,9 @@ export class SourceMonsterCutins {
             if (index < 0) throw Error('Unbound original Spine page ' + page.name);
             const source = textures[index];
             const wrapped = new ThreeJsTexture(source.image as HTMLImageElement, page.pma);
+            if ((source as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) {
+              applyCompressedTextureToTarget(source as unknown as THREE.CompressedTexture, wrapped.texture, false);
+            }
             wrappers.add(wrapped);
             unbound.delete(source);
             owners.set(source, (owners.get(source) ?? 0) + 1);
@@ -212,6 +216,9 @@ export class SourceMonsterCutins {
     this.loaded.delete(key);
     this.atlasBytes.delete(key);
     void pending.then(resource => resource.atlas.dispose(), () => {});
+  }
+  evictAll() {
+    for (const key of [...this.loaded.keys()]) this.evict(key);
   }
   async renderTextures(code: number) {
     await this.prepare(code);

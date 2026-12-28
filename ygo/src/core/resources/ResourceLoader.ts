@@ -36,8 +36,17 @@ export function rollbackPrepared(added: Set<string>) {
   added.clear();
 }
 type Waiter = { bytes: number; start(): void };
+const defaultFetchConcurrency = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 2 : 6;
+let maxConcurrentFetches = defaultFetchConcurrency;
+export function setResourceConcurrency(limit: number) {
+  maxConcurrentFetches = Math.max(1, Math.min(8, Math.floor(limit)));
+  drain();
+}
+export function getResourceConcurrency() {
+  return maxConcurrentFetches;
+}
 function drain() {
-  while (waiting.length && active < 6 && flightBytes + waiting[0].bytes <= flightLimit) {
+  while (waiting.length && active < maxConcurrentFetches && flightBytes + waiting[0].bytes <= flightLimit) {
     const next = waiting.shift()!;
     active++;
     flightBytes += next.bytes;
@@ -154,6 +163,48 @@ export function managedResourceURL(url: string) {
   if (!roots || /^(blob:|data:)/.test(url)) return false;
   url = new URL(url, typeof location !== 'undefined' ? location.href : 'http://localhost/').href;
   return [...Object.values(roots), ...assetPacks.map(pack => pack.root)].some(root => url.startsWith(root));
+}
+/** Resolve the logical relative asset path inside catalogs.assets() for a managed asset URL. */
+export function managedAssetRelativePath(url: string): string | undefined {
+  if (!roots || /^(blob:|data:)/.test(url)) return undefined;
+  const resolved = new URL(url, typeof location !== 'undefined' ? location.href : 'http://localhost/').href;
+  for (const pack of assetPacks) {
+    if (!resolved.startsWith(pack.root)) continue;
+    return pack.prefix + decodeURIComponent(resolved.slice(pack.root.length).split(/[?#]/)[0]);
+  }
+  if (resolved.startsWith(roots.assets)) {
+    return decodeURIComponent(resolved.slice(roots.assets.length).split(/[?#]/)[0]);
+  }
+  return undefined;
+}
+/** Pure catalog membership lookup (zero network I/O), used for optional variants like .ktx2. */
+export async function hasManagedAsset(url: string): Promise<boolean> {
+  if (!roots || !catalogs || /^(blob:|data:)/.test(url)) return false;
+  const relative = managedAssetRelativePath(url);
+  if (!relative) return false;
+  return Boolean((await catalogs.assets())[relative]);
+}
+/**
+ * Resolve a cataloged `.ktx2` variant URL for any managed image URL (zero network I/O).
+ * Checks the dedicated `ktx2/` asset pack first (immutable delta release), then a sibling `.ktx2`.
+ */
+export async function resolveManagedKtx2URL(sourceUrl: string): Promise<string | undefined> {
+  if (!roots || !catalogs || /^(blob:|data:)/.test(sourceUrl)) return undefined;
+  const relative = managedAssetRelativePath(sourceUrl);
+  if (!relative) return undefined;
+  const ktx2Rel = relative.replace(/\.(?:png|webp|jpe?g)$/i, '.ktx2');
+  if (ktx2Rel === relative) return undefined;
+  const catalog = await catalogs.assets();
+  const packedKey = 'ktx2/' + ktx2Rel;
+  if (catalog[packedKey]) {
+    const pack = assetPacks.find(p => p.prefix === 'ktx2/');
+    return new URL(pack ? ktx2Rel : packedKey, pack ? pack.root : roots.assets).href;
+  }
+  if (catalog[ktx2Rel]) {
+    const siblingPack = assetPacks.find(p => ktx2Rel.startsWith(p.prefix));
+    return new URL(siblingPack ? ktx2Rel.slice(siblingPack.prefix.length) : ktx2Rel, siblingPack ? siblingPack.root : roots.assets).href;
+  }
+  return undefined;
 }
 export async function resourceFile(url: string): Promise<ResourceFile | undefined> {
   if (!roots || !catalogs) return undefined;

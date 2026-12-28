@@ -4,10 +4,20 @@ import { assetURL, serializeCSSURL, setResourceMediaResolver } from './ResourceC
 import {
   managedResourceURL,
   onResourceLoaderDispose,
+  resolveManagedKtx2URL,
   resourceFetch,
   resourceObjectURL,
   retryResourceFailures,
 } from './ResourceLoader';
+import {
+  applyCompressedTextureToTarget,
+  hasHardwareKtx2Support,
+  isPreferKtx2Enabled,
+  isValidKtx2Buffer,
+  ktx2OrientationMatches,
+  parseKtx2Buffer,
+  readKtx2Orientation,
+} from './Ktx2TextureSupport';
 
 const images = shallowReactive(new Map<string, string>()), started = new Set<string>(), failed = new Set<string>();
 let mediaEpoch = 0;
@@ -78,6 +88,104 @@ export async function resolveResourceCSS(css: string): Promise<string> {
 type RestoreBitmap = (current: () => boolean) => Promise<void>;
 const recipes = new WeakMap<THREE.Texture, RestoreBitmap>();
 const closedTextures = new Set<WeakRef<RestoreBitmap>>();
+
+// MDPro3 globalTextureMipmapLimit equivalent: optional half-resolution bitmap decoding (saves ~75% texture VRAM).
+let textureResolutionScale: 0.5 | 1 = 1;
+const MIN_DOWNSCALE_DIMENSION = 256;
+const NO_DOWNSCALE_PATTERN = /(?:^|\/)(?:lut|ramp|curve|mask|font|glyph|digit|noise|normal|nrm|bump|ui-atlas|atlas|pendulum|duel-presentation|phase-button|card-finish)/i;
+
+export function setTextureResolutionScale(scale: 0.5 | 1): void {
+  textureResolutionScale = scale === 0.5 ? 0.5 : 1;
+}
+
+export function getTextureResolutionScale(): 0.5 | 1 {
+  return textureResolutionScale;
+}
+
+export function shouldDownscaleTextureURL(url: string, scale = textureResolutionScale): boolean {
+  return scale < 1 && !NO_DOWNSCALE_PATTERN.test(url);
+}
+
+// Bound simultaneous ImageBitmap decodes so mobile devices (8GB RAM + Termux) avoid transient decode spikes.
+const defaultDecodeConcurrency = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 2 : 4;
+let maxTextureDecodeConcurrency = defaultDecodeConcurrency;
+let activeTextureDecodes = 0;
+const decodeWaiters: Array<() => void> = [];
+
+export function setTextureDecodeConcurrency(limit: number): void {
+  maxTextureDecodeConcurrency = Math.max(1, Math.min(8, Math.floor(limit)));
+  while (activeTextureDecodes < maxTextureDecodeConcurrency && decodeWaiters.length) {
+    activeTextureDecodes++;
+    decodeWaiters.shift()!();
+  }
+}
+
+export function getTextureDecodeConcurrency(): number {
+  return maxTextureDecodeConcurrency;
+}
+
+async function withDecodeSlot<T>(run: () => Promise<T>): Promise<T> {
+  if (activeTextureDecodes >= maxTextureDecodeConcurrency) {
+    await new Promise<void>(resolve => decodeWaiters.push(resolve));
+  } else {
+    activeTextureDecodes++;
+  }
+  try {
+    return await run();
+  } finally {
+    activeTextureDecodes--;
+    if (decodeWaiters.length && activeTextureDecodes < maxTextureDecodeConcurrency) {
+      activeTextureDecodes++;
+      decodeWaiters.shift()!();
+    }
+  }
+}
+
+async function decodeScaledBitmap(
+  blob: Blob,
+  source: string,
+  orientation?: 'flipY' | 'none',
+): Promise<ImageBitmap> {
+  const baseOptions = orientation === undefined ? undefined : { imageOrientation: orientation };
+  const bitmap = await createImageBitmap(blob, baseOptions);
+  if (!shouldDownscaleTextureURL(source)) return bitmap;
+  const maxDim = Math.max(bitmap.width || 0, bitmap.height || 0);
+  if (maxDim < MIN_DOWNSCALE_DIMENSION) return bitmap;
+  const targetWidth = Math.max(128, Math.round(bitmap.width * textureResolutionScale));
+  const targetHeight = Math.max(128, Math.round(bitmap.height * textureResolutionScale));
+  if (targetWidth >= bitmap.width && targetHeight >= bitmap.height) return bitmap;
+  try {
+    const resized = await createImageBitmap(bitmap, {
+      resizeWidth: targetWidth,
+      resizeHeight: targetHeight,
+      resizeQuality: 'medium',
+    });
+    bitmap.close?.();
+    return resized;
+  } catch {
+    return bitmap;
+  }
+}
+
+async function tryLoadKtx2Texture(source: string, expectedFlipY: boolean): Promise<THREE.CompressedTexture | null> {
+  if (!isPreferKtx2Enabled() || !hasHardwareKtx2Support()) return null;
+  const ktx2Url = await resolveManagedKtx2URL(source);
+  if (!ktx2Url) return null;
+  try {
+    const response = await resourceFetch(ktx2Url);
+    if (!response.ok) return null;
+    const buffer = await response.arrayBuffer();
+    if (!isValidKtx2Buffer(buffer)) return null;
+    if (!ktx2OrientationMatches(readKtx2Orientation(buffer), expectedFlipY)) return null;
+    if (!hasHardwareKtx2Support()) return null;
+    return await parseKtx2Buffer(buffer);
+  } catch (error) {
+    if (!hasHardwareKtx2Support()) return null;
+    console.warn('[ResourceMedia] KTX2 纹理加载失败，回退至原图:', ktx2Url, error);
+    return null;
+  }
+}
+
 export async function restoreResourceTextures(current: () => boolean = () => true) {
   const pending = [...closedTextures];
   await Promise.all(Array.from({ length: Math.min(4, pending.length) }, async () => {
@@ -103,38 +211,218 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
       return texture;
     }
     const texture = new THREE.Texture<HTMLImageElement>();
-    if (flipY !== undefined) texture.flipY = flipY;
     let disposed = false;
     let cloned = false;
-    const origClone = texture.clone.bind(texture);
-    texture.clone = function () {
-      cloned = true;
-      return origClone();
-    } as typeof texture.clone;
+    let isBitmapBacked = false;
+    const preLoadClones = new Set<WeakRef<THREE.Texture>>();
+
+    interface BitmapHandleState {
+      texture: THREE.Texture;
+      isClone: boolean;
+      desiredFlipY: boolean;
+      bitmapFlipY: boolean | null;
+      ownBitmap: ImageBitmap | null;
+      disposed: boolean;
+      flipEpoch: number;
+      syncQueued: boolean;
+    }
+
+    const handleStates = new WeakMap<THREE.Texture, BitmapHandleState>();
+    const preLoadCloneStates = new Set<WeakRef<BitmapHandleState>>();
+    const rootState: BitmapHandleState = {
+      texture,
+      isClone: false,
+      desiredFlipY: flipY ?? true,
+      bitmapFlipY: null,
+      ownBitmap: null,
+      disposed: false,
+      flipEpoch: 0,
+      syncQueued: false,
+    };
+    handleStates.set(texture, rootState);
+
+    let activeBitmap: ImageBitmap | null = null;
+    const retainedBitmaps = new Set<ImageBitmap>();
+    let closed = false;
+    let flipping = false;
+    let uploaded: (() => void) | null = null;
+
+    const scheduleOrientationSync = (state: BitmapHandleState) => {
+      if (!isBitmapBacked || state.disposed || state.bitmapFlipY === null || state.syncQueued) return;
+      if ((state.texture as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) return;
+      if (state.desiredFlipY === state.bitmapFlipY) return;
+      state.syncQueued = true;
+      queueMicrotask(() => {
+        state.syncQueued = false;
+        if (state.disposed || (state.texture as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) return;
+        if (state.desiredFlipY === state.bitmapFlipY) return;
+        const targetFlipY = state.desiredFlipY;
+        const epoch = ++state.flipEpoch;
+        if (!state.isClone) flipping = true;
+        void (async () => {
+          let next: ImageBitmap | null = null;
+          const liveCandidate = state.ownBitmap ?? rootState.ownBitmap;
+          const liveOrientation = state.ownBitmap ? state.bitmapFlipY : rootState.bitmapFlipY;
+          if (
+            liveCandidate &&
+            liveOrientation !== null &&
+            typeof createImageBitmap === 'function' &&
+            liveCandidate.width > 0 &&
+            liveCandidate.height > 0
+          ) {
+            try {
+              next =
+                targetFlipY === liveOrientation
+                  ? await createImageBitmap(liveCandidate)
+                  : await createImageBitmap(liveCandidate, { imageOrientation: 'flipY' });
+            } catch {
+              next = null;
+            }
+          }
+          if (!next) {
+            const response = await resourceFetch(source);
+            if (!response.ok) return;
+            const blob = await response.blob();
+            next = await withDecodeSlot(() =>
+              decodeScaledBitmap(blob, source, targetFlipY ? 'flipY' : 'none'),
+            );
+          }
+          if (!state.isClone) flipping = false;
+          if (
+            state.disposed ||
+            epoch !== state.flipEpoch ||
+            (state.texture as unknown as { isCompressedTexture?: boolean }).isCompressedTexture
+          ) {
+            next.close?.();
+            return;
+          }
+          const prevOwn = state.ownBitmap;
+          state.ownBitmap = next;
+          state.bitmapFlipY = targetFlipY;
+          const TextureSourceCtor =
+            (THREE as unknown as { TextureSource?: typeof THREE.Source }).TextureSource ?? THREE.Source;
+          if (state.isClone) {
+            prevOwn?.close?.();
+            state.texture.source = new TextureSourceCtor(next as unknown as HTMLImageElement);
+          } else {
+            closed = false;
+            activeBitmap = next;
+            if (prevOwn && prevOwn !== next) {
+              if (cloned) retainedBitmaps.add(prevOwn);
+              else prevOwn.close?.();
+            }
+            // Always assign a fresh THREE.Source when cloned so flipping the original never
+            // mutates any clone's shared Source.data behind its back.
+            if (cloned) state.texture.source = new TextureSourceCtor(next as unknown as HTMLImageElement);
+            else state.texture.image = next as unknown as HTMLImageElement;
+            if (uploaded) state.texture.onUpdate = uploaded;
+          }
+          state.texture.needsUpdate = true;
+          if (state.desiredFlipY !== state.bitmapFlipY) scheduleOrientationSync(state);
+        })().catch(() => {
+          if (!state.isClone) flipping = false;
+        });
+      });
+    };
+
+    const installReactiveFlipY = (target: THREE.Texture, state: BitmapHandleState) => {
+      if (typeof createImageBitmap !== 'function') {
+        target.flipY = state.desiredFlipY;
+        return;
+      }
+      Object.defineProperty(target, 'flipY', {
+        get: () => state.desiredFlipY,
+        set: (value: boolean) => {
+          const next = Boolean(value);
+          if (next === state.desiredFlipY) return;
+          state.desiredFlipY = next;
+          state.flipEpoch++;
+          scheduleOrientationSync(state);
+        },
+        configurable: true,
+        enumerable: true,
+      });
+    };
+    installReactiveFlipY(texture, rootState);
+
+    const wrapPreLoadClone = (target: THREE.Texture) => {
+      const origClone = target.clone.bind(target);
+      target.clone = function () {
+        cloned = true;
+        const copy = origClone();
+        if ((target as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) {
+          applyCompressedTextureToTarget(target as unknown as THREE.CompressedTexture, copy, true);
+        } else {
+          const parentState = handleStates.get(target) ?? rootState;
+          const cloneState: BitmapHandleState = {
+            texture: copy,
+            isClone: true,
+            desiredFlipY: parentState.desiredFlipY,
+            bitmapFlipY: parentState.bitmapFlipY,
+            ownBitmap: null,
+            disposed: false,
+            flipEpoch: 0,
+            syncQueued: false,
+          };
+          handleStates.set(copy, cloneState);
+          installReactiveFlipY(copy, cloneState);
+          copy.addEventListener('dispose', () => {
+            cloneState.disposed = true;
+            cloneState.ownBitmap?.close?.();
+            cloneState.ownBitmap = null;
+          });
+          preLoadClones.add(new WeakRef(copy));
+          if (!isBitmapBacked) preLoadCloneStates.add(new WeakRef(cloneState));
+          wrapPreLoadClone(copy);
+        }
+        return copy;
+      } as typeof target.clone;
+    };
+    wrapPreLoadClone(texture);
+    const applyCompressedToTextureAndClones = (compressed: THREE.CompressedTexture) => {
+      applyCompressedTextureToTarget(compressed, texture, texture.colorSpace !== THREE.NoColorSpace);
+      for (const cloneRef of preLoadClones) {
+        const clone = cloneRef.deref();
+        if (clone) {
+          applyCompressedTextureToTarget(compressed, clone, clone.colorSpace !== THREE.NoColorSpace);
+        }
+      }
+      preLoadClones.clear();
+      preLoadCloneStates.clear();
+    };
     this.manager.itemStart(source);
     if (typeof createImageBitmap === 'function') {
-      let activeBitmap: ImageBitmap | null = null;
-      let closed = false;
-      let flipping = false;
       const restore: RestoreBitmap = async current => {
         if (disposed || !closed) return;
+        const compressed = await tryLoadKtx2Texture(source, flipY ?? texture.flipY);
+        if (compressed) {
+          if (disposed || !closed || !current()) { compressed.dispose(); return; }
+          closedTextures.delete(ref);
+          closed = false;
+          applyCompressedToTextureAndClones(compressed);
+          return;
+        }
         const response = await resourceFetch(source);
         if (!response.ok) throw Error(`Texture restore HTTP ${response.status}: ${source}`);
-        const bitmap = await createImageBitmap(await response.blob(), {
-          imageOrientation: texture.flipY ? 'flipY' : 'none',
-        });
+        const targetFlipY = rootState.desiredFlipY;
+        const bitmap = await withDecodeSlot(async () =>
+          decodeScaledBitmap(await response.blob(), source, targetFlipY ? 'flipY' : 'none'),
+        );
         if (disposed || !closed || !current()) { bitmap.close(); return; }
         closedTextures.delete(ref);
         closed = false;
         activeBitmap = bitmap;
+        rootState.ownBitmap = bitmap;
+        rootState.bitmapFlipY = targetFlipY;
         texture.image = bitmap as unknown as HTMLImageElement;
         texture.onUpdate = uploaded;
         texture.needsUpdate = true;
+        if (rootState.desiredFlipY !== rootState.bitmapFlipY) scheduleOrientationSync(rootState);
       };
       const ref = new WeakRef(restore);
       // Retain the recipe until disposal, including while onUpdate is null.
       recipes.set(texture, restore);
-      const uploaded = () => {
+      uploaded = () => {
         if (!flipping && !cloned && !disposed) {
           closeBitmap();
           closedTextures.add(ref);
@@ -146,24 +434,40 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
         texture.onUpdate = null;
         activeBitmap?.close?.();
         activeBitmap = null;
+        rootState.ownBitmap = null;
       };
       texture.addEventListener('dispose', () => {
         disposed = true;
+        rootState.disposed = true;
         recipes.delete(texture);
         closedTextures.delete(ref);
+        preLoadClones.clear();
+        preLoadCloneStates.clear();
         closeBitmap();
+        for (const bmp of retainedBitmaps) bmp.close?.();
+        retainedBitmaps.clear();
       });
-      void resourceFetch(source)
-        .then(r => {
-          if (r.ok === false) throw Error(`Texture HTTP ${r.status}: ${source}`);
-          return r.blob();
-        })
-        .then(b =>
-          createImageBitmap(b, flipY === undefined ? undefined : { imageOrientation: flipY ? 'flipY' : 'none' }).then(
+      void (async () => {
+        const compressed = await tryLoadKtx2Texture(source, flipY ?? true);
+        if (compressed) {
+          if (disposed) {
+            compressed.dispose();
+            return;
+          }
+          applyCompressedToTextureAndClones(compressed);
+          onLoad?.(texture);
+          return;
+        }
+        const response = await resourceFetch(source);
+        if (response.ok === false) throw Error(`Texture HTTP ${response.status}: ${source}`);
+        const blob = await response.blob();
+        const decodeFlipY = rootState.desiredFlipY;
+        const decoded = await withDecodeSlot(() =>
+          decodeScaledBitmap(blob, source, decodeFlipY ? 'flipY' : 'none').then(
             bitmap => ({ kind: 'bitmap' as const, bitmap }),
             err => {
               if (typeof Image === 'undefined' || typeof URL.createObjectURL !== 'function') throw err;
-              const tempUrl = URL.createObjectURL(b);
+              const tempUrl = URL.createObjectURL(blob);
               return new Promise<{ kind: 'image'; image: HTMLImageElement }>((resolve, reject) => {
                 const img = new Image();
                 img.onload = () => { URL.revokeObjectURL(tempUrl); resolve({ kind: 'image', image: img }); };
@@ -172,46 +476,39 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
               });
             },
           ),
-        )
-        .then(decoded => {
-          if (decoded.kind === 'image') {
-            if (disposed) return;
-            texture.image = decoded.image;
-            texture.needsUpdate = true;
-            onLoad?.(texture);
-            return;
-          }
-          const { bitmap } = decoded;
-          if (disposed) {
-            bitmap.close?.();
-            return;
-          }
-          activeBitmap = bitmap;
-          texture.image = bitmap as unknown as HTMLImageElement;
-          texture.onUpdate = uploaded;
+        );
+        if (decoded.kind === 'image') {
+          if (disposed) return;
+          texture.image = decoded.image;
           texture.needsUpdate = true;
           onLoad?.(texture);
-          if (flipY === undefined && typeof ImageBitmap !== 'undefined' && bitmap instanceof ImageBitmap) {
-            queueMicrotask(() => queueMicrotask(() => {
-              if (closed || disposed || !texture.flipY || activeBitmap !== bitmap) return;
-              flipping = true;
-              void createImageBitmap(bitmap, { imageOrientation: 'flipY' })
-                .then(flipped => {
-                  flipping = false;
-                  if (closed || disposed || activeBitmap !== bitmap) {
-                    flipped.close?.();
-                    return;
-                  }
-                  activeBitmap = flipped;
-                  bitmap.close?.();
-                  texture.image = flipped as unknown as HTMLImageElement;
-                  texture.needsUpdate = true;
-                }, () => {
-                  flipping = false;
-                });
-            }));
+          return;
+        }
+        const { bitmap } = decoded;
+        if (disposed) {
+          bitmap.close?.();
+          return;
+        }
+        isBitmapBacked = true;
+        activeBitmap = bitmap;
+        rootState.ownBitmap = bitmap;
+        rootState.bitmapFlipY = decodeFlipY;
+        texture.image = bitmap as unknown as HTMLImageElement;
+        texture.onUpdate = uploaded;
+        texture.needsUpdate = true;
+        for (const cloneRef of preLoadCloneStates) {
+          const cloneState = cloneRef.deref();
+          if (cloneState && !cloneState.disposed) {
+            cloneState.bitmapFlipY = decodeFlipY;
+            if (cloneState.desiredFlipY !== decodeFlipY) scheduleOrientationSync(cloneState);
           }
-        })
+        }
+        preLoadCloneStates.clear();
+        onLoad?.(texture);
+        if (rootState.desiredFlipY !== rootState.bitmapFlipY) {
+          scheduleOrientationSync(rootState);
+        }
+      })()
         .catch(error => { this.manager.itemError(source); onError?.(error); })
         .finally(() => this.manager.itemEnd(source));
       return texture;

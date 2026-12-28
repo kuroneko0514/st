@@ -40,7 +40,7 @@ export function readActivePlayerDeckName(
       const parsed = JSON.parse(rawSetup) as { deckNames?: unknown } | null;
       if (Array.isArray(parsed?.deckNames) && typeof parsed.deckNames[0] === 'string') {
         const name = parsed.deckNames[0].trim();
-        if (name && name !== CUSTOM_DUEL_DECK) return name;
+        if (name && name !== CUSTOM_DUEL_DECK) return name.replace(/\.ydk$/i, '').trim() || name;
       }
     }
   } catch (error) {
@@ -86,16 +86,24 @@ export function syncDuelCardsInRoot(root: ParentNode, options: SyncDuelCardsOpti
     const { cards, directives } = readFloorCards(floor, options.chat);
     for (const [i, card] of cards.entries()) {
       const directive = directives[i];
-      const fill = (selector: string, value: string) => {
-        const node = card.querySelector(selector);
-        if (node && node.textContent !== value) node.textContent = value;
+      // SillyTavern's DOMPurify hook rewrites message classes to `.custom-*`, while
+      // non-sanitized DOM or tests may keep the original `.ygo-1b-*` class names.
+      const fill = (selectors: string | readonly string[], value: string) => {
+        const list = typeof selectors === 'string' ? [selectors] : selectors;
+        for (const selector of list) {
+          const node = card.querySelector(selector);
+          if (node) {
+            if (node.textContent !== value) node.textContent = value;
+            return;
+          }
+        }
       };
       fill('[data-ygo-player-deck]', deckText);
       fill('[data-ygo-player-name]', playerName || '我方');
-      fill('.ygo-1b-opponent-name', directive?.opponentName ?? '对手');
-      fill('.ygo-1b-opponent-deck', directive?.deckQuery ?? '待选卡组');
-      fill('.ygo-1b-tier-val', directive?.strength ?? '不限');
-      fill('.ygo-1b-first-val', directive ? FIRST_LABEL[directive.firstPlayer] : '随机');
+      fill(['.ygo-1b-opponent-name', '.custom-ygo-1b-opponent-name'], directive?.opponentName ?? '对手');
+      fill(['.ygo-1b-opponent-deck', '.custom-ygo-1b-opponent-deck'], directive?.deckQuery ?? '待选卡组');
+      fill(['.ygo-1b-tier-val', '.custom-ygo-1b-tier-val'], directive?.strength ?? '不限');
+      fill(['.ygo-1b-first-val', '.custom-ygo-1b-first-val'], directive ? FIRST_LABEL[directive.firstPlayer] : '随机');
       fill('[data-ygo-duel-cta-text]', ctaLabel);
       card.dataset.tier = directive?.strength ?? '';
       card.dataset.first = directive ? FIRST_LABEL[directive.firstPlayer] : '';

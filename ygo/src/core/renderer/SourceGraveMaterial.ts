@@ -85,6 +85,8 @@ export interface SourceGraveMaterialContext {
   trail?: boolean;
   presentation?: boolean;
   mirrorOnceSamplers?: string[];
+  /** Enable hardware trilinear mipmap + anisotropic sampling on dynamic 3D card front _MainTex so card text remains legible at hand/field scale. */
+  cardFrontMipmap?: boolean;
 }
 interface SceneBinding {
   uniform: string;
@@ -470,13 +472,21 @@ export function sourceGraveMaterial(
         throw new Error(
           `Source comparison texture needs explicit depth comparison and level-zero sampling: ${texture.name}`,
         );
+      const isCardFrontMip = !vertex && Boolean(context.cardFrontMipmap) && texture.name === '_MainTex';
+      if (isCardFrontMip) {
+        // Use hardware trilinear mipmapping + anisotropic filtering for dynamic 3D card faces
+        // so high-resolution Chinese typography does not suffer level-0 minification aliasing.
+        body = body.replaceAll(`sourceSampleRepeatL0(sourceTexture${texture.index},`, `texture(sourceTexture${texture.index},`);
+      }
+      const isCompressed = Boolean((value as THREE.CompressedTexture).isCompressedTexture);
       if (
         !comparison &&
         !pointDepth &&
         !opaque &&
         !cube &&
+        !isCardFrontMip &&
         (value.generateMipmaps ||
-          value.mipmaps.length ||
+          (isCompressed ? value.mipmaps.length === 0 : value.mipmaps.length > 0) ||
           value.minFilter !== THREE.LinearFilter ||
           value.magFilter !== THREE.LinearFilter ||
           (!clampSamplers.includes(texture) && (value.wrapS !== THREE.RepeatWrapping ||

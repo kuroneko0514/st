@@ -52,7 +52,8 @@ export function* sourceCardQueryRows(event: Event, bytes: Uint8Array = Uint8Arra
     if (flags & 0x200000) values.lscale = word();
     if (flags & 0x400000) values.rscale = word();
     if (flags & 0x800000) { values.link = word(); values.linkMarker = word(); }
-    if (flags & ~0xefffff || at !== end) throw Error('Invalid source log card query row flags or length');
+    // Bit 0x100000 (RefreshHand mask 0x181fff) is echoed by ocgcore with zero payload bytes.
+    if (flags & ~0xffffff || at !== end) throw Error('Invalid source log card query row flags or length');
     yield { address, values };
   }
 }

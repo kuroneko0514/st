@@ -1,6 +1,7 @@
 import { parseYdk } from '../deck/DeckEditorModel';
 import { assetURL, runtimeURL } from './ResourceConfig';
 import { commitPrepared, rollbackPrepared, prepareResource, recordPreparedCacheHits, resourceCatalog } from './ResourceLoader';
+import { hasHardwareKtx2Support, isPreferKtx2Enabled } from './Ktx2TextureSupport';
 import { scheduleResourceTrim, setActiveResourceHashes, openResourceCache, readCachedResourceHashes, type ResourceFile } from './ResourceIO';
 import { soundNamesForAssetPaths } from '../audio/FieldSoundPlayer';
 import { premiumMateIds, premiumMateRule } from '../renderer/SourcePremiumMate';
@@ -18,6 +19,9 @@ export interface DuelPreloadAppearance {
   protectors?: readonly number[];
   mates?: readonly number[];
   stands?: readonly number[];
+  skipCutins?: boolean;
+  skipCardEffects?: boolean;
+  skipMates?: boolean;
 }
 const common = new Set(['attack-presentation', 'blue-eyes-final', 'card-break-release', 'card-effects', 'card-material',
   'card-status', 'card-token', 'cinematics-28', 'duel-presentation', 'xyz', 'xyz-in', 'phase-banner-presentation',
@@ -102,7 +106,7 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
   const sourceGraveKits = new Set([...graves].filter(id => !/^Grave_00[23]$/.test(id)));
   const protectorPaths = protectorTexturePaths(appearance?.protectors?.length ? appearance.protectors : [1070001]);
   const mateSelection = customMateModelPaths(
-    appearance?.mates?.length ? appearance.mates : [1000001],
+    appearance?.skipMates ? [] : (appearance?.mates?.length ? appearance.mates : [1000001]),
     appearance?.stands?.length ? appearance.stands : [1110001],
   );
   const selectedPaths: string[] = [];
@@ -118,7 +122,7 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
     const isSelectedMateAudio = path.startsWith('mates/audio/') && path.endsWith('.ogg') && (
       [...mateSelection.audioPrefixes].some(prefix => parts[2]?.toLowerCase().startsWith(prefix))
     );
-    const selected = common.has(parts[0])
+    const selected = (common.has(parts[0]) && !(appearance?.skipCardEffects && parts[0] === 'card-effects'))
       || (parts[0] === 'mats' && mats.includes(parts[1]))
       || (parts[0] === 'cards' && (parts[1] !== 'closeups' || wanted.has(parts[2]?.split('.')[0])))
       || (parts[0] === 'deck-editor' && (
@@ -127,7 +131,7 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
         || (parts[1] === 'finish' && !path.endsWith('.asm.txt'))
         || (parts[1] === 'art' && wanted.has(parts[2]?.split('.')[0]))
       ))
-      || (parts[0] === 'monster-cutins' && (path === 'monster-cutins/manifest.json' || cutinCodes.has(parts[1])))
+      || (parts[0] === 'monster-cutins' && (path === 'monster-cutins/manifest.json' || (!appearance?.skipCutins && cutinCodes.has(parts[1]))))
       || (parts[0] === 'graves' && (
         path === 'graves/Grave_activation_Grave.json'
         || path === 'graves/Grave_activation_Exclude.json'
@@ -146,7 +150,13 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
       || mateSelection.paths.has(path)
       || isSelectedMateAudio;
     if (selected) {
-      selectedPaths.push(path);
+      let targetPath = path;
+      if (isPreferKtx2Enabled() && hasHardwareKtx2Support() && /\.(?:png|webp|jpe?g)$/i.test(path)) {
+        const ktx2Rel = path.replace(/\.(?:png|webp|jpe?g)$/i, '.ktx2');
+        if (assets['ktx2/' + ktx2Rel]) targetPath = 'ktx2/' + ktx2Rel;
+        else if (assets[ktx2Rel]) targetPath = ktx2Rel;
+      }
+      selectedPaths.push(targetPath);
       if (/^(?:audio\/se_|card-status\/audio\/|field-peripherals\/audio\/)/.test(path) || isSelectedMateAudio) {
         soundAssetPaths.push(path);
       }

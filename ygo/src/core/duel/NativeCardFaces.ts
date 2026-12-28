@@ -108,6 +108,48 @@ export function fitPrintText(
 
 /** Original OCG assets + prefab coordinates. Browser font layout is not TMP. */
 export class NativeCardFaces {
+  private resolutionScale: 0.5 | 1 = 1;
+  private maxConcurrentRenders =
+    typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 1 : 2;
+  private activeRenders = 0;
+  private renderWaiters: Array<() => void> = [];
+
+  setResolutionScale(scale: 0.5 | 1) {
+    const next: 0.5 | 1 = scale === 0.5 ? 0.5 : 1;
+    if (next === this.resolutionScale) return;
+    this.resolutionScale = next;
+    this.cache.clear();
+    this.completeTextures.clear();
+  }
+  getResolutionScale(): 0.5 | 1 {
+    return this.resolutionScale;
+  }
+  setMaxConcurrentRenders(limit: number) {
+    this.maxConcurrentRenders = Math.max(1, Math.min(4, Math.floor(limit)));
+    while (this.activeRenders < this.maxConcurrentRenders && this.renderWaiters.length) {
+      this.activeRenders++;
+      this.renderWaiters.shift()!();
+    }
+  }
+  getMaxConcurrentRenders(): number {
+    return this.maxConcurrentRenders;
+  }
+  private async withRenderSlot<T>(run: () => Promise<T>): Promise<T> {
+    if (this.activeRenders >= this.maxConcurrentRenders) {
+      await new Promise<void>(resolve => this.renderWaiters.push(resolve));
+    } else {
+      this.activeRenders++;
+    }
+    try {
+      return await run();
+    } finally {
+      this.activeRenders--;
+      if (this.renderWaiters.length && this.activeRenders < this.maxConcurrentRenders) {
+        this.activeRenders++;
+        this.renderWaiters.shift()!();
+      }
+    }
+  }
   private pinned = new Set<number>();
   pinForDuel(codes: readonly number[]) {
     this.pinned = new Set(codes);
@@ -179,16 +221,22 @@ export class NativeCardFaces {
   get(card: Pick<NativeCard, 'code'>): Promise<string> {
     let face = this.cache.get(card.code);
     if (!face) {
-      face = this.render(card.code)
+      const scale = this.resolutionScale;
+      face = this.withRenderSlot(() => this.render(card.code))
         .then(canvas => {
           // CardModel_front Y=180, v=0 on +Z; shared loader keeps flipY=false.
+          // Half-resolution mode (362x527) cuts per-card VRAM from ~2.91 MiB to ~0.73 MiB (-75%).
+          const outW = Math.round(WIDTH * scale);
+          const outH = Math.round(HEIGHT * scale);
           const source = document.createElement('canvas');
-          source.width = WIDTH;
-          source.height = HEIGHT;
+          source.width = outW;
+          source.height = outH;
           const target = source.getContext('2d')!;
-          target.translate(0, HEIGHT);
+          target.imageSmoothingEnabled = true;
+          if ('imageSmoothingQuality' in target) target.imageSmoothingQuality = 'high';
+          target.translate(0, outH);
           target.scale(1, -1);
-          target.drawImage(canvas, 0, 0);
+          target.drawImage(canvas, 0, 0, WIDTH, HEIGHT, 0, 0, outW, outH);
           const url = source.toDataURL('image/png');
           if (this.isCompletePrint(canvas)) {
             this.completeTextures.set(url, card.code);

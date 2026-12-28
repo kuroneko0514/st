@@ -1,6 +1,6 @@
 <template>
   <div class="md-app-root">
-    <ResourceStatus />
+    <ResourceStatus :hide-loading="!editingDeck && !debugView" />
     <DuelBoard3D
       v-if="fieldMounted"
       ref="boardRef"

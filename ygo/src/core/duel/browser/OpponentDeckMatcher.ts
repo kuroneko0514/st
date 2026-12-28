@@ -16,6 +16,8 @@ export interface OpponentDeckEntry {
   readonly strength: DuelStrengthTier;
   readonly aliases: readonly string[];
   readonly tags: readonly string[];
+  /** When set, this deck is strictly reserved for matching opponent character names. */
+  readonly exclusiveOpponents?: readonly string[];
   readonly source: string;
   readonly ydk: string;
 }
@@ -85,6 +87,21 @@ function defaultRng(): number {
   }
 }
 
+function matchesExclusiveOpponent(entry: OpponentDeckEntry, opponentName: string | undefined): boolean {
+  if (!entry.exclusiveOpponents?.length) return false;
+  const normOpp = norm(opponentName ?? '');
+  if (!normOpp) return false;
+  return entry.exclusiveOpponents.some(name => {
+    const target = norm(name);
+    return Boolean(target && (normOpp === target || normOpp.includes(target)));
+  });
+}
+
+function isEntryAllowedForOpponent(entry: OpponentDeckEntry, opponentName: string | undefined): boolean {
+  if (!entry.exclusiveOpponents?.length) return true;
+  return matchesExclusiveOpponent(entry, opponentName);
+}
+
 interface ScoredEntry {
   entry: OpponentDeckEntry;
   score: number;
@@ -93,12 +110,18 @@ interface ScoredEntry {
   effectiveHits: number;
 }
 
-function scoreEntries(tokens: readonly string[], fullNorm: string, sourceKind: 'query' | 'character'): ScoredEntry[] {
+function scoreEntries(
+  entries: readonly OpponentDeckEntry[],
+  tokens: readonly string[],
+  fullNorm: string,
+  sourceKind: 'query' | 'character',
+  opponentName?: string,
+): ScoredEntry[] {
   const scored: ScoredEntry[] = [];
   const normTokens = tokens.map(norm).filter(Boolean);
   if (!normTokens.length) return scored;
 
-  for (const entry of DECK_LIBRARY) {
+  for (const entry of entries) {
     const normAliases = entry.aliases.map(norm);
     const normTags = entry.tags.map(norm);
     const normName = norm(entry.name);
@@ -151,6 +174,11 @@ function scoreEntries(tokens: readonly string[], fullNorm: string, sourceKind: '
       }
     }
 
+    const exclusiveHit = matchesExclusiveOpponent(entry, opponentName);
+    if (sourceKind === 'character' && score === 0 && exclusiveHit) {
+      score = 45;
+      tokenHits = normTokens.length;
+    }
     if (score === 0) continue;
     // Reward decks that satisfy every requested keyword (e.g., "半龙女仆 星辰" or "妹卡 融合").
     if (normTokens.length > 1 && tokenHits === normTokens.length) {
@@ -164,6 +192,8 @@ function scoreEntries(tokens: readonly string[], fullNorm: string, sourceKind: '
         : hasNameOrAliasHit
           ? 2
           : 1;
+    // Prefer a character's exclusive signature deck on matching queries without breaking explicit strength or sub-variant selection.
+    if (exclusiveHit) score += 20;
     scored.push({ entry, score, kind, tier, effectiveHits });
   }
 
@@ -220,9 +250,10 @@ function selectScoredPool(
 export function searchOpponentDecks(options: OpponentDeckSearchOptions): OpponentDeckSearchResult {
   const requestedStrength = normalizeStrengthTier(options.strength);
   const tokens = tokenize(options.deckQuery);
+  const eligible = DECK_LIBRARY.filter(entry => isEntryAllowedForOpponent(entry, options.opponentName));
 
   if (!isRandomQuery(tokens)) {
-    const scored = scoreEntries(tokens, norm(options.deckQuery ?? ''), 'query');
+    const scored = scoreEntries(eligible, tokens, norm(options.deckQuery ?? ''), 'query', options.opponentName);
     if (scored.length > 0) {
       const selected = selectScoredPool(scored, requestedStrength);
       return {
@@ -238,7 +269,7 @@ export function searchOpponentDecks(options: OpponentDeckSearchOptions): Opponen
   // Fallback to opponent character name when deck query is omitted/random or had zero hits.
   const charTokens = tokenize(options.opponentName);
   if (charTokens.length > 0) {
-    const charScored = scoreEntries(charTokens, norm(options.opponentName ?? ''), 'character');
+    const charScored = scoreEntries(eligible, charTokens, norm(options.opponentName ?? ''), 'character', options.opponentName);
     if (charScored.length > 0) {
       const selected = selectScoredPool(charScored, requestedStrength, 'character');
       return {
@@ -251,7 +282,7 @@ export function searchOpponentDecks(options: OpponentDeckSearchOptions): Opponen
     }
   }
 
-  const base = applyStrengthFilter(DECK_LIBRARY, requestedStrength);
+  const base = applyStrengthFilter(eligible, requestedStrength);
   return {
     pool: base.pool,
     matchedBy: isRandomQuery(tokens) ? 'random' : 'fallback',

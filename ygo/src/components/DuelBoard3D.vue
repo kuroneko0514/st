@@ -62,6 +62,46 @@
     >
       <template #display-settings>
         <DuelPerformanceRecorder v-if="scene3D" :capture="scene3D.frameProfile.capture" :context="performanceRecordingContext" />
+        <fieldset class="duel-perf-settings" aria-label="画质与性能设置">
+          <legend>画质与性能（省内存 / 高帧率）</legend>
+          <div class="perf-preset-row">
+            <button type="button" :aria-pressed="perfSettings.quality === 'high'" @click="applyPerfPreset('high')">高画质</button>
+            <button type="button" :aria-pressed="perfSettings.quality === 'balanced'" @click="applyPerfPreset('balanced')">平衡</button>
+            <button type="button" :aria-pressed="perfSettings.quality === 'performance'" @click="applyPerfPreset('performance')">极速省内存</button>
+          </div>
+          <label>渲染缩放 <output>{{ Math.round(perfSettings.renderScale * 100) }}%</output>
+            <input type="range" aria-label="渲染缩放" min="0.5" max="1" step="0.05" :value="perfSettings.renderScale"
+              @input="updatePerfSetting('renderScale', Number(($event.target as HTMLInputElement).value))" />
+          </label>
+          <label>帧率上限
+            <select aria-label="帧率上限" :value="perfSettings.maxFps"
+              @change="updatePerfSetting('maxFps', Number(($event.target as HTMLSelectElement).value) as FpsCap)">
+              <option :value="0">不限</option>
+              <option :value="60">60 FPS</option>
+              <option :value="30">30 FPS（手机省电）</option>
+            </select>
+          </label>
+          <label>场景贴图分辨率（卡面始终高清）
+            <select aria-label="场景贴图分辨率" :value="perfSettings.textureResolution"
+              @change="updatePerfSetting('textureResolution', ($event.target as HTMLSelectElement).value as TextureResolutionMode)">
+              <option value="full">原始分辨率（100%）</option>
+              <option value="half">省内存半分辨率（50%，省 75% 显存）</option>
+            </select>
+          </label>
+          <label><input type="checkbox" aria-label="硬件抗锯齿 MSAA" :checked="perfSettings.antialias"
+            @change="updatePerfSetting('antialias', ($event.target as HTMLInputElement).checked)" />硬件抗锯齿（MSAA，切换后刷新/重开生效）</label>
+          <label><input type="checkbox" aria-label="优先硬件压缩纹理 KTX2" :checked="perfSettings.preferKtx2"
+            @change="updatePerfSetting('preferKtx2', ($event.target as HTMLInputElement).checked)" />优先 KTX2 硬件压缩纹理（ASTC / BC7）</label>
+          <label><input type="checkbox" aria-label="怪兽召唤演出 Cutin" :checked="perfSettings.cutinEnabled"
+            @change="updatePerfSetting('cutinEnabled', ($event.target as HTMLInputElement).checked)" />怪兽召唤演出（Spine Cutin）</label>
+          <label><input type="checkbox" aria-label="卡片专属 3D 特效" :checked="perfSettings.cardEffectsEnabled"
+            @change="updatePerfSetting('cardEffectsEnabled', ($event.target as HTMLInputElement).checked)" />卡片专属 3D 效果演出</label>
+          <label><input type="checkbox" aria-label="召唤过场动画" :checked="perfSettings.summonEffectsEnabled"
+            @change="updatePerfSetting('summonEffectsEnabled', ($event.target as HTMLInputElement).checked)" />融合 / 同调 / 超量 / 连接召唤过场</label>
+          <label><input type="checkbox" aria-label="3D 桌宠" :checked="perfSettings.matesEnabled"
+            @change="updatePerfSetting('matesEnabled', ($event.target as HTMLInputElement).checked)" />3D 桌宠（关闭可免除骨骼蒙皮与阴影）</label>
+          <small>卡面始终保持 724×1054 高清并开启三线性 Mipmap + 16× 各向异性过滤；关闭演出会立即释放已驻留 Spine 图集显存。</small>
+        </fieldset>
         <fieldset class="duel-speed-settings" aria-label="决斗加速设置">
           <legend>决斗加速</legend>
           <label>加速倍率 <output>{{ duelAcc }} 倍</output>
@@ -91,6 +131,8 @@
         <div class="duel-appearance-settings">
           <fieldset class="field-theme-settings" aria-label="场地设置">
             <legend>场地</legend>
+            <label><input type="checkbox" aria-label="对手外观随卡组自动匹配" :checked="autoOpponentAppearance"
+              @change="setAutoOpponentAppearance(($event.target as HTMLInputElement).checked)" />对手场地／伙伴／墓地／卡背随对手卡组自动切换（未命中时随机）</label>
             <label>我方场地<select aria-label="我方场地" :value="nearTheme" :disabled="isLoadingNear || graveLoading.near"
               @change="setPlayerTheme(($event.target as HTMLSelectElement).value)">
               <option v-for="theme in FIELD_THEMES" :key="theme.id" :value="theme.id">{{ theme.name }}</option>
@@ -117,8 +159,10 @@
             <p v-if="graveLoading.near || graveLoading.far" role="status">正在加载墓地套件…</p>
             <p v-if="graveError" role="alert">{{ graveError }}</p>
           </div>
-          <MateSettings v-if="scene3D" :peripherals="scene3D.peripherals" @loading="mateLoading = $event" />
-          <ProtectorSettings v-if="scene3D" :cards="scene3D.cardModels" @loading="protectorLoading = $event" />
+          <MateSettings v-if="scene3D" :peripherals="scene3D.peripherals" :auto-opponent="autoOpponentAppearance"
+            @loading="mateLoading = $event" @manual-opponent-change="kind => { manualOpponentOverrides[kind] = true; }" />
+          <ProtectorSettings v-if="scene3D" :cards="scene3D.cardModels" :auto-opponent="autoOpponentAppearance"
+            @loading="protectorLoading = $event" @manual-opponent-change="manualOpponentOverrides.protector = true" />
         </div>
       </template>
     </NativeDuelControls>
@@ -539,7 +583,19 @@ import { sourceFieldInfo, type SourceFieldInfo } from '../core/duel/SourceFieldI
 import { sourceDuelStartState } from '../core/duel/SourceDuelStart';
 import { tossText, type NativeToss } from '../core/duel/SourceToss';
 import { GRAVE_KITS } from '../core/renderer/GraveKits';
-import { FIELD_APPEARANCE_KEY, readDuelPreference, readFieldAppearance, saveDuelPreference } from '../core/duel/DuelPreferences';
+import {
+  FIELD_APPEARANCE_KEY,
+  presetPerformanceSettings,
+  readDuelPerformanceSettings,
+  readDuelPreference,
+  readFieldAppearance,
+  saveDuelPerformanceSettings,
+  saveDuelPreference,
+  type DuelPerformanceSettings,
+  type FpsCap,
+  type RenderQualityPreset,
+  type TextureResolutionMode,
+} from '../core/duel/DuelPreferences';
 import MateSettings from './MateSettings.vue';
 import ProtectorSettings from './ProtectorSettings.vue';
 import DuelPerformanceRecorder from './DuelPerformanceRecorder.vue';
@@ -548,6 +604,12 @@ import { resourceProgress } from '../core/resources/ResourceLoader';
 import { retryMediaResources } from '../core/resources/ResourceMedia';
 import { isPositiveTimeScale } from '../core/renderer/SourceFrameClock';
 import type { GraveSide } from '../core/renderer/GraveModel';
+import {
+  mateModelPrefab,
+  resolveOpponentAppearance,
+  standFarPrefab,
+  type ResolvedOpponentAppearance,
+} from '../core/duel/OpponentAppearanceMatcher';
 
 const canvasContainer = ref<HTMLDivElement | null>(null);
 const sceneError = ref('');
@@ -603,6 +665,18 @@ function setCloseupEnabled(value: boolean) {
   if (scene3D) scene3D.cardModels.closeups.enabled = value;
 }
 const emit = defineEmits<{ 'debug-view': [value: boolean]; deck: [] }>();
+const perfSettings = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
+function applyPerfSettings(next: DuelPerformanceSettings) {
+  perfSettings.value = { ...next };
+  saveDuelPerformanceSettings(perfSettings.value);
+  scene3D?.applyPerformanceSettings(perfSettings.value);
+}
+function applyPerfPreset(preset: RenderQualityPreset) {
+  applyPerfSettings(presetPerformanceSettings(preset));
+}
+function updatePerfSetting<K extends keyof DuelPerformanceSettings>(key: K, value: DuelPerformanceSettings[K]) {
+  applyPerfSettings({ ...perfSettings.value, [key]: value });
+}
 watch(
   [nativeMode, showDebug],
   () => {
@@ -738,10 +812,35 @@ const phaseReady = ref(false);
 const presentationDiagnostics = ref('');
 const graveSides = ['near', 'far'] as const;
 const savedAppearance = readFieldAppearance();
+const autoOpponentAppearance = ref(savedAppearance.autoOpponent);
+const manualOpponentOverrides = reactive({
+  field: false,
+  grave: false,
+  mate: false,
+  stand: false,
+  protector: false,
+});
+let applyingAutoOpponent = false;
 const graveKits = reactive({ near: savedAppearance.nearGrave, far: savedAppearance.farGrave });
 function saveAppearance() {
-  saveDuelPreference(FIELD_APPEARANCE_KEY, { near: duelFieldAPI.getPlayerField().id, far: duelFieldAPI.getOpponentField().id,
-    nearGrave: graveKits.near, farGrave: graveKits.far });
+  saveDuelPreference(FIELD_APPEARANCE_KEY, {
+    near: duelFieldAPI.getPlayerField().id,
+    far: duelFieldAPI.getOpponentField().id,
+    nearGrave: graveKits.near,
+    farGrave: graveKits.far,
+    autoOpponent: autoOpponentAppearance.value,
+  });
+}
+function setAutoOpponentAppearance(enabled: boolean) {
+  autoOpponentAppearance.value = Boolean(enabled);
+  if (autoOpponentAppearance.value) {
+    manualOpponentOverrides.field = false;
+    manualOpponentOverrides.grave = false;
+    manualOpponentOverrides.mate = false;
+    manualOpponentOverrides.stand = false;
+    manualOpponentOverrides.protector = false;
+  }
+  saveAppearance();
 }
 const graveLoading = reactive({ near: true, far: true });
 const graveError = ref('');
@@ -752,7 +851,11 @@ async function changeGraveKit(side: GraveSide, id: string) {
   graveLoading[side] = true;
   graveError.value = '';
   try {
-    if (await scene3D.setGraveKit(side, id)) { graveKits[side] = id; saveAppearance(); }
+    if (await scene3D.setGraveKit(side, id)) {
+      graveKits[side] = id;
+      if (side === 'far') manualOpponentOverrides.grave = true;
+      saveAppearance();
+    }
   } catch (error) {
     graveError.value = '墓地套件加载失败，已保留当前套件。';
     console.error('[GraveKit]', side, id, error);
@@ -1007,20 +1110,116 @@ const cameraMode = ref<CameraViewMode>(CameraViewMode.MasterDuel3D);
 // 双侧场地状态 (48 款完全独立，零关联)
 const nearTheme = ref(savedAppearance.near);
 const farTheme = ref(savedAppearance.far);
-async function prepareDuelStart(decks: readonly string[], windbot: boolean, notify: DuelPreloadNotify, signal: AbortSignal) {
+async function prepareDuelStart(
+  decks: readonly string[],
+  windbot: boolean,
+  notify: DuelPreloadNotify,
+  signal: AbortSignal,
+  meta?: { opponentMode?: 'pilot' | 'manual'; botStrategy?: string; hintText?: string },
+) {
   const scene = scene3D;
   if (!scene || sceneError.value) throw Error('决斗场尚未就绪，请点击「重试初始化」。');
   await scene.ready;
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
   const peripheralChoices = scene.peripherals.inspect().choices;
+  const protectorChoices = scene.cardModels.protectors.choices;
+  let targetFarField = farTheme.value;
+  let targetFarGrave = graveKits.far;
+  let targetFarMate = peripheralChoices[1].mate;
+  let targetFarStand = peripheralChoices[1].stand;
+  let targetFarProtector = protectorChoices[1];
+
+  let autoApplied: ResolvedOpponentAppearance | null = null;
+  if (autoOpponentAppearance.value && meta?.opponentMode !== 'manual') {
+    autoApplied = resolveOpponentAppearance({
+      deckText: decks[1],
+      pilotId: meta?.botStrategy && meta.botStrategy !== 'auto' && meta.botStrategy !== 'default' ? meta.botStrategy : undefined,
+      hintText: meta?.hintText,
+    });
+    if (!manualOpponentOverrides.field) targetFarField = autoApplied.field;
+    if (!manualOpponentOverrides.grave) targetFarGrave = autoApplied.grave;
+    if (!manualOpponentOverrides.stand) targetFarStand = autoApplied.stand;
+    if (!manualOpponentOverrides.mate && perfSettings.value.matesEnabled) targetFarMate = autoApplied.mate;
+    if (!manualOpponentOverrides.protector) targetFarProtector = autoApplied.protector;
+    console.info('[MDPro3-ST] Opponent appearance resolved', {
+      pilot: autoApplied.matchedPilotId,
+      rule: autoApplied.matchedRule,
+      field: targetFarField,
+      grave: targetFarGrave,
+      mate: targetFarMate,
+      stand: targetFarStand,
+      protector: targetFarProtector,
+      randomized: autoApplied.randomized,
+    });
+  }
+
   const appearance = {
-    graves: [graveKits.near, graveKits.far],
-    protectors: scene.cardModels.protectors.choices,
-    mates: peripheralChoices.map(choice => choice.mate),
-    stands: peripheralChoices.map(choice => choice.stand),
+    graves: [graveKits.near, targetFarGrave],
+    protectors: [protectorChoices[0], targetFarProtector],
+    mates: [peripheralChoices[0].mate, targetFarMate],
+    stands: [peripheralChoices[0].stand, targetFarStand],
+    skipCutins: !perfSettings.value.cutinEnabled,
+    skipCardEffects: !perfSettings.value.cardEffectsEnabled,
+    skipMates: !perfSettings.value.matesEnabled,
   };
-  const result = await prepareDuelBytes(decks, [nearTheme.value, farTheme.value],
+  const result = await prepareDuelBytes(decks, [nearTheme.value, targetFarField],
     fieldBgmPlayer.reserveDuelBgm(nearTheme.value), windbot, notify, signal, appearance);
+  if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+
+  if (autoApplied) {
+    notify({ ...result.progress, stage: '正在布置对手场地与外观' });
+    applyingAutoOpponent = true;
+    try {
+      if (duelFieldAPI.getOpponentField().id !== targetFarField) {
+        try {
+          await duelFieldAPI.setOpponentField(targetFarField);
+          farTheme.value = duelFieldAPI.getOpponentField().id;
+        } catch (cause) {
+          console.warn('[OpponentAppearance] 对手场地切换失败，沿用当前场地', targetFarField, cause);
+        }
+      }
+      if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+      const tasks: Array<Promise<unknown>> = [];
+      if (graveKits.far !== targetFarGrave) {
+        tasks.push(
+          scene.setGraveKit('far', targetFarGrave)
+            .then(ok => { if (ok) graveKits.far = targetFarGrave; })
+            .catch(cause => console.warn('[OpponentAppearance] 对手墓地套件切换失败', targetFarGrave, cause)),
+        );
+      }
+      tasks.push((async () => {
+        if (scene.peripherals.inspect().choices[1].stand !== targetFarStand) {
+          const farModel = standFarPrefab(targetFarStand);
+          if (farModel) {
+            await scene.peripherals.replace(1, 'stand', targetFarStand, farModel)
+              .catch(cause => console.warn('[OpponentAppearance] 对手伴侣台切换失败', targetFarStand, cause));
+          }
+        }
+        if (perfSettings.value.matesEnabled && scene.peripherals.inspect().choices[1].mate !== targetFarMate) {
+          const model = mateModelPrefab(targetFarMate);
+          if (model) {
+            await scene.peripherals.replace(1, 'mate', targetFarMate, model)
+              .catch(cause => console.warn('[OpponentAppearance] 对手桌宠切换失败', targetFarMate, cause));
+          }
+        }
+      })());
+      if (scene.cardModels.protectors.choices[1] !== targetFarProtector) {
+        tasks.push(
+          scene.cardModels.setProtector(1, targetFarProtector)
+            .catch(cause => console.warn('[OpponentAppearance] 对手卡背切换失败', targetFarProtector, cause)),
+        );
+      }
+      await Promise.all(tasks);
+      manualOpponentOverrides.field = false;
+      manualOpponentOverrides.grave = false;
+      manualOpponentOverrides.mate = false;
+      manualOpponentOverrides.stand = false;
+      manualOpponentOverrides.protector = false;
+    } finally {
+      applyingAutoOpponent = false;
+    }
+  }
+
   notify({ ...result.progress, stage: '正在准备模型、演出和卡面' });
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
   await fieldSoundPlayer.preload(result.soundNames);
@@ -1242,6 +1441,7 @@ async function setOpponentTheme(id: string) {
   try {
     await duelFieldAPI.setOpponentField(id);
     if (duelFieldAPI.getOpponentField().id !== id) throw Error('场地未能完成加载。');
+    manualOpponentOverrides.field = true;
   } catch (error) {
     farTheme.value = duelFieldAPI.getOpponentField().id;
     fieldError.value = '场地加载失败，已保留当前场地。';
@@ -1323,6 +1523,7 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
   scene3D = new DuelScene3D(container, { near: nearTheme.value, far: farTheme.value,
     nearGrave: graveKits.near, farGrave: graveKits.far });
   syncSceneActive(props.active);
+  scene3D.applyPerformanceSettings(perfSettings.value);
   scene3D.cardModels.closeups.enabled = closeupEnabled.value;
   scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
   scene3D.cinematics.diceEnabled = tossEnabled.value.dice;
@@ -1408,7 +1609,7 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
     } else {
       farTheme.value = event.theme.id;
     }
-    saveAppearance();
+    if (!applyingAutoOpponent) saveAppearance();
   });
 
   return scene;
@@ -2878,10 +3079,14 @@ defineExpose({
     15px 'Microsoft YaHei',
     sans-serif;
 }
-.duel-speed-settings { display: grid; gap: 8px; margin: 0; border: 1px solid #6e8394; }
-.duel-speed-settings label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.duel-speed-settings input[type='range'] { flex: 1; min-width: 100px; }
-.duel-speed-settings small { color: #b8c7d4; }
+.duel-perf-settings, .duel-speed-settings { display: grid; gap: 8px; margin: 0; border: 1px solid #6e8394; }
+.duel-perf-settings label, .duel-speed-settings label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.duel-perf-settings input[type='range'], .duel-speed-settings input[type='range'] { flex: 1; min-width: 100px; }
+.duel-perf-settings select { flex: 1; min-width: 0; max-width: 100%; color: #edf6ff; background: #102232; padding: .3rem; }
+.duel-perf-settings small, .duel-speed-settings small { color: #b8c7d4; }
+.perf-preset-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.perf-preset-row button { padding: 6px 8px; border: 1px solid #6e8394; border-radius: 4px; background: #102232; color: #edf6ff; cursor: pointer; }
+.perf-preset-row button[aria-pressed="true"] { border-color: #79d2ff; background: #1c4463; font-weight: 600; }
 .duel-appearance-settings { display: grid; gap: 14px; min-width: 0; }
 .field-theme-settings, .grave-kit-settings {
   display: grid;

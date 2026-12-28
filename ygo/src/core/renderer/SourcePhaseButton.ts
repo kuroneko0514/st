@@ -120,6 +120,7 @@ export class SourcePhaseButton {
         canvas.width = Math.ceil(rect.width * 128);
         canvas.height = Math.ceil(rect.height * 128);
         const texture = new THREE.CanvasTexture(canvas);
+        texture.anisotropy = 8;
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(rect.width, rect.height),
           new THREE.MeshBasicMaterial({

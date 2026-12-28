@@ -5,7 +5,98 @@ import { DEFAULT_GRAVE_KIT, GRAVE_KITS } from '../renderer/GraveKits';
 
 export const DUEL_SETUP_KEY = 'mdpro3-duel-setup';
 export const FIELD_APPEARANCE_KEY = 'mdpro3-field-appearance';
+export const DUEL_PERFORMANCE_KEY = 'mdpro3-duel-performance';
 export const CUSTOM_DUEL_DECK = '__custom__';
+
+export type RenderQualityPreset = 'high' | 'balanced' | 'performance';
+export type TextureResolutionMode = 'full' | 'half';
+export type FpsCap = 0 | 30 | 60;
+
+export interface DuelPerformanceSettings {
+  quality: RenderQualityPreset;
+  renderScale: number;
+  maxFps: FpsCap;
+  antialias: boolean;
+  textureResolution: TextureResolutionMode;
+  preferKtx2: boolean;
+  cutinEnabled: boolean;
+  cardEffectsEnabled: boolean;
+  summonEffectsEnabled: boolean;
+  matesEnabled: boolean;
+}
+
+export function isMobileUserAgent(): boolean {
+  return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+export function presetPerformanceSettings(
+  preset: RenderQualityPreset,
+  mobile = isMobileUserAgent(),
+): DuelPerformanceSettings {
+  if (preset === 'performance') {
+    return {
+      quality: 'performance',
+      renderScale: 0.5,
+      maxFps: 30,
+      antialias: !mobile,
+      textureResolution: 'half',
+      preferKtx2: true,
+      cutinEnabled: false,
+      cardEffectsEnabled: false,
+      summonEffectsEnabled: false,
+      matesEnabled: false,
+    };
+  }
+  if (preset === 'balanced') {
+    return {
+      quality: 'balanced',
+      renderScale: mobile ? 0.75 : 1.0,
+      maxFps: mobile ? 30 : 60,
+      antialias: true,
+      textureResolution: mobile ? 'half' : 'full',
+      preferKtx2: true,
+      cutinEnabled: true,
+      cardEffectsEnabled: true,
+      summonEffectsEnabled: true,
+      matesEnabled: true,
+    };
+  }
+  return {
+    quality: 'high',
+    renderScale: 1.0,
+    maxFps: 0,
+    antialias: true,
+    textureResolution: 'full',
+    preferKtx2: true,
+    cutinEnabled: true,
+    cardEffectsEnabled: true,
+    summonEffectsEnabled: true,
+    matesEnabled: true,
+  };
+}
+
+export function readDuelPerformanceSettings(mobile = isMobileUserAgent()): DuelPerformanceSettings {
+  const defaults = presetPerformanceSettings(mobile ? 'balanced' : 'high', mobile);
+  const schema = z.object({
+    quality: z.enum(['high', 'balanced', 'performance']).catch(defaults.quality),
+    renderScale: z.number().min(0.5).max(1).catch(defaults.renderScale),
+    maxFps: z.union([z.literal(0), z.literal(30), z.literal(60)]).catch(defaults.maxFps),
+    antialias: z.boolean().catch(defaults.antialias),
+    textureResolution: z.enum(['full', 'half']).catch(defaults.textureResolution),
+    preferKtx2: z.boolean().catch(defaults.preferKtx2),
+    cutinEnabled: z.boolean().catch(defaults.cutinEnabled),
+    cardEffectsEnabled: z.boolean().catch(defaults.cardEffectsEnabled),
+    summonEffectsEnabled: z.boolean().catch(defaults.summonEffectsEnabled),
+    matesEnabled: z.boolean().catch(defaults.matesEnabled),
+  });
+  const stored = readDuelPreference(DUEL_PERFORMANCE_KEY);
+  const result = schema.safeParse(stored && typeof stored === 'object' ? stored : {});
+  return result.success ? result.data : defaults;
+}
+
+export function saveDuelPerformanceSettings(settings: DuelPerformanceSettings): void {
+  saveDuelPreference(DUEL_PERFORMANCE_KEY, settings);
+}
 
 export function readDuelPreference(key: string): unknown {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null'); }
@@ -38,7 +129,13 @@ export function readDuelSetup() {
 }
 const theme = () => z.string().refine(id => FIELD_THEMES.some(item => item.id === id)).catch('Mat_001');
 const grave = () => z.string().refine(id => GRAVE_KITS.some(item => item.id === id)).catch(DEFAULT_GRAVE_KIT);
-const appearanceSchema = z.object({ near: theme(), far: theme(), nearGrave: grave(), farGrave: grave() });
+const appearanceSchema = z.object({
+  near: theme(),
+  far: theme(),
+  nearGrave: grave(),
+  farGrave: grave(),
+  autoOpponent: z.boolean().catch(true),
+});
 export function readFieldAppearance() {
   const result = appearanceSchema.safeParse(readDuelPreference(FIELD_APPEARANCE_KEY));
   return result.success ? result.data : appearanceSchema.parse({});

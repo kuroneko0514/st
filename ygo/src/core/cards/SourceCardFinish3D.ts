@@ -118,7 +118,7 @@ export class SourceCardFinish3D {
     this.white.generateMipmaps = false; this.white.colorSpace = THREE.NoColorSpace;
     this.white.minFilter = this.white.magFilter = THREE.LinearFilter; this.white.wrapS = this.white.wrapT = THREE.RepeatWrapping; this.white.needsUpdate = true;
     maps._CardExtensionNormal = name; maps._CardExtensionMask = this.white;
-    const material = sourceGraveMaterial(rule, maps, { formKey: record.form_key, keywords: record.keywords, scene: cardSceneInputs(this.inputs()), presentation: true });
+    const material = sourceGraveMaterial(rule, maps, { formKey: record.form_key, keywords: record.keywords, scene: cardSceneInputs(this.inputs()), presentation: true, cardFrontMipmap: true });
     material.userData.sourceCardFinish = finish;
     const program = sourceGraveProgram(record.form_key)!;
     const sampler = program.passes[0].stages.progFragment.textures.find(texture => texture.name === '_CardExtensionNormal');
@@ -153,7 +153,7 @@ export class SourceCardFinish3D {
         maps._KiraMask = kiraMask;
         maps._CardExtensionNormal = this.white;
         maps._CardExtensionMask = this.white;
-        const material = sourceGraveMaterial(rule, maps, { formKey: record.form_key, keywords: record.keywords, scene: cardSceneInputs(this.inputs()), presentation: true });
+        const material = sourceGraveMaterial(rule, maps, { formKey: record.form_key, keywords: record.keywords, scene: cardSceneInputs(this.inputs()), presentation: true, cardFrontMipmap: true });
         material.userData.sourceCardFinish = finish;
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = 'CardFinishWarmup:' + styleName;

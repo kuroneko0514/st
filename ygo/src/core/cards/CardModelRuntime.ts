@@ -170,9 +170,11 @@ export class CardModelRuntime {
       pending = this.library.io.texture(url).then(texture => {
         texture.colorSpace = THREE.NoColorSpace;
         texture.flipY = false;
-        texture.generateMipmaps = false;
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-        texture.minFilter = texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = true;
+        texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.anisotropy = 16;
         texture.needsUpdate = true;
         if (this.disposed) texture.dispose();
         else {

@@ -6,7 +6,7 @@
   "css": "style.css",
   "author": "CloudXu",
   "homePage": "https://github.com/kuroneko0514/st-ygo",
-  "version": "0.1.17",
+  "version": "0.1.25",
   "auto_update": false,
   "minimum_client_version": "1.18.0",
   "hooks": {
