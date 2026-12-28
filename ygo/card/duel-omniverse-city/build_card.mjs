@@ -118,9 +118,12 @@ function build() {
   }
 
   const GITHUB_REPO_PATH = 'kuroneko0514/st@main/ygo/card/duel-omniverse-city/dist/web/';
+  const GITHUB_PINNED_REF = 'f6f25a4';
+  const GITHUB_PINNED_PATH = `kuroneko0514/st@${GITHUB_PINNED_REF}/ygo/card/duel-omniverse-city/dist/web/`;
   const GITHUB_RAW_PATH = 'kuroneko0514/st/main/ygo/card/duel-omniverse-city/dist/web/';
 
-  function buildRemoteLoaderHtml(pageFile, titleText) {
+  function buildRemoteLoaderHtml(pageFile, titleText, minMarker) {
+    const markerLiteral = JSON.stringify(minMarker || '');
     return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -147,24 +150,38 @@ function build() {
   var BASES = [
     'https://testingcf.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
     'https://fastly.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
+    'https://testingcf.jsdelivr.net/gh/${GITHUB_PINNED_PATH}',
     'https://cdn.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
     'https://raw.githubusercontent.com/${GITHUB_RAW_PATH}'
   ];
+  var MIN_MARKER = ${markerLiteral};
   var sub = document.getElementById('do-remote-sub');
   var html = '';
   var hitBase = '';
+  var fallbackHtml = '';
+  var fallbackBase = '';
   for (var i = 0; i < BASES.length; i++) {
     try {
-      var res = await fetch(BASES[i] + '${pageFile}', { cache: 'default' });
+      var res = await fetch(BASES[i] + '${pageFile}', { cache: 'no-cache' });
       if (res.ok) {
         var txt = await res.text();
         if (txt && txt.indexOf('<body') !== -1) {
-          html = txt;
-          hitBase = BASES[i];
-          break;
+          if (!fallbackHtml) {
+            fallbackHtml = txt;
+            fallbackBase = BASES[i];
+          }
+          if (!MIN_MARKER || txt.indexOf(MIN_MARKER) !== -1) {
+            html = txt;
+            hitBase = BASES[i];
+            break;
+          }
         }
       }
     } catch (_e) {}
+  }
+  if (!html && fallbackHtml) {
+    html = fallbackHtml;
+    hitBase = fallbackBase;
   }
   if (!html) {
     if (sub) sub.textContent = '远端界面加载失败，请检查网络或确认 GitHub 仓库已推送 dist/web/${pageFile}。';
@@ -468,8 +485,8 @@ function build() {
     .replace('{{DECKS_JSON}}', JSON.stringify(featuredDecks));
   fs.writeFileSync(path.join(WEB_DIR, 'opening.html'), openingPageFullHtml + '\n', 'utf8');
 
-  const openingPageHtml = buildRemoteLoaderHtml('opening.html', '大师决斗 · 开场界面');
-  const statusBarRemoteHtml = buildRemoteLoaderHtml('status_bar.html', '大师决斗 · 状态栏');
+  const openingPageHtml = buildRemoteLoaderHtml('opening.html', '大师决斗 · 开场界面', 'md-cover-overlay');
+  const statusBarRemoteHtml = buildRemoteLoaderHtml('status_bar.html', '大师决斗 · 状态栏', 'mdpro3-st.deck-covers.v1');
   const mvuLoaderCode = readText('scripts/mvu_loader.js');
   const mvuZodCode = readText('scripts/mvu_zod_schema.js');
 

@@ -1,10 +1,10 @@
 {
   "name": "大师决斗",
   "version": "0.1.0",
-  "builtAt": "2026-12-28T15:12:41.696Z",
+  "builtAt": "2026-12-28T15:29:13.013Z",
   "output": "dist/大师决斗.json",
-  "bytes": 656096,
-  "sha256": "3206fc530b858efe4935c0a2955c129d5f9c75fc5415c3636d03cf5a61b723bc",
+  "bytes": 657086,
+  "sha256": "6fd76dcf97e2a2f7d8e85e6150af21abe8a1e10d06b354e2334ab388cf4357d9",
   "counts": {
     "greetings": 10,
     "lorebookEntries": 86,
