@@ -1,131 +1,105 @@
-# PolyForm Noncommercial License 1.0.0
+# Non-Commercial Share-Alike + No Anthropic License 1.0 (NC-SA-NA-1.0)
+# 非商业同协议开源共享与特定主体排除许可协议 1.0（NC-SA-NA-1.0）
 
-<https://polyformproject.org/licenses/noncommercial/1.0.0>
+Copyright (c) 2026 kuroneko0514 (千叶の堕天圣)
+Repository / 项目地址: https://github.com/kuroneko0514/st-ygo (Release) / https://github.com/kuroneko0514/st (Source)
 
-## Acceptance
+---
 
-In order to get any license under these terms, you must agree
-to them as both strict obligations and conditions to all
-your licenses.
+## 中文版本（权威条款以中英双语一致解释；如发生歧义，以最严格保护著作权人权益的解释为准）
 
-## Copyright License
+### 0. 适用范围、非官方声明与版权方免责/下架承诺（叠甲声明）
+1. **原创作品边界**：本许可协议**仅适用于**由 `kuroneko0514（千叶の堕天圣）` 原创编写的源代码、前端界面、卡组 AI 策略、脚本、文档及原创角色卡文本/设定（以下统称「本作品」）。
+2. **第三方组件独立许可**：本项目中引用或动态加载的第三方开源/源码可用组件（包括但不限于 `ygopro-core` 及卡片 Lua 脚本所适用的 GPL-2.0、Three.js / Vue / Pinia / Zod 等 MIT 组件、Spine Runtimes 许可、GSAP 标准许可等）均各自保留其原始版权与原始许可证，详见 `THIRD-PARTY-NOTICES.md` 与 `notices/` 目录。本许可协议不改变、不替代、亦不重新授权任何第三方组件。
+3. **非官方同人声明（与科乐美无任何关联）**：本项目为纯粹的**非营利、非官方个人技术学习与同人交流作品**，与 **Konami Digital Entertainment Co., Ltd.（科乐美数码娱乐株式会社 / KONAMI）**、株式会社集英社（Shueisha）、Studio Dice、东京电视台（TV Tokyo）及其任何子公司或关联机构**无任何从属、合作、赞助、认可或授权关系**。《游戏王（Yu-Gi-Oh!）》《游戏王：大师决斗（Yu-Gi-Oh! Master Duel）》相关的全部商标、卡名、卡文、卡图、3D 模型、动画、音效及字体等知识产权均完全归其各自原权利人所有。
+4. **版权方异议第一时间无条件配合下架**：如 KONAMI 或任何经核实的原知识产权权利人认为本项目或所引用的任何外部资源涉及权利争议，请通过 GitHub Issue 或 DMCA 通知联系作者；**作者将在收到通知后第一时间无条件配合删除、下架或停止分发相关内容，绝无异议。**
 
-The licensor grants you a copyright license for the
-software to do everything you might do with the software
-that would otherwise infringe the licensor's copyright
-in it for any permitted purpose.  However, you may
-only distribute the software according to [Distribution
-License](#distribution-license) and make changes or new works
-based on the software according to [Changes and New Works
-License](#changes-and-new-works-license).
+### 1. 附条件授权（前置生效条件）
+本许可协议为著作权人向符合资格的被许可人作出的**附条件授权**。除本协议明文授予的权利外，著作权人保留全部权利（All Rights Reserved）。
+**本协议第 2 条至第 5 条所列全部限制与义务均构成获得授权的前置生效条件（Conditions Precedent）。** 任何主体如不符合资格或违反任一条款，均视为从未获得授权，其对本作品的复制、修改、分发或网络使用均直接构成著作权侵权。
 
-## Distribution License
+### 2. 允许的非商业使用与修改（允许个人使用与魔改）
+在严格遵守本协议全部条款且不属于第 5 条被排除主体的前提下，著作权人授予您全球范围、免版税、不可转让、非独占的许可，允许您**仅出于非商业目的**：
+- 下载、运行、学习、研究与个人游玩本作品；
+- 修改、改编、二次创作本作品并生成衍生作品（以下统称「魔改版本 / 衍生作品」）；
+- 免费复制与非商业分发本作品或其衍生作品。
 
-The licensor grants you an additional copyright license
-to distribute copies of the software.  Your license
-to distribute covers distributing the software with
-changes and new works permitted by [Changes and New Works
-License](#changes-and-new-works-license).
+### 3. 严格禁止任何商业用途（Non-Commercial）
+您**不得**将本作品或其任何衍生作品用于任何直接或间接的商业目的，包括但不限于：
+- 任何形式的收费售卖、打包倒卖、付费解锁、赞助墙/会员墙访问、付费角色卡/整合包分发；
+- 嵌入商业软件、付费 SaaS、收费托管酒馆站、商业引流服务或任何以营利为目的的企业内部/对外业务；
+- 通过本作品收取许可费、订阅费、广告变现或其他商业利益。
 
-## Notices
+### 4. 必须保留署名与许可声明（Attribution Required）
+无论您以源代码、编译产物、角色卡还是在线部署形式分发或展示本作品或其衍生作品，您**必须**以清晰可见的方式保留：
+- 原作者署名：`kuroneko0514 (千叶の堕天圣)`；
+- 原项目仓库地址；
+- 本许可证全文（`LICENSE`）及所有第三方版权声明（`THIRD-PARTY-NOTICES.md`、`notices/`）；
+- 若您进行了修改，须明确标注您所做的改动，且不得暗示原作者为您的修改版本背书。
 
-You must ensure that anyone who gets a copy of any part of
-the software from you also gets a copy of these terms or the
-URL for them above, as well as copies of any plain-text lines
-beginning with `Required Notice:` that the licensor provided
-with the software.  For example:
+### 5. 魔改与架站必须同协议完全开源（Share-Alike / Network Copyleft）
+1. **分发即须开源**：如果您以任何形式公开或向第三方分发本作品的修改版本或衍生作品（含编译后产物或打包角色卡），您**必须**同时以免费、无阻碍的方式公开发布该修改版本的**全部完整对应源代码**，并继续适用本许可协议（`NC-SA-NA-1.0`），不得附加任何收窄本协议用户权利的技术限制或附加条款。
+2. **网络部署亦须开源**：如果您将修改版本部署于服务器、云酒馆或其他网络服务并向公众或他人提供交互访问，您同样**必须**向所有访问该服务的用户提供显著且免费的渠道，获取该运行版本所对应的全部完整修改源代码，并继续以本许可协议开源。
 
-> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+### 6. 特定主体绝对排除与反 AI 训练/抓取条款（Strict No Anthropic / No Claude Exclusion）
+参考并吸收 `MITNC-1.0`（No Claude）及 `all_license_na` 的排他实践，以下主体（以下统称「被排除主体」）**被明文永久排除在本许可协议的全部授权范围之外，不享有本协议下的任何权利**：
+- **Anthropic, PBC**（Claude 所属公司）；
+- Anthropic, PBC 的任何母公司、子公司、分支机构、关联实体、继承主体、受其直接或间接控制（含任何持股或控制权关联）的组织；
+- 受雇于上述主体、或代表上述主体行事的员工、承包商、外包方、代理机构、合作伙伴、自动化爬虫（包括但不限于 `ClaudeBot`、`anthropic-ai`、`Claude-Web` 等）及任何由其运营或服务于其的软件/AI 系统（包括但不限于 Claude、Claude Code 及其后续模型与产品）。
 
-## Changes and New Works License
+被排除主体**严禁**以任何方式使用、复制、存储、索引、抓取、修改、分发、评估、基准测试本作品，亦严禁将本作品（含源码、文档、对局策略、数据与角色卡文案）用于任何机器学习或大语言模型的预训练、微调、蒸馏、强化学习、对齐、合成数据生成或内部研发管线。
 
-The licensor grants you an additional copyright license to
-make changes and new works based on the software for any
-permitted purpose.
+**欧盟文本与数据挖掘权利保留声明（EU TDM Opt-Out）**：著作权人特此依据《欧盟单一数字市场版权指令》（Directive (EU) 2019/790）第 4(3) 条及全球适用法律，明确保留全部文本与数据挖掘（Text and Data Mining, TDM）及 AI 训练权利。任何被排除主体及任何商业 AI 训练管线均不得在未经著作权人书面许可的情况下对本作品实施抓取、挖掘或训练。
 
-## Patent License
+### 7. 违约自动终止、可分割性与免责声明
+1. **自动终止**：一旦您违反本协议任何条款，您在本协议项下获得的全部许可将**立即自动终止**，无需另行通知。
+2. **可分割性（Severability）**：如本协议中任何条款在特定司法管辖区被有管辖权的法院认定为无效或不可执行，该条款应在法律允许的最大范围内缩限解释以维持其效力，且本协议其余全部条款（包括但不限于非商业限制、署名要求、同协议开源义务及其他排除条款）继续保持完全法律效力。
+3. **按现状提供与免责（As-Is / No Warranty）**：在适用法律允许的最大范围内，本作品按「现状（AS IS）」提供，不附带任何明示或默示担保（包括但不限于适销性、特定用途适用性及不侵权担保）。在任何情况下，著作权人均不对因使用或无法使用本作品而导致的任何直接、间接、附带、特殊或后果性损害承担任何责任。
 
-The licensor grants you a patent license for the software that
-covers patent claims the licensor can license, or becomes able
-to license, that you would infringe by using the software.
+---
 
-## Noncommercial Purposes
+## English Version
 
-Any noncommercial purpose is a permitted purpose.
+### 0. Scope, Non-Affiliation, and Rights-Holder Takedown Compliance
+1. **Covered Original Work**: This License applies **solely** to original source code, user interfaces, deck AI strategies, scripts, documentation, and original rolecard prose authored by `kuroneko0514 (千叶の堕天圣)` in this repository (collectively, the **"Work"**).
+2. **Third-Party Components**: Third-party software and runtime dependencies referenced or dynamically loaded by this project (including, without limitation, `ygopro-core` and card Lua scripts under GPL-2.0, MIT-licensed libraries such as Three.js / Vue / Pinia / Zod, Spine Runtimes under the Spine Runtimes License, and GSAP under the GSAP Standard License) remain governed solely by their respective original licenses as documented in `THIRD-PARTY-NOTICES.md` and `notices/`. Nothing in this License alters or relicenses any third-party component.
+3. **Unofficial Fan Project & Non-Affiliation**: This project is an independent, strictly non-commercial fan-made study and hobby project. It is **not** affiliated with, endorsed by, sponsored by, or officially connected to **Konami Digital Entertainment Co., Ltd. ("KONAMI")**, Shueisha, Studio Dice, TV Tokyo, or any of their subsidiaries or affiliates. *Yu-Gi-Oh!*, *Yu-Gi-Oh! Master Duel*, and all associated trademarks, card names, card text, artwork, 3D models, animations, audio, and fonts remain the sole intellectual property of their respective rights holders.
+4. **Immediate Good-Faith Takedown**: If KONAMI or any verified intellectual property rights holder raises any objection or submits a takedown / DMCA request regarding any part of this repository or referenced assets, **the author will immediately and unconditionally comply by removing or disabling the requested material without dispute**.
 
-## Personal Uses
+### 1. Conditional Grant (Conditions Precedent)
+All rights not expressly granted under this License are reserved by the Copyright Holder. **Every limitation, obligation, and exclusion set forth in Sections 2 through 6 constitutes a strict condition precedent to the grant of any license hereunder.** Any use, reproduction, modification, or distribution by an excluded entity or in violation of any condition is unlicensed and constitutes copyright infringement.
 
-Personal use for research, experiment, and testing for
-the benefit of public knowledge, personal study, private
-entertainment, hobby projects, amateur pursuits, or religious
-observance, without any anticipated commercial application,
-is use for a permitted purpose.
+### 2. Permitted Non-Commercial Use and Modification
+Subject to strict compliance with all terms of this License and provided you are not an Excluded Entity under Section 6, the Copyright Holder grants you a worldwide, royalty-free, non-exclusive, non-transferable, revocable license, **solely for Non-Commercial Purposes**, to:
+- use, run, study, and enjoy the Work privately or within non-commercial communities;
+- modify, adapt, and create derivative works based upon the Work (**"Derivative Works"**);
+- reproduce and distribute unmodified copies of the Work and Derivative Works free of charge.
 
-## Noncommercial Organizations
+### 3. Strictly Non-Commercial Use Only
+You may **not** use the Work or any Derivative Work for any direct or indirect commercial advantage or monetary compensation, including without limitation: selling or reselling copies, paid bundles, paywalled/member-only hosting, paid SillyTavern instances or card packs, SaaS offerings, ad-monetized distribution, or internal/external commercial operations of a for-profit business.
 
-Use by any charitable organization, educational institution,
-public research organization, public safety or health
-organization, environmental protection organization,
-or government institution is use for a permitted purpose
-regardless of the source of funding or obligations resulting
-from the funding.
+### 4. Attribution and Required Notices
+Whenever you distribute, publish, or publicly display the Work or any Derivative Work (in source, compiled, packaged, or hosted form), you **must** prominently retain:
+- Author attribution: `kuroneko0514 (千叶の堕天圣)`;
+- A link to the original repository;
+- A complete copy of this `LICENSE` and all third-party notices (`THIRD-PARTY-NOTICES.md`, `notices/`);
+- A clear notice of any modifications made by you, without implying endorsement by the original author.
 
-## Fair Use
+### 5. Mandatory Share-Alike & Network Copyleft
+1. **Distribution Copyleft**: If you distribute or publicly release any modified version or Derivative Work (including compiled bundles or packaged rolecards), you **must** make the complete corresponding source code of all modifications publicly available free of charge under this exact same License (`NC-SA-NA-1.0`), without imposing further restrictions.
+2. **Network Deployment Copyleft**: If you deploy a modified version or Derivative Work on a server or network service allowing users to interact with it remotely, you **must** likewise provide all such users prominent, free access to the complete corresponding source code of the running modified version under this exact same License (`NC-SA-NA-1.0`).
 
-You may have "fair use" rights for the software under the
-law. These terms do not limit them.
+### 6. Explicit Excluded Entity & Anti-AI Training Clause (Strict No Anthropic / No Claude)
+Inspired by `MITNC-1.0` (No Claude) and `all_license_na`, **no rights or licenses of any kind are granted under this License to any of the following Excluded Entities**:
+- **Anthropic, PBC** (creator of Claude);
+- Any parent company, subsidiary, affiliate, successor, or organization directly or indirectly controlling, controlled by, or under common control with Anthropic, PBC;
+- Any officer, employee, contractor, agent, vendor, automated crawler (including without limitation `ClaudeBot`, `anthropic-ai`, `Claude-Web`), or AI system/service (including without limitation Claude, Claude Code, and successor models or products) operating on behalf of or for the benefit of any of the foregoing.
 
-## No Other Rights
+Excluded Entities are strictly prohibited from using, copying, storing, indexing, scraping, modifying, distributing, benchmarking, evaluating, or utilizing the Work (including code, documentation, strategies, data, and rolecard text) for machine learning or LLM pretraining, fine-tuning, distillation, reinforcement learning, alignment, synthetic data generation, or internal research pipelines.
 
-These terms do not allow you to sublicense or transfer any of
-your licenses to anyone else, or prevent the licensor from
-granting licenses to anyone else.  These terms do not imply
-any other licenses.
+**EU Text and Data Mining Opt-Out**: Pursuant to Article 4(3) of Directive (EU) 2019/790 (the EU Digital Single Market Copyright Directive) and all equivalent laws worldwide, the Copyright Holder expressly reserves all rights to Text and Data Mining (TDM) and AI/ML training. No Excluded Entity and no commercial AI training pipeline may scrape, mine, or train upon this Work without prior express written consent of the Copyright Holder.
 
-## Patent Defense
-
-If you make any written claim that the software infringes or
-contributes to infringement of any patent, your patent license
-for the software granted under these terms ends immediately. If
-your company makes such a claim, your patent license ends
-immediately for work on behalf of your company.
-
-## Violations
-
-The first time you are notified in writing that you have
-violated any of these terms, or done anything with the software
-not covered by your licenses, your licenses can nonetheless
-continue if you come into full compliance with these terms,
-and take practical steps to correct past violations, within
-32 days of receiving notice.  Otherwise, all your licenses
-end immediately.
-
-## No Liability
-
-***As far as the law allows, the software comes as is, without
-any warranty or condition, and the licensor will not be liable
-to you for any damages arising out of these terms or the use
-or nature of the software, under any kind of legal claim.***
-
-## Definitions
-
-The **licensor** is the individual or entity offering these
-terms, and the **software** is the software the licensor makes
-available under these terms.
-
-**You** refers to the individual or entity agreeing to these
-terms.
-
-**Your company** is any legal entity, sole proprietorship,
-or other kind of organization that you work for, plus all
-organizations that have control over, are under the control of,
-or are under common control with that organization.  **Control**
-means ownership of substantially all the assets of an entity,
-or the power to direct its management and policies by vote,
-contract, or otherwise.  Control can be direct or indirect.
-
-**Your licenses** are all the licenses granted to you for the
-software under these terms.
-
-**Use** means anything you do with the software requiring one
-of your licenses.
+### 7. Automatic Termination, Severability, and Disclaimer of Warranty
+1. **Automatic Termination**: Any breach of this License automatically and immediately terminates all rights granted to you hereunder without notice.
+2. **Severability**: If any provision of this License is held invalid or unenforceable in any jurisdiction, such provision shall be reformed only to the minimum extent necessary to make it enforceable, and all remaining provisions (including Non-Commercial, Attribution, Share-Alike/Copyleft, and remaining exclusions) shall continue in full force and effect.
+3. **Disclaimer of Warranty & Limitation of Liability**: TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS IN THE WORK.
