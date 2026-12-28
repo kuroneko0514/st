@@ -358,8 +358,13 @@ function build() {
   const selectedAceItems = selectedIds
     .map(id => acesPool.find(x => x.id === id))
     .filter(Boolean);
+  function cleanAceDisplayName(name) {
+    return String(name || '')
+      .replace(/\s*[（(][^）)]*(?:异画|经典)[^）)]*[）)]\s*$/u, '')
+      .trim();
+  }
   const selectedAces = selectedAceItems.map(item => ({
-    name: item.name,
+    name: cleanAceDisplayName(item.name),
     aura: item.aura,
     art: publishAsset(item.file, `assets/pool/${path.basename(item.file)}`),
   }));
@@ -479,12 +484,20 @@ function build() {
     })
   );
 
+  // Safe MVU update-block stripper:
+  // - Supports <UpdateVariable>, <update>, and <VariableUpdate> (matching MagVarUpdate bundle.js).
+  // - Closed branch forbids crossing another real opener or CoT closing tags (e.g., </konatan_planning~>, </thinking>)
+  //   so mentioning "<UpdateVariable>" inside CoT never swallows the story body.
+  // - Unclosed streaming branch only matches openers followed by newline/EOF or MVU child tags (<Analysis>/<JSONPatch>/<initvar>)
+  //   with no CoT close tag ahead, hiding live streaming updates without hiding story prose.
+  const mvuUpdateStripRegex =
+    '/<(update(?:variable)?|variableupdate)>(?:(?:(?!<\\1>(?:\\s*<(?:analysis|json_?patch|initvar)\\b|[ \\t]*\\r?\\n)|<\\/(?:konatan_planning(?:~[^>]*)?|thinking|think|thought)\\s*>)[\\s\\S])*?<\\/\\1>|(?![\\s\\S]*<\\/\\1>)(?:[ \\t]*(?:\\r?\\n|$)|\\s*<(?:analysis|json_?patch|initvar)\\b)(?:(?!<\\/(?:konatan_planning(?:~[^>]*)?|thinking|think|thought)\\s*>)[\\s\\S])*$)/gi';
+
   const regexScripts = [
-    duelCardRegex,
     {
       id: 'duel-omniverse-no-send-mvu-update',
       scriptName: '[不发送]去除变量更新',
-      findRegex: '/<update(?:variable)?>(?:(?!.*<\\/update(?:variable)?>).*$|.*<\\/update(?:variable)?>)/gsi',
+      findRegex: mvuUpdateStripRegex,
       replaceString: '',
       trimStrings: [],
       placement: [2],
@@ -499,7 +512,7 @@ function build() {
     {
       id: 'duel-omniverse-hide-mvu-update',
       scriptName: '[不显示]去除变量更新',
-      findRegex: '/<update(?:variable)?>(?:(?!.*<\\/update(?:variable)?>).*$|.*<\\/update(?:variable)?>)/gsi',
+      findRegex: mvuUpdateStripRegex,
       replaceString: '',
       trimStrings: [],
       placement: [2],
@@ -541,6 +554,7 @@ function build() {
       minDepth: null,
       maxDepth: null,
     },
+    duelCardRegex,
     {
       id: 'duel-omniverse-opening-ui',
       scriptName: '[大师决斗] 开场前端美化界面',

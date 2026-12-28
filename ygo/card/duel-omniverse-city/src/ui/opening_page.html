@@ -1882,12 +1882,18 @@
     return pick;
   }
 
+  function formatAceName(name) {
+    return String(name || '')
+      .replace(/\s*[（(][^）)]*(?:异画|经典)[^）)]*[）)]\s*$/, '')
+      .trim();
+  }
+
   function assignSlotAce(slot, idx) {
     var a = ACES[idx];
     if (!a) return;
     slot.aceIdx = idx;
     slot.img.src = a.art;
-    slot.img.alt = a.name;
+    slot.img.alt = formatAceName(a.name);
     slot.el.style.setProperty('--slot-aura', a.aura || 'rgba(56, 189, 248, 0.45)');
   }
 
@@ -1950,7 +1956,7 @@
     if (bestAce >= 0 && bestAce !== lastCenterAce) {
       lastCenterAce = bestAce;
       if (aceNameEl && ACES[bestAce]) {
-        aceNameEl.textContent = ACES[bestAce].name || '—';
+        aceNameEl.textContent = formatAceName(ACES[bestAce].name) || '—';
         aceNameEl.classList.remove('wipe');
         void aceNameEl.offsetWidth;
         aceNameEl.classList.add('wipe');

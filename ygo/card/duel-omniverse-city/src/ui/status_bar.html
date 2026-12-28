@@ -1617,9 +1617,12 @@
   function readState() {
     try {
       if (window.__MOCK_STATUS_STATE__) return window.__MOCK_STATUS_STATE__;
+      var msgId = typeof getCurrentMessageId === 'function' ? getCurrentMessageId() : 'latest';
       var vars = null;
-      if (typeof getVariables === 'function') {
-        var msgId = typeof getCurrentMessageId === 'function' ? getCurrentMessageId() : 'latest';
+      if (window.Mvu && typeof window.Mvu.getMvuData === 'function') {
+        vars = window.Mvu.getMvuData({ type: 'message', message_id: msgId });
+      }
+      if ((!vars || !vars.stat_data) && typeof getVariables === 'function') {
         vars = getVariables({ type: 'message', message_id: msgId });
       }
       var stat = (vars && vars.stat_data) ? vars.stat_data : vars;
@@ -2389,14 +2392,33 @@
     hud.style.setProperty('--hovering', '0');
   });
 
+  async function bindMvuEvents() {
+    try {
+      if (typeof waitGlobalInitialized === 'function') {
+        await waitGlobalInitialized('Mvu');
+      } else {
+        var waited = 0;
+        while ((!window.Mvu || !window.Mvu.events) && waited < 8000) {
+          await new Promise(function (r) { setTimeout(r, 80); });
+          waited += 80;
+        }
+      }
+      if (typeof eventOn === 'function' && window.Mvu && window.Mvu.events) {
+        if (window.Mvu.events.VARIABLE_INITIALIZED) {
+          eventOn(window.Mvu.events.VARIABLE_INITIALIZED, render);
+        }
+        if (window.Mvu.events.VARIABLE_UPDATE_ENDED) {
+          eventOn(window.Mvu.events.VARIABLE_UPDATE_ENDED, render);
+        }
+      }
+      render();
+    } catch (_err) {}
+  }
+
   function boot() {
     loadCastCatalog();
     render();
-    try {
-      if (typeof eventOn === 'function' && window.Mvu && window.Mvu.events) {
-        eventOn(window.Mvu.events.VARIABLE_UPDATE_ENDED, render);
-      }
-    } catch (_err) {}
+    bindMvuEvents();
     setTimeout(render, 350);
   }
   if (typeof $ === 'function') $(boot); else boot();

@@ -24,23 +24,18 @@
 
 脚边的小木艇正随着浪头起落，船桨就搁在触手可及的湿润舱板上；不远处的木箱上，老水手眯起眼吐出烟圈，仍在等着你的下文。
 
-<StatusPlaceHolderImpl/>
 <UpdateVariable>
-<Analysis>
-开局分支切换至决斗港 · 夜雾码头，更新世界时间、地点与当前事件。
-</Analysis>
-<JSONPatch>
-[
-  {
-    "op": "replace",
-    "path": "/世界/时间",
-    "value": "2026年5月16日 20:30"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/地点",
-    "value": "远海禁区 · 夜雾码头"
-  }
-]
-</JSONPatch>
+<initvar>
+世界:
+  时间: "2026年5月16日 20:30"
+  地点: "远海禁区 · 夜雾码头"
+玩家:
+  姓名: ""
+  身份: ""
+  卡组: ""
+  胜场: 0
+  败场: 0
+角色: {}
+</initvar>
 </UpdateVariable>
+<StatusPlaceHolderImpl/>

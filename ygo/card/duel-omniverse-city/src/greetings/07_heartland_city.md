@@ -24,23 +24,18 @@
 
 少女气急败坏的抗议融进铁板升腾的香气里，眼前的少年却已经豪迈地拍了拍胸口，迎着远处中央塔洒下的淡金微光，满眼炽热地等待着你的答复。
 
-<StatusPlaceHolderImpl/>
 <UpdateVariable>
-<Analysis>
-开局分支切换至心园市 · 九十九道场商店街，更新世界时间、地点与当前事件。
-</Analysis>
-<JSONPatch>
-[
-  {
-    "op": "replace",
-    "path": "/世界/时间",
-    "value": "2026年5月16日 17:45"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/地点",
-    "value": "心园市 · 九十九道场前商店街"
-  }
-]
-</JSONPatch>
+<initvar>
+世界:
+  时间: "2026年5月16日 17:45"
+  地点: "心园市 · 九十九道场前商店街"
+玩家:
+  姓名: ""
+  身份: ""
+  卡组: ""
+  胜场: 0
+  败场: 0
+角色: {}
+</initvar>
 </UpdateVariable>
+<StatusPlaceHolderImpl/>

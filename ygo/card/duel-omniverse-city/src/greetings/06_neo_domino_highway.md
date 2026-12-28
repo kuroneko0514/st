@@ -20,23 +20,18 @@
 
 「距离夜场开闸还有点时间。方便的话，在地面上陪我打一局站立决斗热热手吧。」
 
-<StatusPlaceHolderImpl/>
 <UpdateVariable>
-<Analysis>
-开局分支切换至新童实野高速区 · 卫星区修车厂，更新世界时间、地点与当前事件。
-</Analysis>
-<JSONPatch>
-[
-  {
-    "op": "replace",
-    "path": "/世界/时间",
-    "value": "2026年5月16日 17:45"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/地点",
-    "value": "新童实野高速区 · 卫星区修车厂外"
-  }
-]
-</JSONPatch>
+<initvar>
+世界:
+  时间: "2026年5月16日 17:45"
+  地点: "新童实野高速区 · 卫星区修车厂外"
+玩家:
+  姓名: ""
+  身份: ""
+  卡组: ""
+  胜场: 0
+  败场: 0
+角色: {}
+</initvar>
 </UpdateVariable>
+<StatusPlaceHolderImpl/>

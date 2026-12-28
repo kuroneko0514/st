@@ -28,23 +28,18 @@
 
 老街门外的赌卡吆喝声顺着海风隐约飘进店堂，玻璃柜台下的闪卡在斜阳里泛着细碎微芒，而你的指尖正搭在随身携带的卡盒扣上。
 
-<StatusPlaceHolderImpl/>
 <UpdateVariable>
-<Analysis>
-开局分支切换至童实野旧城区 · 街头卡店，更新世界时间、地点与当前事件。
-</Analysis>
-<JSONPatch>
-[
-  {
-    "op": "replace",
-    "path": "/世界/时间",
-    "value": "2026年5月16日 14:30"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/地点",
-    "value": "童实野旧城区 · 街头卡店"
-  }
-]
-</JSONPatch>
+<initvar>
+世界:
+  时间: "2026年5月16日 14:30"
+  地点: "童实野旧城区 · 街头卡店"
+玩家:
+  姓名: ""
+  身份: ""
+  卡组: ""
+  胜场: 0
+  败场: 0
+角色: {}
+</initvar>
 </UpdateVariable>
+<StatusPlaceHolderImpl/>

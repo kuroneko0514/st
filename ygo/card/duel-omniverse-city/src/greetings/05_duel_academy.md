@@ -20,23 +20,18 @@
 
 「我是奥西里斯红的游城十代！怎么样，难得碰上了，现在就跟我来一场痛快又有趣的决斗吧？」
 
-<StatusPlaceHolderImpl/>
 <UpdateVariable>
-<Analysis>
-开局分支切换至决斗学院岛 · 红宿舍前，更新世界时间、地点与当前事件。
-</Analysis>
-<JSONPatch>
-[
-  {
-    "op": "replace",
-    "path": "/世界/时间",
-    "value": "2026年5月16日 14:30"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/地点",
-    "value": "决斗学院岛 · 红宿舍前空地"
-  }
-]
-</JSONPatch>
+<initvar>
+世界:
+  时间: "2026年5月16日 14:30"
+  地点: "决斗学院岛 · 红宿舍前空地"
+玩家:
+  姓名: ""
+  身份: ""
+  卡组: ""
+  胜场: 0
+  败场: 0
+角色: {}
+</initvar>
 </UpdateVariable>
+<StatusPlaceHolderImpl/>

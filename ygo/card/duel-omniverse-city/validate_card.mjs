@@ -42,9 +42,10 @@ const storyGreetings = card.data.alternate_greetings;
 assert.ok(storyGreetings.length >= 4, 'expected 4 story alternate_greetings');
 for (const [idx, g] of storyGreetings.entries()) {
   assert.ok(g.includes('<StatusPlaceHolderImpl/>'), `story greeting ${idx} missing <StatusPlaceHolderImpl/>`);
-  if (idx > 0) {
-    assert.ok(g.includes('<UpdateVariable>') && g.includes('<JSONPatch>'), `story greeting ${idx} missing branch <UpdateVariable>`);
-  }
+  assert.ok(g.includes('<UpdateVariable>') && g.includes('<initvar>') && g.includes('</initvar>') && g.includes('</UpdateVariable>'),
+    `story greeting ${idx} missing <UpdateVariable><initvar> block`);
+  assert.ok(g.indexOf('</UpdateVariable>') < g.indexOf('<StatusPlaceHolderImpl/>'),
+    `story greeting ${idx} must place <UpdateVariable> before <StatusPlaceHolderImpl/>`);
 }
 const allGreetings = [card.data.first_mes, ...storyGreetings];
 
@@ -59,14 +60,22 @@ assert.ok(initEntry && initEntry.enabled === false, 'initvar entry must exist an
 assert.ok(initEntry.content.includes('世界:') && initEntry.content.includes('玩家:') && initEntry.content.includes('角色: {}'));
 assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(initEntry.content), 'initvar must not contain removed fields');
 
-// 4. Regex scripts compile & sanity check
+// 4. Regex scripts compile, ordering & sanity check
 const regexes = card.data.extensions.regex_scripts;
 assert.equal(regexes.length, 7);
+assert.equal(regexes[0].id, 'duel-omniverse-no-send-mvu-update');
+assert.equal(regexes[1].id, 'duel-omniverse-hide-mvu-update');
+assert.ok(
+  regexes.findIndex(r => r.id === 'duel-omniverse-hide-mvu-update') <
+  regexes.findIndex(r => r.id === 'mdpro3-ygo-duel-card-1b'),
+  'MVU update hide regex must run before <ygo-duel> card beautifier'
+);
 for (const r of regexes) {
   const m = r.findRegex.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
   assert.ok(m, `invalid findRegex format on ${r.id}`);
   const re = new RegExp(m[1], m[2]);
   assert.ok(re instanceof RegExp);
+  assert.equal(r.substituteRegex, 0, `${r.id} should use substituteRegex: 0`);
 }
 const openingRegex = regexes.find(r => r.id === 'duel-omniverse-opening-ui');
 assert.ok(openingRegex && openingRegex.replaceString.includes('opening.html'), 'opening UI remote loader regex missing');

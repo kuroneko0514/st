@@ -20,23 +20,18 @@
 
 「自由席和连胜台直接在终端签对赌协议就能开局，悬赏告示墙在楼上回廊。上场前如果觉得读卡器接触不良，也可以先拿过来调一下焦。」
 
-<StatusPlaceHolderImpl/>
 <UpdateVariable>
-<Analysis>
-开局分支切换至大师竞技馆 · 海选赛场，更新世界时间、地点与当前事件。
-</Analysis>
-<JSONPatch>
-[
-  {
-    "op": "replace",
-    "path": "/世界/时间",
-    "value": "2026年5月16日 14:30"
-  },
-  {
-    "op": "replace",
-    "path": "/世界/地点",
-    "value": "现代区 · 大师竞技馆"
-  }
-]
-</JSONPatch>
+<initvar>
+世界:
+  时间: "2026年5月16日 14:30"
+  地点: "现代区 · 大师竞技馆"
+玩家:
+  姓名: ""
+  身份: ""
+  卡组: ""
+  胜场: 0
+  败场: 0
+角色: {}
+</initvar>
 </UpdateVariable>
+<StatusPlaceHolderImpl/>
