@@ -467,6 +467,11 @@ function build() {
     };
   });
   const customPackPath = publishAsset('ui/assets/packs/custom.webp', 'assets/packs/custom.webp');
+  fs.writeFileSync(
+    path.join(WEB_ASSETS_DIR, 'featured_decks.json'),
+    JSON.stringify({ customPack: customPackPath, decks: featuredDecks }),
+    'utf8'
+  );
 
   const REGION_IDS = ['plaza', 'dm', 'arena', 'mist', 'gx', 'five_ds', 'zexal', 'arcv', 'vrains'];
   const regionsArt = Object.fromEntries(

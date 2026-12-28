@@ -785,6 +785,14 @@
     filter: drop-shadow(0 8px 16px rgba(1, 10, 28, 0.72));
     animation: ferSlotFloat 4.6s ease-in-out infinite;
   }
+  .md-slot-case img.is-protector {
+    width: auto;
+    height: 94%;
+    max-width: 96%;
+    aspect-ratio: 59 / 86;
+    object-fit: fill;
+    border-radius: 3px;
+  }
   @keyframes ferSlotFloat {
     0%, 100% { transform: translateY(0px); }
     50%      { transform: translateY(-4px); }
@@ -984,6 +992,14 @@
     display: block;
     filter: drop-shadow(0 8px 16px rgba(1, 10, 28, 0.72));
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .md-pk-img-wrap img.is-protector {
+    width: auto;
+    height: 92%;
+    max-width: 94%;
+    aspect-ratio: 59 / 86;
+    object-fit: fill;
+    border-radius: 4px;
   }
   .md-pack-card:hover .md-pk-img-wrap img { transform: scale(1.05); }
   .md-pk-plus-overlay {
@@ -1187,6 +1203,13 @@
     object-fit: contain;
     display: block;
     filter: drop-shadow(0 4px 10px rgba(0, 8, 24, 0.6));
+  }
+  .md-cover-item img.is-protector {
+    width: 88%;
+    height: auto;
+    aspect-ratio: 59 / 86;
+    object-fit: fill;
+    border-radius: 3px;
   }
   .md-cover-item span {
     width: 100%;
@@ -2455,7 +2478,9 @@
     var img = document.createElement('img');
     if (d) {
       slotEl.style.setProperty('--slot-color', d.color + '66');
-      img.src = (customCover && customCover.src) ? customCover.src : d.pack;
+      var slotSrc = (customCover && customCover.src) ? customCover.src : d.pack;
+      img.src = slotSrc;
+      if (slotSrc.indexOf('cosmetics/protectors/') !== -1) img.className = 'is-protector';
       img.alt = d.name;
       slotCase.appendChild(img);
       slotJp.textContent = d.jp;
@@ -2464,7 +2489,9 @@
       slotBtn.textContent = '更换卡组';
     } else if (selectedDeckName) {
       slotEl.style.setProperty('--slot-color', 'rgba(232, 185, 72, 0.42)');
-      img.src = (customCover && customCover.src) ? customCover.src : CUSTOM_PACK;
+      var slotSrc2 = (customCover && customCover.src) ? customCover.src : CUSTOM_PACK;
+      img.src = slotSrc2;
+      if (slotSrc2.indexOf('cosmetics/protectors/') !== -1) img.className = 'is-protector';
       img.alt = selectedDeckName;
       slotCase.appendChild(img);
       slotJp.textContent = 'カスタムデッキ';
@@ -2549,9 +2576,11 @@
       var wrap = document.createElement('div');
       wrap.className = 'md-pk-img-wrap';
       var img = document.createElement('img');
-      img.src = cover.src || CUSTOM_PACK;
+      var coverSrc = cover.src || CUSTOM_PACK;
+      img.src = coverSrc;
+      if (coverSrc.indexOf('cosmetics/protectors/') !== -1) img.className = 'is-protector';
       img.alt = dName;
-      img.onerror = function () { if (img.src !== CUSTOM_PACK) img.src = CUSTOM_PACK; };
+      img.onerror = function () { if (img.src !== CUSTOM_PACK) { img.className = ''; img.src = CUSTOM_PACK; } };
       wrap.appendChild(img);
 
       var jp = document.createElement('div');
@@ -2795,6 +2824,7 @@
       }
       var im = document.createElement('img');
       im.loading = 'lazy';
+      im.className = 'is-protector';
       im.src = psrc;
       im.alt = pname;
       var sp = document.createElement('span');

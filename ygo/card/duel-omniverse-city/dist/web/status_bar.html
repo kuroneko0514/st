@@ -1293,6 +1293,186 @@
     font-size: 11.5px; letter-spacing: 0.08em; white-space: nowrap; flex-shrink: 0; cursor: pointer;
   }
 
+  /* ===== Deck Gallery & Sleeve Picker Modal (matches Opening Page Pack Gallery) ===== */
+  .fer-deck-sec-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0 10px;
+    font-size: 11.5px;
+    letter-spacing: 0.10em;
+    color: var(--aqua);
+  }
+  .fer-deck-sec-label::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--aqua);
+    flex-shrink: 0;
+  }
+  .fer-deck-sec-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(184, 243, 255, 0.35), transparent);
+  }
+  .fer-deck-sec-label.official { margin-top: 18px; color: var(--gold-text); }
+  .fer-deck-sec-label.official::before { border-color: var(--gold-text); }
+  .fer-deck-sec-label.official::after { background: linear-gradient(90deg, rgba(243, 223, 133, 0.35), transparent); }
+  .fer-deck-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    gap: 12px;
+  }
+  .fer-pack-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 10px 10px;
+    border: 1px solid rgba(184, 243, 255, 0.22);
+    background: linear-gradient(180deg, rgba(8, 30, 74, 0.62), rgba(3, 16, 44, 0.78));
+    color: var(--white);
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
+  }
+  .fer-pack-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--aqua);
+    box-shadow: 0 10px 24px rgba(2, 12, 34, 0.55);
+  }
+  .fer-pack-card.selected {
+    border-color: var(--gold-text);
+    box-shadow: 0 0 22px rgba(243, 223, 133, 0.22);
+  }
+  .fer-pk-equipped {
+    display: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 2px 8px;
+    background: var(--gold-bar);
+    color: var(--gold-ink);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    z-index: 2;
+  }
+  .fer-pack-card.selected .fer-pk-equipped { display: inline-block; }
+  .fer-pk-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4.2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fer-pk-img-wrap img {
+    max-width: 92%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 8px 16px rgba(1, 10, 28, 0.72));
+    transition: transform 0.24s ease;
+  }
+  .fer-pk-img-wrap img.is-protector {
+    width: auto;
+    height: 92%;
+    max-width: 94%;
+    aspect-ratio: 59 / 86;
+    object-fit: fill;
+    border-radius: 4px;
+  }
+  .fer-item-imgbox img.is-protector,
+  .fer-slot-media img.is-protector {
+    width: auto;
+    height: 88%;
+    max-width: 90%;
+    max-height: 90%;
+    aspect-ratio: 59 / 86;
+    object-fit: fill;
+    border-radius: 3px;
+  }
+  .fer-pack-float img.is-protector {
+    width: auto;
+    height: 66px;
+    aspect-ratio: 59 / 86;
+    object-fit: fill;
+    border-radius: 3px;
+  }
+  .fer-pack-card:hover .fer-pk-img-wrap img { transform: scale(1.04); }
+  .fer-pk-plus-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 22, 58, 0.36);
+  }
+  .fer-pk-plus-ring {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1.5px solid var(--gold-text);
+    background: rgba(4, 22, 58, 0.78);
+    color: var(--gold-text);
+    font-size: 22px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fer-pk-jp {
+    width: 100%;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: rgba(184, 243, 255, 0.65);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fer-pk-name {
+    width: 100%;
+    font-family: var(--font-serif);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--white);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fer-pk-meta {
+    width: 100%;
+    font-size: 11px;
+    color: rgba(214, 242, 255, 0.76);
+  }
+  .fer-pk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .fer-pk-mini {
+    border: 1px solid rgba(184, 243, 255, 0.32);
+    background: rgba(4, 22, 58, 0.76);
+    color: var(--aqua);
+    font-size: 10.5px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+  }
+  .fer-pk-mini:hover { border-color: var(--gold-text); color: var(--gold-text); }
+  .fer-pk-mini.sleeve { border-color: rgba(243, 223, 133, 0.48); color: var(--gold-text); background: rgba(243, 223, 133, 0.10); }
+  .fer-pk-mini.sleeve:hover { border-color: #fff3b0; background: rgba(243, 223, 133, 0.20); color: #fff7cc; }
+  .fer-pk-mini.del { border-color: rgba(255, 152, 172, 0.42); color: #ffa6b8; }
+
   /* Mid-width (typical SillyTavern desktop chat column / tablet: 521px - 780px) */
   @media (max-width: 780px) {
     .fer-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1322,6 +1502,7 @@
     .fer-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fer-picker-grid, .fer-picker-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fer-cast-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; }
+    .fer-deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
     .fer-cg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
     .fer-app-body { padding: 14px 14px 16px; }
     .fer-map-pin-label { font-size: 9px; padding: 1px 5px; }
@@ -1455,6 +1636,32 @@
     <div class="fer-map-stage">
       <img src="assets/duel_city_map.webp" alt="决斗都市全景地图" />
       <div id="mapPinsLayer"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Deck Gallery & Sleeve Picker Modal -->
+<div class="fer-overlay" id="deckGalleryOverlay" role="dialog" aria-modal="true" aria-label="选择你的主力卡组">
+  <div class="fer-modal">
+    <div class="fer-modal-head">
+      <div class="fer-modal-title-wrap">
+        <button class="fer-ghost-btn" id="btnDeckBack" type="button" style="display:none">‹ 返回卡组</button>
+        <span class="fer-ring" aria-hidden="true"></span>
+        <span class="fer-modal-title" id="deckModalTitle">选择你的主力卡组</span>
+      </div>
+      <button class="fer-ghost-btn" id="btnCloseDeckGallery" type="button">关闭</button>
+    </div>
+    <div class="fer-app-body" id="deckGalleryBody">
+      <div class="fer-tabs" id="deckCoverTabs" role="tablist" style="display:none">
+        <button class="fer-tab-btn active" type="button" data-dctab="protector">官方卡套</button>
+        <button class="fer-tab-btn" type="button" data-dctab="pack">卡包封面</button>
+      </div>
+      <input class="fer-search-bar" id="deckGallerySearch" type="search" placeholder="搜索卡组…" />
+      <div id="deckGalleryContent"><div class="fer-empty">正在加载卡组库…</div></div>
+    </div>
+    <div class="fer-modal-foot">
+      <span id="deckGalleryFootInfo">点击自定义卡组或主题卡包即可进入卡组编辑器，也可随时更换卡套</span>
+      <button class="fer-reset-btn" id="btnResetDeckCover" type="button" style="display:none">恢复默认</button>
     </div>
   </div>
 </div>
@@ -1623,13 +1830,14 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3000);
   }
-  function postToDuelHost(type, label) {
+  function postToDuelHost(type, label, extra) {
     var sent = false, targets = [];
+    var payload = Object.assign({ type: type }, extra || {});
     try { if (window.top && window.top !== window) targets.push(window.top); } catch (_e) {}
     try { if (window.parent && window.parent !== window && targets.indexOf(window.parent) === -1) targets.push(window.parent); } catch (_e) {}
     targets.push(window);
     for (var i = 0; i < targets.length; i++) {
-      try { targets[i].postMessage({ type: type }, '*'); sent = true; } catch (_e) {}
+      try { targets[i].postMessage(payload, '*'); sent = true; } catch (_e) {}
     }
     showToast(sent ? ('已请求打开「' + label + '」') : ('未能连接决斗扩展，请确认酒馆已启用 MDPro3 扩展'));
   }
@@ -1816,8 +2024,9 @@
           var id = it[0], name = it[1], hasThumb = it[2];
           var isSel = String(id) === String(curVal);
           var stagger = Math.min(idx, 18);
+          var itemProtCls = (appCategory === 'protectors') ? ' class="is-protector"' : '';
           var imgHtml = hasThumb
-            ? ('<img loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="fer-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
+            ? ('<img' + itemProtCls + ' loading="lazy" src="' + thumbUrl(appCategory, id) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'" /><span class="fer-item-fallback" style="display:none">' + esc(String(name).slice(0, 2)) + '</span>')
             : ('<span class="fer-item-fallback">' + esc(id === 0 ? '∅' : String(name).slice(0, 2)) + '</span>');
           return (
             '<button type="button" class="fer-item-tile' + (isSel ? ' selected' : '') + '" style="--i:' + stagger + '" data-pick-id="' + esc(id) + '">' +
@@ -1875,8 +2084,9 @@
         var val = getCurrentValue(cat, isNear);
         var item = findItem(cat, val);
         var hasThumb = item[2];
+        var slotProtCls = (cat === 'protectors') ? ' class="is-protector"' : '';
         var imgHtml = hasThumb
-          ? ('<img src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
+          ? ('<img' + slotProtCls + ' src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
           : ('<span class="fer-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
         return (
           '<button type="button" class="fer-slot-card" style="--i:' + idx + '" data-open-cat="' + cat + '">' +
@@ -1894,15 +2104,22 @@
       '</div>';
   }
 
+  function loadAppCatalog() {
+    if (appCatalog) return Promise.resolve(appCatalog);
+    return fetch('assets/appearance_catalog.json', { cache: 'default' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { if (data) appCatalog = data; return appCatalog; })
+      .catch(function () { return null; });
+  }
   function openAppearanceModal() {
     appCategory = null;
     appSearch.value = '';
     appOverlay.classList.add('open');
     if (appCatalog) { renderAppearanceView(); return; }
-    fetch('assets/appearance_catalog.json', { cache: 'default' })
-      .then(function (r) { return r.json(); })
-      .then(function (data) { appCatalog = data; renderAppearanceView(); })
-      .catch(function () { appContent.innerHTML = '<div class="fer-empty">外观图库加载失败，请检查网络连接。</div>'; });
+    loadAppCatalog().then(function (data) {
+      if (data) renderAppearanceView();
+      else appContent.innerHTML = '<div class="fer-empty">外观图库加载失败，请检查网络连接。</div>';
+    });
   }
 
   function render() {
@@ -1971,8 +2188,11 @@
     } catch (_eCov) {}
     var packThumb = document.getElementById('packThumb');
     if (customCoverSrc || packId) {
-      document.getElementById('packThumbImg').src = customCoverSrc || ('assets/packs/' + packId + '.webp');
-      document.getElementById('packThumbImg').alt = pDeck || '当前卡组';
+      var finalThumbSrc = customCoverSrc || ('assets/packs/' + packId + '.webp');
+      var packThumbImgEl = document.getElementById('packThumbImg');
+      packThumbImgEl.src = finalThumbSrc;
+      packThumbImgEl.className = finalThumbSrc.indexOf('cosmetics/protectors/') !== -1 ? 'is-protector' : '';
+      packThumbImgEl.alt = pDeck || '当前卡组';
       document.getElementById('packThumbName').textContent = pDeck || '当前卡组';
       packThumb.style.display = 'flex';
     } else {
@@ -2323,8 +2543,381 @@
     var open = hud.classList.toggle('open');
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
-  document.getElementById('btnDeckEditor').addEventListener('click', function () { postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器'); });
-  document.getElementById('packThumb').addEventListener('click', function () { postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器'); });
+  /* ===== Deck Gallery & Per-Deck Sleeve Picker Modal ===== */
+  var DECK_LIB_KEY = 'mdpro3-st.deck-library.v1';
+  var DECK_COVERS_KEY = 'mdpro3-st.deck-covers.v1';
+  var CUSTOM_PACK_SRC = 'assets/packs/custom.webp';
+  var deckOverlay = document.getElementById('deckGalleryOverlay');
+  var deckModalTitle = document.getElementById('deckModalTitle');
+  var btnDeckBack = document.getElementById('btnDeckBack');
+  var deckCoverTabs = document.getElementById('deckCoverTabs');
+  var deckGallerySearch = document.getElementById('deckGallerySearch');
+  var deckGalleryContent = document.getElementById('deckGalleryContent');
+  var deckGalleryFootInfo = document.getElementById('deckGalleryFootInfo');
+  var btnResetDeckCover = document.getElementById('btnResetDeckCover');
+  var featuredDecksData = null;
+  var deckCoverTargetKey = '';
+  var deckCoverTargetName = '';
+  var deckCoverTab = 'protector';
+
+  function readBrowserDeckLib() {
+    var obj = lsRead(DECK_LIB_KEY, null);
+    if (!obj || typeof obj !== 'object' || !obj.decks || typeof obj.decks !== 'object') {
+      return { version: 1, selected: '', decks: {} };
+    }
+    return obj;
+  }
+  function writeBrowserDeckLib(lib) {
+    try { localStorage.setItem(DECK_LIB_KEY, JSON.stringify(lib)); return true; } catch (_e) { return false; }
+  }
+  function readDeckCoversMap() {
+    var obj = lsRead(DECK_COVERS_KEY, null);
+    return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+  }
+  function writeDeckCoversMap(map) {
+    try { localStorage.setItem(DECK_COVERS_KEY, JSON.stringify(map || {})); return true; } catch (_e) { return false; }
+  }
+  function syncPlayerProtectorFromDeck(pid) {
+    var numId = Number(pid);
+    if (!numId || !isFinite(numId)) return;
+    var cur = getProtectorPref();
+    cur[0] = numId;
+    try { localStorage.setItem('mdpro3-protector-appearance', JSON.stringify(cur)); } catch (_e) {}
+    refreshDockThumbs();
+  }
+  function loadFeaturedDecks() {
+    if (featuredDecksData) return Promise.resolve(featuredDecksData);
+    return fetch('assets/featured_decks.json', { cache: 'default' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && Array.isArray(data.decks)) featuredDecksData = data;
+        return featuredDecksData;
+      })
+      .catch(function () { return null; });
+  }
+  function matchOfficialDeckForCustom(key, deckName) {
+    var list = (featuredDecksData && featuredDecksData.decks) || [];
+    if (key && key.indexOf('pack_') === 0) {
+      var pid = key.slice(5);
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === pid) return list[i];
+      }
+    }
+    var low = String(deckName || '').trim().toLowerCase();
+    if (!low) return null;
+    for (var j = 0; j < list.length; j++) {
+      if (list[j].name.toLowerCase() === low) return list[j];
+    }
+    for (var k = 0; k < list.length; k++) {
+      var dn = list[k].name.toLowerCase();
+      if (dn.length >= 2 && (low.indexOf(dn) !== -1 || dn.indexOf(low) !== -1)) return list[k];
+    }
+    return null;
+  }
+  function resolveDeckCardCover(key, deck) {
+    var covers = readDeckCoversMap();
+    if (key && covers[key] && covers[key].src) return covers[key];
+    if (deck && typeof deck.protector === 'number' && deck.protector !== 1070001) {
+      return { type: 'protector', id: deck.protector, src: 'assets/cosmetics/protectors/' + deck.protector + '.webp', label: '' };
+    }
+    var matched = matchOfficialDeckForCustom(key, deck && deck.name);
+    if (matched) return { type: 'pack', id: matched.id, src: matched.pack, label: matched.name };
+    var pId = matchPack(deck && deck.name);
+    if (pId) return { type: 'pack', id: pId, src: 'assets/packs/' + pId + '.webp', label: deck.name || '' };
+    return { type: 'pack', id: 'custom', src: CUSTOM_PACK_SRC, label: 'Master Pack' };
+  }
+  function launchDeckEditorForKey(deckKey) {
+    var lib = readBrowserDeckLib();
+    if (deckKey && lib.decks && lib.decks[deckKey]) {
+      lib.selected = deckKey;
+      writeBrowserDeckLib(lib);
+      var cov = resolveDeckCardCover(deckKey, lib.decks[deckKey]);
+      if (cov && cov.type === 'protector' && cov.id) syncPlayerProtectorFromDeck(cov.id);
+      else if (typeof lib.decks[deckKey].protector === 'number' && lib.decks[deckKey].protector !== 1070001) {
+        syncPlayerProtectorFromDeck(lib.decks[deckKey].protector);
+      }
+    }
+    render();
+    renderDeckGalleryView();
+    postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器', { deckKey: deckKey || '' });
+  }
+  function openOfficialPackInDeckEditor(d) {
+    var lib = readBrowserDeckLib();
+    var key = 'pack_' + d.id;
+    if (!lib.decks[key]) {
+      lib.decks[key] = {
+        name: d.name,
+        main: Array.isArray(d.main) ? d.main.slice() : [],
+        extra: Array.isArray(d.extra) ? d.extra.slice() : [],
+        side: Array.isArray(d.side) ? d.side.slice() : []
+      };
+    }
+    lib.selected = key;
+    writeBrowserDeckLib(lib);
+    render();
+    renderDeckGalleryView();
+    postToDuelHost('mdpro3-duel:open-deck-editor', '卡组编辑器', { deckKey: key });
+  }
+  function applyDeckCoverChoiceInStatus(choice) {
+    if (!deckCoverTargetKey) return;
+    var covers = readDeckCoversMap();
+    var lib = readBrowserDeckLib();
+    var deck = lib.decks && lib.decks[deckCoverTargetKey];
+    if (choice) {
+      covers[deckCoverTargetKey] = choice;
+      writeDeckCoversMap(covers);
+      if (choice.type === 'protector' && choice.id) {
+        if (deck) {
+          deck.protector = Number(choice.id);
+          writeBrowserDeckLib(lib);
+        }
+        syncPlayerProtectorFromDeck(choice.id);
+      }
+      deckGalleryFootInfo.textContent = '✓ 已将「' + deckCoverTargetName + '」的卡套更换为：' + (choice.label || choice.id);
+    } else {
+      delete covers[deckCoverTargetKey];
+      writeDeckCoversMap(covers);
+      if (deck) {
+        deck.protector = 1070001;
+        writeBrowserDeckLib(lib);
+      }
+      deckGalleryFootInfo.textContent = '✓ 已恢复「' + deckCoverTargetName + '」的默认卡套';
+    }
+    deckCoverTargetKey = '';
+    deckGallerySearch.value = '';
+    render();
+    renderDeckGalleryView();
+  }
+  function renderDeckGalleryView() {
+    var q = (deckGallerySearch.value || '').trim().toLowerCase();
+    var lib = readBrowserDeckLib();
+    var featuredList = (featuredDecksData && featuredDecksData.decks) || [];
+
+    if (deckCoverTargetKey) {
+      btnDeckBack.style.display = 'inline-flex';
+      deckCoverTabs.style.display = 'flex';
+      btnResetDeckCover.style.display = 'inline-block';
+      deckModalTitle.textContent = '调整卡组卡套 · ' + deckCoverTargetName;
+      deckGallerySearch.placeholder = '搜索卡套或卡包名…';
+      deckCoverTabs.querySelectorAll('.fer-tab-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-dctab') === deckCoverTab);
+      });
+      var curCover = resolveDeckCardCover(deckCoverTargetKey, lib.decks && lib.decks[deckCoverTargetKey]);
+
+      if (deckCoverTab === 'pack') {
+        var packs = featuredList.map(function (d) {
+          return { id: d.id, label: d.name, sub: d.jp || '', src: d.pack };
+        });
+        packs.unshift({ id: 'custom', label: 'Master Pack（默认）', sub: 'master pack', src: CUSTOM_PACK_SRC });
+        var fPacks = packs.filter(function (it) {
+          if (!q) return true;
+          return it.label.toLowerCase().indexOf(q) !== -1 || it.sub.toLowerCase().indexOf(q) !== -1 || it.id.toLowerCase().indexOf(q) !== -1;
+        });
+        deckGalleryFootInfo.textContent = '共 ' + fPacks.length + ' 款主题卡包封面';
+        if (!fPacks.length) {
+          deckGalleryContent.innerHTML = '<div class="fer-empty">没有匹配的卡包封面</div>';
+          return;
+        }
+        deckGalleryContent.innerHTML = '<div class="fer-picker-grid portrait">' + fPacks.map(function (it) {
+          var isSel = curCover && curCover.type === 'pack' && String(curCover.id) === String(it.id);
+          return '<button class="fer-item-tile' + (isSel ? ' selected' : '') + '" type="button" data-pick-cover-type="pack" data-pick-cover-id="' + esc(it.id) + '" data-pick-cover-src="' + esc(it.src) + '" data-pick-cover-label="' + esc(it.label) + '">' +
+            '<span class="fer-item-check">已选</span>' +
+            '<div class="fer-item-imgbox contain"><img loading="lazy" src="' + esc(it.src) + '" alt="' + esc(it.label) + '" /></div>' +
+            '<div class="fer-item-label">' + esc(it.label) + '</div>' +
+          '</button>';
+        }).join('') + '</div>';
+        return;
+      }
+
+      if (!appCatalog || !Array.isArray(appCatalog.protectors)) {
+        deckGalleryContent.innerHTML = '<div class="fer-empty">正在加载官方卡套图鉴…</div>';
+        loadAppCatalog().then(function () { if (deckCoverTargetKey && deckCoverTab === 'protector') renderDeckGalleryView(); });
+        return;
+      }
+      var fProt = appCatalog.protectors.filter(function (row) {
+        if (!q) return true;
+        return String(row[1] || '').toLowerCase().indexOf(q) !== -1 || String(row[0]).indexOf(q) !== -1;
+      });
+      deckGalleryFootInfo.textContent = '共 ' + fProt.length + ' 款官方卡套 · 选中将同步为对局卡背';
+      if (!fProt.length) {
+        deckGalleryContent.innerHTML = '<div class="fer-empty">没有匹配的官方卡套</div>';
+        return;
+      }
+      deckGalleryContent.innerHTML = '<div class="fer-picker-grid portrait">' + fProt.map(function (row) {
+        var pid = row[0], pname = row[1] || String(pid);
+        var psrc = 'assets/cosmetics/protectors/' + pid + '.webp';
+        var isSel = curCover && curCover.type === 'protector' && String(curCover.id) === String(pid);
+        return '<button class="fer-item-tile' + (isSel ? ' selected' : '') + '" type="button" data-pick-cover-type="protector" data-pick-cover-id="' + esc(pid) + '" data-pick-cover-src="' + esc(psrc) + '" data-pick-cover-label="' + esc(pname) + '">' +
+          '<span class="fer-item-check">已选</span>' +
+          '<div class="fer-item-imgbox contain"><img class="is-protector" loading="lazy" src="' + esc(psrc) + '" alt="' + esc(pname) + '" /></div>' +
+          '<div class="fer-item-label">' + esc(pname) + '</div>' +
+        '</button>';
+      }).join('') + '</div>';
+      return;
+    }
+
+    btnDeckBack.style.display = 'none';
+    deckCoverTabs.style.display = 'none';
+    btnResetDeckCover.style.display = 'none';
+    deckModalTitle.textContent = '选择你的主力卡组';
+    deckGallerySearch.placeholder = '搜索卡组…';
+    deckGalleryFootInfo.textContent = '点击自定义卡组或主题卡包即可进入卡组编辑器，点「卡套」可更换卡组封面与对局卡背';
+
+    var st = readState();
+    var equippedName = String((st['玩家'] && st['玩家']['卡组']) || '').trim();
+    var selKey = lib.selected || '';
+
+    var customHtml = '<button class="fer-pack-card" type="button" data-new-deck="1">' +
+      '<div class="fer-pk-img-wrap">' +
+        '<img src="' + CUSTOM_PACK_SRC + '" alt="新建自定义卡组" />' +
+        '<div class="fer-pk-plus-overlay"><span class="fer-pk-plus-ring">+</span></div>' +
+      '</div>' +
+      '<div class="fer-pk-jp">カスタムデッキ</div>' +
+      '<div class="fer-pk-name">新建自定义卡组</div>' +
+      '<div class="fer-pk-meta">打开卡组编辑器</div>' +
+    '</button>';
+
+    Object.keys(lib.decks || {}).forEach(function (key) {
+      var deck = lib.decks[key];
+      if (!deck || typeof deck !== 'object') return;
+      var dName = String(deck.name || key).trim();
+      if (q && dName.toLowerCase().indexOf(q) === -1) return;
+      var isEq = (selKey && selKey === key) || (!selKey && equippedName && equippedName === dName);
+      var cov = resolveDeckCardCover(key, deck);
+      var mCnt = Array.isArray(deck.main) ? deck.main.length : 0;
+      var eCnt = Array.isArray(deck.extra) ? deck.extra.length : 0;
+      var metaText = (mCnt || eCnt) ? ('主 ' + mCnt + ' · 额 ' + eCnt) : '已存浏览器';
+      var covSrc = cov.src || CUSTOM_PACK_SRC;
+      var covProtCls = covSrc.indexOf('cosmetics/protectors/') !== -1 ? ' class="is-protector"' : '';
+      customHtml += '<div class="fer-pack-card' + (isEq ? ' selected' : '') + '" role="button" tabindex="0" data-open-custom-deck="' + esc(key) + '">' +
+        '<span class="fer-pk-equipped">EQUIPPED</span>' +
+        '<div class="fer-pk-img-wrap"><img' + covProtCls + ' loading="lazy" src="' + esc(covSrc) + '" alt="' + esc(dName) + '" onerror="this.className=\'\';this.src=\'' + CUSTOM_PACK_SRC + '\'" /></div>' +
+        '<div class="fer-pk-jp">カスタムデッキ</div>' +
+        '<div class="fer-pk-name">' + esc(dName) + '</div>' +
+        '<div class="fer-pk-meta">' + esc(metaText) + '</div>' +
+        '<div class="fer-pk-actions">' +
+          '<button class="fer-pk-mini" type="button" data-edit-custom-deck="' + esc(key) + '">编辑</button>' +
+          '<button class="fer-pk-mini sleeve" type="button" data-sleeve-custom-deck="' + esc(key) + '" data-sleeve-deck-name="' + esc(dName) + '">卡套</button>' +
+          '<button class="fer-pk-mini del" type="button" data-del-custom-deck="' + esc(key) + '">删除</button>' +
+        '</div>' +
+      '</div>';
+    });
+
+    var filteredFeatured = featuredList.filter(function (d) {
+      if (!q) return true;
+      return d.name.toLowerCase().indexOf(q) !== -1 || (d.jp || '').toLowerCase().indexOf(q) !== -1 || d.id.toLowerCase().indexOf(q) !== -1;
+    });
+    var featuredHtml = filteredFeatured.length
+      ? filteredFeatured.map(function (d) {
+          var isEqPack = (selKey === 'pack_' + d.id) || (equippedName && equippedName === d.name);
+          return '<button class="fer-pack-card' + (isEqPack ? ' selected' : '') + '" type="button" data-open-featured-pack="' + esc(d.id) + '">' +
+            '<span class="fer-pk-equipped">EQUIPPED</span>' +
+            '<div class="fer-pk-img-wrap"><img loading="lazy" src="' + esc(d.pack) + '" alt="' + esc(d.name) + '" /></div>' +
+            '<div class="fer-pk-jp">' + esc(d.jp || '') + '</div>' +
+            '<div class="fer-pk-name">' + esc(d.name) + '</div>' +
+          '</button>';
+        }).join('')
+      : '<div class="fer-empty">没有匹配的主题卡包</div>';
+
+    deckGalleryContent.innerHTML =
+      '<div class="fer-deck-sec-label">自定义卡组 · カスタムデッキ</div>' +
+      '<div class="fer-deck-grid">' + customHtml + '</div>' +
+      '<div class="fer-deck-sec-label official">主题卡包 · シークレットパック</div>' +
+      '<div class="fer-deck-grid">' + featuredHtml + '</div>';
+  }
+  function openDeckGalleryModal() {
+    deckCoverTargetKey = '';
+    deckGallerySearch.value = '';
+    deckOverlay.classList.add('open');
+    loadFeaturedDecks().then(renderDeckGalleryView);
+  }
+
+  document.getElementById('btnDeckEditor').addEventListener('click', openDeckGalleryModal);
+  document.getElementById('packThumb').addEventListener('click', openDeckGalleryModal);
+  document.getElementById('btnCloseDeckGallery').addEventListener('click', function () { deckOverlay.classList.remove('open'); });
+  deckOverlay.addEventListener('click', function (e) { if (e.target === deckOverlay) deckOverlay.classList.remove('open'); });
+  btnDeckBack.addEventListener('click', function () { deckCoverTargetKey = ''; deckGallerySearch.value = ''; renderDeckGalleryView(); });
+  deckGallerySearch.addEventListener('input', renderDeckGalleryView);
+  btnResetDeckCover.addEventListener('click', function () { applyDeckCoverChoiceInStatus(null); });
+  deckCoverTabs.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.fer-tab-btn') : null;
+    if (!btn) return;
+    deckCoverTab = btn.getAttribute('data-dctab') || 'protector';
+    renderDeckGalleryView();
+  });
+  deckGalleryContent.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var pickCover = t.closest('[data-pick-cover-type]');
+    if (pickCover) {
+      applyDeckCoverChoiceInStatus({
+        type: pickCover.getAttribute('data-pick-cover-type'),
+        id: pickCover.getAttribute('data-pick-cover-type') === 'protector'
+          ? Number(pickCover.getAttribute('data-pick-cover-id'))
+          : pickCover.getAttribute('data-pick-cover-id'),
+        src: pickCover.getAttribute('data-pick-cover-src'),
+        label: pickCover.getAttribute('data-pick-cover-label')
+      });
+      return;
+    }
+    var sleeveBtn = t.closest('[data-sleeve-custom-deck]');
+    if (sleeveBtn) {
+      e.stopPropagation();
+      deckCoverTargetKey = sleeveBtn.getAttribute('data-sleeve-custom-deck') || '';
+      deckCoverTargetName = sleeveBtn.getAttribute('data-sleeve-deck-name') || deckCoverTargetKey;
+      deckCoverTab = 'protector';
+      deckGallerySearch.value = '';
+      renderDeckGalleryView();
+      document.getElementById('deckGalleryBody').scrollTop = 0;
+      return;
+    }
+    var editBtn = t.closest('[data-edit-custom-deck]');
+    if (editBtn) {
+      e.stopPropagation();
+      launchDeckEditorForKey(editBtn.getAttribute('data-edit-custom-deck') || '');
+      return;
+    }
+    var delBtn = t.closest('[data-del-custom-deck]');
+    if (delBtn) {
+      e.stopPropagation();
+      var dk = delBtn.getAttribute('data-del-custom-deck') || '';
+      var cur = readBrowserDeckLib();
+      delete cur.decks[dk];
+      if (cur.selected === dk) cur.selected = '';
+      writeBrowserDeckLib(cur);
+      var covs = readDeckCoversMap();
+      if (covs[dk]) { delete covs[dk]; writeDeckCoversMap(covs); }
+      render();
+      renderDeckGalleryView();
+      return;
+    }
+    var newBtn = t.closest('[data-new-deck]');
+    if (newBtn) {
+      launchDeckEditorForKey('');
+      return;
+    }
+    var customCard = t.closest('[data-open-custom-deck]');
+    if (customCard) {
+      launchDeckEditorForKey(customCard.getAttribute('data-open-custom-deck') || '');
+      return;
+    }
+    var featBtn = t.closest('[data-open-featured-pack]');
+    if (featBtn && featuredDecksData && Array.isArray(featuredDecksData.decks)) {
+      var fid = featBtn.getAttribute('data-open-featured-pack');
+      var hit = featuredDecksData.decks.find(function (x) { return x.id === fid; });
+      if (hit) openOfficialPackInDeckEditor(hit);
+    }
+  });
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === DECK_LIB_KEY || ev.key === DECK_COVERS_KEY || ev.key === 'mdpro3-protector-appearance') {
+      render();
+      if (deckOverlay.classList.contains('open')) renderDeckGalleryView();
+    }
+  });
+  window.addEventListener('focus', function () {
+    render();
+    if (deckOverlay.classList.contains('open')) renderDeckGalleryView();
+  });
   document.getElementById('btnAppearance').addEventListener('click', openAppearanceModal);
   document.getElementById('btnWorldMap').addEventListener('click', function () { mapOverlay.classList.add('open'); });
   document.getElementById('btnCloseMap').addEventListener('click', function () { mapOverlay.classList.remove('open'); });
@@ -2392,7 +2985,10 @@
       if (e.key === 'ArrowRight') { document.getElementById('btnLbNext').click(); return; }
     }
     if (e.key === 'Escape') {
-      if (castOverlay.classList.contains('open')) {
+      if (deckOverlay.classList.contains('open')) {
+        if (deckCoverTargetKey) { deckCoverTargetKey = ''; deckGallerySearch.value = ''; renderDeckGalleryView(); }
+        else deckOverlay.classList.remove('open');
+      } else if (castOverlay.classList.contains('open')) {
         if (castActiveSlug) { castActiveSlug = null; renderCastView(); }
         else castOverlay.classList.remove('open');
       } else if (appOverlay.classList.contains('open')) {

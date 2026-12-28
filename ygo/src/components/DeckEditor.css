@@ -907,7 +907,7 @@ p {
 }
 .protector-tile .protector-thumb {
   width: 72px;
-  height: 104px;
+  height: 105px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -919,7 +919,7 @@ p {
 .protector-tile .protector-thumb > img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: fill;
   display: block;
 }
 .protector-tile span {
