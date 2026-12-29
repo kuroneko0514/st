@@ -41,6 +41,7 @@ export class GraveShadows {
     version: number; matrix: THREE.Matrix4; box: THREE.Box3;
   }>();
   private disposed = false;
+  private enabled = true;
   private resolution = contract.resolution;
   private renderInterval = 1;
   private renderCounter = 0;
@@ -58,6 +59,22 @@ export class GraveShadows {
   private readonly _visibleList: THREE.Mesh[] = [];
   private readonly _fitPoints: THREE.Vector3[] = [];
   private _fitPointCount = 0;
+
+  setEnabled(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (next === this.enabled) return;
+    this.enabled = next;
+    if (!next) {
+      this.inputs.params.x = 0;
+    } else {
+      this.renderCounter = 0;
+      this.lastRenderedCasterCount = -1;
+    }
+  }
+
+  isEnabled(): boolean {
+    return this.enabled;
+  }
 
   setRenderInterval(interval: number): void {
     this.renderInterval = Number.isFinite(interval) ? Math.max(1, Math.trunc(interval)) : 1;
@@ -137,6 +154,10 @@ export class GraveShadows {
 
   render(renderer: THREE.WebGLRenderer, view: THREE.PerspectiveCamera, casters: THREE.Mesh[], enabled = true, gpu?: DuelGpuProfile): void {
     if (this.disposed) throw new Error('Grave shadow map has been disposed');
+    if (!this.enabled) {
+      this.inputs.params.x = 0;
+      return;
+    }
     view.updateWorldMatrix(true, false);
     const visible = this._visibleSet;
     visible.clear();

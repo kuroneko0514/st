@@ -546,13 +546,69 @@ export function sourceGraveMaterial(
     // scene this buffer is exactly eight live vectors plus 1016 checked zeros;
     // a lookup avoids materializing a dynamically indexed 16KiB local array.
     if (lightBuffer !== undefined) declarations.push(`vec4 sourceAdditionalLight(int index){${lightCases.join('')}return vec4(0.0);}`);
-    for (const [buffer, size] of Object.entries(program.buffers))
-      if (Number(buffer) !== lightBuffer) declarations.push(`vec4 cb${buffer}[${size}];`);
+    // Older immutable Mate packs omitted array/address dependencies from these
+    // slices. The repairs are rebuilt from SHA-verified native DXBC, preserving
+    // the main body and all literals; apply only to the exact binary identity.
+    const derivatives = vertex
+      ? []
+      : ((mateDerivativeRepairs as Record<string, { derivative_slices: Program['derivative_slices'] }>)[program.code_sha256]?.derivative_slices ?? program.derivative_slices);
+    const dynamicBuffers = new Set<number>();
+    for (const read of program.dynamic_buffer_reads ?? []) dynamicBuffers.add(read.buffer);
+    const scalarizedBuffers: number[] = [];
+    const bufferZeroInits: string[] = [];
+    for (const [buffer, size] of Object.entries(program.buffers)) {
+      const bufferNum = Number(buffer);
+      if (bufferNum === lightBuffer) continue;
+      let canScalarize = fastTextureSampling && !dynamicBuffers.has(bufferNum);
+      if (canScalarize) {
+        const dynRe = new RegExp(`\\bcb${bufferNum}\\[(?!\\d+\\])`);
+        if (dynRe.test(body)) canScalarize = false;
+        else {
+          for (const slice of derivatives) {
+            if (dynRe.test(slice.prefix) || dynRe.test(slice.source_expression)) {
+              canScalarize = false;
+              break;
+            }
+          }
+        }
+      }
+      if (canScalarize) {
+        const usedRegs = new Set<number>();
+        const refRe = new RegExp(`\\bcb${bufferNum}\\[(\\d+)\\]`, 'g');
+        const collect = (text: string) => {
+          for (const match of text.matchAll(refRe)) usedRegs.add(Number(match[1]));
+        };
+        for (const stmt of assignments) collect(stmt);
+        collect(body);
+        for (const slice of derivatives) {
+          collect(slice.prefix);
+          collect(slice.source_expression);
+        }
+        for (const reg of [...usedRegs].sort((a, b) => a - b)) {
+          declarations.push(`vec4 cb${bufferNum}_${reg};`);
+          bufferZeroInits.push(`cb${bufferNum}_${reg}=vec4(0.0);`);
+        }
+        scalarizedBuffers.push(bufferNum);
+      } else {
+        declarations.push(`vec4 cb${buffer}[${size}];`);
+        bufferZeroInits.push(`for(int i=0;i<${size};i++)cb${buffer}[i]=vec4(0.0);`);
+      }
+    }
+    const rewriteStaticCbs = (text: string) => {
+      let out = text;
+      for (const bufferNum of scalarizedBuffers) {
+        out = out.replace(new RegExp(`\\bcb${bufferNum}\\[(\\d+)\\]`, 'g'), `cb${bufferNum}_$1`);
+      }
+      return out;
+    };
+    if (scalarizedBuffers.length) {
+      body = rewriteStaticCbs(body);
+      for (let i = 0; i < assignments.length; i++) assignments[i] = rewriteStaticCbs(assignments[i]);
+    }
     for (const index of program.inputs) declarations.push(`uvec4 v${index};`);
     for (const index of program.outputs) declarations.push(`uvec4 o${index};`);
     for (let index = 0; index < program.registers; index++) declarations.push(`uvec4 r${index};`);
-    for (const [buffer, size] of Object.entries(program.buffers))
-      if (Number(buffer) !== lightBuffer) assignments.unshift(`for(int i=0;i<${size};i++)cb${buffer}[i]=vec4(0.0);`);
+    for (const init of bufferZeroInits) assignments.unshift(init);
     for (const index of program.outputs) assignments.unshift(`o${index}=uvec4(0u);`);
     for (let index = 0; index < program.registers; index++) assignments.unshift(`r${index}=uvec4(0u);`);
     const varyingName = (signature: Signature) => `sourceVarying_${signature.semantic}_${signature.index}`;
@@ -684,21 +740,18 @@ export function sourceGraveMaterial(
           (gl_FragCoord.w+dFdx(gl_FragCoord.w)*delta.x+dFdy(gl_FragCoord.w)*delta.y));
       }`);
     }
-    // Older immutable Mate packs omitted array/address dependencies from these
-    // slices. The repairs are rebuilt from SHA-verified native DXBC, preserving
-    // the main body and all literals; apply only to the exact binary identity.
-    const derivatives = (mateDerivativeRepairs as Record<string, { derivative_slices: Program['derivative_slices'] }>)[program.code_sha256]?.derivative_slices ?? program.derivative_slices;
     for (const [index, slice] of derivatives.entries()) {
       const parameters = inputIndices.map(input => `uvec4 v${input}`).join(',');
       const locals = Array.from({ length: program.registers }, (_, r) => `uvec4 r${r}=uvec4(0u);`).join('');
       const argumentsAt = (delta: string) => inputIndices.map(input => `sourceInput${input}(${delta})`).join(',');
-      let derivativePrefix = clampSamples(readLights(slice.prefix));
+      let derivativePrefix = rewriteStaticCbs(clampSamples(readLights(slice.prefix)));
+      const derivativeExpr = rewriteStaticCbs(slice.source_expression);
       for (const texture of stage.textures) if (!(texture.name in textures)) {
         if (texture.name === '_CameraDepthTexture') derivativePrefix = derivativePrefix.replaceAll(`sourceSampleRepeatL0(sourceTexture${texture.index},`,`sourceSamplePointClamp(sourceTexture${texture.index},`);
         if (texture.name === '_CameraOpaqueTexture') derivativePrefix = derivativePrefix.replaceAll(`sourceSampleRepeatL0(sourceTexture${texture.index},`,`sourceOpaqueSample${texture.index}(sourceTexture${texture.index},`);
       }
       derivativeFunctions.push(`vec4 sourceDerivativeValue${index}(${parameters}){
-        ${locals}${derivativePrefix}return ${slice.source_expression};
+        ${locals}${derivativePrefix}return ${derivativeExpr};
       }
       vec4 sourceDerivative${index}(){
         vec2 origin=vec2(-mod(floor(gl_FragCoord.x),2.0),1.0-mod(floor(gl_FragCoord.y),2.0));

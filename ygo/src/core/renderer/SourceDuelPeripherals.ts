@@ -29,6 +29,7 @@ export class PeripheralView {
   readonly runtimes: OriginalFieldRuntime[] = [];
   private initialTriggers: string[][] = [];
   private sampledStates: Array<Array<{ state: string; time: number }>> = [];
+  private readonly hasAudioEvents: boolean;
   private readonly defaults: Array<() => void> = [];
   private readonly trails: SourceMateTrail[] = [];
   private readonly skins: Array<{ mesh: THREE.Mesh; source: THREE.BufferGeometry; bones: THREE.Object3D[]; inverses: THREE.Matrix4[];
@@ -40,6 +41,9 @@ export class PeripheralView {
     // while preserving its authored scale; stands retain their source TRS.
     if (/^[MV]\d/.test(name)) { this.view.root.position.set(0,0,0); this.view.root.quaternion.identity(); }
     const prefab = this.view.prefab as Prefab;
+    this.hasAudioEvents = prefab.original.clips.some(clip =>
+      (clip.events ?? []).some(e => ['PlayAnimationEventSe', 'NewEvent'].includes(e.functionName) && Boolean(e.data)),
+    );
     for (let i=0; i<prefab.systems.length; i++) {
       const source = prefab.systems[i];
       if (source.config.CollisionModule.enabled)
@@ -236,35 +240,37 @@ export class PeripheralView {
     }
   }
   update(delta: number, camera: THREE.Camera, inputs: SourceGraveSceneInputs, animationDelta = delta) {
-    const before = this.sampledStates;
+    const before = this.hasAudioEvents ? this.sampledStates : null;
     for (const restore of this.defaults) restore();
     for (const runtime of this.runtimes) runtime.update(animationDelta);
-    const prefab = this.view.prefab as Prefab;
-    this.runtimes.forEach((runtime, ri) => runtime.inspect().layers.forEach((layer, li) => {
-      const old = before[ri]?.[li], graph = prefab.original.controllers[ri].graph;
-      const sourceLayer = graph.layers.findIndex(l => l.name === layer.layer);
-      const machine = graph.layers[sourceLayer].state_machine_index;
-      const motion = graph.layers.slice(0, sourceLayer).filter(l => l.state_machine_index === machine).length;
-      const state = graph.state_machines[machine].states.find(s => s.name === layer.state)!;
-      const tree = state.trees[state.blend_tree_constant_indices[motion] ?? 0];
-      if (!tree) return;
-      for (const node of tree.nodes) {
-        const index = graph.clip_references[node.clip_id]?.document_clip_index;
-        if (index === null || index === undefined) continue;
-        const clip = prefab.original.clips[index], duration = clip.metadata.stop_time - clip.metadata.start_time;
-        const previous = old?.state === layer.state && layer.time >= old.time ? old.time * Math.abs(state.speed) : -1e-9;
-        const now = layer.time * Math.abs(state.speed);
-        for (const e of clip.events ?? []) {
-          if (!['PlayAnimationEventSe','NewEvent'].includes(e.functionName) || !e.data) continue;
-          const at = state.loop && duration > 0 ? Math.floor(Math.max(previous, 0) / duration) * duration + e.time : e.time;
-          if ((previous < at && now >= at) || (state.loop && duration > 0 && previous < at + duration && now >= at + duration)) {
-            PeripheralView.lastEvent = { label: e.data, time: performance.now() };
-            void fieldSoundPlayer.playSound(e.data, .4);
+    if (this.hasAudioEvents && before) {
+      const prefab = this.view.prefab as Prefab;
+      this.runtimes.forEach((runtime, ri) => runtime.inspect().layers.forEach((layer, li) => {
+        const old = before[ri]?.[li], graph = prefab.original.controllers[ri].graph;
+        const sourceLayer = graph.layers.findIndex(l => l.name === layer.layer);
+        const machine = graph.layers[sourceLayer].state_machine_index;
+        const motion = graph.layers.slice(0, sourceLayer).filter(l => l.state_machine_index === machine).length;
+        const state = graph.state_machines[machine].states.find(s => s.name === layer.state)!;
+        const tree = state.trees[state.blend_tree_constant_indices[motion] ?? 0];
+        if (!tree) return;
+        for (const node of tree.nodes) {
+          const index = graph.clip_references[node.clip_id]?.document_clip_index;
+          if (index === null || index === undefined) continue;
+          const clip = prefab.original.clips[index], duration = clip.metadata.stop_time - clip.metadata.start_time;
+          const previous = old?.state === layer.state && layer.time >= old.time ? old.time * Math.abs(state.speed) : -1e-9;
+          const now = layer.time * Math.abs(state.speed);
+          for (const e of clip.events ?? []) {
+            if (!['PlayAnimationEventSe','NewEvent'].includes(e.functionName) || !e.data) continue;
+            const at = state.loop && duration > 0 ? Math.floor(Math.max(previous, 0) / duration) * duration + e.time : e.time;
+            if ((previous < at && now >= at) || (state.loop && duration > 0 && previous < at + duration && now >= at + duration)) {
+              PeripheralView.lastEvent = { label: e.data, time: performance.now() };
+              void fieldSoundPlayer.playSound(e.data, .4);
+            }
           }
         }
-      }
-    }));
-    this.sampledStates = this.runtimes.map(r => r.inspect().layers);
+      }));
+      this.sampledStates = this.runtimes.map(r => r.inspect().layers);
+    }
     if (this.voice && --this.voice.frames === 0) {
       const voice = this.voice; this.voice = undefined;
       if (PeripheralView.lastEvent.time < voice.started || !PeripheralView.lastEvent.label.toLowerCase().startsWith(voice.prefix.toLowerCase()))
@@ -304,6 +310,17 @@ export class SourceDuelPeripherals {
   get depthTransparentObjects(): THREE.Object3D[] { return [...this.colliders, ...this.guides.flatMap(g => g?.view.renderObjects ?? []), ...[...this.mateViews, ...this.stands, ...this.effects.map(e => e.view)].flatMap(m => m?.view.particles.flatMap(p => p.renderObject ? [p.renderObject] : []) ?? [])]; }
   private disposed = false;
   private matesEnabled = true;
+  private animationThrottle = 1;
+  private animationFrame = 0;
+  private throttledFarDelta = 0;
+  private throttledFarBgDelta = 0;
+
+  public setAnimationThrottle(interval: number): void {
+    const next = Number.isFinite(interval) ? Math.max(1, Math.trunc(interval)) : 1;
+    if (next === this.animationThrottle) return;
+    this.animationThrottle = next;
+    this.animationFrame = 0;
+  }
 
   public setMatesEnabled(enabled: boolean): void {
     const next = Boolean(enabled);
@@ -569,6 +586,20 @@ export class SourceDuelPeripherals {
   update(delta: number, unscaled: number, camera: THREE.Camera, backgroundDelta = delta) {
     if (this.disposed) return;
     this.clock += delta;
+    this.animationFrame++;
+    const stepFar = this.animationThrottle <= 1 || (this.animationFrame % this.animationThrottle === 1);
+    let farDelta = delta;
+    let farBgDelta = backgroundDelta;
+    if (this.animationThrottle > 1) {
+      this.throttledFarDelta += delta;
+      this.throttledFarBgDelta += backgroundDelta;
+      if (stepFar) {
+        farDelta = this.throttledFarDelta;
+        farBgDelta = this.throttledFarBgDelta;
+        this.throttledFarDelta = 0;
+        this.throttledFarBgDelta = 0;
+      }
+    }
     const inputs = this.inputs();
     for (const side of [0, 1] as const) {
       const before = this.guideBusy[side]; this.guideBusy[side] = Math.max(0, before - delta);
@@ -582,10 +613,18 @@ export class SourceDuelPeripherals {
         this.randomDelay[side] -= delta; if (this.randomDelay[side] <= 0) this.mateAction(side, 'Random');
         // These views are children of the field sockets in DuelBGManager;
         // SetBgTimeScale traverses them too. Guide and swap effects are separate roots.
-        if (this.forms[side]) { for (const form of this.forms[side]!.values()) if (form.view.group.visible) form.update(delta, camera, inputs, backgroundDelta); }
-        else this.mates[side]?.update(delta, camera, inputs, backgroundDelta);
+        if (side === 0 || stepFar) {
+          const d = side === 0 ? delta : farDelta;
+          const bg = side === 0 ? backgroundDelta : farBgDelta;
+          if (this.forms[side]) { for (const form of this.forms[side]!.values()) if (form.view.group.visible) form.update(d, camera, inputs, bg); }
+          else this.mates[side]?.update(d, camera, inputs, bg);
+        }
       }
-      this.stands[side]?.update(delta, camera, inputs, backgroundDelta);
+      if (side === 0 || stepFar) {
+        const d = side === 0 ? delta : farDelta;
+        const bg = side === 0 ? backgroundDelta : farBgDelta;
+        this.stands[side]?.update(d, camera, inputs, bg);
+      }
       if (this.guideLasted[side] > 10 && !this.guideBusy[side]) { this.guides[side]?.trigger('Notice'); this.guideLasted[side] = 0; }
     }
     this.effects = this.effects.filter(effect => { effect.life -= delta; if (effect.life <= 0) { effect.view.dispose(); return false; } effect.view.update(delta, camera, inputs); return true; });

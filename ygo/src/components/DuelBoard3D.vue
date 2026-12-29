@@ -90,7 +90,10 @@
             </select>
           </label>
           <label><input type="checkbox" aria-label="硬件抗锯齿 MSAA" :checked="perfSettings.antialias"
-            @change="updatePerfSetting('antialias', ($event.target as HTMLInputElement).checked)" />硬件抗锯齿（MSAA，切换后刷新/重开生效）</label>
+            @change="updatePerfSetting('antialias', ($event.target as HTMLInputElement).checked)" />硬件抗锯齿（MSAA，当前画布：{{ liveAntialias ? '开启' : '关闭' }}；切换后刷新/重开生效）</label>
+          <small v-if="liveAntialias && (weakGpu || !perfSettings.antialias || perfSettings.quality !== 'high')" class="perf-msaa-hint">
+            提示：当前画布仍处于 4× MSAA 状态，低配核显建议在「平衡/极速」或取消勾选后重开决斗场，帧率可大幅提升。
+          </small>
           <label><input type="checkbox" aria-label="优先硬件压缩纹理 KTX2" :checked="perfSettings.preferKtx2"
             @change="updatePerfSetting('preferKtx2', ($event.target as HTMLInputElement).checked)" />优先 KTX2 硬件压缩纹理（ASTC / BC7）</label>
           <label><input type="checkbox" aria-label="怪兽召唤演出 Cutin" :checked="perfSettings.cutinEnabled"
@@ -666,6 +669,8 @@ function setCloseupEnabled(value: boolean) {
 }
 const emit = defineEmits<{ 'debug-view': [value: boolean]; deck: [] }>();
 const perfSettings = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
+const liveAntialias = ref(true);
+const weakGpu = ref(false);
 function applyPerfSettings(next: DuelPerformanceSettings) {
   perfSettings.value = { ...next };
   saveDuelPerformanceSettings(perfSettings.value);
@@ -1554,8 +1559,20 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
     },
   );
   scene3D = created;
+  liveAntialias.value = scene3D.getLiveAntialias();
+  weakGpu.value = scene3D.isWeakGpu();
   syncSceneActive(props.active);
-  scene3D.applyPerformanceSettings(perfSettings.value);
+  const urlParams = new URLSearchParams(window.location.search);
+  const effectivePerf: DuelPerformanceSettings = { ...perfSettings.value };
+  const qQuality = urlParams.get('quality');
+  if (qQuality === 'high' || qQuality === 'balanced' || qQuality === 'performance') effectivePerf.quality = qQuality;
+  const qScaleRaw = urlParams.get('renderScale');
+  const qScale = qScaleRaw !== null && qScaleRaw !== '' ? Number(qScaleRaw) : NaN;
+  if (Number.isFinite(qScale) && qScale >= 0.5 && qScale <= 1) effectivePerf.renderScale = qScale;
+  const qFpsRaw = urlParams.get('maxFps');
+  const qFps = qFpsRaw !== null && qFpsRaw !== '' ? Number(qFpsRaw) : NaN;
+  if (qFps === 0 || qFps === 30 || qFps === 60) effectivePerf.maxFps = qFps;
+  scene3D.applyPerformanceSettings(effectivePerf);
   scene3D.cardModels.closeups.enabled = closeupEnabled.value;
   scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
   scene3D.cinematics.diceEnabled = tossEnabled.value.dice;

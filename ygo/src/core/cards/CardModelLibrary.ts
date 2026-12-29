@@ -158,23 +158,56 @@ function sourceTexture(texture: THREE.Texture) {
   texture.needsUpdate = true;
   return texture;
 }
-export function cardSceneInputs(scene: SourceGraveSceneInputs): SourceGraveSceneInputs {
+const _cardSceneStaticVectors = (() => {
   const [r, g, b] = sourceCardMotionContract.ambient_flat;
   return {
+    _TextureSampleAdd: new THREE.Vector4(0, 0, 0, 0),
+    unity_WorldTransformParams: new THREE.Vector4(0, 0, 0, 1),
+    unity_SHAr: new THREE.Vector4(0, 0, 0, r),
+    unity_SHAg: new THREE.Vector4(0, 0, 0, g),
+    unity_SHAb: new THREE.Vector4(0, 0, 0, b),
+    unity_SHBr: new THREE.Vector4(),
+    unity_SHBg: new THREE.Vector4(),
+    unity_SHBb: new THREE.Vector4(),
+    unity_SHC: new THREE.Vector4(),
+  };
+})();
+const _cardSceneCache = new WeakMap<
+  SourceGraveSceneInputs,
+  {
+    vectors: SourceGraveSceneInputs['vectors'];
+    matrices: SourceGraveSceneInputs['matrices'];
+    textures: SourceGraveSceneInputs['textures'];
+    vectorArrays: SourceGraveSceneInputs['vectorArrays'];
+    result: SourceGraveSceneInputs;
+  }
+>();
+export function cardSceneInputs(scene: SourceGraveSceneInputs): SourceGraveSceneInputs {
+  const hit = _cardSceneCache.get(scene);
+  if (
+    hit &&
+    hit.vectors === scene.vectors &&
+    hit.matrices === scene.matrices &&
+    hit.textures === scene.textures &&
+    hit.vectorArrays === scene.vectorArrays
+  ) {
+    return hit.result;
+  }
+  const result: SourceGraveSceneInputs = {
     ...scene,
     vectors: {
       ...scene.vectors,
-      _TextureSampleAdd: new THREE.Vector4(0, 0, 0, 0),
-      unity_WorldTransformParams: new THREE.Vector4(0, 0, 0, 1),
-      unity_SHAr: new THREE.Vector4(0, 0, 0, r),
-      unity_SHAg: new THREE.Vector4(0, 0, 0, g),
-      unity_SHAb: new THREE.Vector4(0, 0, 0, b),
-      unity_SHBr: new THREE.Vector4(),
-      unity_SHBg: new THREE.Vector4(),
-      unity_SHBb: new THREE.Vector4(),
-      unity_SHC: new THREE.Vector4(),
+      ..._cardSceneStaticVectors,
     },
   };
+  _cardSceneCache.set(scene, {
+    vectors: scene.vectors,
+    matrices: scene.matrices,
+    textures: scene.textures,
+    vectorArrays: scene.vectorArrays,
+    result,
+  });
+  return result;
 }
 
 const cardTextureUses = new WeakMap<THREE.Texture, number>();
@@ -962,12 +995,18 @@ export class CardModelView {
   }
   updateScene(scene: SourceGraveSceneInputs) {
     const inputs = cardSceneInputs(scene);
-    for (const m of [
-      ...this.materials,
-      ...this.particles.map(p => p.sourceMaterial),
-      ...this.trails.map(t => t.mesh.material as THREE.Material),
-    ])
+    for (let i = 0; i < this.materials.length; i++) {
+      const m = this.materials[i];
       if (m.userData.sourceSceneBindings) updateSourceGraveScene(m as THREE.ShaderMaterial, inputs);
+    }
+    for (let i = 0; i < this.particles.length; i++) {
+      const m = this.particles[i].sourceMaterial;
+      if (m.userData.sourceSceneBindings) updateSourceGraveScene(m as THREE.ShaderMaterial, inputs);
+    }
+    for (let i = 0; i < this.trails.length; i++) {
+      const m = this.trails[i].mesh.material as THREE.Material;
+      if (m.userData.sourceSceneBindings) updateSourceGraveScene(m as THREE.ShaderMaterial, inputs);
+    }
   }
   get requiresSceneDepth() {
     return (

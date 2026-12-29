@@ -62,6 +62,30 @@ export type DuelSceneInitProgress = {
   stage: string;
 };
 
+const WEAK_GPU_RENDERER_RE =
+  /SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render|Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel|Intel\(R\)\s*Graphics\b|Intel\(R\)\s*Iris\(R\)\s*(?:Plus|Pro)?\s*Graphics\s*(?:5|6)\d\d|Mali-G5|Adreno\s*\(TM\)\s*(?:5\d\d|61\d)/i;
+
+function probeWeakGpuRenderer(): { weak: boolean; renderer: string } {
+  if (typeof document === 'undefined') return { weak: false, renderer: '' };
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const gl =
+      (canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' }) as WebGL2RenderingContext | null) ??
+      (canvas.getContext('webgl', { antialias: false, powerPreference: 'high-performance' }) as WebGLRenderingContext | null);
+    if (!gl) return { weak: false, renderer: '' };
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = dbg
+      ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? '')
+      : String(gl.getParameter(gl.RENDERER) ?? '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return { weak: WEAK_GPU_RENDERER_RE.test(renderer), renderer };
+  } catch {
+    return { weak: false, renderer: '' };
+  }
+}
+
 export class DuelScene3D {
   readonly frameProfile = new DuelFrameProfile();
   private shaderWarmup = new SourceDuelShaderWarmup();
@@ -92,6 +116,9 @@ export class DuelScene3D {
       drawingBuffer: [this.renderer.domElement.width, this.renderer.domElement.height],
       quality: this.renderQuality,
       autoReliefLevel: this.autoReliefLevel,
+      weakGpu: this.weakGpu,
+      liveAntialias: this.liveAntialias,
+      graveShadowsEnabled: this.graveShadows.isEnabled(),
       drs: {
         enabled: this.drsEnabled,
         targetFps: this.drsTargetFps,
@@ -203,7 +230,12 @@ export class DuelScene3D {
   private autoReliefPoorSince = 0;
   private offscreenPassInterval = 1;
   private offscreenFrameCounter = 0;
+  private lastDepthVP = new THREE.Matrix4();
+  private hasDepthCapture = false;
+  private farFieldStepFrame = 0;
+  private farFieldPendingDelta = 0;
   private weakGpu = false;
+  private liveAntialias = false;
   private nearShadowCasters: THREE.Mesh[] = [];
   private farShadowCasters: THREE.Mesh[] = [];
   private readonly transparentCards: THREE.Object3D[] = [];
@@ -337,11 +369,13 @@ export class DuelScene3D {
       requestedQuality === 'high' || requestedQuality === 'balanced' || requestedQuality === 'performance'
         ? requestedQuality
         : storedPerf.quality;
-    const requestedScale = Number(params.get('renderScale'));
+    const requestedScaleRaw = params.get('renderScale');
+    const requestedScale = requestedScaleRaw !== null && requestedScaleRaw !== '' ? Number(requestedScaleRaw) : NaN;
     const initialRenderScale = Number.isFinite(requestedScale) && requestedScale >= 0.5 && requestedScale <= 1
       ? requestedScale
       : storedPerf.renderScale;
-    const requestedMaxFps = Number(params.get('maxFps'));
+    const requestedMaxFpsRaw = params.get('maxFps');
+    const requestedMaxFps = requestedMaxFpsRaw !== null && requestedMaxFpsRaw !== '' ? Number(requestedMaxFpsRaw) : NaN;
     const initialMaxFps: FpsCap =
       requestedMaxFps === 30 || requestedMaxFps === 60 || requestedMaxFps === 0
         ? requestedMaxFps
@@ -357,8 +391,19 @@ export class DuelScene3D {
     nativeCardFaces.setResolutionScale(params.get('cardTexRes') === 'half' ? 0.5 : 1);
     setPreferKtx2(initialPreferKtx2);
 
+    this.autoReliefDisabled = params.get('drs') === '0';
+    const gpuProbe = !this.autoReliefDisabled ? probeWeakGpuRenderer() : { weak: false, renderer: '' };
     const aaParam = params.get('antialias');
-    const useAntialias = aaParam === '1' ? true : aaParam === '0' ? false : storedPerf.antialias;
+    // On weak/integrated GPUs (Intel HD/UHD, Mesa, SwiftShader), disable 4x MSAA automatically
+    // in balanced/performance modes to save 4x framebuffer bandwidth (hardware trilinear mipmaps + 8x anisotropy keep textures crisp).
+    const useAntialias =
+      aaParam === '1'
+        ? true
+        : aaParam === '0'
+          ? false
+          : gpuProbe.weak && initialQuality !== 'high'
+            ? false
+            : storedPerf.antialias;
     // Enable GPU hardware trilinear mipmapping + anisotropic texture() sampling across all live presets
     // (eliminates oblique texture aliasing/jaggies AND removes 4x software WARP texelFetch overhead).
     setSourceFastTextureSampling(params.get('fastSampler') !== '0');
@@ -375,19 +420,14 @@ export class DuelScene3D {
     this.gpuProfile = new DuelGpuProfile(this.renderer.getContext());
     this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
     this.renderer.info.autoReset = false;
-    this.autoReliefDisabled = params.get('drs') === '0';
     const glCtx = this.renderer.getContext();
+    this.liveAntialias = Boolean(glCtx.getContextAttributes()?.antialias);
     const dbgExt = glCtx.getExtension('WEBGL_debug_renderer_info');
-    const rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? '') : '';
-    if (!this.autoReliefDisabled) {
-      if (/SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render/i.test(rendererName)) {
-        this.weakGpu = true;
-        this.autoReliefLevel = 1;
-      } else if (/Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel|Intel\(R\)\s*Graphics\b/i.test(rendererName)) {
-        this.weakGpu = true;
-        // Engage zero-blur Level-1 offscreen/shadow relief immediately on integrated Intel GPUs.
-        this.autoReliefLevel = 1;
-      }
+    const rendererName = (dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? '') : '') || gpuProbe.renderer;
+    if (!this.autoReliefDisabled && (gpuProbe.weak || WEAK_GPU_RENDERER_RE.test(rendererName))) {
+      this.weakGpu = true;
+      // Engage zero-blur Level-1 offscreen/shadow relief immediately on weak/integrated GPUs.
+      this.autoReliefLevel = 1;
     }
     this.renderScale = initialRenderScale;
     this.maxFps = initialMaxFps;
@@ -428,6 +468,7 @@ export class DuelScene3D {
     this.prepareSourceShaders(0, true);
     const gpuSkinning = new URLSearchParams(window.location.search).get('skinning') !== 'cpu';
     this.peripherals = new SourceDuelPeripherals(this.boardGroup, () => this.graveInputs(), new SourcePeripheralLibrary(this.sceneReflection, undefined, undefined, gpuSkinning));
+    this.syncPeripheralThrottle();
     this.peripherals.currentViewer = () => this.cinematics.tossViewer;
     this.peripherals.prepareAppearance = (libraries, objects) => this.withContext(async () => {
       const warmup = new SourceDuelShaderWarmup(); this.appearanceWarmups.add(warmup);
@@ -705,29 +746,52 @@ export class DuelScene3D {
     };
   }
 
+  public getLiveAntialias(): boolean {
+    return this.liveAntialias;
+  }
+
+  public isWeakGpu(): boolean {
+    return this.weakGpu;
+  }
+
+  private syncPeripheralThrottle(): void {
+    const interval =
+      this.renderQuality === 'performance' || this.autoReliefLevel >= 2
+        ? 3
+        : this.renderQuality === 'balanced' || this.autoReliefLevel >= 1 || this.weakGpu
+          ? 2
+          : 1;
+    this.peripherals?.setAnimationThrottle(interval);
+  }
+
   public setRenderQuality(preset: RenderQualityPreset): void {
     this.renderQuality = preset;
     this.applyPixelRatioBounds();
     const relief = this.autoReliefLevel;
-    this.depthScale = preset === 'performance' || relief >= 1 ? 0.35 : 0.5;
-    this.offscreenPassInterval = preset === 'performance' || relief >= 2 ? 4 : preset === 'balanced' || relief >= 1 ? 2 : 1;
-    this.drsEnabled = preset !== 'high';
+    this.depthScale = preset === 'performance' || relief >= 2 ? 0.25 : preset === 'balanced' || relief >= 1 ? 0.35 : 0.5;
+    this.offscreenPassInterval = preset === 'performance' || relief >= 2 ? 12 : preset === 'balanced' || relief >= 1 ? 6 : 1;
+    this.offscreenFrameCounter = 0;
+    this.drsEnabled = preset !== 'high' || relief >= 1;
     const defaultTarget = preset === 'performance' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 30 : 60;
     this.drsTargetFps = this.maxFps > 0 ? Math.min(defaultTarget, this.maxFps) : defaultTarget;
     this.drsEmaMs = 1000 / this.drsTargetFps;
     if (new URLSearchParams(window.location.search).get('fastSampler') !== '0') {
       setSourceFastTextureSampling(true);
     }
+    // Real-time GraveShadows costs 23-57ms/pass on weak/integrated GPUs; fields already carry baked contact AO.
+    const shadowsEnabled = preset === 'high' && relief === 0 && !this.weakGpu;
+    this.graveShadows.setEnabled(shadowsEnabled);
     this.graveShadows.setResolutionScale(preset !== 'high' || relief >= 1 || this.weakGpu ? 0.5 : 1);
     this.graveShadows.setRenderInterval(
       preset === 'performance' || relief >= 2 ? 6 : preset === 'balanced' || relief >= 1 ? 3 : 1,
     );
+    this.syncPeripheralThrottle();
   }
 
-  private physicalHeightDprCap(targetPhysicalHeight: number, nativeDpr: number, cssH: number): number {
+  private physicalHeightDprCap(targetPhysicalHeight: number, nativeDpr: number, cssH: number, minDpr = 1.0): number {
     // Cap by physical pixel height instead of a flat 1.0 DPR so compact HiDPI windows/phones
-    // (e.g. 714x327@2x or 850x390@3x) stay razor-sharp while 4K screens on weak iGPUs cap cleanly at 1080p.
-    return Math.min(nativeDpr, Math.max(1.0, targetPhysicalHeight / Math.max(cssH, 100)));
+    // (e.g. 714x327@2x or 850x390@3x) stay sharp while 4K/1080p weak-iGPU screens scale gracefully.
+    return Math.min(nativeDpr, Math.max(minDpr, targetPhysicalHeight / Math.max(cssH, 100)));
   }
 
   private applyPixelRatioBounds(): void {
@@ -738,27 +802,37 @@ export class DuelScene3D {
       this.renderQuality === 'performance'
         ? (cssH < 480 ? Math.min(nativeDpr, 1.5) : 1)
         : this.renderQuality === 'balanced'
-          ? (isMobile ? Math.max(1.5, Math.min(nativeDpr, 2.25, 780 / cssH)) : 2)
+          ? (isMobile ? Math.max(1.5, Math.min(nativeDpr, 2.0, 720 / cssH)) : 1.5)
           : (cssH < 540 ? 2.5 : 2);
-    // Keep explicit High quality sharp up to full 1080p physical height even on weak/integrated GPUs or auto-relief;
-    // only downscale excess pixels above 1080p (e.g. 4K on Intel UHD) and rely on zero-blur offscreen/FPS relief first.
+    // Keep explicit High quality sharp up to 1080p even on weak/integrated GPUs;
+    // Balanced genuinely trims fill-rate on weak GPUs (e.g. 580p on compact windows, 810p on 1080p) while staying crisp.
     let reliefCap = nativeDpr;
     if (!this.autoReliefDisabled && (this.weakGpu || this.autoReliefLevel >= 1)) {
-      const targetHeight =
-        this.renderQuality === 'high'
-          ? (this.autoReliefLevel >= 2 ? 900 : 1080)
-          : (this.autoReliefLevel >= 2 ? 720 : 900);
-      reliefCap = this.physicalHeightDprCap(targetHeight, nativeDpr, cssH);
+      if (this.renderQuality === 'high') {
+        const targetHeight = this.autoReliefLevel >= 2 ? 900 : 1080;
+        reliefCap = this.physicalHeightDprCap(targetHeight, nativeDpr, cssH, 1.0);
+      } else if (this.renderQuality === 'balanced') {
+        const targetHeight = cssH < 540 ? (this.autoReliefLevel >= 2 ? 500 : 580) : (this.autoReliefLevel >= 2 ? 720 : 810);
+        reliefCap = this.physicalHeightDprCap(targetHeight, nativeDpr, cssH, 0.75);
+      } else {
+        const targetHeight = cssH < 540 ? 460 : 640;
+        reliefCap = this.physicalHeightDprCap(targetHeight, nativeDpr, cssH, 0.65);
+      }
     }
     const scaledMax = Math.max(0.5, Math.min(nativeDpr, presetMaxDpr, reliefCap) * this.renderScale);
     this.drsMaxDpr = Math.abs(scaledMax - nativeDpr) < 0.001 ? nativeDpr : Math.round(scaledMax * 100) / 100;
-    const minFactor = this.renderQuality === 'performance' ? 0.75 : this.renderQuality === 'balanced' ? 0.85 : 1.0;
-    const sharpFloor =
-      this.renderScale >= 1
-        ? Math.min(this.drsMaxDpr, this.physicalHeightDprCap(this.renderQuality === 'high' ? 900 : 720, nativeDpr, cssH))
-        : 0.5;
-    const rawMin = Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * minFactor * 100) / 100);
-    this.drsMinDpr = Math.max(sharpFloor, rawMin);
+    if (this.renderQuality === 'high') {
+      const sharpFloor =
+        this.renderScale >= 1
+          ? Math.min(this.drsMaxDpr, this.physicalHeightDprCap(900, nativeDpr, cssH, 1.0))
+          : 0.5;
+      this.drsMinDpr = Math.max(sharpFloor, Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * 0.9 * 100) / 100));
+    } else if (this.renderQuality === 'balanced') {
+      const minFloor = this.weakGpu || this.autoReliefLevel >= 2 || cssH >= 600 ? 0.75 : 1.0;
+      this.drsMinDpr = Math.min(this.drsMaxDpr, Math.max(minFloor, Math.round(this.drsMaxDpr * 0.78 * 20) / 20));
+    } else {
+      this.drsMinDpr = Math.min(this.drsMaxDpr, Math.max(0.5, Math.round(this.drsMaxDpr * 0.75 * 20) / 20));
+    }
     if (!this.contextLost) this.renderer.setPixelRatio(this.drsMaxDpr);
   }
 
@@ -832,8 +906,9 @@ export class DuelScene3D {
         else if (now - this.autoReliefPoorSince >= 2000) {
           this.autoReliefLevel = (this.autoReliefLevel + 1) as 1 | 2;
           this.autoReliefPoorSince = 0;
-          this.depthScale = 0.35;
-          this.offscreenPassInterval = this.autoReliefLevel >= 2 ? 4 : 2;
+          this.depthScale = this.autoReliefLevel >= 2 ? 0.25 : 0.35;
+          this.offscreenPassInterval = this.autoReliefLevel >= 2 ? 12 : 6;
+          this.graveShadows.setEnabled(false);
           this.graveShadows.setResolutionScale(0.5);
           this.graveShadows.setRenderInterval(this.autoReliefLevel >= 2 ? 6 : 3);
           if (this.autoReliefLevel >= 2 && this.maxFps === 0) {
@@ -842,6 +917,7 @@ export class DuelScene3D {
             this.drsTargetFps = 30;
           }
           this.applyPixelRatioBounds();
+          this.syncPeripheralThrottle();
           this.drsEnabled = true;
           console.info('[DuelScene3D] Engaged auto low-FPS GPU relief', {
             level: this.autoReliefLevel,
@@ -1770,7 +1846,8 @@ export class DuelScene3D {
   private prepareSourceShaders(delta: number, forceDepth = false): void {
     if (this.contextLost) return;
     this.cachedInputs = undefined;
-    forceDepth ||= Boolean(
+    const forceCapture = forceDepth;
+    const hasDepthConsumer = Boolean(
       this.cardModels?.requiresSceneDepth ||
       this.duelEffects?.requiresSceneDepth ||
       this.cinematics?.cardEffects.requiresSceneDepth ||
@@ -1785,27 +1862,31 @@ export class DuelScene3D {
     );
     this.sourceClock += delta;
     const hasGraveIdle = Boolean(this.graveSlots.current('near')?.idle || this.graveSlots.current('far')?.idle);
-    if (!this.sourceTimeMaterials.size && !hasGraveIdle && !forceDepth) return;
+    if (!this.sourceTimeMaterials.size && !hasGraveIdle && !forceCapture && !hasDepthConsumer) return;
     this.renderer.getDrawingBufferSize(this.sourceViewport);
     this.camera.updateMatrixWorld(true);
     this.sourceViewProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
-    const casters = this._shadowCastersScratch;
-    casters.length = 0;
-    for (let i = 0; i < this.nearShadowCasters.length; i++) casters.push(this.nearShadowCasters[i]);
-    for (let i = 0; i < this.farShadowCasters.length; i++) casters.push(this.farShadowCasters[i]);
-    this.cardModels.appendShadowCasters(casters);
-    const peripheralCasters = this.peripherals?.shadowCasters;
-    if (peripheralCasters) for (let i = 0; i < peripheralCasters.length; i++) casters.push(peripheralCasters[i]);
-    this.graveShadows.render(
-      this.renderer,
-      this.camera,
-      casters,
-      this.graveMainLight.visible,
-      this.gpuProfile,
-    );
+    if (this.graveShadows.isEnabled()) {
+      const casters = this._shadowCastersScratch;
+      casters.length = 0;
+      for (let i = 0; i < this.nearShadowCasters.length; i++) casters.push(this.nearShadowCasters[i]);
+      for (let i = 0; i < this.farShadowCasters.length; i++) casters.push(this.farShadowCasters[i]);
+      this.cardModels.appendShadowCasters(casters);
+      const peripheralCasters = this.peripherals?.shadowCasters;
+      if (peripheralCasters) for (let i = 0; i < peripheralCasters.length; i++) casters.push(peripheralCasters[i]);
+      this.graveShadows.render(
+        this.renderer,
+        this.camera,
+        casters,
+        this.graveMainLight.visible,
+        this.gpuProfile,
+      );
+    } else {
+      this.graveShadows.inputs.params.x = 0;
+    }
     const near = this.camera.near,
       far = this.camera.far;
-    let needsDepth = forceDepth || hasGraveIdle;
+    let needsDepth = forceCapture || hasDepthConsumer || hasGraveIdle;
     let needsOpaque = !!this.cinematics?.cardEffects.requiresSceneColor;
     let needsNativeScene = false;
     // Opaque scene color must use this frame's source time and camera too.
@@ -1826,25 +1907,38 @@ export class DuelScene3D {
       // flip so their screen/depth UV path does not mirror the other half-field.
       material.uniforms.sourceProjection?.value.set(-1, near, far, 1 / far);
     }
+    const { x: width, y: height } = this.sourceViewport;
+    const depthWidth = Math.max(1, Math.ceil(width * this.depthScale));
+    const depthHeight = Math.max(1, Math.ceil(height * this.depthScale));
+    const cameraChanged = !this.hasDepthCapture || !this.lastDepthVP.equals(this.sourceViewProjection);
+    const depthTargetReady = Boolean(
+      this.sourceDepthTarget &&
+      this.sourceDepthTarget.width === depthWidth &&
+      this.sourceDepthTarget.height === depthHeight,
+    );
     const canReuseOffscreen =
-      !forceDepth &&
+      !forceCapture &&
+      !cameraChanged &&
       this.offscreenPassInterval > 1 &&
-      Boolean(this.sourceDepthTarget) &&
+      depthTargetReady &&
       (!needsOpaque || Boolean(this.sourceOpaqueTarget)) &&
       (this.offscreenFrameCounter++ % this.offscreenPassInterval !== 0);
     if ((needsDepth || needsOpaque) && !canReuseOffscreen) {
-      const { x: width, y: height } = this.sourceViewport;
-      const depthWidth = Math.max(1, Math.ceil(width * this.depthScale));
-      const depthHeight = Math.max(1, Math.ceil(height * this.depthScale));
       if (!this.sourceDepthTarget) {
         this.sourceDepthTarget = new THREE.WebGLRenderTarget(depthWidth, depthHeight);
         this.sourceDepthTarget.depthTexture = new THREE.DepthTexture(depthWidth, depthHeight, THREE.UnsignedIntType);
         this.sourceDepthTarget.depthTexture.minFilter = this.sourceDepthTarget.depthTexture.magFilter =
           THREE.NearestFilter;
         this.sourceDepthTarget.depthTexture.generateMipmaps = false;
-      }
-      if (this.sourceDepthTarget.width !== depthWidth || this.sourceDepthTarget.height !== depthHeight)
+      } else if (this.sourceDepthTarget.width !== depthWidth || this.sourceDepthTarget.height !== depthHeight) {
+        const oldDepth = this.sourceDepthTarget.depthTexture;
+        const nextDepth = new THREE.DepthTexture(depthWidth, depthHeight, THREE.UnsignedIntType);
+        nextDepth.minFilter = nextDepth.magFilter = THREE.NearestFilter;
+        nextDepth.generateMipmaps = false;
+        this.sourceDepthTarget.depthTexture = nextDepth;
         this.sourceDepthTarget.setSize(depthWidth, depthHeight);
+        oldDepth?.dispose();
+      }
       const hidden = this.hiddenDepthObjects;
       const hide = (object: THREE.Object3D | null | undefined) => {
         if (object?.visible) {
@@ -1884,6 +1978,8 @@ export class DuelScene3D {
         hide(this.celestialSphere);
         this.renderer.setRenderTarget(this.sourceDepthTarget);
         this.gpuProfile.measure('depth', () => renderSourceFieldDepth(this.renderer, this.scene, this.camera, this.sourceDepthMaterial));
+        this.lastDepthVP.copy(this.sourceViewProjection);
+        this.hasDepthCapture = true;
       } finally {
         this.scene.overrideMaterial = previous;
         for (const object of hidden) object.visible = true;
@@ -1981,6 +2077,7 @@ export class DuelScene3D {
       this.applyPixelRatioBounds();
       this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
       this.contextLost = false;
+      this.hasDepthCapture = false;
       this.unblockContext();
       this.prepareSourceShaders(0, true);
       // An interrupted initial warmup retries through withContext itself.
@@ -2088,7 +2185,25 @@ export class DuelScene3D {
       // 更新材质自身声明的动态效果
       this.updateDynamicMaterials(delta);
       if (this.nearFieldGroup) this.fieldModelLoader.updateOriginal(this.nearFieldGroup, fieldDelta, this.camera);
-      if (this.farFieldGroup) this.fieldModelLoader.updateOriginal(this.farFieldGroup, fieldDelta, this.camera);
+      if (this.farFieldGroup) {
+        const farInterval =
+          this.renderQuality === 'performance' || this.autoReliefLevel >= 2
+            ? 3
+            : this.renderQuality === 'balanced' || this.autoReliefLevel >= 1 || this.weakGpu
+              ? 2
+              : 1;
+        if (farInterval <= 1) {
+          const step = this.farFieldPendingDelta + fieldDelta;
+          this.farFieldPendingDelta = 0;
+          this.fieldModelLoader.updateOriginal(this.farFieldGroup, step, this.camera);
+        } else {
+          this.farFieldPendingDelta += fieldDelta;
+          if (this.farFieldStepFrame++ % farInterval === 0) {
+            this.fieldModelLoader.updateOriginal(this.farFieldGroup, this.farFieldPendingDelta, this.camera);
+            this.farFieldPendingDelta = 0;
+          }
+        }
+      }
       this.peripherals.update(delta, unscaledDelta, this.camera, fieldDelta);
       this.frameProfile.phase('fields');
       const simulate = (step: number) => {

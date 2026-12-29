@@ -339,10 +339,62 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       derivativeSlices = derivativeSlices.map(slice=>({...slice,prefix:slice.prefix.replaceAll(`sourceSampleRepeatL0(${name},`,`${helper}(${name},`)}));
     }
     if (!emitGlsl) return '';
+    const fastSampling = getSourceFastTextureSampling();
+    const scalarizedBuffers: string[] = [];
+    const bufferZeroInits: string[] = [];
     for (const [buffer, size] of Object.entries(stage.buffers)) {
-      declarations.push(`vec4 cb${buffer}[${size}];`);
-      assignments.unshift(`for(int i=0;i<${size};i++)cb${buffer}[i]=vec4(0.0);`);
+      let canScalarize = fastSampling;
+      if (canScalarize) {
+        const dynRe = new RegExp(`\\bcb${buffer}\\[(?!\\d+\\])`);
+        if (dynRe.test(body)) canScalarize = false;
+        else {
+          for (const slice of derivativeSlices) {
+            if (dynRe.test(slice.prefix) || dynRe.test(slice.source_expression)) {
+              canScalarize = false;
+              break;
+            }
+          }
+        }
+      }
+      if (canScalarize) {
+        const usedRegs = new Set<number>();
+        const refRe = new RegExp(`\\bcb${buffer}\\[(\\d+)\\]`, 'g');
+        const collect = (source: string) => {
+          for (const match of source.matchAll(refRe)) usedRegs.add(Number(match[1]));
+        };
+        for (const stmt of assignments) collect(stmt);
+        collect(body);
+        for (const slice of derivativeSlices) {
+          collect(slice.prefix);
+          collect(slice.source_expression);
+        }
+        for (const reg of [...usedRegs].sort((a, b) => a - b)) {
+          declarations.push(`vec4 cb${buffer}_${reg};`);
+          bufferZeroInits.push(`cb${buffer}_${reg}=vec4(0.0);`);
+        }
+        scalarizedBuffers.push(buffer);
+      } else {
+        declarations.push(`vec4 cb${buffer}[${size}];`);
+        bufferZeroInits.push(`for(int i=0;i<${size};i++)cb${buffer}[i]=vec4(0.0);`);
+      }
     }
+    if (scalarizedBuffers.length) {
+      const rewriteStaticCbs = (source: string) => {
+        let out = source;
+        for (const buffer of scalarizedBuffers) {
+          out = out.replace(new RegExp(`\\bcb${buffer}\\[(\\d+)\\]`, 'g'), `cb${buffer}_$1`);
+        }
+        return out;
+      };
+      body = rewriteStaticCbs(body);
+      for (let i = 0; i < assignments.length; i++) assignments[i] = rewriteStaticCbs(assignments[i]);
+      derivativeSlices = derivativeSlices.map(slice => ({
+        ...slice,
+        prefix: rewriteStaticCbs(slice.prefix),
+        source_expression: rewriteStaticCbs(slice.source_expression),
+      }));
+    }
+    for (const init of bufferZeroInits) assignments.unshift(init);
     for (const index of stage.inputs) declarations.push(`uvec4 v${index};`);
     for (const index of stage.outputs) declarations.push(`uvec4 o${index};`);
     for (let index = 0; index < stage.registers; index++) declarations.push(`uvec4 r${index};`);

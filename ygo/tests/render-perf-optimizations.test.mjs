@@ -319,7 +319,7 @@ test('CardModelRuntime includes xyz.inLibrary in shaderLibraries and exposes pro
 
 test('DuelScene3D preserves HiDPI physical sharpness in high quality on compact viewports and tracks ResizeObserver', () => {
   const sceneSrc = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
-  assert.match(sceneSrc, /private physicalHeightDprCap\(targetPhysicalHeight: number, nativeDpr: number, cssH: number\)/);
+  assert.match(sceneSrc, /private physicalHeightDprCap\(targetPhysicalHeight: number, nativeDpr: number, cssH: number/);
   assert.match(sceneSrc, /new ResizeObserver\(\(\) => onResize\(\)\)/);
   assert.match(sceneSrc, /resizeObserver\?\.disconnect\(\)/);
   assert.match(sceneSrc, /drawingBuffer: \[this\.renderer\.domElement\.width, this\.renderer\.domElement\.height\]/);
@@ -371,4 +371,85 @@ float sourceSampleCompareL0(sampler2DShadow image,vec2 uv,float reference){
   assert.equal(shadows.inputs.texture.image.height, 1024);
   assert.equal(shadows.target.depthTexture, shadows.inputs.texture);
   shadows.dispose();
+});
+
+test('GraveShadows.setEnabled(false) skips shadow passes and static cb arrays scalarize cleanly in fast mode', async () => {
+  const { GraveShadows } = await import('../src/core/renderer/GraveShadows.ts');
+  const {
+    setSourceFastTextureSampling,
+    getSourceFastTextureSampling,
+  } = await import('../src/core/renderer/SourceGraveMaterial.ts');
+  const { sourceFieldMaterial } = await import('../src/core/renderer/SourceFieldMaterial.ts');
+  const { cardSceneInputs } = await import('../src/core/cards/CardModelLibrary.ts');
+
+  // 1) GraveShadows.setEnabled(false) performs zero clears/draws and sets params.x = 0
+  const shadows = new GraveShadows();
+  let clears = 0, renders = 0;
+  const mockRenderer = {
+    target: null, face: 0, mip: 0, autoClear: false,
+    viewport: new THREE.Vector4(0, 0, 100, 100), scissor: new THREE.Vector4(0, 0, 100, 100), scissorTest: false,
+    getRenderTarget() { return this.target; }, getActiveCubeFace() { return this.face; }, getActiveMipmapLevel() { return this.mip; },
+    getViewport(o) { return o.copy(this.viewport); }, getScissor(o) { return o.copy(this.scissor); }, getScissorTest() { return this.scissorTest; },
+    setRenderTarget(t, f = 0, m = 0) { this.target = t; this.face = f; this.mip = m; },
+    setViewport(v) { this.viewport.copy(v); }, setScissor(v) { this.scissor.copy(v); }, setScissorTest(v) { this.scissorTest = v; },
+    clear() { clears++; }, render() { renders++; },
+  };
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.3, 200);
+  cam.position.set(0, 20, 15);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld(true);
+  const caster = new THREE.Mesh(new THREE.BoxGeometry());
+  shadows.setEnabled(false);
+  shadows.render(mockRenderer, cam, [caster]);
+  assert.equal(clears, 0, 'disabled GraveShadows must not clear render target');
+  assert.equal(renders, 0, 'disabled GraveShadows must not invoke shadow draw');
+  assert.equal(shadows.inputs.params.x, 0, 'disabled GraveShadows must zero shadow strength');
+  shadows.setEnabled(true);
+  shadows.render(mockRenderer, cam, [caster]);
+  assert.equal(clears, 1);
+  assert.equal(renders, 1);
+  assert.ok(shadows.inputs.params.x > 0);
+  shadows.dispose();
+  caster.geometry.dispose();
+
+  // 2) SourceFieldMaterial scalarizes vec4 cb0[84]/cb1[16] loops when fast sampling is enabled
+  const fieldPrograms = JSON.parse(readFileSync(new URL('../assets/data/source_field_shaders.json', import.meta.url), 'utf8'));
+  const firstShader = Object.keys(fieldPrograms)[0];
+  const prog = fieldPrograms[firstShader];
+  const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  const textures = Object.fromEntries(prog.textures.map(t => [t.name, tex]));
+  const rule = { shader: firstShader, floats: {}, colors: {}, textures: {}, render_state: { src: 5, dst: 10, zWrite: 0, cull: 2 } };
+  const prevFast = getSourceFastTextureSampling();
+  try {
+    setSourceFastTextureSampling(false);
+    const exactMat = sourceFieldMaterial(rule, textures);
+    assert.match(exactMat.fragmentShader, /vec4 cb0\[84\]/);
+    exactMat.dispose();
+
+    setSourceFastTextureSampling(true);
+    const fastMat = sourceFieldMaterial(rule, textures);
+    assert.doesNotMatch(fastMat.fragmentShader, /vec4 cb0\[84\]/);
+    assert.doesNotMatch(fastMat.fragmentShader, /for\(int i=0;i<84;i\+\+\)/);
+    assert.match(fastMat.fragmentShader, /vec4 cb\d+_\d+=vec4\(0\.0\);/);
+    fastMat.dispose();
+  } finally {
+    setSourceFastTextureSampling(prevFast);
+    tex.dispose();
+  }
+
+  // 3) cardSceneInputs memoizes per frame input object without reallocating vectors
+  const baseScene = { vectors: { _Time: new THREE.Vector4() }, matrices: {}, textures: {} };
+  const first = cardSceneInputs(baseScene);
+  const second = cardSceneInputs(baseScene);
+  assert.equal(first, second, 'identical scene input object must return memoized cardSceneInputs');
+
+  // 4) DuelScene3D decouples forceCapture from hasDepthConsumer, resizes depthTexture cleanly, and probes weak GPU before MSAA
+  const sceneSrc = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
+  assert.match(sceneSrc, /const forceCapture = forceDepth;/);
+  assert.match(sceneSrc, /const hasDepthConsumer = Boolean\(/);
+  assert.match(sceneSrc, /!forceCapture &&/);
+  assert.match(sceneSrc, /this\.sourceDepthTarget\.depthTexture = nextDepth;/);
+  assert.match(sceneSrc, /probeWeakGpuRenderer\(\)/);
+  assert.match(sceneSrc, /this\.graveShadows\.setEnabled\(shadowsEnabled\)/);
+  assert.match(sceneSrc, /requestedMaxFpsRaw !== null && requestedMaxFpsRaw !== ''/, 'missing ?maxFps must not coerce Number(null) to 0 and clobber saved maxFps');
 });

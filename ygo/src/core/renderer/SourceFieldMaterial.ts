@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import programs from '../../../assets/data/source_field_shaders.json' with { type: 'json' };
 import type { SourceMaterialRule } from './SourceMaterial';
+import { getSourceFastTextureSampling } from './SourceGraveMaterial';
 
 interface Program {
   sha256: string;
@@ -70,6 +71,41 @@ export function sourceFieldMaterial(
       value: texture.name === '_CameraDepthTexture' ? null : textures[texture.name] ?? null,
     };
   }
+  const scalarizeCb =
+    getSourceFastTextureSampling() &&
+    !/\bcb[01]\[(?!\d+\])/.test(program.fragment_body);
+  let fragBody = program.fragment_body;
+  let cbHeader = `
+        vec4 cb0[84]; vec4 cb1[16];
+        for(int i=0;i<84;i++)cb0[i]=vec4(0.0);
+        for(int i=0;i<16;i++)cb1[i]=vec4(0.0);
+        ${assignments.join('\n')}
+        cb0[69]=sourceViewProjection[0]; cb0[70]=sourceViewProjection[1];
+        cb0[71]=sourceViewProjection[2]; cb0[72]=sourceViewProjection[3];`;
+  if (scalarizeCb) {
+    const used0 = new Set<number>();
+    const used1 = new Set<number>();
+    const collect = (text: string) => {
+      for (const m of text.matchAll(/\bcb([01])\[(\d+)\]/g)) {
+        (m[1] === '0' ? used0 : used1).add(Number(m[2]));
+      }
+    };
+    collect(fragBody);
+    for (const a of assignments) collect(a);
+    const decls: string[] = [];
+    for (const r of [...used0].sort((a, b) => a - b)) decls.push(`vec4 cb0_${r}=vec4(0.0);`);
+    for (const r of [...used1].sort((a, b) => a - b)) decls.push(`vec4 cb1_${r}=vec4(0.0);`);
+    const rewrite = (text: string) => text.replace(/\bcb([01])\[(\d+)\]/g, 'cb$1_$2');
+    const vpAssigns: string[] = [];
+    for (let row = 0; row < 4; row++) {
+      if (used0.has(69 + row)) vpAssigns.push(`cb0_${69 + row}=sourceViewProjection[${row}];`);
+    }
+    cbHeader = `
+        ${decls.join(' ')}
+        ${assignments.map(rewrite).join('\n')}
+        ${vpAssigns.join(' ')}`;
+    fragBody = rewrite(fragBody);
+  }
   const material = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -120,19 +156,14 @@ export function sourceFieldMaterial(
       varying vec4 sourceUv; varying vec4 sourceVertexColor; varying vec3 sourceWorld;
       vec4 sourceMask(vec4 a,vec4 b){return mix(vec4(0.0),a,notEqual(b,vec4(0.0)));}
       void main(){
-        vec4 cb0[84]; vec4 cb1[16];
-        for(int i=0;i<84;i++)cb0[i]=vec4(0.0);
-        for(int i=0;i<16;i++)cb1[i]=vec4(0.0);
-        ${assignments.join('\n')}
-        cb0[69]=sourceViewProjection[0]; cb0[70]=sourceViewProjection[1];
-        cb0[71]=sourceViewProjection[2]; cb0[72]=sourceViewProjection[3];
+        ${cbHeader}
         vec4 v0=vec4(gl_FragCoord.x,sourceScreen.y-gl_FragCoord.y,0.0,0.0);
         vec4 v1=${mask ? 'vec4(sourceWorld,0.0)' : 'sourceUv'};
         vec4 v2=${mask ? 'sourceUv' : 'sourceVertexColor'};
         vec4 v3=sourceVertexColor;
         ${Array.from({ length: program.registers }, (_, index) => `vec4 r${index}=vec4(0.0);`).join('\n')}
         vec4 o0=vec4(0.0);
-        ${program.fragment_body}
+        ${fragBody}
         gl_FragColor=o0;
       }`,
     transparent: true,
