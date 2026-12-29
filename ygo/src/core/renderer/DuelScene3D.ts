@@ -195,6 +195,13 @@ export class DuelScene3D {
   private drsEmaMs = 16.67;
   private drsLastAdjustAt = 0;
   private drsAdjustments = 0;
+  private autoReliefDisabled = false;
+  private autoReliefLevel: 0 | 1 | 2 = 0;
+  private autoReliefEmaMs = 16.67;
+  private autoReliefPoorSince = 0;
+  private offscreenPassInterval = 1;
+  private offscreenFrameCounter = 0;
+  private gpuTierCapDpr = 2;
   private nearShadowCasters: THREE.Mesh[] = [];
   private farShadowCasters: THREE.Mesh[] = [];
   private readonly transparentCards: THREE.Object3D[] = [];
@@ -366,6 +373,18 @@ export class DuelScene3D {
     this.gpuProfile = new DuelGpuProfile(this.renderer.getContext());
     this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
     this.renderer.info.autoReset = false;
+    this.autoReliefDisabled = params.get('drs') === '0';
+    const glCtx = this.renderer.getContext();
+    const dbgExt = glCtx.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? '') : '';
+    if (!this.autoReliefDisabled) {
+      if (/SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render/i.test(rendererName)) {
+        this.gpuTierCapDpr = 0.85;
+        this.autoReliefLevel = 1;
+      } else if (/Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel/i.test(rendererName)) {
+        this.gpuTierCapDpr = 1.0;
+      }
+    }
     this.renderScale = initialRenderScale;
     this.maxFps = initialMaxFps;
     this.setRenderQuality(initialQuality);
@@ -685,22 +704,26 @@ export class DuelScene3D {
   public setRenderQuality(preset: RenderQualityPreset): void {
     this.renderQuality = preset;
     this.applyPixelRatioBounds();
-    this.depthScale = 0.5;
+    this.depthScale = preset === 'performance' || this.autoReliefLevel >= 1 ? 0.35 : 0.5;
+    this.offscreenPassInterval = preset === 'performance' || this.autoReliefLevel >= 2 ? 4 : preset === 'balanced' || this.autoReliefLevel >= 1 ? 2 : 1;
     this.drsEnabled = preset !== 'high';
     const defaultTarget = preset === 'performance' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 30 : 60;
     this.drsTargetFps = this.maxFps > 0 ? Math.min(defaultTarget, this.maxFps) : defaultTarget;
     this.drsEmaMs = 1000 / this.drsTargetFps;
-    setSourceFastTextureSampling(preset !== 'high');
-    this.graveShadows.setRenderInterval(preset === 'performance' ? 3 : preset === 'balanced' ? 2 : 1);
+    setSourceFastTextureSampling(preset !== 'high' || this.autoReliefLevel >= 1);
+    this.graveShadows.setRenderInterval(
+      preset === 'performance' || this.autoReliefLevel >= 2 ? 6 : preset === 'balanced' || this.autoReliefLevel >= 1 ? 3 : 1,
+    );
   }
 
   private applyPixelRatioBounds(): void {
     const nativeDpr = window.devicePixelRatio || 1;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const presetMaxDpr = this.renderQuality === 'performance' ? 1 : (this.renderQuality === 'balanced' && isMobile ? 1.5 : 2);
-    const scaledMax = Math.max(0.5, Math.min(nativeDpr, presetMaxDpr) * this.renderScale);
+    const reliefCap = this.autoReliefLevel >= 2 ? 0.65 : this.autoReliefLevel === 1 ? Math.min(1.0, this.gpuTierCapDpr) : this.gpuTierCapDpr;
+    const scaledMax = Math.max(0.5, Math.min(nativeDpr, presetMaxDpr, reliefCap) * this.renderScale);
     this.drsMaxDpr = Math.round(scaledMax * 20) / 20;
-    const minFactor = this.renderQuality === 'performance' ? 0.75 : this.renderQuality === 'balanced' ? 0.85 : 1.0;
+    const minFactor = this.renderQuality === 'performance' ? 0.5 : this.renderQuality === 'balanced' ? 0.7 : 0.75;
     this.drsMinDpr = Math.max(0.5, Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * minFactor * 20) / 20));
     if (!this.contextLost) this.renderer.setPixelRatio(this.drsMaxDpr);
   }
@@ -761,7 +784,34 @@ export class DuelScene3D {
   }
 
   private updateDynamicResolution(frameMs: number, now: number): void {
-    if (!this.drsEnabled || !this.shaderWarmup.inspect().ready || frameMs <= 0 || frameMs > 250) return;
+    if (!this.shaderWarmup.inspect().ready || frameMs <= 0 || frameMs > 250) return;
+    // Automatic low-FPS self-rescue for weak/integrated GPUs even in default high mode (no effect on smooth GPUs).
+    if (!this.autoReliefDisabled) {
+      this.autoReliefEmaMs = this.autoReliefEmaMs * 0.92 + frameMs * 0.08;
+      const threshold = this.autoReliefLevel === 0 ? 36 : 50;
+      if (this.autoReliefLevel < 2 && this.autoReliefEmaMs > threshold) {
+        if (!this.autoReliefPoorSince) this.autoReliefPoorSince = now;
+        else if (now - this.autoReliefPoorSince >= 2000) {
+          this.autoReliefLevel = (this.autoReliefLevel + 1) as 1 | 2;
+          this.autoReliefPoorSince = 0;
+          this.depthScale = 0.35;
+          this.offscreenPassInterval = this.autoReliefLevel >= 2 ? 4 : 2;
+          setSourceFastTextureSampling(true);
+          this.graveShadows.setRenderInterval(this.autoReliefLevel >= 2 ? 6 : 3);
+          this.applyPixelRatioBounds();
+          this.drsEnabled = true;
+          console.info('[DuelScene3D] Engaged auto low-FPS GPU relief', {
+            level: this.autoReliefLevel,
+            emaMs: +this.autoReliefEmaMs.toFixed(1),
+            dpr: this.renderer.getPixelRatio(),
+            offscreenPassInterval: this.offscreenPassInterval,
+          });
+        }
+      } else {
+        this.autoReliefPoorSince = 0;
+      }
+    }
+    if (!this.drsEnabled) return;
     // Exponential moving average over ~25 frames prevents reacting to single-frame spikes.
     this.drsEmaMs = this.drsEmaMs * 0.92 + frameMs * 0.08;
     if (now - this.drsLastAdjustAt < 1500) return;
@@ -946,7 +996,11 @@ export class DuelScene3D {
   private graveInputs() {
     if (this.cachedInputs) return this.cachedInputs;
     this.renderer.getDrawingBufferSize(this.sourceViewport);
-    const opaque = this.ensureSourceOpaqueTarget(this.sourceViewport.x, this.sourceViewport.y);
+    const halfOpaque = this.renderQuality !== 'high' || this.autoReliefLevel >= 1;
+    const opaque = this.ensureSourceOpaqueTarget(
+      halfOpaque ? Math.max(1, Math.ceil(this.sourceViewport.x * this.depthScale)) : this.sourceViewport.x,
+      halfOpaque ? Math.max(1, Math.ceil(this.sourceViewport.y * this.depthScale)) : this.sourceViewport.y,
+    );
     const inputs = graveSceneInputs(
       this.camera,
       this.graveMainLight,
@@ -1724,7 +1778,13 @@ export class DuelScene3D {
       // flip so their screen/depth UV path does not mirror the other half-field.
       material.uniforms.sourceProjection?.value.set(-1, near, far, 1 / far);
     }
-    if (needsDepth || needsOpaque) {
+    const canReuseOffscreen =
+      !forceDepth &&
+      this.offscreenPassInterval > 1 &&
+      Boolean(this.sourceDepthTarget) &&
+      (!needsOpaque || Boolean(this.sourceOpaqueTarget)) &&
+      (this.offscreenFrameCounter++ % this.offscreenPassInterval !== 0);
+    if ((needsDepth || needsOpaque) && !canReuseOffscreen) {
       const { x: width, y: height } = this.sourceViewport;
       const depthWidth = Math.max(1, Math.ceil(width * this.depthScale));
       const depthHeight = Math.max(1, Math.ceil(height * this.depthScale));
@@ -1768,7 +1828,8 @@ export class DuelScene3D {
           for (const particles of group?.userData.sourceParticles ?? []) hide(particles.renderObject);
         hide(this.zonesGroup);
         if (needsOpaque) {
-          const opaque = this.ensureSourceOpaqueTarget(width, height);
+          const halfOpaque = this.renderQuality !== 'high' || this.autoReliefLevel >= 1;
+          const opaque = this.ensureSourceOpaqueTarget(halfOpaque ? depthWidth : width, halfOpaque ? depthHeight : height);
           this.renderer.setRenderTarget(opaque);
           this.gpuProfile.measure('opaque', () => this.renderer.render(this.scene, this.camera));
         }

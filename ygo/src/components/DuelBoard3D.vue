@@ -1231,20 +1231,27 @@ async function prepareDuelStart(
   scene.cardModels.setStatusCatalog(catalog); scene.cinematics.setCatalog(catalog); nativeFaces.pinForDuel(result.codes);
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
 
-  // Start Turn 1 immediately; stream deferred Cutins/effects/animations/audio and compile Cutin shaders in background.
+  // Start Turn 1 immediately; gently warm only Priority-1 audio/BGM/Cutins with low CPU/GPU overhead so weak PCs stay smooth.
   const bg = new AbortController();
   backgroundWarmup = bg;
   void fieldSoundPlayer.preload(result.soundNames);
-  void streamBackgroundDuelFiles(result.backgroundFiles, bg.signal).catch(() => {});
-  const warmupTimer = window.setTimeout(() => {
+  const streamTimer = window.setTimeout(() => {
     if (!bg.signal.aborted && scene3D === scene) {
+      void streamBackgroundDuelFiles(result.backgroundFiles, bg.signal, { maxPriority: 1 }).catch(() => {});
+    }
+  }, 1000);
+  const warmupTimer = window.setTimeout(() => {
+    if (!bg.signal.aborted && scene3D === scene && perfSettings.value.cutinEnabled && perfSettings.value.quality !== 'performance') {
       void scene.cinematics.prepareDeckBackground(result.codes, bg.signal).catch(() => {});
     }
-  }, 300);
-  bg.signal.addEventListener('abort', () => window.clearTimeout(warmupTimer), { once: true });
-  console.info('[MDPro3-ST] Duel core ready; background warmup queued', {
+  }, 2500);
+  bg.signal.addEventListener('abort', () => {
+    window.clearTimeout(streamTimer);
+    window.clearTimeout(warmupTimer);
+  }, { once: true });
+  console.info('[MDPro3-ST] Duel core ready; gentle priority-1 warmup queued', {
     coreFiles: result.files.length,
-    backgroundFiles: result.backgroundFiles.length,
+    priority1BackgroundFiles: result.backgroundFiles.filter(f => (f.priority ?? 1) <= 1).length,
     sounds: result.soundNames.length,
     coreBytes: result.progress.totalBytes,
     cards: result.codes.length,

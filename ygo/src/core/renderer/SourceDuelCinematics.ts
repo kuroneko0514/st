@@ -301,19 +301,16 @@ export class SourceDuelCinematics {
     this.budgetVictims.clear();
     this.deckKeys = new Set(codes.map(code => this.cutins.originalCode(code)));
     this.trimCutins(true);
-    const cutinFirst = [...codes].sort((a, b) => Number(this.cutins.has(b)) - Number(this.cutins.has(a)));
+    // Only background-warm monsters that actually have Cutins (typically 1-4 aces); ordinary card faces draw lazily on first sight.
+    const cutinOnly = this.cutinEnabled ? codes.filter(code => this.cutins.has(code)) : [];
     const yieldGap = () =>
       new Promise<void>(resolve => {
         if (signal.aborted) { resolve(); return; }
-        const done = () => { signal.removeEventListener('abort', done); resolve(); };
+        const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve(); };
+        const timer = setTimeout(done, 250);
         signal.addEventListener('abort', done, { once: true });
-        if (typeof requestIdleCallback === 'function') {
-          requestIdleCallback(() => { done(); }, { timeout: 80 });
-        } else {
-          setTimeout(done, 32);
-        }
       });
-    for (const code of cutinFirst) {
+    for (const code of cutinOnly) {
       if (signal.aborted || this.disposed || generation !== this.deckGeneration) return;
       try {
         await this.prepareCard(this.data({ code, name: '', controller: 0, location: 4, sequence: 2 }), false, signal);

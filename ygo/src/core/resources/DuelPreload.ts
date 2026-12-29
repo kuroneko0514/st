@@ -233,7 +233,7 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
   }
   backgroundEntries.sort((a, b) => a.priority - b.priority);
   const soundNames = [...new Set([...soundNamesForAssetPaths(soundAssetPaths), ...mateSelection.extraVoiceNames])];
-  return { selectedPaths, blockingPaths, backgroundPaths: backgroundEntries.map(e => e.path), soundNames };
+  return { selectedPaths, blockingPaths, backgroundEntries, backgroundPaths: backgroundEntries.map(e => e.path), soundNames };
 }
 
 export function duelCardCodes(decks: readonly string[]) {
@@ -242,13 +242,20 @@ export function duelCardCodes(decks: readonly string[]) {
 export function duelPreloadSoundNames(assets: Catalog, mats: readonly string[], appearance?: DuelPreloadAppearance): string[] {
   return selectDuelAssetPaths(assets, [], mats, [], appearance).soundNames;
 }
-export type DuelPreloadFile = ResourceFile & { kind: 'assets' | 'runtime'; path: string };
+export type DuelPreloadFile = ResourceFile & { kind: 'assets' | 'runtime'; path: string; priority?: number };
 
-function buildDuelPreloadFiles(assets: Catalog, runtime: Catalog, selectedPaths: readonly string[], includeRuntime = true): DuelPreloadFile[] {
+function buildDuelPreloadFiles(
+  assets: Catalog,
+  runtime: Catalog,
+  selectedPaths: readonly string[],
+  includeRuntime = true,
+  priorityByPath?: Map<string, number>,
+): DuelPreloadFile[] {
   const files: DuelPreloadFile[] = [];
   for (const path of selectedPaths) {
     const [bytes, sha256] = assets[path];
-    files.push({ kind: 'assets', path, url: assetURL(path), bytes, sha256 });
+    const priority = priorityByPath?.get(path);
+    files.push({ kind: 'assets', path, url: assetURL(path), bytes, sha256, ...(priority !== undefined ? { priority } : {}) });
   }
   if (includeRuntime) {
     for (const [path, [bytes, sha256]] of Object.entries(runtime))
@@ -266,39 +273,41 @@ export function duelPreloadPlan(assets: Catalog, runtime: Catalog, codes: readon
 }
 
 /** Gently stream deferred duel assets into CacheStorage after Turn 1 opens without dropping frames. */
-export async function streamBackgroundDuelFiles(files: readonly DuelPreloadFile[], signal: AbortSignal): Promise<void> {
+export async function streamBackgroundDuelFiles(
+  files: readonly DuelPreloadFile[],
+  signal: AbortSignal,
+  options?: { maxPriority?: number },
+): Promise<void> {
   if (!files.length || signal.aborted) return;
+  const maxPriority = options?.maxPriority;
+  const filtered = maxPriority === undefined ? files : files.filter(f => (f.priority ?? 1) <= maxPriority);
+  if (!filtered.length) return;
   const releaseTrim = suspendResourceTrim();
   try {
     const cache = await openResourceCache();
     const cachedHashes = cache ? await readCachedResourceHashes(cache) : undefined;
     if (signal.aborted) return;
-    const missing = files.filter(file => !(file.sha256 && cachedHashes?.has(file.sha256)));
+    const missing = filtered.filter(file => !(file.sha256 && cachedHashes?.has(file.sha256)));
     if (!missing.length) return;
-    const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const workers = Math.min(isMobile ? 2 : 3, missing.length);
-    const budget = new FrameWorkBudget(6);
-    let cursor = 0;
-    await Promise.all(Array.from({ length: workers }, async () => {
-      for (;;) {
-        if (signal.aborted) return;
-        const file = missing[cursor++];
-        if (!file) return;
-        try {
-          await prepareResource(file, signal, false, { cache });
-        } catch (error) {
-          if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
-          // Non-fatal background prefetch error; on-demand fetch remains available.
-        }
-        const pause = budget.checkpoint(signal);
-        if (pause) await pause;
-        else await new Promise<void>(resolve => {
-          const timer = setTimeout(resolve, isMobile ? 16 : 4);
-          const onAbort = () => { clearTimeout(timer); resolve(); };
-          signal.addEventListener('abort', onAbort, { once: true });
-        });
+    // Strictly 1 gentle background worker with idle gaps so low-end CPUs/GPUs never stutter mid-duel.
+    const budget = new FrameWorkBudget(4);
+    for (const file of missing) {
+      if (signal.aborted) return;
+      try {
+        await prepareResource(file, signal, false, { cache });
+      } catch (error) {
+        if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+        // Non-fatal background prefetch error; on-demand fetch remains available.
       }
-    }));
+      const pause = budget.checkpoint(signal);
+      if (pause) await pause;
+      await new Promise<void>(resolve => {
+        if (signal.aborted) { resolve(); return; }
+        const timer = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(); }, 60);
+        const onAbort = () => { clearTimeout(timer); resolve(); };
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
+    }
   } finally {
     releaseTrim();
   }
@@ -310,10 +319,15 @@ export async function prepareDuelBytes(decks: readonly string[], mats: readonly 
   const [assets, runtime] = await Promise.all([resourceCatalog('assets'), resourceCatalog('runtime')]);
   const codes = duelCardCodes(decks);
   const assetCatalog = assets ?? {}, runtimeCatalog = runtime ?? {};
-  const { blockingPaths, backgroundPaths, soundNames } = selectDuelAssetPaths(assetCatalog, codes, mats, bgms, appearance);
+  const { blockingPaths, backgroundEntries, backgroundPaths, soundNames } = selectDuelAssetPaths(assetCatalog, codes, mats, bgms, appearance);
+  const priorityByPath = new Map<string, number>();
+  for (const e of backgroundEntries) {
+    const prev = priorityByPath.get(e.path);
+    if (prev === undefined || e.priority < prev) priorityByPath.set(e.path, e.priority);
+  }
   const files = buildDuelPreloadFiles(assetCatalog, runtimeCatalog, blockingPaths, true);
   const blockingHashes = new Set(files.map(file => file.sha256));
-  const backgroundFiles = buildDuelPreloadFiles(assetCatalog, runtimeCatalog, backgroundPaths, false)
+  const backgroundFiles = buildDuelPreloadFiles(assetCatalog, runtimeCatalog, backgroundPaths, false, priorityByPath)
     .filter(file => !blockingHashes.has(file.sha256));
   const progress = { stage: '正在读取并校验核心资源', completed: 0, total: files.length, bytes: 0,
     totalBytes: files.reduce((sum, file) => sum + (file.bytes ?? 0), 0) };
