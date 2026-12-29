@@ -59,8 +59,8 @@ export class SourceDuelConfirmations {
   readonly relations = new NativeCardRelations();
   private loaded = false;
   private disposed = false;
-  private catalog: ReadonlyMap<number, { name: string; level?: number; type?: number }> = new Map();
-  setCatalog(catalog: ReadonlyMap<number, { name: string; level?: number; type?: number }>) {
+  private catalog: ReadonlyMap<number, { name: string; desc?: string; level?: number; type?: number }> = new Map();
+  setCatalog(catalog: ReadonlyMap<number, { name: string; desc?: string; level?: number; type?: number }>) {
     this.catalog = catalog;
   }
   private fault: string | null = null;
@@ -252,20 +252,28 @@ export class SourceDuelConfirmations {
       const card = this.addresses.get(addressKey({ controller: top.controller, location: 1, sequence: count - 1 - top.offset }));
       if (!card) return 0;
       const code = top.code > 0 ? top.code : card.code,
-        revealed = { ...card, ...this.catalog.get(code), code,
-          name: this.catalog.get(code)?.name ?? (code === card.code ? card.name : '') };
+        origin = this.catalog.get(code),
+        revealed = { ...card, ...origin, code,
+          name: origin?.name ?? (code === card.code ? card.name : ''),
+          description: (code === card.code ? card.description : undefined) || origin?.desc || '' };
       this.addresses.set(addressKey(card), revealed);
       this.confirm(revealed, false, 0, state);
       // The source awaits the0.9s sequence; its0.1s return tween runs separately.
       return 0.9;
     }
     if ([30, 31].includes(event.opcode)) {
-      const revealed = confirmationCards(event).map(c => ({
-        ...this.catalog.get(c.code),
-        ...(this.addresses.get(addressKey(c)) ?? state.cards.find(s => addressKey(s) === addressKey(c))),
-        ...c,
-        name: state.cards.find(s => s.code === c.code)?.name ?? this.catalog.get(c.code)?.name ?? '',
-      }));
+      const revealed = confirmationCards(event).map(c => {
+        const origin = this.catalog.get(c.code);
+        const existing = this.addresses.get(addressKey(c)) ?? state.cards.find(s => addressKey(s) === addressKey(c));
+        const byCode = state.cards.find(s => s.code === c.code);
+        return {
+          ...origin,
+          ...existing,
+          ...c,
+          name: byCode?.name || origin?.name || '',
+          description: c.description || existing?.description || byCode?.description || origin?.desc || '',
+        };
+      });
       if (event.opcode === 31 && revealed.length > 3 && this.onDialog) {
         return new Promise<void>(resolve => {
           const done = () => {

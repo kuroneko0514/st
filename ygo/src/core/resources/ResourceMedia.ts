@@ -380,11 +380,15 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
     };
     wrapPreLoadClone(texture);
     const applyCompressedToTextureAndClones = (compressed: THREE.CompressedTexture) => {
-      applyCompressedTextureToTarget(compressed, texture, texture.colorSpace !== THREE.NoColorSpace);
+      // Empty colorSpace is also an explicit request for raw shader samples.
+      const apply = (handle: THREE.Texture) => applyCompressedTextureToTarget(
+        compressed, handle, handle.userData.preserveColorSpace === true || handle.colorSpace !== THREE.NoColorSpace,
+      );
+      apply(texture);
       for (const cloneRef of preLoadClones) {
         const clone = cloneRef.deref();
         if (clone) {
-          applyCompressedTextureToTarget(compressed, clone, clone.colorSpace !== THREE.NoColorSpace);
+          apply(clone);
         }
       }
       preLoadClones.clear();

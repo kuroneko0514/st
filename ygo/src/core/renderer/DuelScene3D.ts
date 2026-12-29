@@ -40,7 +40,7 @@ import { DEFAULT_GRAVE_KIT } from './GraveKits';
 import { createDisabledGraveShadow, createSourceGraveMainLight, graveSceneInputs } from './GraveSceneInputs';
 import { GraveShadows } from './GraveShadows';
 import { updateNativeFieldSceneInputs } from './SourceNativeFieldMaterial';
-import { renderSourceFieldDepth } from './SourceFieldDepth';
+import { renderSourceFieldDepth, writesFieldDepth } from './SourceFieldDepth';
 import { SourceSceneReflection } from './SourceSceneReflection';
 import { SourcePeripheralLibrary } from './SourcePeripheralMaterial';
 import { setSourceFastTextureSampling } from './SourceGraveMaterial';
@@ -208,6 +208,7 @@ export class DuelScene3D {
     timeMaterials: Set<THREE.ShaderMaterial>;
     scrolling: Set<THREE.Material>;
     transparent: Set<THREE.Mesh>;
+    nonWriters: Set<THREE.Mesh>;
   }>();
   private depthTransparentObjects = new Set<THREE.Mesh>();
   private sourceDepthTarget?: THREE.WebGLRenderTarget;
@@ -317,7 +318,7 @@ export class DuelScene3D {
     return { x: (point.x + 1) * rect.width / 2, y: (1 - point.y) * rect.height / 2, height };
   }
   public onCardDismiss?: () => void;
-  private zoneAddress(id: string | undefined): InteractionAddress | undefined {
+  private zoneAddress(id: string | null | undefined): InteractionAddress | undefined {
     if (!id) return;
     if (id === 'ex_monster_left' || id === 'ex_monster_right')
       return { controller: 0, location: 4, sequence: id === 'ex_monster_left' ? 5 : 6 };
@@ -664,6 +665,7 @@ export class DuelScene3D {
         void this.playFieldTapAnimation(side);
         return;
       }
+      this.invalidateFieldCaptures();
       if (trigger === 'StartToPhase1') {
         // The field loader owns the asynchronous Start -> idle lifecycle. The
         // orchestrator may dispatch this before or after the model finishes
@@ -764,13 +766,20 @@ export class DuelScene3D {
     this.peripherals?.setAnimationThrottle(interval);
   }
 
+  private invalidateFieldCaptures(): void {
+    this.hasDepthCapture = false;
+    this.offscreenFrameCounter = 0;
+    this.cachedInputs = undefined;
+    // setRenderInterval also resets the shadow renderer's internal counter.
+    this.graveShadows.setRenderInterval(this.offscreenPassInterval === 12 ? 6 : this.offscreenPassInterval === 6 ? 3 : 1);
+  }
+
   public setRenderQuality(preset: RenderQualityPreset): void {
     this.renderQuality = preset;
     this.applyPixelRatioBounds();
     const relief = this.autoReliefLevel;
     this.depthScale = preset === 'performance' || relief >= 2 ? 0.25 : preset === 'balanced' || relief >= 1 ? 0.35 : 0.5;
     this.offscreenPassInterval = preset === 'performance' || relief >= 2 ? 12 : preset === 'balanced' || relief >= 1 ? 6 : 1;
-    this.offscreenFrameCounter = 0;
     this.drsEnabled = preset !== 'high' || relief >= 1;
     const defaultTarget = preset === 'performance' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 30 : 60;
     this.drsTargetFps = this.maxFps > 0 ? Math.min(defaultTarget, this.maxFps) : defaultTarget;
@@ -782,9 +791,7 @@ export class DuelScene3D {
     const shadowsEnabled = preset === 'high' && relief === 0 && !this.weakGpu;
     this.graveShadows.setEnabled(shadowsEnabled);
     this.graveShadows.setResolutionScale(preset !== 'high' || relief >= 1 || this.weakGpu ? 0.5 : 1);
-    this.graveShadows.setRenderInterval(
-      preset === 'performance' || relief >= 2 ? 6 : preset === 'balanced' || relief >= 1 ? 3 : 1,
-    );
+    this.invalidateFieldCaptures();
     this.syncPeripheralThrottle();
   }
 
@@ -842,6 +849,7 @@ export class DuelScene3D {
     if (clamped === this.renderScale) return;
     this.renderScale = clamped;
     this.applyPixelRatioBounds();
+    this.invalidateFieldCaptures();
   }
 
   public getRenderScale(): number {
@@ -910,7 +918,7 @@ export class DuelScene3D {
           this.offscreenPassInterval = this.autoReliefLevel >= 2 ? 12 : 6;
           this.graveShadows.setEnabled(false);
           this.graveShadows.setResolutionScale(0.5);
-          this.graveShadows.setRenderInterval(this.autoReliefLevel >= 2 ? 6 : 3);
+          this.invalidateFieldCaptures();
           if (this.autoReliefLevel >= 2 && this.maxFps === 0) {
             // Prefer steady sharp 30 FPS over blurry sub-1.0 resolution on weak GPUs.
             this.maxFps = 30;
@@ -940,6 +948,7 @@ export class DuelScene3D {
       const next = Math.max(this.drsMinDpr, Math.round((current - 0.15) * 20) / 20);
       if (next !== current) {
         this.renderer.setPixelRatio(next);
+        this.invalidateFieldCaptures();
         this.drsLastAdjustAt = now;
         this.drsAdjustments++;
       }
@@ -947,6 +956,7 @@ export class DuelScene3D {
       const next = Math.min(this.drsMaxDpr, Math.round((current + 0.1) * 20) / 20);
       if (next !== current) {
         this.renderer.setPixelRatio(next);
+        this.invalidateFieldCaptures();
         this.drsLastAdjustAt = now;
         this.drsAdjustments++;
       }
@@ -1087,6 +1097,7 @@ export class DuelScene3D {
         if (this.orchestrator) this.orchestrator.field1Theme = managerName;
       }
       committed = true;
+      this.invalidateFieldCaptures();
       if (previous) {
         this.unregisterDynamicAssets(previous);
         previous.removeFromParent();
@@ -1250,6 +1261,7 @@ export class DuelScene3D {
     const timeMaterials = new Set<THREE.ShaderMaterial>();
     const scrolling = new Set<THREE.Material>();
     const transparent = new Set<THREE.Mesh>();
+    const nonWriters = new Set<THREE.Mesh>();
     const recordTimeMaterial = (material: THREE.Material) => {
       const shader = material as THREE.ShaderMaterial;
       if (shader.uniforms?.sourceTime) timeMaterials.add(shader);
@@ -1257,10 +1269,16 @@ export class DuelScene3D {
     group.traverse(obj => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      // Depth masks keep their own colorWrite=false in the opaque pass.
+      // Same-queue mixed ZWrite groups are filtered individually in DepthOnly.
+      if (!materials.some(material => material && writesFieldDepth(material))) {
+        if (materials.some(material => material && !material.transparent && material.colorWrite)) nonWriters.add(mesh);
+        else transparent.add(mesh);
+      }
+      for (const material of materials) {
         if (!material) continue;
         recordTimeMaterial(material);
-        if (material.transparent) transparent.add(mesh);
         if ((material as THREE.MeshBasicMaterial).map && material.userData.uvScrollSpeed) scrolling.add(material);
       }
     });
@@ -1269,7 +1287,7 @@ export class DuelScene3D {
     for (const material of timeMaterials) this.sourceTimeMaterials.add(material);
     for (const material of scrolling) this.scrollableMaterials.add(material);
     for (const mesh of transparent) this.depthTransparentObjects.add(mesh);
-    this.dynamicAssets.set(group, { timeMaterials, scrolling, transparent });
+    this.dynamicAssets.set(group, { timeMaterials, scrolling, transparent, nonWriters });
   }
 
   private unregisterDynamicAssets(group: THREE.Group): void {
@@ -1321,6 +1339,7 @@ export class DuelScene3D {
    * 自动联动受击震屏与模型动态破裂
    */
   public setFieldPhase(side: 'player' | 'opponent' | 'both', phase: 1 | 2 | 3 | 4, triggerShake: boolean = true): void {
+    this.invalidateFieldCaptures();
     if (side === 'player' || side === 'both') {
       this.currentNearPhase = phase;
       this.peripherals.setPhase(0, phase);
@@ -1737,6 +1756,7 @@ export class DuelScene3D {
       if (!w || !h) return;
       this.applyPixelRatioBounds();
       if (!this.contextLost) this.renderer.setSize(w, h);
+      this.invalidateFieldCaptures();
       this.cameraManager.updateAspect(w, h);
       this.cardModels.hand.setViewport(h);
     };
@@ -1882,6 +1902,7 @@ export class DuelScene3D {
         this.gpuProfile,
       );
     } else {
+      this.graveShadows.ensureInitialized?.(this.renderer);
       this.graveShadows.inputs.params.x = 0;
     }
     const near = this.camera.near,
@@ -1923,7 +1944,8 @@ export class DuelScene3D {
       depthTargetReady &&
       (!needsOpaque || Boolean(this.sourceOpaqueTarget)) &&
       (this.offscreenFrameCounter++ % this.offscreenPassInterval !== 0);
-    if ((needsDepth || needsOpaque) && !canReuseOffscreen) {
+    const capture = (needsDepth || needsOpaque) && !canReuseOffscreen;
+    if (capture) {
       if (!this.sourceDepthTarget) {
         this.sourceDepthTarget = new THREE.WebGLRenderTarget(depthWidth, depthHeight);
         this.sourceDepthTarget.depthTexture = new THREE.DepthTexture(depthWidth, depthHeight, THREE.UnsignedIntType);
@@ -1939,6 +1961,29 @@ export class DuelScene3D {
         this.sourceDepthTarget.setSize(depthWidth, depthHeight);
         oldDepth?.dispose();
       }
+    }
+    // Native displacement and cutout passes share the live scene uniforms.
+    const nativeScene = needsNativeScene
+      ? this.graveInputs()
+      : undefined;
+    if (nativeScene && this.sourceOpaqueTarget)
+      nativeScene.textures._CameraOpaqueTexture = this.sourceOpaqueTarget.texture;
+    const depthW = this.sourceDepthTarget?.width ?? this.sourceViewport.x;
+    const depthH = this.sourceDepthTarget?.height ?? this.sourceViewport.y;
+    for (const material of this.sourceTimeMaterials) {
+      material.uniforms.sourceDepth.value = this.sourceDepthTarget?.depthTexture ?? null;
+      material.uniforms.sourceDepthTexelSize?.value.set(
+        1 / depthW,
+        1 / depthH,
+        depthW,
+        depthH,
+      );
+      if (material.uniforms.sourceTexture0 && material.userData.requiresSceneDepth)
+        material.uniforms.sourceTexture0.value = this.sourceDepthTarget?.depthTexture ?? null;
+      if (nativeScene && material.userData.nativeSceneBindings?.length)
+        updateNativeFieldSceneInputs(material, nativeScene);
+    }
+    if (capture && this.sourceDepthTarget) {
       const hidden = this.hiddenDepthObjects;
       const hide = (object: THREE.Object3D | null | undefined) => {
         if (object?.visible) {
@@ -1975,11 +2020,15 @@ export class DuelScene3D {
           this.renderer.setRenderTarget(opaque);
           this.gpuProfile.measure('opaque', () => this.renderer.render(this.scene, this.camera));
         }
+        // Opaque decals and lights may contribute color without writing depth.
+        for (const assets of this.dynamicAssets.values())
+          for (const mesh of assets.nonWriters) hide(mesh);
         hide(this.celestialSphere);
         this.renderer.setRenderTarget(this.sourceDepthTarget);
         this.gpuProfile.measure('depth', () => renderSourceFieldDepth(this.renderer, this.scene, this.camera, this.sourceDepthMaterial));
         this.lastDepthVP.copy(this.sourceViewProjection);
         this.hasDepthCapture = true;
+        this.offscreenFrameCounter = 1;
       } finally {
         this.scene.overrideMaterial = previous;
         for (const object of hidden) object.visible = true;
@@ -1987,26 +2036,6 @@ export class DuelScene3D {
         this.transparentCards.length = 0;
         this.renderer.setRenderTarget(previousTarget);
       }
-    }
-    const nativeScene = needsNativeScene
-      ? this.graveInputs()
-      : undefined;
-    if (nativeScene && this.sourceOpaqueTarget)
-      nativeScene.textures._CameraOpaqueTexture = this.sourceOpaqueTarget.texture;
-    const depthW = this.sourceDepthTarget?.width ?? this.sourceViewport.x;
-    const depthH = this.sourceDepthTarget?.height ?? this.sourceViewport.y;
-    for (const material of this.sourceTimeMaterials) {
-      material.uniforms.sourceDepth.value = this.sourceDepthTarget?.depthTexture ?? null;
-      material.uniforms.sourceDepthTexelSize?.value.set(
-        1 / depthW,
-        1 / depthH,
-        depthW,
-        depthH,
-      );
-      if (material.uniforms.sourceTexture0 && material.userData.requiresSceneDepth)
-        material.uniforms.sourceTexture0.value = this.sourceDepthTarget?.depthTexture ?? null;
-      if (nativeScene && material.userData.nativeSceneBindings?.length)
-        updateNativeFieldSceneInputs(material, nativeScene);
     }
   }
 
@@ -2077,7 +2106,7 @@ export class DuelScene3D {
       this.applyPixelRatioBounds();
       this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
       this.contextLost = false;
-      this.hasDepthCapture = false;
+      this.invalidateFieldCaptures();
       this.unblockContext();
       this.prepareSourceShaders(0, true);
       // An interrupted initial warmup retries through withContext itself.

@@ -13,14 +13,14 @@ import { normalizeUnityObjFaces } from './UnityObj';
 import { OriginalFieldRuntime } from '../animation/OriginalFieldRuntime';
 import type { OriginalFieldDocument } from '../animation/OriginalFieldRuntime';
 import { fieldSoundPlayer } from '../audio/FieldSoundPlayer';
-import { sourceMaterial, bindMaterialProperties } from './SourceMaterial';
+import * as fieldMaterials from './SourceMaterial';
 import type { SourceMaterialRule } from './SourceMaterial';
 import { sourceFieldProgram } from './SourceFieldMaterial';
 import { sourceFogProgram } from './SourceFogMaterial';
 import { ensureNativeFieldPrograms, nativeFieldBinding } from './SourceNativeFieldMaterial';
-import { getSourceFastTextureSampling } from './SourceGraveMaterial';
+import * as graveMaterials from './SourceGraveMaterial';
 import sourceRenderQueues from '../../../assets/data/source_field_render_queues.json' with {type:'json'};
-import { applySourceRenderQueue } from './SourceRenderQueue';
+import * as fieldQueues from './SourceRenderQueue';
 import { SourceParticles } from './SourceParticles';
 import type { SourceParticle } from './SourceParticles';
 import { assembleSourceFieldHierarchy } from './SourceFieldHierarchy';
@@ -33,6 +33,41 @@ import celestialSphereUrl from '../../../assets/textures/mat/CelestialSphere_c00
 import defaultMat01NearFullNodes from '../../../assets/mats/Mat_001/near_nodes_full.json';
 import defaultMat01FarFullNodes from '../../../assets/mats/Mat_001/far_nodes_full.json';
 import defaultMat01Rules from '../../../assets/mats/Mat_001/material_rules.json';
+
+const staticUvFields = new Set(['Mat_016', 'Mat_019', 'Mat_022', 'Mat_038', 'Mat_040', 'Mat_042']);
+type ExtraUV = { vertexCount: number; uv0?: number[]; uv1?: number[]; uv2?: number[] };
+type UVTable = Record<string, Record<string, Record<string, ExtraUV>>>;
+
+async function staticFieldUVs(matId: string, side: string) {
+  if (!staticUvFields.has(matId)) return;
+  const data = await import(
+    /* webpackChunkName: "field-static-uvs" */ '../../../assets/data/source_field_static_uvs.json',
+    { with: { type: 'json' } }
+  );
+  const records = (data.default as UVTable)[matId]?.[side];
+  if (!records) throw new Error(`Missing static UV table: ${matId}/${side}`);
+  return records;
+}
+
+function attachFieldUVs(geometry: THREE.BufferGeometry, node: FieldNodeInfo, table?: Record<string, ExtraUV>) {
+  if (!table) return;
+  // Unity PathIDs are signed 64-bit values. Never pass them through Number.
+  const id = node.mesh_source?.path_id ?? node.geometry?.match(/_(-?\d+)\.geometry\.json$/)?.[1];
+  if (!id) throw new Error(`Missing UV mesh identity: ${node.path}`);
+  const entry = table[id];
+  if (!entry) return; // No additional UVs on this source mesh.
+  const count = geometry.getAttribute('position').count;
+  if (entry.vertexCount !== count) throw new Error(`Static UV vertex count differs: ${node.path}`);
+  for (const channel of ['uv0', 'uv1', 'uv2'] as const) {
+    const values = entry[channel];
+    if (!values) continue;
+    const attribute = channel === 'uv0' ? 'uv' : channel === 'uv1' ? 'nativeUv1' : 'nativeUv2';
+    if (geometry.hasAttribute(attribute)) continue;
+    if (values.length !== count * 2 || !values.every(Number.isFinite))
+      throw new Error(`Invalid ${channel}: ${node.path}`);
+    geometry.setAttribute(attribute, new THREE.Float32BufferAttribute(values, 2));
+  }
+}
 
 export interface FieldNodeInfo {
   name: string;
@@ -184,12 +219,20 @@ export class FieldModelLoader {
     if (source?.shader && source.render_state) {
       const program = source.native_field ?? (/\/Mat_00[12]$/.test(themePath) ? sourceFieldProgram(source) : undefined);
       let texture: THREE.Texture | null = null;
-      if (source.main_texture && !program) {
-        texture = this.textureLoader.load(`${themePath}/textures/${source.main_texture}`);
-        texture.colorSpace = sourceFogProgram(source) ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.fromArray(source.uv_scale);
-        texture.offset.fromArray(source.uv_offset);
+      let alphaMap: THREE.Texture | null = null;
+      if (!program) {
+        const maps = fieldMaterials.fallbackMaps(source, rules as unknown as Record<string, SourceMaterialRule>);
+        const load = (entry: SourceMaterialRule['textures'][string], colorSpace: THREE.ColorSpace) => {
+          const map = this.textureLoader.load(`${themePath}/textures/${entry.texture}`);
+          map.userData.preserveColorSpace = true;
+          map.colorSpace = colorSpace;
+          map.wrapS = map.wrapT = THREE.RepeatWrapping;
+          map.repeat.fromArray(entry.scale);
+          map.offset.fromArray(entry.offset);
+          return map;
+        };
+        if (maps.map) texture = load(maps.map, sourceFogProgram(source) ? THREE.NoColorSpace : THREE.SRGBColorSpace);
+        if (maps.alphaMap) alphaMap = load(maps.alphaMap, THREE.NoColorSpace);
       }
       const textures: Record<string, THREE.Texture> = {};
       if (program)
@@ -199,6 +242,7 @@ export class FieldModelLoader {
           // Source programs run in the inspected Gamma project. Texture data
           // (including serialized Linear masks) must reach them without an
           // extra sRGB decode; see source_field_color_contract.json.
+          map.userData.preserveColorSpace = true;
           map.colorSpace = THREE.NoColorSpace;
           const wrapping = [THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.MirroredRepeatWrapping] as const;
           map.wrapS = wrapping[settings?.settings.m_WrapU ?? 0];
@@ -206,7 +250,7 @@ export class FieldModelLoader {
           // Enable hardware trilinear mipmapping + 8x anisotropy in live gameplay so 70-degree
           // oblique field textures stay smooth without minification aliasing; offline parity mode
           // preserves single-mip sampling.
-          const fastFieldMip = getSourceFastTextureSampling() && settings?.settings.m_FilterMode !== 0;
+          const fastFieldMip = graveMaterials.getSourceFastTextureSampling() && settings?.settings.m_FilterMode !== 0;
           map.generateMipmaps = fastFieldMip || (settings?.mip_count ?? 1) > 1;
           map.magFilter = settings?.settings.m_FilterMode === 0 ? THREE.NearestFilter : THREE.LinearFilter;
           map.minFilter = map.generateMipmaps ? THREE.LinearMipmapLinearFilter : map.magFilter;
@@ -215,7 +259,8 @@ export class FieldModelLoader {
         }
       // The targeted GPU programs apply raw source UVs; do not apply a second
       // guessed UV scroll or bake material ST into their vertex input.
-      const material = sourceMaterial(source, texture, textures);
+      const material = fieldMaterials.sourceMaterial(source, texture, textures);
+      if (alphaMap && material instanceof THREE.MeshBasicMaterial) material.alphaMap = alphaMap;
       this.materialCache.set(cacheKey, material);
       return material;
     }
@@ -504,6 +549,7 @@ export class FieldModelLoader {
     ownedMaterials: Set<THREE.Material>,
   ): Promise<void> {
     const { matId, side } = halfGroup.userData;
+    const extraUVs = await staticFieldUVs(matId, side);
     const assetRoot = nodes.map(node => node.path?.split('/')[0]).find(Boolean);
     const animationPath = (node: FieldNodeInfo): string => {
       const rawPath = node.path || node.name;
@@ -534,6 +580,7 @@ export class FieldModelLoader {
         const targetMesh = node.mesh_source ? node.mesh : this.resolveTargetMesh(node.mesh, node.name);
         if (node.skin) {
           const skin = await this.loadSkin(`${themePath}/models/${node.skin}`);
+          attachFieldUVs(skin.geometry, node, extraUVs);
           const mesh = new THREE.SkinnedMesh(skin.geometry, materials);
           mesh.userData.sourceBoneInverses = skin.inverses;
           mesh.frustumCulled = false;
@@ -542,6 +589,7 @@ export class FieldModelLoader {
         } else if (node.geometry) {
           const source = await this.loadSkin(`${themePath}/models/${node.geometry}`);
           visualObject = new THREE.Group();
+          attachFieldUVs(source.geometry, node, extraUVs);
           visualObject.add(new THREE.Mesh(source.geometry, materials));
         } else visualObject = (await this.loadModelMesh(targetMesh, themePath)).clone(true);
         if (materials.some(material => material.userData.requiresStaticSourceTangent)) {
@@ -610,7 +658,7 @@ export class FieldModelLoader {
             if ((uniform.value as THREE.Texture)?.isTexture) shader.uniforms[name].value = uniform.value;
           return clone;
         });
-        if (node.skin || node.geometry) (visualObject!.children[0] as THREE.Mesh).material = materials;
+        if (node.skin || node.geometry) fieldQueues.assignFieldGroups(visualObject!, materials);
         let meshIndex = 0;
         visualObject?.traverse(child => {
           if (!(child as THREE.Mesh).isMesh) return;
@@ -618,18 +666,15 @@ export class FieldModelLoader {
           if (mesh.geometry.attributes.color) mesh.geometry.setAttribute('nativeColor', mesh.geometry.attributes.color);
           const submeshIndex = Number(mesh.name.match(/_(\d+)$/)?.[1] ?? meshIndex);
           if (!node.skin && !node.geometry) mesh.material = materials[submeshIndex] ?? materials[materials.length - 1];
-          applySourceRenderQueue(mesh);
-          if (mesh.geometry.attributes.color)
-            for (const material of materials) {
-              (material as THREE.MeshBasicMaterial).vertexColors = true;
-              material.needsUpdate = true;
-            }
+          fieldQueues.applySourceRenderQueue(mesh);
+          for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material])
+            fieldMaterials.bindFieldVertexInputs(mesh.geometry, material);
           mesh.castShadow = false;
           mesh.receiveShadow = false;
           meshIndex += 1;
         });
       }
-      if (materials.length) bindMaterialProperties(nodeObject, materials);
+      if (materials.length) fieldMaterials.bindMaterialProperties(nodeObject, materials);
 
       return nodeObject;
     });
@@ -641,10 +686,11 @@ export class FieldModelLoader {
     for (const node of nodes)
       if (node.skin) {
         const object = node.source_object_id ? objectById.get(node.source_object_id)! : objectByPath.get(animationPath(node))!;
-        const mesh = object.userData.visualObject.children[0] as THREE.SkinnedMesh;
+        const parts = object.userData.visualObject.children as THREE.SkinnedMesh[];
         const bones = (node.bones ?? []).map(path => objectByPath.get(path?.split('/').slice(1).join('/') ?? ''));
         if (bones.some(bone => !bone)) throw new Error(`Missing source bone: ${node.path}`);
-        mesh.bind(new THREE.Skeleton(bones as THREE.Bone[], mesh.userData.sourceBoneInverses), new THREE.Matrix4());
+        const skeleton = new THREE.Skeleton(bones as THREE.Bone[], parts[0].userData.sourceBoneInverses);
+        for (const part of parts) part.bind(skeleton, new THREE.Matrix4());
       }
     this.damageAnimationPlayer.rememberRestPose(halfGroup);
     const key = `${themePath}:${side}`;
@@ -694,7 +740,7 @@ export class FieldModelLoader {
           for (const [name, uniform] of Object.entries((base as THREE.ShaderMaterial).uniforms ?? {}))
             if ((uniform.value as THREE.Texture)?.isTexture)
               (material as THREE.ShaderMaterial).uniforms[name].value = uniform.value;
-          bindMaterialProperties(object, [material]);
+          fieldMaterials.bindMaterialProperties(object, [material]);
           try {
             const particle = new SourceParticles(object, halfGroup, source, geometry, material);
             ownedMaterials.delete(material); // The particle owns its base material.
@@ -894,14 +940,16 @@ export class FieldModelLoader {
     for (const particles of group.userData.sourceParticles ?? []) particles.dispose();
     this.damageAnimationPlayer.cancelFieldAnimations(group);
     const materials = new Set<THREE.Material>(group.userData.ownedMaterials);
+    const skeletons = new Set<THREE.Skeleton>();
     group.traverse(object => {
-      if ((object as THREE.SkinnedMesh).isSkinnedMesh) (object as THREE.SkinnedMesh).skeleton?.dispose();
+      if (object instanceof THREE.SkinnedMesh && object.skeleton) skeletons.add(object.skeleton);
       if ((object as THREE.Mesh).isMesh)
         for (const material of Array.isArray((object as THREE.Mesh).material)
           ? ((object as THREE.Mesh).material as THREE.Material[])
           : [(object as THREE.Mesh).material as THREE.Material])
           materials.add(material);
     });
+    for (const skeleton of skeletons) skeleton.dispose();
     for (const material of materials) material.dispose();
     group.userData.ownedMaterials?.clear();
     const path = group.userData.assetPath as string | undefined;
@@ -944,13 +992,16 @@ export class FieldModelLoader {
         const texture =
           (material as THREE.MeshBasicMaterial).map ?? (material as THREE.ShaderMaterial).uniforms?.sourceMap?.value;
         if (texture) textures.add(texture);
+        const alphaMap = (material as THREE.MeshBasicMaterial).alphaMap;
+        if (alphaMap) textures.add(alphaMap);
         for (const uniform of Object.values((material as THREE.ShaderMaterial).uniforms ?? {}))
           if ((uniform.value as THREE.Texture)?.isTexture && !(uniform.value as THREE.DepthTexture).isDepthTexture)
             textures.add(uniform.value as THREE.Texture);
         material.dispose();
         this.materialCache.delete(key);
       }
-    for (const texture of textures) texture.dispose();
+    // Built-ins and their sampler variants are owned by the native material.
+    for (const texture of textures) if (!texture.userData.nativeBuiltin) texture.dispose();
     for (const key of this.originalDocuments.keys()) if (key.startsWith(path + ':')) this.originalDocuments.delete(key);
     const mat = group.userData.matId as string;
     this.nearNodesCache.delete(mat);

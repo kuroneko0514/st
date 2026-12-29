@@ -225,6 +225,11 @@ export function onActivate(): void {
     headerToggle.setAttribute('aria-label', expanded ? '收起 MDPro3 决斗栏' : '展开 MDPro3 决斗栏');
     headerToggle.textContent = expanded ? '‹' : '☰';
   };
+  const setDuelActive = (active: boolean) => {
+    if (!dialog) return;
+    if (active) setHeaderExpanded(false);
+    dialog.setAttribute('data-duel-active', active ? 'true' : 'false');
+  };
   const minimize = () => {
     if (!dialog) return;
     setHeaderExpanded(false);
@@ -310,6 +315,7 @@ export function onActivate(): void {
         hide.type = stop.type = 'button'; stop.title = '释放游戏、音频和对局 Worker；本局不保留';
         header.append(headerToggle, element('strong', 'MDPro3 决斗'), hide, stop);
         setHeaderExpanded(false);
+        setDuelActive(false);
         frame = element('iframe'); frame.title = 'MDPro3 游戏'; frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true;
         const url = new URL('./game/index.html', import.meta.url);
         const params: Record<string, string> = { duel: '1', engine: 'browser', hosted: '1', manifestURL, extensionVersion: EXTENSION_VERSION, build: BUILD_ID };
@@ -338,8 +344,10 @@ export function onActivate(): void {
           : undefined;
         landscapeMedia?.addEventListener?.('change', () => setHeaderExpanded(false), { signal: gameLifetime.signal });
       } else if (openDeckEditor && frame?.contentWindow) {
+        setDuelActive(false);
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-deck-editor' }, location.origin);
       } else if (!openDeckEditor && !directiveText && frame?.contentWindow) {
+        setDuelActive(false);
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-appearance' }, location.origin);
       }
       if (!dialog.open) {
@@ -387,11 +395,14 @@ export function onActivate(): void {
   syncRenderedDuelCards();
   function parseFrameMessage(data: unknown) {
     if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype) return;
-    const { type, targetKey, requestId } = data as Record<string, unknown>;
+    const { type, targetKey, requestId, active } = data as Record<string, unknown>;
     const size = Reflect.ownKeys(data).length;
     if (!Object.hasOwn(data, 'type')) return;
     if (type === 'mdpro3-duel:minimize' || type === 'mdpro3-duel:close' || type === 'mdpro3-duel:ready') {
       if (size === 1) return { type } as const;
+    } else if (type === 'mdpro3-duel:duel-active' && size === 2 &&
+        Object.hasOwn(data, 'active') && typeof active === 'boolean') {
+      return { type, active } as const;
     } else if (type === 'mdpro3-duel:launch-ack' && size === 3 &&
         Object.hasOwn(data, 'targetKey') && Object.hasOwn(data, 'requestId') &&
         typeof targetKey === 'string' && targetKey.length > 0 && targetKey.length <= 2048 &&
@@ -417,6 +428,7 @@ export function onActivate(): void {
     const data = parseFrameMessage(message.data);
     if (data?.type === 'mdpro3-duel:minimize') minimize();
     else if (data?.type === 'mdpro3-duel:close') end();
+    else if (data?.type === 'mdpro3-duel:duel-active') setDuelActive(data.active);
     else if (data?.type === 'mdpro3-duel:ready') {
       frameReady = true;
       postFrameContext();

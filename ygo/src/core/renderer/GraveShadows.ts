@@ -42,6 +42,7 @@ export class GraveShadows {
   }>();
   private disposed = false;
   private enabled = true;
+  private textureInitialized = false;
   private resolution = contract.resolution;
   private renderInterval = 1;
   private renderCounter = 0;
@@ -94,8 +95,27 @@ export class GraveShadows {
     this.target.depthTexture = depth;
     this.target.setSize(next, next);
     this.inputs.texture = depth;
+    this.textureInitialized = false;
     oldDepth?.dispose();
     this.lastRenderedCasterCount = -1;
+  }
+
+  /** Allocate & clear the depth attachment once if shadows are disabled before first render. */
+  ensureInitialized(renderer: THREE.WebGLRenderer): void {
+    if (this.disposed || this.textureInitialized) return;
+    const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    const scissorTest = renderer.getScissorTest(), autoClear = renderer.autoClear;
+    try {
+      renderer.autoClear = true;
+      renderer.setRenderTarget(this.target);
+      renderer.setScissorTest(false);
+      renderer.clear(true, true, false);
+      this.textureInitialized = true;
+    } finally {
+      renderer.autoClear = autoClear;
+      renderer.setRenderTarget(target, face, mip);
+      renderer.setScissorTest(scissorTest);
+    }
   }
 
   constructor() {
@@ -215,6 +235,7 @@ export class GraveShadows {
       renderer.setScissorTest(false);
       // Always clear, including an empty map after the last caster disappears.
       renderer.clear(true, true, false);
+      this.textureInitialized = true;
       if (gpu) gpu.measure('shadow', () => renderer.render(this.scene, this.camera));
       else renderer.render(this.scene, this.camera);
       this.lastRenderedCasterCount = visibleList.length;

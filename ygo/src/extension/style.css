@@ -93,3 +93,7 @@
     white-space: nowrap;
   }
 }
+
+#mdpro3-duel-window[data-duel-active="true"] > header {
+  display: none;
+}

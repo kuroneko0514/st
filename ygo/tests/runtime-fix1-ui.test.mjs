@@ -208,10 +208,12 @@ test('host keeps the current click until a matching acknowledgement from its rea
   const child = { postMessage: data => messages.push(data) };
   let panel, frame, activeCard;
   class Element extends EventTarget {
+    dataset = {};
     append(...items) { this.children = [...(this.children ?? []), ...items]; }
     remove() {}
     focus() {}
     setAttribute() {}
+    contains() { return false; }
     showModal() { this.open = true; }
     close() { this.open = false; }
     closest(selector) {
@@ -263,21 +265,22 @@ test('host keeps the current click until a matching acknowledgement from its rea
     frame.dispatchEvent(new Event('load'));
     post({ type: 'mdpro3-duel:ready' }, {});
     assert.deepEqual(messages, []);
+    const protocolMessages = () => messages.filter(m => m.type !== 'mdpro3-duel:host-visibility');
     post({ type: 'mdpro3-duel:ready' });
-    const launch = messages[0];
+    const launch = protocolMessages()[0];
     assert.equal(launch.directive, host.chat[0].mes);
     assert.equal(launch.targetKey, chatKey('A'));
-    assert.deepEqual(messages[1], { type: 'mdpro3-duel:chat-updated', targetKey: chatKey('A') });
+    assert.deepEqual(protocolMessages()[1], { type: 'mdpro3-duel:chat-updated', targetKey: chatKey('A') });
     host.chat = [{ mes: directive('第二次点击') }];
     click();
-    const second = messages.at(-2);
+    const second = protocolMessages().at(-2);
     assert.notEqual(second.requestId, launch.requestId);
     post({ type: 'mdpro3-duel:launch-ack', targetKey: chatKey('A'), requestId: launch.requestId });
     events.get('chat-change')();
-    assert.equal(messages.at(-2), second);
+    assert.equal(protocolMessages().at(-2), second);
     post({ type: 'mdpro3-duel:launch-ack', targetKey: chatKey('A'), requestId: second.requestId });
     messages.length = 0;
     events.get('chat-change')();
-    assert.deepEqual(messages, [{ type: 'mdpro3-duel:chat-updated', targetKey: chatKey('A') }]);
+    assert.deepEqual(protocolMessages(), [{ type: 'mdpro3-duel:chat-updated', targetKey: chatKey('A') }]);
   } finally { onDisable(); }
 });

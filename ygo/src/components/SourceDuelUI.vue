@@ -66,6 +66,28 @@
           @click="emit('toggleAcceleration')"></button></div>
       </div>
       <div v-if="menu" class="source-menu source-window" aria-label="决斗菜单">
+        <div v-if="hosted" class="source-menu-host-actions" role="group" aria-label="决斗窗口控制">
+          <button
+            type="button"
+            @click="
+              menu = false;
+              emit('minimize');
+            "
+          >
+            收起窗口
+          </button>
+          <button
+            type="button"
+            class="source-menu-close-button"
+            title="释放游戏、音频和对局 Worker；本局不保留"
+            @click="
+              menu = false;
+              emit('close');
+            "
+          >
+            结束并关闭
+          </button>
+        </div>
         <slot name="display-settings" />
         <fieldset class="source-timing-settings" aria-label="连锁时点设置">
           <legend>连锁时点</legend>
@@ -183,7 +205,7 @@
         <SourceUISprite class="source-detail-frame" sprite="Texture/Texture_Other/GUI_CardInfo_NameBase.png" :tint="previewFrameColors[0]" simple />
         <strong
           ref="nameText" class="source-detail-name" :class="{ 'source-renamed': preview.renamed }"
-          :style="detailTextStyle('Name', preview.renamed ? '#fff000' : '#ffffff', undefined, detailNamePath)">{{ preview.name }}</strong
+          :style="detailTextStyle('Name', preview.renamed ? '#fff000' : '#ffffff', undefined, detailNamePath)">{{ previewName }}</strong
         ><span
           v-if="previewAttribute" class="source-detail-attribute" role="img"
           :aria-label="`当前属性：${previewAttribute.label}${previewAttribute.changed ? '（已变更）' : ''}`"
@@ -198,7 +220,7 @@
       <div class="source-detail-top">
         <button class="source-detail-picture-button" type="button" :disabled="preview.code <= 0"
           aria-label="打开卡片完整情报" @click="openCardInfo">
-          <SourceCardPicture :code="preview.code" :name="preview.name" />
+          <SourceCardPicture :code="preview.code" :name="previewName" />
         </button>
         <div class="source-detail-properties">
           <div v-if="previewSpell" class="source-detail-spell" :aria-label="`魔陷类型 ${previewSpell.text}`">
@@ -262,7 +284,7 @@
       </span>
       <p class="source-description"><span v-if="previewHints" class="source-card-hints" aria-label="卡片动态记录">{{ previewHints + '\n' }}</span><span v-if="previewSeries" class="source-card-series">{{ previewSeries }}</span><template v-if="previewPendulumDescription"><span
         v-for="(part, index) in previewPendulumDescription" :key="index" class="source-description-part"
-        :class="{ 'source-description-inactive': part.inactive }">{{ part.text }}</span></template><template v-else>{{ preview.description || '此卡片暂无说明。' }}</template></p>
+        :class="{ 'source-description-inactive': part.inactive }">{{ part.text }}</span></template><template v-else>{{ previewDescription || '此卡片暂无说明。' }}</template></p>
     </aside>
     <TransitionGroup
       tag="nav" :css="false" appear
@@ -276,7 +298,7 @@
         v-for="(choice, index) in visibleActions"
         :key="`${buttonResponse}/${addressKey(preview!)}/${choice.value}`"
         :data-source-response="buttonResponse"
-        :aria-label="`${choice.label} · ${canPreview ? preview?.name : '未公开卡片'}`"
+        :aria-label="`${choice.label} · ${canPreview ? previewName : '未公开卡片'}`"
         :style="{
           ...commandStyle(choice.value),
           left: `${actionPoint!.x + (index * 160 - (actions.length - 1) * 80) * unit}px`,
@@ -834,6 +856,7 @@ const props = defineProps<{
   accelerationSpeed?: number;
   accelerating?: boolean;
   playbackControls?: boolean;
+  hosted?: boolean;
 }>();
 const viewerSeat = computed(() => props.viewer === 1 ? 1 : 0);
 // SourceCardInfoDetail hosts the expand dialog one level below this UI.
@@ -860,6 +883,8 @@ const emit = defineEmits<{
   pause: [];
   resume: [];
   toggleAcceleration: [];
+  minimize: [];
+  close: [];
 }>();
 const root = ref<HTMLElement | null>(null),
   layout = shallowRef<Layout | null>(sourceLayout as Layout),
@@ -944,7 +969,13 @@ function canInspect(card: NativeCard) {
   return visibleCard(card, viewerSeat.value);
 }
 function displayCard(card: NativeCard): NativeCard {
-  if (canInspect(card)) return card;
+  if (canInspect(card)) {
+    const origin = cardCatalog.value.get(card.code);
+    if (origin && (!card.name || !card.description)) {
+      return { ...card, name: card.name || origin.name, description: card.description || origin.desc };
+    }
+    return card;
+  }
   const { controller, location, sequence, position, available } = card;
   return { controller, location, sequence, position, available, code: 0, name: '未公开卡片' };
 }
@@ -956,7 +987,9 @@ const canPreview = computed(() => {
   const current = props.state?.cards.find(c => addressKey(c) === addressKey(card));
   return !current || (current.code === card.code && canInspect(current));
 });
-const drawerCards = computed(() => props.knownCards.filter((c: NativeCard) => canInspect(c) && (!props.cantCheckGrave || c.location !== 16)));
+const drawerCards = computed(() => props.knownCards
+  .filter((c: NativeCard) => canInspect(c) && (!props.cantCheckGrave || c.location !== 16))
+  .map(displayCard));
 const deckKnowledge = computed(() => nativeDeckKnowledge(props.state, props.viewer ?? 0));
 const cardCatalog = shallowRef<ReadonlyMap<number, Card>>(new Map());
 const fullInfo = shallowRef<NativeCard | null>(null);
@@ -987,13 +1020,16 @@ function openCardInfo() {
 watch([() => props.state?.session, () => props.viewer, () => props.showSetup, canPreview, () => props.preview?.code], () => {
   fullInfo.value = null;
 });
+const previewOrigin = computed(() => props.preview?.code ? cardCatalog.value.get(props.preview.code) : undefined);
+const previewName = computed(() => props.preview?.name || previewOrigin.value?.name || (props.preview?.code ? `卡片 ${props.preview.code}` : ''));
+const previewDescription = computed(() => props.preview?.description || previewOrigin.value?.desc || '');
 const detailNamePath = 'OcgCoreUI/Root/CardDescription/Window/NameBase/';
 const nameText = ref<HTMLElement | null>(null);
 function fitName() {
   const fit = layout.value?.nodes[detailNamePath + 'Name']?.fontFit;
   if (nameText.value?.isConnected && fit) fitSourceText(nameText.value, fit, unit.value, true);
 }
-watch([nameText, () => props.preview?.name, unit, layout], () => {
+watch([nameText, previewName, unit, layout], () => {
   fitName();
   scheduleFontsReadyRefit();
 }, { flush: 'post' });
@@ -2317,6 +2353,19 @@ header button {
   overflow-x: hidden;
   z-index: 80;
   gap: 8px;
+}
+.source-menu-host-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(8px * var(--u));
+}
+.source-menu-host-actions button {
+  min-width: 0;
+  padding: calc(8px * var(--u)) calc(12px * var(--u));
+  white-space: nowrap;
+}
+.source-menu-close-button {
+  color: #ffd3d3;
 }
 .source-card-drawer {
   position: absolute;

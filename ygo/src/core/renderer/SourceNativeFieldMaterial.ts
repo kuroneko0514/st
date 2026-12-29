@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 // Native field shader programs are lazy-loaded via ensureNativeFieldPrograms().
-import acceptance from '../../../assets/data/source_field_native_acceptance.json' with { type: 'json' };
+type AcceptedPrograms = Record<string, { pixel_program: string; vertex_program: string }>;
 import type { SourceMaterialRule } from './SourceMaterial';
 import { getSourceFastTextureSampling, resolveSourceShaderHelpers, type SourceGraveSceneInputs } from './SourceGraveMaterial';
 
@@ -15,14 +15,15 @@ interface Stage {
   uniform_bindings: Field[]; textures: Array<{ name: string; index: number; source_index?: number; sampler?: number }>;
   derivative_slices?: Array<{ prefix: string; source_expression: string; axis: 'x' | 'y' }>;
 }
-interface Form { name: string; key: string; helpers: string; stages: Record<string, Stage>; defaults: Record<string, number[]>; state: any; scene_depth?: boolean; scene_lighting?: boolean; scene_color?: boolean; static_tangent?: boolean; particle_tangent?: boolean; particle_extra_texcoords?: true | 'custom1-custom2' | 'custom2'; particle_packed_texcoords?: boolean }
+interface Form { material_keywords?: string[]; static_uvs?: number[]; name: string; key: string; helpers: string; stages: Record<string, Stage>; defaults: Record<string, number[]>; state: any; scene_depth?: boolean; scene_lighting?: boolean; scene_color?: boolean; static_tangent?: boolean; particle_tangent?: boolean; particle_extra_texcoords?: true | 'custom1-custom2' | 'custom2'; particle_packed_texcoords?: boolean }
 export interface NativeFieldBinding {
   form: string; shader: string;
+  builtin_textures?: Record<string, 'white' | 'black'>;
   texture_settings: Record<string, { color_space: number; mip_count: number; settings: { m_WrapU: number; m_WrapV: number; m_FilterMode: number; m_Aniso: number } }>;
   sampler_states?: Record<string, { m_WrapU: number; m_WrapV: number; m_FilterMode: number; comparison: boolean }>;
 }
 type NativeFieldData = { forms: Record<string, Form>; bindings: Record<string, NativeFieldBinding> };
-let loadedData: NativeFieldData | null = null;
+let loadedData: (NativeFieldData & { accepted: AcceptedPrograms }) | null = null;
 let loadingPromise: Promise<void> | null = null;
 
 export function isNativeFieldProgramsLoaded(): boolean {
@@ -32,12 +33,15 @@ export function isNativeFieldProgramsLoaded(): boolean {
 export function ensureNativeFieldPrograms(): Promise<void> {
   if (loadedData !== null) return Promise.resolve();
   if (loadingPromise) return loadingPromise;
-  loadingPromise = import(
-    /* webpackChunkName: "shaders-field-native" */ '../../../assets/data/source_field_native_programs.json',
-    { with: { type: 'json' } }
-  )
-    .then((mod) => {
-      loadedData = ((mod as { default?: unknown }).default ?? mod) as NativeFieldData;
+  loadingPromise = Promise.all([
+    import(/* webpackChunkName: "shaders-field-native" */ '../../../assets/data/source_field_native_programs.json',
+      { with: { type: 'json' } }),
+    import(/* webpackChunkName: "shaders-field-native" */ '../../../assets/data/source_field_native_acceptance.json',
+      { with: { type: 'json' } }),
+  ])
+    .then(([programs, acceptance]) => {
+      const data = (programs.default ?? programs) as NativeFieldData;
+      loadedData = { ...data, accepted: (acceptance.default ?? acceptance).forms as AcceptedPrograms };
     })
     .finally(() => {
       loadingPromise = null;
@@ -145,13 +149,13 @@ export function nativeFieldBinding(mat: string, side: string, name: string): Nat
   if (!loadedData) return undefined;
   const binding = loadedData.bindings[`${mat}/${side}/${name}`];
   if (!binding) return undefined;
-  const checked = (acceptance.forms as Record<string, { pixel_program: string; vertex_program: string }>)[binding.form];
+  const checked = loadedData.accepted[binding.form];
   const stages = loadedData.forms[binding.form]?.stages as Record<string, Stage & { code_sha256: string }> | undefined;
   return checked && stages?.progFragment.code_sha256 === checked.pixel_program &&
     stages.progVertex.code_sha256 === checked.vertex_program ? binding : undefined;
 }
 
-/** Audited no-keyword forward variants; absence is an explicit unadapted path. */
+/** Audited exact forward variants; absence is an explicit unadapted path. */
 export function sourceNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<string, THREE.Texture>): THREE.ShaderMaterial | null {
   const releaseSamplerTextures: Array<() => void> = [];
   try {
@@ -170,6 +174,22 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
   }
   const form = loadedData.forms[binding.form];
   if (!form || binding.shader !== rule.shader || form.name !== rule.shader) throw new Error('Field shader source identity differs');
+  if (binding.builtin_textures) {
+    textures = { ...textures };
+    for (const [name, color] of Object.entries(binding.builtin_textures)) {
+      if (textures[name] || (color !== 'white' && color !== 'black')) throw Error('Invalid Unity default: ' + name);
+      const c = color === 'white' ? 255 : 0;
+      const map = new THREE.DataTexture(new Uint8Array([c, c, c, 255]), 1, 1);
+      map.name = 'builtin:' + color;
+      map.userData.preserveColorSpace = true;
+      map.userData.nativeBuiltin = true;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.magFilter = map.minFilter = THREE.LinearFilter;
+      map.needsUpdate = true;
+      textures[name] = map;
+      releaseSamplerTextures.push(() => map.dispose());
+    }
+  }
   const sourceWorldBasis = WORLD_BASIS_FORMS.has(binding.form);
   const uniforms: Record<string, THREE.IUniform> = {
     sourceTime: { value: 0 }, sourceScreen: { value: new THREE.Vector2(1, 1) }, sourceViewProjection: { value: new THREE.Matrix4() },
@@ -180,6 +200,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
     ...(sourceWorldBasis ? {sourceWorldBasis:{value:new THREE.Matrix4()}} : {}),
   };
   const properties: Record<string, string> = {};
+  const widths: Record<string, number> = {};
   const glslCacheKey = fieldGlslCacheKey(form, binding, rule, sourceWorldBasis);
   const cachedGlsl = compiledFieldGlslCache.get(glslCacheKey);
   const emitGlsl = !cachedGlsl;
@@ -270,6 +291,9 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
           : transform ? [...transform.scale, ...transform.offset] : rule.colors[field.name] ?? form.defaults[field.name];
         if (value === undefined) throw new Error(`Missing field material property: ${field.name}`);
         const name = properties[field.name] ?? `nativeProperty${Object.keys(properties).length}`;
+        if (widths[field.name] !== undefined && widths[field.name] !== field.width)
+          throw new Error('Inconsistent field uniform width: ' + field.name);
+        widths[field.name] = field.width!;
         properties[field.name] = name;
         uniforms[name] ??= { value: typeof value === 'number' ? value : new THREE.Vector4().fromArray(value) };
         declarations.push(`uniform ${field.width === 1 ? 'float' : 'vec4'} ${name};`);
@@ -401,6 +425,11 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
     const outputs: string[] = [], derivatives: string[] = [];
     if (vertex) {
       declarations.push('attribute vec4 nativeColor;\n#include <common>\n#include <skinning_pars_vertex>\n#ifdef USE_INSTANCING\nattribute float particleAlpha; attribute vec4 particleUv; attribute vec4 particleCustom1; attribute vec4 particleCustom2;\n#ifdef SOURCE_STABLE_RANDOM_UV\nattribute vec2 particleStableRandom;\n#endif\n#endif');
+      if (form.static_uvs) {
+        declarations.push('#ifndef USE_INSTANCING');
+        for (const channel of form.static_uvs) declarations.push(`attribute vec2 nativeUv${channel};`);
+        declarations.push('#endif');
+      }
       assignments.unshift(`vec3 transformed=position;vec3 objectNormal=normal;
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
@@ -408,7 +437,11 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
         vec4 nativePosition=vec4(transformed,1.0),nativeUv=vec4(uv,0.0,0.0),nativeVertexColor=nativeColor;
         ${form.particle_tangent ? 'vec4 nativeParticleTangent=nativeTangent;' : ''}
         ${form.particle_extra_texcoords || form.particle_packed_texcoords ? 'vec4 nativeTexcoord1=vec4(0.0),nativeTexcoord2=vec4(0.0);' : ''}
-        #ifdef USE_INSTANCING
+        ${(form.static_uvs ?? []).map(channel => `vec4 nativeTexcoord${channel}=vec4(0.0);
+        #ifndef USE_INSTANCING
+        nativeTexcoord${channel}.xy=nativeUv${channel};
+        #endif
+        `).join('')}#ifdef USE_INSTANCING
         nativePosition=instanceMatrix*nativePosition; objectNormal=transpose(inverse(mat3(instanceMatrix)))*objectNormal;
         ${form.particle_tangent ? 'nativeParticleTangent.xyz=mat3(instanceMatrix)*nativeParticleTangent.xyz;nativeParticleTangent.w*=determinant(mat3(instanceMatrix))<0.0?-1.0:1.0;' : ''}
         nativeUv.xy=nativeUv.xy*particleUv.zw+particleUv.xy; nativeVertexColor.a*=particleAlpha;
@@ -438,7 +471,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       for (const index of stage.inputs) {
         if (!new RegExp(`\\bv${index}\\b`).test(body)) continue;
         const signature = stage.signatures.inputs[index];
-        const input = (form.particle_extra_texcoords || form.particle_packed_texcoords) && signature.semantic==='TEXCOORD' && [1,2].includes(signature.index)
+        const input = (form.static_uvs?.includes(signature.index) || form.particle_extra_texcoords || form.particle_packed_texcoords) && signature.semantic==='TEXCOORD' && [1,2].includes(signature.index)
           ? `nativeTexcoord${signature.index}` : signature.index===0 ? inputs[signature.semantic] : undefined;
         if (!input) throw new Error('Unadapted native vertex input');
         assignments.push(`v${index}=floatBitsToUint(${input});`);
@@ -503,6 +536,16 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
   material.userData.sourceColorMask = colorMask;
   material.depthTest = stateValue(form.state.zTest) !== 0;
   (material.defaultAttributeValues as Record<string, number[]>).nativeColor = [1, 1, 1, 1];
+  for (const channel of form.static_uvs ?? [])
+    (material.defaultAttributeValues as Record<string, number[]>)[`nativeUv${channel}`] = [0, 0];
+  // Reuse the exact forward vertex graph for displacement, and the original
+  // fragment discard for opaque cutouts that do not read either capture target.
+  if (!form.scene_depth && !form.scene_color) {
+    if ((form.material_keywords?.includes('_ALPHATEST_ON') || form.name === 'Shader Graphs/fxs_BG_Mat026_UnlitRecieveShadow') &&
+        form.stages.progFragment.body.includes('discard;'))
+      material.userData.nativeFieldDepth = 'cutout';
+    else if (form.name === 'Shader Graphs/fxs_Mat040_base') material.userData.nativeFieldDepth = 'displaced';
+  }
   material.userData.sourceGpuProgram = true;
   material.userData.sourceOutputColorSpace = 'Gamma';
   material.userData.requiresSceneDepth = Boolean(form.scene_depth);
@@ -513,6 +556,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
   material.userData.sourceNativeField = binding.form;
   material.userData.sourceFieldProgram = binding.form;
   material.userData.sourcePropertyUniforms = properties;
+  material.userData.sourcePropertyWidths = widths;
   material.userData.nativeSamplerBindings = samplerBindings;
   material.userData.packedParticleTexcoords = Boolean(form.particle_packed_texcoords);
   material.addEventListener('dispose', () => { releaseSamplerTextures.forEach(release => release()); });

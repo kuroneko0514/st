@@ -301,7 +301,14 @@ export class OriginalFieldRuntime {
           layer.time = 0;
           layer.previous = undefined;
         }
-    if (effect.playing_only_active) this.activeUntil.set(effect, this.clock + effect.active_time);
+    // Match MDPro3 BgEffectManagerInner: PlayTapAnimation keeps CheckTapAnimationEnd's
+    // timer, while PlayAnimatorTrigger toggles SetActive(false/true) on non-animator
+    // settings, cancelling Unity's CheckActiveTime coroutine so StartToPhase1 LOD
+    // geometry (e.g. Mat_018 floor/border, Mat_041 fence_high), ambient loops, and
+    // persistent damage effects stay visible instead of vanishing after 4 seconds.
+    if (effect.playing_only_active && (trigger === 'TapAll' || effect.animator_path !== null)) {
+      this.activeUntil.set(effect, this.clock + effect.active_time);
+    }
     if (effect.animator_path) this.dispatch(effect.animator_path, trigger);
     if (!effect.animator_path) object.traverse(child => child.userData.sourceParticle?.play());
     if (effect.particle_path)

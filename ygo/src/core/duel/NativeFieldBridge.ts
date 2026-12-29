@@ -148,11 +148,29 @@ export class NativeFieldBridge {
       group.push(card);
       materials.set(key, group);
     }
+    const textByCode = new Map<number, { name?: string; description?: string }>();
+    for (const source of [this.previous?.cards, this.pending?.cards]) {
+      for (const card of source ?? []) {
+        if (!card.code) continue;
+        const existing = textByCode.get(card.code);
+        const name = existing?.name || card.name;
+        const description = existing?.description || card.description;
+        if (name || description) textByCode.set(card.code, { name, description });
+      }
+    }
     const updated = normal.map(c => {
       const { id: _id, cacheFrom: _from, forSelect: _selected, ...address } = c;
       const value = c.code ? values.get(addressKey(c)) : undefined;
+      const fallbackText = c.code ? textByCode.get(c.code) : undefined;
       const overlays = (materials.get(addressKey(c)) ?? []).sort((a, b) => a.position - b.position).map(m => m.code);
-      return { ...value, ...address, name: c.name || value?.name || '', ...(overlays.length ? { overlays } : { overlays: undefined }) };
+      const description = value?.description || fallbackText?.description;
+      return {
+        ...value,
+        ...address,
+        name: c.name || value?.name || fallbackText?.name || '',
+        ...(description ? { description } : {}),
+        ...(overlays.length ? { overlays } : { overlays: undefined }),
+      };
     });
     const occupied = new Set(updated.map(addressKey));
     return [...retained.filter(c => !occupied.has(addressKey(c))), ...updated];

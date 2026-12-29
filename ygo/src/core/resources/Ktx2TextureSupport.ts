@@ -241,7 +241,7 @@ export function applyCompressedTextureToTarget(
     configurable: true,
     enumerable: true,
   });
-  if (!preserveCallerColorSpace && source.colorSpace) {
+  if (!preserveCallerColorSpace && target.userData.preserveColorSpace !== true && source.colorSpace) {
     mutable.colorSpace = source.colorSpace;
   }
   // Ensure cloning a KTX2-upgraded THREE.Texture preserves isCompressedTexture and property locks

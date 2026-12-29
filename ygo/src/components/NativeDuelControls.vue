@@ -75,10 +75,13 @@
     :acceleration-speed="accelerationSpeed"
     :accelerating="accelerating"
     :playback-controls="playbackControls"
+    :hosted="hosted"
     @info-held="emit('infoHeld', $event)"
     @pause="emit('pause')"
     @resume="emit('resume')"
     @toggle-acceleration="emit('toggleAcceleration')"
+    @minimize="minimizeHostWindow"
+    @close="closeHostWindow"
     @timing="setTiming"
     @answer="answer"
     @select-start="sourceSelectionStart"
@@ -1798,6 +1801,38 @@ function syncHostSetup() {
     syncDirectiveFromChat(!manualSetupEdited.value, false);
   }
 }
+function minimizeHostWindow() {
+  if (hosted && window.parent !== window) {
+    window.parent.postMessage({ type: 'mdpro3-duel:minimize' }, location.origin);
+  }
+}
+function closeHostWindow() {
+  if (hosted && window.parent !== window) {
+    window.parent.postMessage({ type: 'mdpro3-duel:close' }, location.origin);
+  }
+}
+const hostDuelActive = computed(
+  () =>
+    hosted &&
+    props.active !== false &&
+    !props.debug &&
+    connected.value &&
+    !error.value &&
+    !setup.value &&
+    !preload.value &&
+    !showInitBanner.value &&
+    Boolean(state.value?.session) &&
+    !state.value?.winner,
+);
+let reportedDuelActive = false;
+function postDuelActive(active: boolean) {
+  if (!hosted || window.parent === window || active === reportedDuelActive) return;
+  reportedDuelActive = active;
+  window.parent.postMessage({ type: 'mdpro3-duel:duel-active', active }, location.origin);
+}
+watch(hostDuelActive, active => {
+  if (!disposed) postDuelActive(active);
+});
 watch([setup, busy, connected, hostContextReady, pendingLaunchDirective], syncHostSetup);
 watch([pendingAutoStart, connected, decksReady, () => props.appearanceBusy, busy], () => {
   if (disposed || !pendingAutoStart.value) return;
@@ -1818,6 +1853,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   disposed = true;
+  postDuelActive(false);
   offResProgress();
   selectionLifecycle.clear();
   flushDuelSetupSave();

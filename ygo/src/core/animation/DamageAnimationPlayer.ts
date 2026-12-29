@@ -144,7 +144,13 @@ const TRANSFORM_TYPE_ID = 4;
 const GAME_OBJECT_ACTIVE = 2086281974; // m_IsActive
 const RENDERER_ENABLED = 3305885265; // m_Enabled
 
-function supportedBinding(binding: DamageBinding): boolean {
+function supportedBinding(binding: DamageBinding, table: TargetTable): boolean {
+  // Unity also serializes unflagged vector components (CRC28 | component << 28).
+  // Only admit a low ID if the addressed renderer actually published that setter.
+  if (!binding.material_references && [23, 25, 96, 137, 199].includes(binding.type_id) &&
+      (binding.attribute >>> 28) < 4) {
+    return resolveBindingTarget(binding, table)?.userData.sourceMaterialSetters?.has(binding.attribute) === true;
+  }
   return (
     binding.type_id === TRANSFORM_TYPE_ID ||
     binding.type_id === 198 ||
@@ -161,7 +167,9 @@ function supportedBinding(binding: DamageBinding): boolean {
 function bindingPropertyKey(target: THREE.Object3D, binding: DamageBinding): string {
   // Quaternion and Euler curves write the same rotation property.
   const attribute = binding.type_id === TRANSFORM_TYPE_ID && binding.attribute === 4 ? 2 : binding.attribute;
-  return `${target.uuid}:${binding.type_id}:${attribute}`;
+  const canonical = !binding.material_references && [23, 25, 96, 137, 199].includes(binding.type_id) &&
+    (attribute >>> 28) < 4 ? attribute | 0x40000000 : attribute;
+  return `${target.uuid}:${binding.type_id}:${canonical}`;
 }
 
 function transitionName(fromPhase: DamagePhase, toPhase: DamagePhase): string | null {
@@ -239,7 +247,7 @@ export function bindSourceClip(group: THREE.Object3D, clip: DamageClip) {
   const keys = buildStreamedKeys(clip);
   const values = new Array<number>(clip.channel_layout.flat_channel_count).fill(0);
   const storage = clip.channel_layout.channel_storage;
-  const prepared = clip.bindings.filter(supportedBinding).flatMap(binding => {
+  const prepared = clip.bindings.filter(binding => supportedBinding(binding, table)).flatMap(binding => {
     const target = resolveBindingTarget(binding, table);
     if (!target) return [];
     const active = Array.from({ length: binding.flat_channel_width }, (_, i) =>
@@ -737,7 +745,7 @@ export class DamageAnimationPlayer {
   ): void {
     const values = sampleChannels(clip, time, streamedKeys);
     for (const binding of clip.bindings) {
-      if (!supportedBinding(binding)) continue;
+      if (!supportedBinding(binding, table)) continue;
       const path = binding.resolved_path;
       if (!path && !binding.is_root_binding && binding.target_object_id === undefined) {
         const key = `${group.name}:${clip.logical_clip_name}:${binding.binding_index}`;
@@ -882,7 +890,7 @@ export class DamageAnimationPlayer {
     for (const item of prepared)
       for (const { clip, table } of item.clips) {
         for (const binding of clip.bindings) {
-          if (!supportedBinding(binding)) continue;
+          if (!supportedBinding(binding, table)) continue;
           const target = resolveBindingTarget(binding, table);
           if (!target) continue;
           targets.add(target);

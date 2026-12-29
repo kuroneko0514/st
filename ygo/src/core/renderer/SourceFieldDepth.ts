@@ -3,16 +3,87 @@ import * as THREE from 'three';
 // Original Mat012 grass DepthOnly: same deformed position/UV graph as Forward,
 // sample the source texture alpha, discard < 0.5, then write fragment depth.
 const PLANT_FORM = 'd2e5eaefb70f195505452a915219b8c42719f4e56a113f1ed965af875c5b4845';
-const depthMaterials = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
+type FieldDepthMaterial = THREE.ShaderMaterial | THREE.MeshDepthMaterial;
+const depthMaterials = new WeakMap<THREE.Material, FieldDepthMaterial>();
 
-export function sourceFieldDepthMaterial(base: THREE.Material): THREE.ShaderMaterial | null {
-  if (base?.userData.sourceNativeField !== PLANT_FORM) return null;
+function cacheDepth(base: THREE.Material, material: FieldDepthMaterial): FieldDepthMaterial {
+  depthMaterials.set(base, material);
+  const release = () => material.dispose();
+  function forget() {
+    base.removeEventListener('dispose', release);
+    material.removeEventListener('dispose', forget);
+    depthMaterials.delete(base);
+  }
+  material.addEventListener('dispose', forget);
+  base.addEventListener('dispose', release);
+  return material;
+}
+
+// Queue alone does not imply ZWrite. In particular Mat035's opaque fake
+// lights read scene depth, while the zero-color depth masks must still write it.
+export function writesFieldDepth(material: THREE.Material): boolean {
+  return material.depthWrite && (!material.transparent || !material.colorWrite);
+}
+
+function needsOwnDepth(material: THREE.Material): boolean {
+  if (!material) return false;
+  return !writesFieldDepth(material) || !material.colorWrite ||
+    !!material.userData.nativeFieldDepth || material.userData.sourceNativeField === PLANT_FORM ||
+    (material.alphaTest > 0 && !!(material as THREE.MeshBasicMaterial).map);
+}
+
+export function sourceFieldDepthMaterial(base: THREE.Material): FieldDepthMaterial | null {
+  if (!needsOwnDepth(base)) return null;
+  const cached = depthMaterials.get(base);
+  if (writesFieldDepth(base) && base.userData.nativeFieldDepth) {
+    const forward = base as THREE.ShaderMaterial;
+    if (cached instanceof THREE.ShaderMaterial && cached.uniforms === forward.uniforms) return cached;
+    cached?.dispose();
+    // Share the live Animator/time values. Cutouts execute the original discard
+    // graph. These variants never sample the active depth or opaque attachment.
+    const depth = new THREE.ShaderMaterial({
+      glslVersion: forward.glslVersion,
+      vertexShader: forward.vertexShader,
+      fragmentShader: base.userData.nativeFieldDepth === 'cutout'
+        ? forward.fragmentShader : 'out vec4 depthOutput; void main(){depthOutput=vec4(0.0);}',
+      uniforms: forward.uniforms, defines: forward.defines,
+      side: base.side, depthTest: base.depthTest, depthFunc: base.depthFunc,
+      colorWrite: false, depthWrite: true, toneMapped: false,
+    });
+    depth.defaultAttributeValues = forward.defaultAttributeValues;
+    return cacheDepth(base, depth);
+  }
+  if (!writesFieldDepth(base) || base.userData.sourceNativeField !== PLANT_FORM) {
+    // Same-queue arrays can contain a non-writing group. Never replace it
+    // with the solid override, or discard the other groups on that mesh.
+    const source = base as THREE.MeshBasicMaterial;
+    const map = base.alphaTest > 0 ? source.map ?? null : null;
+    const alphaMap = base.alphaTest > 0 ? source.alphaMap ?? null : null;
+    const depth = cached instanceof THREE.MeshDepthMaterial ? cached : new THREE.MeshDepthMaterial();
+    if (depth !== cached) {
+      cached?.dispose();
+      cacheDepth(base, depth);
+    }
+    if (depth.map !== map || depth.alphaMap !== alphaMap || depth.side !== base.side) depth.needsUpdate = true;
+    depth.map = map;
+    depth.alphaMap = alphaMap;
+    depth.opacity = base.opacity;
+    depth.alphaTest = base.alphaTest;
+    depth.side = base.side;
+    depth.depthFunc = base.depthFunc;
+    depth.depthTest = base.depthTest;
+    depth.visible = base.visible && writesFieldDepth(base);
+    depth.depthWrite = base.depthWrite;
+    depth.colorWrite = false;
+    return depth;
+  }
   const forward = base as THREE.ShaderMaterial;
   const texture = forward.uniforms?.nativePixelTexture100;
-  const cached = depthMaterials.get(base);
-  if (cached && cached.uniforms.sourcePlantDepthMap !== texture) cached.dispose();
+  if (cached instanceof THREE.MeshDepthMaterial) cached.dispose();
+  const plant = cached instanceof THREE.ShaderMaterial ? cached : undefined;
+  if (plant && plant.uniforms.sourcePlantDepthMap !== texture) plant.dispose();
   if (!texture?.value?.isTexture) return null;
-  if (cached?.uniforms.sourcePlantDepthMap === texture) return cached;
+  if (plant?.uniforms.sourcePlantDepthMap === texture) return plant;
   const material = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: forward.vertexShader,
@@ -34,26 +105,7 @@ export function sourceFieldDepthMaterial(base: THREE.Material): THREE.ShaderMate
   });
   material.defaultAttributeValues = forward.defaultAttributeValues;
   material.userData.sourceDepthPass = 'Mat012 grass / DepthOnly';
-  depthMaterials.set(base, material);
-  const release = () => material.dispose();
-  function forget() {
-    base.removeEventListener('dispose', release);
-    material.removeEventListener('dispose', forget);
-    depthMaterials.delete(base);
-  }
-  material.addEventListener('dispose', forget);
-  base.addEventListener('dispose', release);
-  return material;
-}
-
-function hasPlantMaterial(material: THREE.Material | THREE.Material[]): boolean {
-  if (Array.isArray(material)) {
-    for (let i = 0; i < material.length; i++) {
-      if (material[i]?.userData.sourceNativeField === PLANT_FORM) return true;
-    }
-    return false;
-  }
-  return material?.userData.sourceNativeField === PLANT_FORM;
+  return cacheDepth(base, material);
 }
 
 /** Keep the original cutout graph in the scene-depth texture used by water/fog. */
@@ -72,13 +124,15 @@ export function renderSourceFieldDepth(
   const previousOverride = scene.overrideMaterial;
   const originals: Array<[THREE.Mesh, THREE.Material | THREE.Material[]]> = [];
   try {
-    let originalPlant = false;
+    let specialDepth = false;
     scene.traverseVisible(object => {
-      if (originalPlant) return;
+      if (specialDepth) return;
       const mesh = object as THREE.Mesh;
-      if (mesh.isMesh && hasPlantMaterial(mesh.material)) originalPlant = true;
+      if (mesh.isMesh) specialDepth = Array.isArray(mesh.material)
+        ? mesh.material.some(needsOwnDepth)
+        : needsOwnDepth(mesh.material);
     });
-    if (!originalPlant) {
+    if (!specialDepth) {
       scene.overrideMaterial = fallback;
       renderer.render(scene, camera);
       return;
