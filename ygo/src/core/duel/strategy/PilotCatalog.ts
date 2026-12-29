@@ -60,7 +60,7 @@ function weights(weight: number, cards: readonly (number | CardWeight)[]): CardW
  * Weights are for archetype cards in their registered section. Extra Deck
  * payoffs can distinguish the focal strategy in a deck with several engines.
  * Pure metadata only — no pilot modules are imported here so UI code stays lightweight. */
-export const PILOT_CATALOG: readonly PilotMetadata[] = [
+const BUILTIN_PILOT_CATALOG: readonly PilotMetadata[] = [
   {
     id: 'albaz', displayName: '烙印／阿不思 · Branded / Albaz',
     aliases: ['branded', '烙印', '阿不思'], tier: 'primary', minScore: 12,
@@ -612,13 +612,76 @@ export const PILOT_CATALOG: readonly PilotMetadata[] = [
 ];
 
 
+const livePilotCatalog: PilotMetadata[] = [...BUILTIN_PILOT_CATALOG];
+export const PILOT_CATALOG: readonly PilotMetadata[] = livePilotCatalog;
+
+let pilotCatalogVersion = 0;
+const pilotCatalogListeners = new Set<() => void>();
+
 function normalizedName(name: string): string {
   return name.toLowerCase().replace(/[\s\p{Pd}]+/gu, '');
 }
 
-const registryByName = new Map(
-  PILOT_CATALOG.flatMap(entry => [entry.id, ...entry.aliases].map(name => [normalizedName(name), entry] as const)),
-);
+function buildRegistryByName(entries: readonly PilotMetadata[]): Map<string, PilotMetadata> {
+  return new Map(
+    entries.flatMap(entry => [entry.id, ...entry.aliases].map(name => [normalizedName(name), entry] as const)),
+  );
+}
+
+let registryByName = buildRegistryByName(livePilotCatalog);
+
+export function getPilotCatalogVersion(): number {
+  return pilotCatalogVersion;
+}
+
+export function onPilotCatalogChange(listener: () => void): () => void {
+  pilotCatalogListeners.add(listener);
+  return () => {
+    pilotCatalogListeners.delete(listener);
+  };
+}
+
+/** Hot-swap the active Pilot metadata catalog in place so UI dropdowns and deck matchers pick up remote strategies immediately. */
+export function applyHotPilotCatalog(entries: readonly PilotMetadata[]): boolean {
+  if (!Array.isArray(entries) || entries.length === 0) return false;
+  const valid: PilotMetadata[] = [];
+  const seen = new Set<string>();
+  for (const item of entries) {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      typeof item.id !== 'string' ||
+      !item.id.trim() ||
+      seen.has(item.id) ||
+      typeof item.displayName !== 'string' ||
+      !Array.isArray(item.aliases) ||
+      (item.tier !== 'primary' && item.tier !== 'engine') ||
+      typeof item.minScore !== 'number' ||
+      !item.anchors ||
+      !item.supports
+    ) {
+      return false;
+    }
+    seen.add(item.id);
+    valid.push(item);
+  }
+  livePilotCatalog.splice(0, livePilotCatalog.length, ...valid);
+  registryByName = buildRegistryByName(livePilotCatalog);
+  pilotCatalogVersion++;
+  for (const listener of pilotCatalogListeners) {
+    try { listener(); } catch { /* ignore listener errors */ }
+  }
+  return true;
+}
+
+export function resetHotPilotCatalog(): void {
+  livePilotCatalog.splice(0, livePilotCatalog.length, ...BUILTIN_PILOT_CATALOG);
+  registryByName = buildRegistryByName(livePilotCatalog);
+  pilotCatalogVersion++;
+  for (const listener of pilotCatalogListeners) {
+    try { listener(); } catch { /* ignore listener errors */ }
+  }
+}
 
 function countCards(cards: readonly number[]): Map<number, number> {
   const counts = new Map<number, number>();

@@ -1,0 +1,1185 @@
+{
+  "213326": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "1845204": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      70,
+      0,
+      0,
+      0
+    ]
+  },
+  "1948619": {
+    "type": 67108897,
+    "level": 2,
+    "race": 1,
+    "attribute": 16,
+    "attack": 1900,
+    "sets": [
+      8,
+      0,
+      0,
+      0
+    ]
+  },
+  "2463794": {
+    "type": 67108897,
+    "level": 1,
+    "race": 8,
+    "attribute": 16,
+    "attack": 600,
+    "sets": [
+      432,
+      0,
+      0,
+      0
+    ]
+  },
+  "4408198": {
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "4993187": {
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2400,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "5128859": {
+    "type": 97,
+    "level": 8,
+    "race": 1,
+    "attribute": 2,
+    "attack": 2800,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "5530780": {
+    "type": 8388641,
+    "level": 4,
+    "race": 1,
+    "attribute": 16,
+    "attack": 1400,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "8165596": {
+    "type": 8388641,
+    "level": 8,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      72,
+      4219,
+      85,
+      0
+    ]
+  },
+  "8593259": {
+    "type": 97,
+    "level": 4,
+    "race": 1,
+    "attribute": 1,
+    "attack": 0,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "8949584": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "9411399": {
+    "type": 33,
+    "level": 6,
+    "race": 1,
+    "attribute": 32,
+    "attack": 800,
+    "sets": [
+      49160,
+      0,
+      0,
+      0
+    ]
+  },
+  "10186633": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "10808715": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1200,
+    "sets": [
+      40968,
+      0,
+      0,
+      0
+    ]
+  },
+  "11398059": {
+    "type": 8388641,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 2300,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "13256226": {
+    "type": 33,
+    "level": 7,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "13332685": {
+    "type": 161,
+    "level": 8,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 2400,
+    "sets": [
+      451,
+      0,
+      0,
+      0
+    ]
+  },
+  "13650422": {
+    "type": 33,
+    "level": 4,
+    "race": 8,
+    "attribute": 16,
+    "attack": 2100,
+    "sets": [
+      24584,
+      0,
+      0,
+      0
+    ]
+  },
+  "14088859": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      9,
+      70,
+      0,
+      0
+    ]
+  },
+  "16169772": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "16474916": {
+    "type": 33,
+    "level": 4,
+    "race": 2,
+    "attribute": 16,
+    "attack": 500,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "16605586": {
+    "type": 33,
+    "level": 3,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1100,
+    "sets": [
+      49160,
+      0,
+      0,
+      0
+    ]
+  },
+  "16643334": {
+    "type": 8388641,
+    "level": 4,
+    "race": 8192,
+    "attribute": 16,
+    "attack": 1800,
+    "sets": [
+      85,
+      0,
+      0,
+      0
+    ]
+  },
+  "17955766": {
+    "type": 33,
+    "level": 3,
+    "race": 1,
+    "attribute": 2,
+    "attack": 600,
+    "sets": [
+      31,
+      0,
+      0,
+      0
+    ]
+  },
+  "18094166": {
+    "type": 33,
+    "level": 5,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1600,
+    "sets": [
+      20488,
+      0,
+      0,
+      0
+    ]
+  },
+  "18176525": {
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 1000,
+    "sets": [
+      451,
+      0,
+      0,
+      0
+    ]
+  },
+  "19222426": {
+    "type": 97,
+    "level": 6,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2400,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "19324993": {
+    "type": 67108897,
+    "level": 2,
+    "race": 8,
+    "attribute": 32,
+    "attack": 1700,
+    "sets": [
+      8,
+      0,
+      0,
+      0
+    ]
+  },
+  "19899073": {
+    "type": 161,
+    "level": 8,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 3200,
+    "sets": [
+      451,
+      0,
+      0,
+      0
+    ]
+  },
+  "20295753": {
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 2,
+    "attack": 500,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "21143940": {
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      165,
+      0,
+      0,
+      0
+    ]
+  },
+  "22865492": {
+    "type": 33,
+    "level": 3,
+    "race": 1,
+    "attribute": 32,
+    "attack": 900,
+    "sets": [
+      20488,
+      0,
+      0,
+      0
+    ]
+  },
+  "22908820": {
+    "type": 97,
+    "level": 7,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "23204029": {
+    "type": 97,
+    "level": 9,
+    "race": 1,
+    "attribute": 32,
+    "attack": 3000,
+    "sets": [
+      12296,
+      207,
+      0,
+      0
+    ]
+  },
+  "24094653": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      70,
+      0,
+      0,
+      0
+    ]
+  },
+  "27204311": {
+    "type": 33,
+    "level": 11,
+    "race": 256,
+    "attribute": 16,
+    "attack": 3000,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "27204312": {
+    "type": 16401,
+    "level": 11,
+    "race": 256,
+    "attribute": 16,
+    "attack": -2,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "27780618": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1000,
+    "sets": [
+      20488,
+      0,
+      0,
+      0
+    ]
+  },
+  "28803166": {
+    "type": 33,
+    "level": 4,
+    "race": 8,
+    "attribute": 16,
+    "attack": 1200,
+    "sets": [
+      432,
+      0,
+      0,
+      0
+    ]
+  },
+  "29095552": {
+    "type": 97,
+    "level": 8,
+    "race": 1,
+    "attribute": 2,
+    "attack": 2600,
+    "sets": [
+      40968,
+      0,
+      0,
+      0
+    ]
+  },
+  "29301450": {
+    "type": 67108897,
+    "level": 2,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1600,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "30875635": {
+    "type": 33,
+    "level": 3,
+    "race": 2,
+    "attribute": 1,
+    "attack": 400,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "32828466": {
+    "type": 97,
+    "level": 10,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "32991300": {
+    "type": 67108897,
+    "level": 3,
+    "race": 8,
+    "attribute": 16,
+    "attack": 1800,
+    "sets": [
+      432,
+      0,
+      0,
+      0
+    ]
+  },
+  "40044918": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 8,
+    "attack": 1800,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "40080312": {
+    "type": 97,
+    "level": 9,
+    "race": 1,
+    "attribute": 1,
+    "attack": 3000,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "40237839": {
+    "type": 33,
+    "level": 10,
+    "race": 4,
+    "attribute": 16,
+    "attack": 300,
+    "sets": [
+      4260,
+      65,
+      0,
+      0
+    ]
+  },
+  "40854197": {
+    "type": 97,
+    "level": 8,
+    "race": 1,
+    "attribute": 2,
+    "attack": 2500,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "42741437": {
+    "type": 8388641,
+    "level": 4,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "43237273": {
+    "type": 33,
+    "level": 3,
+    "race": 16384,
+    "attribute": 32,
+    "attack": 1000,
+    "sets": [
+      31,
+      0,
+      0,
+      0
+    ]
+  },
+  "43863925": {
+    "type": 33,
+    "level": 4,
+    "race": 2,
+    "attribute": 16,
+    "attack": 300,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "45112597": {
+    "type": 67108897,
+    "level": 4,
+    "race": 262144,
+    "attribute": 2,
+    "attack": 2500,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "45171524": {
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      451,
+      0,
+      0,
+      0
+    ]
+  },
+  "45906428": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      70,
+      0,
+      0,
+      0
+    ]
+  },
+  "49867899": {
+    "type": 67108897,
+    "level": 2,
+    "race": 8,
+    "attribute": 16,
+    "attack": 1200,
+    "sets": [
+      432,
+      0,
+      0,
+      0
+    ]
+  },
+  "50277355": {
+    "type": 67108897,
+    "level": 2,
+    "race": 16384,
+    "attribute": 1,
+    "attack": 700,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "50720316": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1000,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "52335937": {
+    "type": 131074,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "52947044": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      70,
+      0,
+      0,
+      0
+    ]
+  },
+  "55171412": {
+    "type": 97,
+    "level": 7,
+    "race": 1,
+    "attribute": 2,
+    "attack": 2500,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "56733747": {
+    "type": 97,
+    "level": 8,
+    "race": 1,
+    "attribute": 16,
+    "attack": 3100,
+    "sets": [
+      12296,
+      9,
+      388,
+      0
+    ]
+  },
+  "56824871": {
+    "type": 33,
+    "level": 1,
+    "race": 1,
+    "attribute": 4,
+    "attack": 500,
+    "sets": [
+      20602,
+      0,
+      0,
+      0
+    ]
+  },
+  "58004362": {
+    "type": 67108897,
+    "level": 2,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1600,
+    "sets": [
+      8,
+      0,
+      0,
+      0
+    ]
+  },
+  "58288218": {
+    "type": 33,
+    "level": 7,
+    "race": 1,
+    "attribute": 4,
+    "attack": 2200,
+    "sets": [
+      40968,
+      0,
+      0,
+      0
+    ]
+  },
+  "58481572": {
+    "type": 97,
+    "level": 6,
+    "race": 1,
+    "attribute": 32,
+    "attack": 2400,
+    "sets": [
+      40968,
+      0,
+      0,
+      0
+    ]
+  },
+  "59242457": {
+    "type": 8388641,
+    "level": 8,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2800,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "59392529": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 2,
+    "attack": 1400,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "59934749": {
+    "type": 67108897,
+    "level": 2,
+    "race": 1,
+    "attribute": 16,
+    "attack": 1600,
+    "sets": [
+      4218,
+      0,
+      0,
+      0
+    ]
+  },
+  "60461804": {
+    "type": 97,
+    "level": 8,
+    "race": 1,
+    "attribute": 32,
+    "attack": 2500,
+    "sets": [
+      49160,
+      0,
+      0,
+      0
+    ]
+  },
+  "60764609": {
+    "type": 33,
+    "level": 6,
+    "race": 8,
+    "attribute": 16,
+    "attack": 1800,
+    "sets": [
+      432,
+      0,
+      0,
+      0
+    ]
+  },
+  "63060238": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 4,
+    "attack": 1200,
+    "sets": [
+      12296,
+      0,
+      0,
+      0
+    ]
+  },
+  "64655485": {
+    "type": 97,
+    "level": 7,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "66011101": {
+    "type": 8388641,
+    "level": 4,
+    "race": 8,
+    "attribute": 4,
+    "attack": 1200,
+    "sets": [
+      72,
+      0,
+      0,
+      0
+    ]
+  },
+  "66206748": {
+    "type": 33,
+    "level": 4,
+    "race": 1,
+    "attribute": 2,
+    "attack": 1000,
+    "sets": [
+      40968,
+      0,
+      0,
+      0
+    ]
+  },
+  "70369116": {
+    "type": 67108897,
+    "level": 2,
+    "race": 1024,
+    "attribute": 32,
+    "attack": 500,
+    "sets": [
+      4339,
+      0,
+      0,
+      0
+    ]
+  },
+  "71818935": {
+    "type": 67108897,
+    "level": 2,
+    "race": 8,
+    "attribute": 16,
+    "attack": 1200,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "74694807": {
+    "type": 262146,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      70,
+      0,
+      0,
+      0
+    ]
+  },
+  "74997493": {
+    "type": 67108897,
+    "level": 4,
+    "race": 8192,
+    "attribute": 1,
+    "attack": 2800,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "75047173": {
+    "type": 4,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      404,
+      0,
+      0,
+      0
+    ]
+  },
+  "77675029": {
+    "type": 8388641,
+    "level": 4,
+    "race": 4,
+    "attribute": 32,
+    "attack": 2600,
+    "sets": [
+      370,
+      0,
+      0,
+      0
+    ]
+  },
+  "78734254": {
+    "type": 97,
+    "level": 4,
+    "race": 1,
+    "attribute": 2,
+    "attack": 900,
+    "sets": [
+      31,
+      0,
+      0,
+      0
+    ]
+  },
+  "80170678": {
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      9,
+      0,
+      0,
+      0
+    ]
+  },
+  "80344569": {
+    "type": 33,
+    "level": 3,
+    "race": 256,
+    "attribute": 1,
+    "attack": 900,
+    "sets": [
+      31,
+      0,
+      0,
+      0
+    ]
+  },
+  "81560239": {
+    "type": 130,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "sets": [
+      451,
+      0,
+      0,
+      0
+    ]
+  },
+  "82135803": {
+    "type": 97,
+    "level": 9,
+    "race": 8,
+    "attribute": 16,
+    "attack": 2800,
+    "sets": [
+      432,
+      0,
+      0,
+      0
+    ]
+  },
+  "82782870": {
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 1600,
+    "sets": [
+      451,
+      0,
+      0,
+      0
+    ]
+  },
+  "83965310": {
+    "type": 33554465,
+    "level": 8,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1900,
+    "sets": [
+      49160,
+      0,
+      0,
+      0
+    ]
+  },
+  "89943723": {
+    "type": 17,
+    "level": 7,
+    "race": 1,
+    "attribute": 16,
+    "attack": 2500,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "90050480": {
+    "type": 97,
+    "level": 11,
+    "race": 1,
+    "attribute": 16,
+    "attack": 3500,
+    "sets": [
+      12296,
+      9,
+      0,
+      0
+    ]
+  },
+  "93347961": {
+    "type": 97,
+    "level": 8,
+    "race": 1,
+    "attribute": 8,
+    "attack": 2100,
+    "sets": [
+      12296,
+      388,
+      0,
+      0
+    ]
+  },
+  "94145021": {
+    "type": 33,
+    "level": 1,
+    "race": 2,
+    "attribute": 8,
+    "attack": 0,
+    "sets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

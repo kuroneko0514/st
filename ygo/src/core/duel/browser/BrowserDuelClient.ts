@@ -47,12 +47,12 @@ export class BrowserDuelClient implements BrowserDuelPort {
     if (context === this.context) return;
     this.stop('E_CONTEXT_CHANGED', 'The chat or character context changed'); this.context = context;
   }
-  async start(input: BrowserDuelStart): Promise<NativeState> {
+  async start(input: BrowserDuelStart, overrideMakeWorker?: (url: URL) => Worker): Promise<NativeState> {
     this.stop('E_REPLACED', 'A new duel replaced the old worker');
     setWorkerResourceProgress();
     let worker: Worker | undefined;
     try {
-      const runId = crypto.randomUUID(), nextWorker = this.makeWorker(this.workerUrl), context = this.context;
+      const runId = crypto.randomUUID(), nextWorker = (overrideMakeWorker ?? this.makeWorker)(this.workerUrl), context = this.context;
       worker = nextWorker;
       this.worker = nextWorker; this.runId = runId; this.created++;
       nextWorker.onmessage = ({ data }: MessageEvent<BrowserDuelReply>) => {

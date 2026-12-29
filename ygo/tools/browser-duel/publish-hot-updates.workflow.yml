@@ -1,0 +1,74 @@
+name: Publish MDPro3 Hot Updates
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ygo/src/core/duel/strategy/**'
+      - 'ygo/src/core/duel/browser/**'
+      - 'ygo/assets/prerelease/**'
+      - 'ygo/assets/strategies/**'
+      - 'ygo/experiments/**'
+      - 'ygo/tools/browser-duel/build_hot_updates.cjs'
+      - 'ygo/tools/browser-duel/publish_hot_updates_r2.py'
+      - 'ygo/tools/browser-duel/worker-runtime/**'
+      - '.github/workflows/publish-hot-updates.yml'
+
+concurrency:
+  group: publish-hot-updates
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Build hot-update bundle
+        run: node ygo/tools/browser-duel/build_hot_updates.cjs
+
+      - name: Publish Channel A (GitHub orphan branch hot-updates + jsDelivr purge)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          DIST_DIR="$PWD/ygo/work/hot-updates/dist"
+          TMP_REPO="$(mktemp -d)"
+          cp -a "$DIST_DIR/." "$TMP_REPO/"
+          cd "$TMP_REPO"
+          git init -b hot-updates
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          VERSION="$(node -e "console.log(JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version)")"
+          git commit -m "chore(hot-updates): publish ${VERSION}"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin hot-updates:refs/heads/hot-updates
+          curl -fsSL "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@hot-updates/manifest.json" || true
+
+      - name: Publish Channel B (Cloudflare R2 mirror when secrets are configured)
+        env:
+          MDPRO3_R2_ENDPOINT: ${{ secrets.MDPRO3_R2_ENDPOINT }}
+          MDPRO3_R2_ACCESS_KEY_ID: ${{ secrets.MDPRO3_R2_ACCESS_KEY_ID }}
+          MDPRO3_R2_SECRET_ACCESS_KEY: ${{ secrets.MDPRO3_R2_SECRET_ACCESS_KEY }}
+        run: python3 ygo/tools/browser-duel/publish_hot_updates_r2.py

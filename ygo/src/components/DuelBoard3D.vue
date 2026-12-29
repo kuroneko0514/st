@@ -114,6 +114,25 @@
           </label>
           <small>卡面始终保持 724×1054 高清并开启三线性 Mipmap + 16× 各向异性过滤；关闭演出会立即释放已驻留 Spine 图集显存；热待机时会自动暂停渲染与音乐，但会保留引擎内存以便下一局秒开。</small>
         </fieldset>
+        <fieldset class="duel-hot-update-settings" aria-label="云端策略与卡组库热更新">
+          <legend>AI 策略与卡组库热更新（免更新扩展）</legend>
+          <label><input type="checkbox" aria-label="启用云端策略热更新" :checked="hotUpdateSettings.enabled"
+            @change="setHotUpdateEnabled(($event.target as HTMLInputElement).checked)" />自动从 GitHub / R2 拉取最新 AI 策略与随机卡组库</label>
+          <small>
+            当前状态：{{ hotUpdateStatus.version === 'builtin' ? '内置离线版' : hotUpdateStatus.version }}（{{ hotUpdateStatus.sourceLabel }} · {{ hotUpdateStatus.pilotCount }} 套 AI · {{ hotUpdateStatus.deckCount }} 副卡组）
+          </small>
+          <small v-if="hotUpdateStatus.error" class="perf-msaa-hint">{{ hotUpdateStatus.error }}</small>
+          <div class="perf-preset-row">
+            <button type="button" :disabled="!hotUpdateSettings.enabled || hotUpdateStatus.state === 'checking'" @click="triggerHotUpdateCheck">
+              {{ hotUpdateStatus.state === 'checking' ? '正在检查更新…' : '立即检查策略与卡组更新' }}
+            </button>
+          </div>
+          <label>自定义热更新源（可选，留空自动走 R2 → jsDelivr → GitHub）
+            <input type="url" aria-label="自定义热更新源" placeholder="https://assets.kuroneko521.cc.cd/hot-updates/"
+              :value="hotUpdateSettings.customBaseUrl"
+              @change="setHotUpdateCustomUrl(($event.target as HTMLInputElement).value)" />
+          </label>
+        </fieldset>
         <fieldset class="duel-speed-settings" aria-label="决斗加速设置">
           <legend>决斗加速</legend>
           <label>加速倍率 <output>{{ duelAcc }} 倍</output>
@@ -597,6 +616,7 @@ import {
   DUEL_POST_REPORT_ACTION_KEY,
   FIELD_APPEARANCE_KEY,
   presetPerformanceSettings,
+  readDuelHotUpdateSettings,
   readDuelPerformanceSettings,
   readDuelPreference,
   readFieldAppearance,
@@ -604,12 +624,21 @@ import {
   saveDuelPerformanceSettings,
   saveDuelPreference,
   savePostReportWindowAction,
+  type DuelHotUpdateSettings,
   type DuelPerformanceSettings,
   type FpsCap,
   type PostReportWindowAction,
   type RenderQualityPreset,
   type TextureResolutionMode,
 } from '../core/duel/DuelPreferences';
+import {
+  checkAndApplyHotUpdate,
+  getHotUpdateStatus,
+  hydrateCachedHotUpdate,
+  onHotUpdateStatus,
+  updateHotUpdateSettings,
+  type HotUpdateStatus,
+} from '../core/duel/HotUpdateManager';
 import MateSettings from './MateSettings.vue';
 import ProtectorSettings from './ProtectorSettings.vue';
 import DuelPerformanceRecorder from './DuelPerformanceRecorder.vue';
@@ -683,8 +712,25 @@ function setCloseupEnabled(value: boolean) {
 const emit = defineEmits<{ 'debug-view': [value: boolean]; deck: [] }>();
 const perfSettings = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
 const postReportAction = ref<PostReportWindowAction>(readPostReportWindowAction());
+const hotUpdateSettings = ref<DuelHotUpdateSettings>(readDuelHotUpdateSettings());
+const hotUpdateStatus = ref<HotUpdateStatus>(getHotUpdateStatus());
+let unbindHotUpdateStatus: (() => void) | undefined;
 const liveAntialias = ref(true);
 const weakGpu = ref(false);
+function setHotUpdateEnabled(enabled: boolean) {
+  hotUpdateSettings.value = { ...hotUpdateSettings.value, enabled };
+  hotUpdateStatus.value = updateHotUpdateSettings(hotUpdateSettings.value);
+  if (enabled) void checkAndApplyHotUpdate({ force: true });
+}
+function setHotUpdateCustomUrl(url: string) {
+  hotUpdateSettings.value = { ...hotUpdateSettings.value, customBaseUrl: url.trim() };
+  hotUpdateStatus.value = updateHotUpdateSettings(hotUpdateSettings.value);
+  if (hotUpdateSettings.value.enabled) void checkAndApplyHotUpdate({ force: true });
+}
+function triggerHotUpdateCheck() {
+  if (!hotUpdateSettings.value.enabled) return;
+  void checkAndApplyHotUpdate({ force: true });
+}
 function updatePostReportAction(next: PostReportWindowAction) {
   postReportAction.value = next;
   savePostReportWindowAction(next);
@@ -1738,6 +1784,8 @@ onMounted(() => {
   window.addEventListener('mdpro3:resources-retried', onResourcesRetried);
   window.addEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
   window.addEventListener('storage', onPostReportActionSync);
+  unbindHotUpdateStatus = onHotUpdateStatus(status => { hotUpdateStatus.value = status; });
+  void hydrateCachedHotUpdate();
   void initializeScene();
 });
 
@@ -1774,6 +1822,8 @@ onUnmounted(() => {
   window.removeEventListener('mdpro3:resources-retried', onResourcesRetried);
   window.removeEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
   window.removeEventListener('storage', onPostReportActionSync);
+  unbindHotUpdateStatus?.();
+  unbindHotUpdateStatus = undefined;
   disposeScene();
 });
 

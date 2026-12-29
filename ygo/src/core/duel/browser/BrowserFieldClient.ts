@@ -7,7 +7,13 @@ import type { DuelStartOptions, FieldDuelClient } from '../FieldDuelClient';
 import { findPilotCatalogEntry } from '../strategy/PilotCatalog';
 import { validDuelSeed } from '../DuelStartSeed';
 import { klona } from 'klona';
-import presets from './PilotPresets.json' with { type: 'json' };
+import { createHotBrowserWorker } from './BrowserWorkerFactory';
+import {
+  ensureHotUpdatesReady,
+  getActiveHotWorkerSpec,
+  getActivePilotPresets,
+  markHotWorkerFailed,
+} from '../HotUpdateManager';
 
 /** Adapts static deck resources, the 85-archetype TS Pilot preset catalog, and the worker port to the field UI. */
 export class BrowserFieldClient implements FieldDuelClient {
@@ -34,8 +40,14 @@ export class BrowserFieldClient implements FieldDuelClient {
       if (!result.ok) throw Error(`卡组资源加载失败 (${result.status})`);
       return result;
     };
-    const samples = await read(assetURL('deck-editor/samples.json')).then(r => r.json());
+    const [samples] = await Promise.all([
+      read(assetURL('deck-editor/samples.json')).then(r => r.json()),
+      this.multiStrategy && typeof window !== 'undefined'
+        ? ensureHotUpdatesReady().catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
     signal.throwIfAborted();
+    const presets = getActivePilotPresets();
     this.decks = new Map((samples as Array<{ name: string; ydk: string }>).map(s => [s.name + '.ydk', s.ydk]));
     const available = this.multiStrategy ? presets : presets.slice(0, 1);
     for (const preset of available) this.decks.set(preset.deck, preset.ydk);
@@ -93,22 +105,46 @@ export class BrowserFieldClient implements FieldDuelClient {
         if (!entry) throw Error('独立 AI 策略不存在：' + resolvedStrategy);
         resolvedStrategy = entry.id;
       }
+      const presets = getActivePilotPresets();
       if (!this.multiStrategy && resolvedStrategy !== 'auto' && resolvedStrategy !== presets[0].id) {
         throw Error('旧版远端 Worker 仅支持自动匹配或青眼策略');
       }
     }
     const run = ++this.run;
     this.started = false;
-    const state = await this.worker.start({
-      decks: [decks[0], decks[1]],
-      opponent: normalizedOpponent,
+    const startPayload = {
+      decks: [decks[0], decks[1]] as [string, string],
+      opponent: normalizedOpponent as 'manual' | 'pilot',
       strategy: resolvedStrategy,
       firstPlayer: extra?.firstPlayer,
       opponentName: extra?.opponentName,
       seed,
       noShuffle,
       resources: resourceReceipt(),
-    });
+    };
+    const hotSpec = this.multiStrategy ? getActiveHotWorkerSpec() : null;
+    let state: NativeState;
+    if (hotSpec) {
+      try {
+        state = await this.worker.start(startPayload, () => createHotBrowserWorker(hotSpec));
+      } catch (error) {
+        if (run !== this.run) throw new DOMException('决斗已结束或被替换', 'AbortError');
+        console.warn('[MDPro3-ST] Hot-updated duel worker failed; falling back to built-in worker', hotSpec.version, error);
+        markHotWorkerFailed(hotSpec.version);
+        try {
+          state = await this.worker.start(startPayload);
+        } catch (fallbackError) {
+          if (run !== this.run) throw new DOMException('决斗已结束或被替换', 'AbortError');
+          if (startPayload.strategy !== 'auto' && /Unsupported pilot strategy/i.test(String(fallbackError))) {
+            state = await this.worker.start({ ...startPayload, strategy: 'auto' });
+          } else {
+            throw fallbackError;
+          }
+        }
+      }
+    } else {
+      state = await this.worker.start(startPayload);
+    }
     if (run !== this.run) throw new DOMException('决斗已结束或被替换', 'AbortError');
     this.started = true;
     return state;

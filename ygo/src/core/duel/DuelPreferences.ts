@@ -8,12 +8,18 @@ export const FIELD_APPEARANCE_KEY = 'mdpro3-field-appearance';
 export const DUEL_PERFORMANCE_KEY = 'mdpro3-duel-performance';
 export const DUEL_POST_REPORT_ACTION_KEY = 'mdpro3-duel-post-report-action';
 export const DUEL_POST_REPORT_ACTION_EVENT = 'mdpro3-duel:post-report-action-changed';
+export const DUEL_HOT_UPDATE_KEY = 'mdpro3-duel-hot-update';
 export const CUSTOM_DUEL_DECK = '__custom__';
 
 export type RenderQualityPreset = 'high' | 'balanced' | 'performance';
 export type TextureResolutionMode = 'full' | 'half';
 export type FpsCap = 0 | 30 | 60;
 export type PostReportWindowAction = 'ask' | 'standby' | 'close';
+
+export interface DuelHotUpdateSettings {
+  enabled: boolean;
+  customBaseUrl: string;
+}
 
 export interface DuelPerformanceSettings {
   quality: RenderQualityPreset;
@@ -114,6 +120,25 @@ export function savePostReportWindowAction(action: PostReportWindowAction): void
   if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
     window.dispatchEvent(new CustomEvent(DUEL_POST_REPORT_ACTION_EVENT, { detail: parsed }));
   }
+}
+
+const hotUpdateSettingsSchema = z.object({
+  enabled: z.boolean().catch(true),
+  customBaseUrl: z.string().max(512).catch(''),
+});
+
+export function readDuelHotUpdateSettings(): DuelHotUpdateSettings {
+  const stored = readDuelPreference(DUEL_HOT_UPDATE_KEY);
+  const result = hotUpdateSettingsSchema.safeParse(stored && typeof stored === 'object' ? stored : {});
+  return result.success ? result.data : { enabled: true, customBaseUrl: '' };
+}
+
+export function saveDuelHotUpdateSettings(settings: DuelHotUpdateSettings): void {
+  const normalized: DuelHotUpdateSettings = {
+    enabled: Boolean(settings.enabled),
+    customBaseUrl: typeof settings.customBaseUrl === 'string' ? settings.customBaseUrl.trim().slice(0, 512) : '',
+  };
+  saveDuelPreference(DUEL_HOT_UPDATE_KEY, normalized);
 }
 
 export function readDuelPreference(key: string): unknown {

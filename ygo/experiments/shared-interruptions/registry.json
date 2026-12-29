@@ -1,0 +1,8503 @@
+{
+  "version": 1,
+  "id": "shared-global-six-decks-v3",
+  "threshold": 60,
+  "components": [
+    {
+      "id": "pendulum",
+      "name": "灵摆组件",
+      "cards": [
+        24094258,
+        40318957,
+        51531505,
+        15146890,
+        48461764,
+        72714461,
+        76794549
+      ],
+      "typeMask": 16777216,
+      "earlyProbes": [
+        40318957
+      ],
+      "reserveModes": [
+        "field_monster",
+        "field_card",
+        "herald",
+        "monster_chain",
+        "effect_chain"
+      ],
+      "waitingFor": [
+        24094258
+      ]
+    },
+    {
+      "id": "hero",
+      "name": "HERO组件",
+      "cards": [
+        40044918,
+        27780618,
+        18094166,
+        22865492,
+        52947044,
+        30875635,
+        10186633
+      ],
+      "earlyProbes": [
+        40044918
+      ],
+      "reserveModes": [
+        "ash",
+        "field_monster",
+        "field_card",
+        "herald",
+        "monster_chain",
+        "deck_effect",
+        "effect_chain"
+      ],
+      "waitingFor": [
+        27780618
+      ]
+    },
+    {
+      "id": "drytron",
+      "name": "龙辉巧组件",
+      "cards": [
+        97148796,
+        96026108,
+        60037599,
+        1174075,
+        22398665
+      ]
+    },
+    {
+      "id": "tearlaments",
+      "name": "珠泪组件",
+      "cards": [
+        92731385,
+        37961969,
+        572850,
+        73956664
+      ]
+    },
+    {
+      "id": "blueeyes",
+      "name": "青眼组件",
+      "cards": [
+        89631139,
+        38517737,
+        45467446,
+        71039903,
+        79814787,
+        8240199,
+        59822133
+      ]
+    },
+    {
+      "id": "branded",
+      "name": "branded",
+      "cards": [
+        1984618,
+        6498706,
+        18973184,
+        19096726,
+        29948294,
+        32731036,
+        36637374,
+        44146295,
+        44362883,
+        45883110,
+        60242223,
+        62962630,
+        68468459,
+        70534340,
+        82738008,
+        87746184,
+        95515789
+      ]
+    },
+    {
+      "id": "common",
+      "name": "common",
+      "cards": [
+        5821478,
+        10045474,
+        23434538,
+        24224830,
+        32807846,
+        35726888,
+        65681983,
+        70368879,
+        73628505,
+        81439173,
+        84211599,
+        85289965
+      ]
+    },
+    {
+      "id": "exosister",
+      "name": "exosister",
+      "cards": [
+        197042,
+        5352328,
+        16474916,
+        16889337,
+        37343995,
+        42741437,
+        43863925,
+        59242457,
+        77891946,
+        77913594,
+        78135071,
+        79858629
+      ]
+    },
+    {
+      "id": "orcust",
+      "name": "orcust",
+      "cards": [
+        703897,
+        3679218,
+        4055337,
+        21441617,
+        25542642,
+        26692769,
+        30741503,
+        36426778,
+        57835716,
+        90432163,
+        93854893
+      ]
+    },
+    {
+      "id": "salamangreat",
+      "name": "salamangreat",
+      "cards": [
+        14812471,
+        16188701,
+        26889158,
+        51339637,
+        52155219,
+        52277807,
+        87327776,
+        87871125,
+        94620082
+      ]
+    },
+    {
+      "id": "sky_striker",
+      "name": "sky_striker",
+      "cards": [
+        24010609,
+        26077387,
+        50005218,
+        52340444,
+        63166095,
+        63288573,
+        90673288,
+        98338152
+      ]
+    },
+    {
+      "id": "swordsoul",
+      "name": "swordsoul",
+      "cards": [
+        20001443,
+        23431858,
+        55273560,
+        56465981,
+        56495147,
+        69248256,
+        84815190,
+        87052196,
+        93490856,
+        96633955,
+        98159737
+      ]
+    },
+    {
+      "id": "labrynth",
+      "name": "labrynth",
+      "cards": [
+        2511,
+        1225009,
+        2347656,
+        5380979,
+        6351147,
+        37629703,
+        73602965,
+        74018812,
+        81497285,
+        92714517
+      ]
+    },
+    {
+      "id": "unchained",
+      "name": "unchained",
+      "cards": [
+        24269961,
+        41165831,
+        53417695,
+        67680512,
+        93084621,
+        26236560,
+        53624265,
+        31588572,
+        88554436
+      ]
+    },
+    {
+      "id": "ryzeal",
+      "name": "ryzeal",
+      "cards": [
+        6798031,
+        7511613,
+        8633261,
+        34022970,
+        34909328,
+        35844557,
+        45852939,
+        60394026,
+        72238166,
+        84433129,
+        33787730,
+        61116514
+      ]
+    },
+    {
+      "id": "kashtira",
+      "name": "俱舍怒威族组件",
+      "cards": [
+        68304193,
+        32909498,
+        31149212,
+        34447918,
+        69540484,
+        71832012,
+        73542331,
+        48626373
+      ]
+    },
+    {
+      "id": "fiendsmith",
+      "name": "刻魔",
+      "cards": [
+        60764609,
+        28803166,
+        2463794,
+        49867899,
+        98567237
+      ]
+    },
+    {
+      "id": "maliss",
+      "name": "码丽丝",
+      "cards": [
+        69272449,
+        32061192,
+        96676583,
+        20938824,
+        68337209,
+        57111661,
+        20726052,
+        94722358,
+        93453053,
+        95454996,
+        21848500,
+        68059897
+      ]
+    },
+    {
+      "id": "dracotail",
+      "name": "星辰",
+      "cards": [
+        6153210,
+        32548318,
+        75003700,
+        1498449,
+        7375867
+      ]
+    },
+    {
+      "id": "mitsurugi",
+      "name": "巳剑",
+      "cards": [
+        81560239,
+        45171524,
+        13332685,
+        19899073,
+        18176525,
+        82782870
+      ]
+    },
+    {
+      "id": "yummy",
+      "name": "味美喵",
+      "cards": [
+        30581601,
+        31425736,
+        31603289,
+        66975205,
+        56870908,
+        86762958
+      ]
+    },
+    {
+      "id": "white_forest",
+      "name": "白森林",
+      "cards": [
+        25592142,
+        98385955,
+        61980241,
+        38648860
+      ]
+    },
+    {
+      "id": "azamina",
+      "name": "蓟花",
+      "cards": [
+        66328392,
+        94845588,
+        73391962,
+        46396218,
+        85065943
+      ]
+    },
+    {
+      "id": "snake_eye",
+      "name": "蛇眼",
+      "cards": [
+        9674034,
+        90241276,
+        89023486,
+        48452496
+      ]
+    },
+    {
+      "id": "fire_king",
+      "name": "炎王",
+      "cards": [
+        57554544,
+        65305978,
+        66431519,
+        2526224,
+        2772337
+      ]
+    },
+    {
+      "id": "yubel",
+      "name": "于贝尔",
+      "cards": [
+        93729896,
+        81034083,
+        65261141,
+        90829280,
+        80312545
+      ]
+    },
+    {
+      "id": "vanquish_soul",
+      "name": "征服斗魂",
+      "cards": [
+        29302858,
+        29280200,
+        35550352,
+        9091064,
+        28168628
+      ]
+    },
+    {
+      "id": "k9",
+      "name": "K9",
+      "cards": [
+        92248362,
+        28642461,
+        27420823,
+        55031170,
+        80181649
+      ]
+    },
+    {
+      "id": "rescue_ace",
+      "name": "救援ACE队",
+      "cards": [
+        37495766,
+        37617348,
+        61292243,
+        65734501,
+        47425162
+      ]
+    },
+    {
+      "id": "spright",
+      "name": "卫星闪灵",
+      "cards": [
+        54498517,
+        76145933,
+        13533678,
+        15443125,
+        72329844
+      ]
+    },
+    {
+      "id": "primite",
+      "name": "原石",
+      "cards": [
+        56506740,
+        63198739,
+        99161253
+      ]
+    },
+    {
+      "id": "tenpai",
+      "name": "天杯龙",
+      "cards": [
+        30336082,
+        39931513,
+        65326118,
+        91810826,
+        23657016,
+        66730191
+      ]
+    },
+    {
+      "id": "voiceless_voice",
+      "name": "肃声",
+      "cards": [
+        25801745,
+        51296484,
+        98477480,
+        10774240,
+        52472775
+      ]
+    }
+  ],
+  "counters": [
+    {
+      "id": "ash",
+      "card": 14558127,
+      "name": "灰流丽",
+      "mode": "ash",
+      "cost": 1,
+      "flexibility": 1
+    },
+    {
+      "id": "veiler",
+      "card": 97268402,
+      "name": "效果遮蒙者",
+      "mode": "field_monster",
+      "cost": 1,
+      "flexibility": 0
+    },
+    {
+      "id": "imperm",
+      "card": 10045474,
+      "name": "无限泡影",
+      "mode": "field_monster",
+      "cost": 1,
+      "flexibility": 0
+    },
+    {
+      "id": "chaos",
+      "card": 23204029,
+      "name": "对极英雄 混沌侠",
+      "mode": "field_card",
+      "cost": 0,
+      "flexibility": 3
+    },
+    {
+      "id": "ultimateness",
+      "card": 48546368,
+      "name": "崇光之宣告者",
+      "mode": "herald",
+      "cost": 1,
+      "flexibility": 2
+    },
+    {
+      "id": "orange",
+      "card": 17266660,
+      "name": "朱光之宣告者",
+      "mode": "monster_chain",
+      "cost": 2,
+      "flexibility": 1
+    }
+  ],
+  "effects": [
+    {
+      "card": 40318957,
+      "effect": 0,
+      "name": "小丑通召检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "pendulum",
+      "priority": 70,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 24094258,
+      "effect": 0,
+      "name": "银金①：主卡组加入表侧额外",
+      "kind": "monster",
+      "tags": [
+        "deck_to_extra"
+      ],
+      "component": "pendulum",
+      "priority": 95,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 24094258,
+      "effect": 1,
+      "name": "银金②：破坏并回收表侧额外",
+      "kind": "monster",
+      "tags": [
+        "extra_to_hand"
+      ],
+      "component": "pendulum",
+      "priority": 95,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 24094258,
+      "effect": 2,
+      "name": "银金③：抽一张",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "pendulum",
+      "priority": 35,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 40044918,
+      "effect": 0,
+      "name": "天空侠检索/破坏选择效果",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "hero",
+      "priority": 70,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 27780618,
+      "effect": 0,
+      "name": "仿生人①堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "hero",
+      "priority": 85,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 27780618,
+      "effect": 1,
+      "name": "仿生人②检索融合",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "hero",
+      "priority": 70,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 97148796,
+      "effect": 0,
+      "name": "右枢α特召及检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "drytron",
+      "priority": 80
+    },
+    {
+      "card": 96026108,
+      "effect": 0,
+      "name": "上弼ζ特召及检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "drytron",
+      "priority": 75
+    },
+    {
+      "card": 1174075,
+      "effect": 0,
+      "name": "μβ′超量召唤堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "drytron",
+      "priority": 85,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 92731385,
+      "effect": 0,
+      "name": "水仙女人鱼检索或堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_to_grave"
+      ],
+      "component": "tearlaments",
+      "priority": 90,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 12580477,
+      "effect": 0,
+      "descriptionZero": true,
+      "name": "雷击",
+      "kind": "spell_activation",
+      "tags": [
+        "board_wipe"
+      ],
+      "priority": 35,
+      "purpose": "protect_board",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 8240199,
+      "effect": 0,
+      "name": "青色眼睛的贤士",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_special"
+      ],
+      "component": "blueeyes",
+      "priority": 80,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 79814787,
+      "effect": 0,
+      "name": "传说的白石",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "blueeyes",
+      "priority": 75,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 71039903,
+      "effect": 1,
+      "name": "太古的白石",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "blueeyes",
+      "priority": 90,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 71039903,
+      "effect": 0,
+      "name": "太古的白石",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "blueeyes",
+      "priority": 65,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 35261759,
+      "effect": 0,
+      "name": "强欲而贪欲之壶",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "blueeyes",
+      "priority": 75,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 38120068,
+      "effect": 0,
+      "name": "抵价购物",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "blueeyes",
+      "priority": 70,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 39701395,
+      "effect": 0,
+      "name": "调和的宝札",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "blueeyes",
+      "priority": 70,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 41620959,
+      "effect": 0,
+      "name": "龙之灵庙",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "blueeyes",
+      "priority": 90,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 48800175,
+      "effect": 0,
+      "name": "龙觉醒旋律",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "blueeyes",
+      "priority": 85,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 6853254,
+      "effect": 0,
+      "name": "复活之福音",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "blueeyes",
+      "priority": 85,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 83764718,
+      "effect": 0,
+      "name": "死者苏生",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "blueeyes",
+      "priority": 85,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 87025064,
+      "effect": 0,
+      "name": "银龙的轰咆",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "blueeyes",
+      "priority": 80,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 54447022,
+      "effect": 0,
+      "name": "灵魂补充",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "blueeyes",
+      "priority": 95,
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 59822133,
+      "effect": 0,
+      "name": "青眼精灵龙",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 95,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 59822133,
+      "effect": 1,
+      "name": "青眼精灵龙",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "blueeyes",
+      "priority": 85,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 63767246,
+      "effect": 0,
+      "name": "No.38 希望魁龙 银河巨神",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 95,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 63767246,
+      "effect": 1,
+      "name": "No.38 希望魁龙 银河巨神",
+      "kind": "monster",
+      "tags": [
+        "attack_redirect"
+      ],
+      "component": "blueeyes",
+      "priority": 35,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 40908371,
+      "effect": 0,
+      "name": "苍眼银龙",
+      "kind": "monster",
+      "tags": [
+        "protection"
+      ],
+      "component": "blueeyes",
+      "priority": 70,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 40908371,
+      "effect": 1,
+      "name": "苍眼银龙",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "blueeyes",
+      "priority": 85,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 58820923,
+      "effect": 1,
+      "name": "No.95 银河眼暗物质龙",
+      "kind": "monster",
+      "tags": [
+        "deck_banish"
+      ],
+      "component": "blueeyes",
+      "priority": 90,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 33909817,
+      "effect": 0,
+      "name": "森罗的姬芽宫",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_to_grave"
+      ],
+      "component": "blueeyes",
+      "priority": 75,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 38517737,
+      "effect": 0,
+      "name": "青眼亚白龙",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "component": "blueeyes",
+      "priority": 70,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 45467446,
+      "effect": 0,
+      "name": "白色灵龙",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "component": "blueeyes",
+      "priority": 75,
+      "descriptionZero": false,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 14558127,
+      "effect": 0,
+      "name": "灰流丽",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 100,
+      "descriptionZero": true,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 97268402,
+      "effect": 0,
+      "name": "效果遮蒙者",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 100,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 94145021,
+      "effect": 0,
+      "name": "小丑与锁鸟",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 100,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 42141493,
+      "effect": 0,
+      "name": "欢聚友伴·茸茸长尾山雀",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 100,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 84192580,
+      "effect": 0,
+      "name": "欢聚友伴·抖抖海月水母",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 100,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 73642296,
+      "effect": 0,
+      "name": "屋敷童",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "blueeyes",
+      "priority": 100,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 27204311,
+      "effect": 0,
+      "name": "原始生命态 尼比鲁",
+      "kind": "monster",
+      "locations": [
+        2
+      ],
+      "tags": [
+        "interrupt",
+        "mass_tribute_reset"
+      ],
+      "priority": 100,
+      "descriptionZero": false,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 23434538,
+      "effect": 0,
+      "name": "增殖的G：持续特召抽卡压力",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "draw_pressure"
+      ],
+      "component": "common",
+      "priority": 100
+    },
+    {
+      "card": 10045474,
+      "effect": 0,
+      "name": "无限泡影：场上无效",
+      "kind": "trap_activation",
+      "tags": [
+        "interrupt",
+        "targeted_field_negate"
+      ],
+      "component": "common",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 24224830,
+      "effect": 0,
+      "name": "墓穴的指名者：墓地除外与同名无效",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_banish",
+        "interrupt"
+      ],
+      "component": "common",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 65681983,
+      "effect": 0,
+      "name": "抹杀之指名者：宣言同名除外并无效",
+      "kind": "spell_activation",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "common",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 32807846,
+      "effect": 0,
+      "name": "增援：检索战士",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "common",
+      "priority": 75,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 73628505,
+      "effect": 0,
+      "name": "星球改造：检索场地",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "common",
+      "priority": 75,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 35726888,
+      "effect": 0,
+      "name": "愚蠢的副葬：主卡组魔陷堆墓",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "common",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 81439173,
+      "effect": 0,
+      "name": "愚蠢的埋葬：主卡组怪兽堆墓",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "common",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 84211599,
+      "effect": 0,
+      "name": "金满而谦虚之壶：翻牌选一加手",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "common",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 70368879,
+      "effect": 0,
+      "name": "成金哥布林：单抽",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "common",
+      "priority": 35,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 20001443,
+      "effect": 0,
+      "name": "相剑师-莫邪：展示手卡出衍生物",
+      "kind": "monster",
+      "tags": [
+        "token_special"
+      ],
+      "component": "swordsoul",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 20001443,
+      "effect": 0,
+      "name": "相剑师-莫邪：同调素材抽一",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "swordsoul",
+      "priority": 40,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        16
+      ],
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 56495147,
+      "effect": 0,
+      "name": "相剑师-泰阿：除外费用后出衍生物",
+      "kind": "monster",
+      "tags": [
+        "token_special"
+      ],
+      "component": "swordsoul",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 56495147,
+      "effect": 0,
+      "name": "相剑师-泰阿：同调素材堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "swordsoul",
+      "priority": 75,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        16
+      ],
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 93490856,
+      "effect": 0,
+      "name": "相剑军师-龙渊：手牌特召及衍生物",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "token_special"
+      ],
+      "component": "swordsoul",
+      "priority": 90,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 93490856,
+      "effect": 1,
+      "name": "相剑军师-龙渊：同调素材伤害",
+      "kind": "monster",
+      "tags": [
+        "damage"
+      ],
+      "component": "swordsoul",
+      "priority": 20,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 55273560,
+      "effect": 0,
+      "name": "白之圣女 艾克莉西娅：解放自身后手卡或卡组特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "hand_special"
+      ],
+      "component": "swordsoul",
+      "priority": 95,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 55273560,
+      "effect": 1,
+      "name": "白之圣女 艾克莉西娅：墓地回手",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "swordsoul",
+      "priority": 65,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 69248256,
+      "effect": 0,
+      "name": "相剑大师-赤霄：同调成功检索或除外",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_banish"
+      ],
+      "component": "swordsoul",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 69248256,
+      "effect": 1,
+      "name": "相剑大师-赤霄：无效场上怪兽",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "swordsoul",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 56465981,
+      "effect": 0,
+      "name": "龙相剑现：检索相剑或幻龙",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "swordsoul",
+      "priority": 85,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 56465981,
+      "effect": 1,
+      "name": "龙相剑现：除外后调整等级",
+      "kind": "monster",
+      "tags": [
+        "level_change"
+      ],
+      "component": "swordsoul",
+      "priority": 40,
+      "locations": [
+        32
+      ],
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 87052196,
+      "effect": 0,
+      "name": "天威龙-宽恕蟠龙：手牌特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "swordsoul",
+      "priority": 55,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 23431858,
+      "effect": 0,
+      "name": "天威龙-大同蟠龙：手牌特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "swordsoul",
+      "priority": 55,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 98159737,
+      "effect": 0,
+      "name": "天威龙-纯真蟠龙：手牌特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "swordsoul",
+      "priority": 55,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 87052196,
+      "effect": 1,
+      "name": "天威龙-宽恕蟠龙：除外自身从卡组特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "swordsoul",
+      "priority": 90,
+      "locations": [
+        2,
+        16
+      ]
+    },
+    {
+      "card": 23431858,
+      "effect": 1,
+      "name": "天威龙-大同蟠龙：除外自身弹回场上卡",
+      "kind": "monster",
+      "tags": [
+        "field_to_hand"
+      ],
+      "component": "swordsoul",
+      "priority": 85,
+      "locations": [
+        2,
+        16
+      ]
+    },
+    {
+      "card": 98159737,
+      "effect": 1,
+      "name": "天威龙-纯真蟠龙：回收除外幻龙",
+      "kind": "monster",
+      "tags": [
+        "banished_to_hand"
+      ],
+      "component": "swordsoul",
+      "priority": 65,
+      "locations": [
+        2,
+        16
+      ]
+    },
+    {
+      "card": 84815190,
+      "effect": 0,
+      "name": "鲜花女男爵：单体破坏",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "component": "swordsoul",
+      "priority": 35,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ],
+      "purpose": "protect_board"
+    },
+    {
+      "card": 84815190,
+      "effect": 1,
+      "name": "鲜花女男爵：反制发动",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "swordsoul",
+      "priority": 100,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 84815190,
+      "effect": 2,
+      "name": "鲜花女男爵：回额外并墓地苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "swordsoul",
+      "priority": 80,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 96633955,
+      "effect": 0,
+      "name": "相剑大公-承影：除外触发场上及墓地除外",
+      "kind": "monster",
+      "tags": [
+        "banish",
+        "grave_banish"
+      ],
+      "component": "swordsoul",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 72272462,
+      "effect": 0,
+      "name": "死狱乡演员·奎里蒂斯：压低非高星融合怪兽的攻击力",
+      "kind": "monster",
+      "tags": [
+        "battle_suppression"
+      ],
+      "component": "branded",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 72272462,
+      "effect": 1,
+      "name": "死狱乡演员·奎里蒂斯：被效果移除后检索或特召",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_special"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "locations": [
+        16,
+        32
+      ],
+      "banishTriggerFrom": [
+        4
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 25451383,
+      "effect": 0,
+      "name": "黑衣龙 白界龙：从手牌发动时的费用后换牌",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "draw_after_cost"
+      ],
+      "component": "branded",
+      "priority": 50,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 44362883,
+      "effect": 0,
+      "name": "烙印融合：主卡组素材融合",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_grave",
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "branded",
+      "priority": 100,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 62962630,
+      "effect": 0,
+      "name": "死狱乡的导化 阿鲁伯：检索烙印魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "branded",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 62962630,
+      "effect": 1,
+      "name": "死狱乡的导化 阿鲁伯：墓地苏生并无效",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "interrupt"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 68468459,
+      "effect": 0,
+      "name": "阿不思的落胤：使用场上素材融合",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "fusion_summon",
+        "opponent_field_material",
+        "field_to_grave"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "removalStops": true,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 70534340,
+      "effect": 0,
+      "name": "神炎龙 赫界龙：回收场墓除外素材融合",
+      "kind": "monster",
+      "tags": [
+        "grave_shuffle",
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "branded",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 87746184,
+      "effect": 0,
+      "name": "烙印龙 白界龙：除外场墓手素材融合",
+      "kind": "monster",
+      "tags": [
+        "grave_banish",
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 87746184,
+      "effect": 1,
+      "name": "烙印龙 白界龙：结束阶段检索或盖烙印",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_set"
+      ],
+      "component": "branded",
+      "priority": 80,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 44146295,
+      "effect": 0,
+      "name": "冰剑龙 幻冰龙：送额外费用后非取对象除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "component": "branded",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 44146295,
+      "effect": 1,
+      "name": "冰剑龙 幻冰龙：离场后登记全场破坏",
+      "kind": "monster",
+      "tags": [
+        "board_wipe"
+      ],
+      "component": "branded",
+      "priority": 35,
+      "purpose": "protect_board",
+      "banishTriggerFrom": [
+        4
+      ]
+    },
+    {
+      "card": 95515789,
+      "effect": 0,
+      "name": "赫之圣女 卡尔特西娅：手牌自身特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "branded",
+      "priority": 65,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 95515789,
+      "effect": 0,
+      "name": "赫之圣女 卡尔特西娅：主要阶段融合",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 95515789,
+      "effect": 0,
+      "name": "赫之圣女 卡尔特西娅：结束阶段墓地回手",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "branded",
+      "priority": 65,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 45883110,
+      "effect": 0,
+      "name": "引导的圣女 奎姆：召唤成功主卡组堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 45883110,
+      "effect": 1,
+      "name": "引导的圣女 奎姆：额外离开后墓地苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 32731036,
+      "effect": 0,
+      "name": "深渊之兽 赫界龙：送自身费用检索深渊兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 32731036,
+      "effect": 0,
+      "name": "深渊之兽 赫界龙：从卡组表侧放置永续烙印",
+      "kind": "monster",
+      "tags": [
+        "deck_place"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 60242223,
+      "effect": 0,
+      "name": "深渊之兽 萨隆魔龙：墓地除外后手牌特召",
+      "kind": "monster",
+      "tags": [
+        "grave_banish",
+        "hand_special"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 60242223,
+      "effect": 0,
+      "name": "深渊之兽 萨隆魔龙：送墓后从主卡组堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "branded",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 19096726,
+      "effect": 0,
+      "name": "铁兽鸟 墨丘利信使：手卡或场上送墓无效怪兽",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "branded",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        2,
+        4
+      ]
+    },
+    {
+      "card": 19096726,
+      "effect": 0,
+      "name": "铁兽鸟 墨丘利信使：除外后检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "branded",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        32
+      ],
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 6498706,
+      "effect": 0,
+      "name": "融合派兵：展示融合后手卡或卡组特召",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_special",
+        "hand_special"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 1984618,
+      "effect": 0,
+      "name": "天底的使徒：送额外并从主卡组或墓地加手",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "grave_to_hand"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 36637374,
+      "effect": 0,
+      "name": "烙印开幕：丢手后检索或卡组特召",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "deck_special"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 82738008,
+      "effect": 0,
+      "name": "赫之烙印：回收墓地后可融合",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_to_hand",
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 29948294,
+      "effect": 0,
+      "name": "烙印的气炎：送额外并可丢手检索",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "branded",
+      "priority": 80,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 29948294,
+      "effect": 1,
+      "name": "烙印的气炎：结束阶段墓地回手",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "branded",
+      "priority": 60,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 19271881,
+      "effect": 0,
+      "name": "赫耀的王之烙印：无效其他表侧卡",
+      "kind": "trap_activation",
+      "tags": [
+        "faceup_board_negate"
+      ],
+      "component": "branded",
+      "priority": 90,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 18973184,
+      "effect": 0,
+      "name": "失烙印：零描述的发动或检索窗口",
+      "kind": "spell_effect",
+      "tags": [
+        "spell_response_lock"
+      ],
+      "component": "branded",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ],
+      "note": "初次发动和检索均为描述0，无法只靠现有公开链字段区分；只允许核验目标的场上无效，不猜测灰或发动无效范围",
+      "allowedModes": [
+        "field_monster",
+        "field_card"
+      ]
+    },
+    {
+      "card": 37343995,
+      "effect": 0,
+      "name": "救祓少女·马尔法：手牌马尔法及卡组埃莉丝特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "hand_special",
+        "rank4_material"
+      ],
+      "component": "exosister",
+      "priority": 95,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 37343995,
+      "effect": 1,
+      "name": "救祓少女·马尔法：墓地离开后变超量",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 43863925,
+      "effect": 1,
+      "name": "救祓少女·斯特拉：墓地离开后变超量",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "rank4_material"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 5352328,
+      "effect": 1,
+      "name": "救祓少女·索菲娅：墓地离开后变超量",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "rank4_material"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 16474916,
+      "effect": 1,
+      "name": "救祓少女·埃莉丝：墓地离开后变超量",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "rank4_material"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 79858629,
+      "effect": 1,
+      "name": "救祓少女·伊雷娜：墓地离开后变超量",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "rank4_material"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 43863925,
+      "effect": 0,
+      "name": "救祓少女·斯特拉：从手牌特召同伴",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "exosister",
+      "priority": 85,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 16474916,
+      "effect": 0,
+      "name": "救祓少女·埃莉丝：手牌自身特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "exosister",
+      "priority": 65,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 5352328,
+      "effect": 0,
+      "name": "救祓少女·索菲娅：补一张手牌",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "exosister",
+      "priority": 55,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 79858629,
+      "effect": 0,
+      "name": "救祓少女·伊雷娜：补一张手牌",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "exosister",
+      "priority": 55,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 42741437,
+      "effect": 0,
+      "name": "救祓少女·米迦埃莉丝：除外场上或墓地卡",
+      "kind": "monster",
+      "tags": [
+        "banish",
+        "grave_banish"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 42741437,
+      "effect": 1,
+      "name": "救祓少女·米迦埃莉丝：检索救祓魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "exosister",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 78135071,
+      "effect": 0,
+      "name": "救祓少女·卡斯皮特尔：封锁双方墓地特召",
+      "kind": "monster",
+      "tags": [
+        "grave_summon_lock"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 78135071,
+      "effect": 1,
+      "name": "救祓少女·卡斯皮特尔：检索救祓怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "exosister",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 59242457,
+      "effect": 0,
+      "name": "救祓少女们的圣母颂歌：非取对象除外场上卡",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "component": "exosister",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 59242457,
+      "effect": 1,
+      "name": "救祓少女们的圣母颂歌：换回素材并叠放超量",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 77913594,
+      "effect": 0,
+      "name": "救祓少女和平问候：检索并可手牌特召",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "hand_special"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 77891946,
+      "effect": 0,
+      "name": "救祓少女共赴何方：从卡组特召两只",
+      "kind": "trap_activation",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "exosister",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 197042,
+      "effect": 0,
+      "name": "救祓少女连祷：除外并可继续超量",
+      "kind": "trap_activation",
+      "tags": [
+        "banish",
+        "grave_banish",
+        "extra_special"
+      ],
+      "component": "exosister",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 16889337,
+      "effect": 0,
+      "name": "荒魂：检索灵魂动点",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "rank4_material"
+      ],
+      "component": "exosister",
+      "priority": 80,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 26889158,
+      "effect": 0,
+      "name": "转生炎兽 羚羊：手牌羚羊特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "salamangreat",
+      "priority": 80,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 26889158,
+      "effect": 1,
+      "name": "转生炎兽 羚羊：召唤成功主卡组堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "salamangreat",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 52277807,
+      "effect": 0,
+      "name": "转生炎兽 犰狳蜥：丢自身费用加攻",
+      "kind": "monster",
+      "tags": [
+        "attack_change"
+      ],
+      "component": "salamangreat",
+      "priority": 20,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 52277807,
+      "effect": 1,
+      "name": "转生炎兽 犰狳蜥：墓地自身特召",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "salamangreat",
+      "priority": 80,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 87871125,
+      "effect": 0,
+      "name": "转生炎兽 日光狼：回收墓地炎属性怪兽",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "salamangreat",
+      "priority": 75,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 87871125,
+      "effect": 1,
+      "name": "转生炎兽 日光狼：回收墓地转生魔陷",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "salamangreat",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 87327776,
+      "effect": 0,
+      "name": "转生炎兽 蜃景雄马：卡组特召转生怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "salamangreat",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 87327776,
+      "effect": 1,
+      "name": "转生炎兽 蜃景雄马：连接素材后弹回",
+      "kind": "monster",
+      "tags": [
+        "field_to_hand"
+      ],
+      "component": "salamangreat",
+      "priority": 75,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 14812471,
+      "effect": 0,
+      "name": "转生炎兽 烽火猞猁：检索圣域",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "salamangreat",
+      "priority": 45,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 16188701,
+      "effect": 0,
+      "name": "调试瓢虫女郎：检索低星电子界",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "salamangreat",
+      "priority": 85,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 52155219,
+      "effect": 0,
+      "name": "转生炎兽的炎阵：检索或保护的实际卡发动",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "protection"
+      ],
+      "component": "salamangreat",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ],
+      "note": "选择模式后由原核决定是否存在灰窗口；保护模式不伪造灰能力"
+    },
+    {
+      "card": 94620082,
+      "effect": 0,
+      "name": "转生炎兽 狐狸：翻牌加手",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "salamangreat",
+      "priority": 65,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 94620082,
+      "effect": 2,
+      "name": "转生炎兽 狐狸：墓地特召并可破坏魔陷",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "destroy"
+      ],
+      "component": "salamangreat",
+      "priority": 80,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 51339637,
+      "effect": 0,
+      "name": "转生炎兽的咆哮：反制发动",
+      "kind": "trap_activation",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "salamangreat",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 51339637,
+      "effect": 1,
+      "name": "转生炎兽的咆哮：墓地重新盖放",
+      "kind": "trap_effect",
+      "tags": [
+        "grave_set"
+      ],
+      "component": "salamangreat",
+      "priority": 75,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 63166095,
+      "effect": 0,
+      "name": "闪刀起动-交闪：主卡组检索并可抽卡",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "sky_striker",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 63288573,
+      "effect": 0,
+      "name": "闪刀姬-燎里：回收墓地闪刀魔法",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "sky_striker",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 90673288,
+      "effect": 0,
+      "name": "闪刀姬-雫空：结束阶段主卡组检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "sky_striker",
+      "priority": 85,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 98338152,
+      "effect": 0,
+      "name": "闪刀机-黑寡妇抓锚：无效并可夺取怪兽",
+      "kind": "spell_activation",
+      "tags": [
+        "interrupt",
+        "targeted_field_negate",
+        "control"
+      ],
+      "component": "sky_striker",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 52340444,
+      "effect": 0,
+      "name": "闪刀机-大黄蜂浮游单元：特殊召唤衍生物",
+      "kind": "spell_activation",
+      "tags": [
+        "token_special"
+      ],
+      "component": "sky_striker",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 24010609,
+      "effect": 0,
+      "name": "闪刀机关-多任务战刀机：送场上卡并封锁魔法响应",
+      "kind": "spell_effect",
+      "tags": [
+        "field_to_grave",
+        "spell_response_lock"
+      ],
+      "component": "sky_striker",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 24010609,
+      "effect": 1,
+      "name": "闪刀机关-多任务战刀机：结束阶段墓地魔法盖放",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_set"
+      ],
+      "component": "sky_striker",
+      "priority": 85,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 26077387,
+      "effect": 0,
+      "name": "闪刀姬-零衣：解放自身从额外特召",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "sky_striker",
+      "priority": 85,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 26077387,
+      "effect": 1,
+      "name": "闪刀姬-零衣：墓地自身特召",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "sky_striker",
+      "priority": 75,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 50005218,
+      "effect": 0,
+      "name": "闪刀空域-零区：翻牌检索并送场上卡",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "field_to_grave"
+      ],
+      "component": "sky_striker",
+      "priority": 80,
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 50005218,
+      "effect": 1,
+      "name": "闪刀空域-零区：送墓后卡组特召",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "sky_striker",
+      "priority": 85,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 57835716,
+      "effect": 0,
+      "name": "自奏圣乐·嬉游曲恶魔：除外自身费用从卡组特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "orcust",
+      "priority": 95,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 21441617,
+      "effect": 0,
+      "name": "自奏圣乐·谐谑曲骷髅：除外自身费用墓地苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "orcust",
+      "priority": 85,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 4055337,
+      "effect": 0,
+      "name": "自奏圣乐·梦幻崩影：除外自身费用后主卡组堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "orcust",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 30741503,
+      "effect": 0,
+      "name": "自奏圣乐·伽拉忒亚：回收除外卡并从卡组盖放",
+      "kind": "monster",
+      "tags": [
+        "banished_to_deck",
+        "deck_set"
+      ],
+      "component": "orcust",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 93854893,
+      "effect": 0,
+      "name": "宵星之机神 丁吉尔苏：非取对象送墓或取回除外素材",
+      "kind": "monster",
+      "tags": [
+        "field_to_grave",
+        "banished_to_material"
+      ],
+      "component": "orcust",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 26692769,
+      "effect": 0,
+      "name": "幻影骑士团 锈蚀月刃斧：主卡组堆墓并盖幻影",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave",
+        "deck_set"
+      ],
+      "component": "orcust",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 26692769,
+      "effect": 0,
+      "name": "幻影骑士团 锈蚀月刃斧：超量出场触发破坏",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "component": "orcust",
+      "priority": 35,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ],
+      "purpose": "protect_board"
+    },
+    {
+      "card": 3679218,
+      "effect": 0,
+      "name": "梦幻崩影·人鱼：卡组特召幻崩并可抽卡",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "deck_to_hand"
+      ],
+      "component": "orcust",
+      "priority": 95,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 90432163,
+      "effect": 1,
+      "name": "幻影骑士团 沾尘袍：除外自身费用检索幻影骑士团",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "orcust",
+      "priority": 80,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 36426778,
+      "effect": 1,
+      "name": "幻影骑士团 无声靴：除外自身费用检索幻影魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "orcust",
+      "priority": 85,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 25542642,
+      "effect": 0,
+      "name": "幻影雾剑：无效场上怪兽",
+      "kind": "trap_activation",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "orcust",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 25542642,
+      "effect": 0,
+      "name": "幻影雾剑：除外自身费用苏生幻影骑士团",
+      "kind": "trap_effect",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "orcust",
+      "priority": 80,
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 703897,
+      "effect": 0,
+      "name": "自奏圣乐之阶：反制发动",
+      "kind": "trap_activation",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "orcust",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "plainFieldTarget": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 703897,
+      "effect": 0,
+      "name": "自奏圣乐之阶：除外自身费用从卡组或除外加手",
+      "kind": "trap_effect",
+      "tags": [
+        "deck_to_hand",
+        "banished_to_hand"
+      ],
+      "component": "orcust",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "locations": [
+        16
+      ]
+    },
+    {
+      "card": 85289965,
+      "effect": 0,
+      "name": "刺刀枪管龙：变守备并取得二次攻击",
+      "kind": "monster",
+      "tags": [
+        "battle_setup"
+      ],
+      "component": "common",
+      "priority": 35,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ],
+      "purpose": "protect_board"
+    },
+    {
+      "card": 85289965,
+      "effect": 1,
+      "name": "刺刀枪管龙：攻击时调整攻击力",
+      "kind": "monster",
+      "tags": [
+        "attack_change"
+      ],
+      "component": "common",
+      "priority": 20,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ],
+      "purpose": "protect_board"
+    },
+    {
+      "card": 5821478,
+      "effect": 0,
+      "name": "拓扑逻辑轰炸龙：连接区特召后主要怪兽区破坏",
+      "kind": "monster",
+      "tags": [
+        "board_wipe"
+      ],
+      "component": "common",
+      "priority": 35,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ],
+      "purpose": "protect_board"
+    },
+    {
+      "card": 5821478,
+      "effect": 1,
+      "name": "拓扑逻辑轰炸龙：伤害步骤后伤害",
+      "kind": "monster",
+      "tags": [
+        "damage"
+      ],
+      "component": "common",
+      "priority": 20,
+      "plainFieldTarget": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 83755611,
+      "effect": 0,
+      "name": "辉龙星 蚣蝮：同调成功回卡组",
+      "kind": "monster",
+      "tags": [
+        "field_to_deck"
+      ],
+      "component": "swordsoul",
+      "priority": 95,
+      "locations": [
+        4
+      ],
+      "plainFieldTarget": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 83755611,
+      "effect": 1,
+      "name": "辉龙星 蚣蝮：破坏自身场卡后苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "swordsoul",
+      "priority": 90,
+      "locations": [
+        4
+      ],
+      "plainFieldTarget": true
+    },
+    {
+      "card": 14821890,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "相剑暗转：破坏双方场卡",
+      "kind": "trap_activation",
+      "tags": [
+        "destroy",
+        "interrupt"
+      ],
+      "priority": 90,
+      "component": "swordsoul",
+      "descriptionZero": true
+    },
+    {
+      "card": 14821890,
+      "effect": 0,
+      "locations": [
+        32
+      ],
+      "name": "相剑暗转：除外后生成衍生物",
+      "kind": "trap_effect",
+      "tags": [
+        "token_special"
+      ],
+      "priority": 85,
+      "component": "swordsoul",
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 47710198,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "七星龙渊：幻龙同调后抽牌",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 40,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 47710198,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "七星龙渊：特殊召唤后除外与伤害",
+      "kind": "monster",
+      "tags": [
+        "banish",
+        "damage"
+      ],
+      "priority": 90,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 47710198,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "七星龙渊：魔陷发动后除外与伤害",
+      "kind": "monster",
+      "tags": [
+        "banish",
+        "damage"
+      ],
+      "priority": 90,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 5041348,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "龙鬼神：除外发动效果的怪兽",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 85,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 5041348,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "龙鬼神：战破后加攻与追加攻击",
+      "kind": "monster",
+      "tags": [
+        "attack_gain"
+      ],
+      "priority": 85,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 9464441,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "巨龙晶石：翻牌与弹回",
+      "kind": "monster",
+      "tags": [
+        "field_to_hand"
+      ],
+      "priority": 75,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 9464441,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "巨龙晶石：魔陷效果发动无效",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "priority": 95,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 60465049,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "处刑者：支付LP并除外双方卡",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 90,
+      "component": "swordsoul"
+    },
+    {
+      "card": 60465049,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "处刑者：战斗阶段加攻",
+      "kind": "monster",
+      "tags": [
+        "attack_gain"
+      ],
+      "priority": 90,
+      "component": "swordsoul",
+      "descriptionZero": true
+    },
+    {
+      "card": 43202238,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "睚眦：破坏幻龙与对方卡",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 85,
+      "component": "swordsoul"
+    },
+    {
+      "card": 43202238,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "睚眦：被破坏后卡组特召幻龙",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "priority": 95,
+      "component": "swordsoul"
+    },
+    {
+      "card": 78917791,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "龙仙女：弃牌复活幻龙",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "priority": 90,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 78917791,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "龙仙女：战斗宣言破坏对方卡",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 75,
+      "component": "swordsoul",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 93850690,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "相剑门：复活相剑或幻龙",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_special"
+      ],
+      "priority": 90,
+      "component": "swordsoul"
+    },
+    {
+      "card": 93850690,
+      "effect": 1,
+      "locations": [
+        32
+      ],
+      "name": "相剑门：除外后调整等级",
+      "kind": "spell_effect",
+      "tags": [
+        "level_change"
+      ],
+      "priority": 40,
+      "component": "swordsoul",
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 32061192,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "睡鼠牌组除外",
+      "kind": "monster",
+      "tags": [
+        "deck_banish"
+      ],
+      "component": "maliss",
+      "priority": 88,
+      "publicKind": "starter",
+      "removalStops": false
+    },
+    {
+      "card": 69272449,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "白兔盖陷阱",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "maliss",
+      "priority": 76,
+      "publicKind": "search",
+      "removalStops": false
+    },
+    {
+      "card": 96676583,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "猫除外补牌",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "maliss",
+      "priority": 74,
+      "publicKind": "draw",
+      "removalStops": false
+    },
+    {
+      "card": 20938824,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "三月兔手牌补点",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "maliss",
+      "priority": 92,
+      "publicKind": "summon",
+      "removalStops": false
+    },
+    {
+      "card": 32061192,
+      "effect": 2,
+      "locations": [
+        32
+      ],
+      "name": "睡鼠除外复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "maliss",
+      "priority": 82,
+      "publicKind": "summon",
+      "removalStops": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 69272449,
+      "effect": 2,
+      "locations": [
+        32
+      ],
+      "name": "白兔除外复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "maliss",
+      "priority": 82,
+      "publicKind": "summon",
+      "removalStops": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 96676583,
+      "effect": 2,
+      "locations": [
+        32
+      ],
+      "name": "猫除外复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "maliss",
+      "priority": 80,
+      "publicKind": "summon",
+      "removalStops": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 30118811,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "备援手牌补点",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "maliss",
+      "priority": 83,
+      "publicKind": "summon",
+      "removalStops": false
+    },
+    {
+      "card": 30118811,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "备援检索调整",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "maliss",
+      "priority": 86,
+      "publicKind": "search",
+      "removalStops": false
+    },
+    {
+      "card": 3723262,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "男巫双体复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "maliss",
+      "priority": 96,
+      "publicKind": "summon",
+      "removalStops": false
+    },
+    {
+      "card": 52698008,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "小男巫检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "maliss",
+      "priority": 88,
+      "publicKind": "search",
+      "removalStops": false
+    },
+    {
+      "card": 59859086,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "飞溅复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "maliss",
+      "priority": 90,
+      "publicKind": "summon",
+      "removalStops": false
+    },
+    {
+      "card": 46947713,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "转码复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "maliss",
+      "priority": 94,
+      "publicKind": "summon",
+      "removalStops": false
+    },
+    {
+      "card": 68059897,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "红棋检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "maliss",
+      "priority": 88,
+      "publicKind": "search",
+      "removalStops": false
+    },
+    {
+      "card": 68059897,
+      "effect": 2,
+      "locations": [
+        32
+      ],
+      "name": "红棋复活并除外牌组",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "maliss",
+      "priority": 93,
+      "publicKind": "summon",
+      "removalStops": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 95454996,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "白棋墓地除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "component": "maliss",
+      "priority": 86,
+      "publicKind": "removal",
+      "removalStops": false
+    },
+    {
+      "card": 95454996,
+      "effect": 2,
+      "locations": [
+        32
+      ],
+      "name": "白棋除外复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special",
+        "deck_to_hand",
+        "draw"
+      ],
+      "component": "maliss",
+      "priority": 84,
+      "publicKind": "summon",
+      "removalStops": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 21848500,
+      "effect": 1,
+      "locations": [
+        32
+      ],
+      "name": "红心除外复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "maliss",
+      "priority": 87,
+      "publicKind": "summon",
+      "removalStops": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 21848500,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "红心场上除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "component": "maliss",
+      "priority": 92,
+      "publicKind": "removal",
+      "removalStops": false
+    },
+    {
+      "card": 39138610,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "协心多体复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "maliss",
+      "priority": 98,
+      "publicKind": "summon",
+      "removalStops": false
+    },
+    {
+      "card": 39138610,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "协心无效",
+      "kind": "monster",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "maliss",
+      "priority": 93,
+      "publicKind": "negation",
+      "removalStops": false
+    },
+    {
+      "card": 94722358,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "MTP 检索并除外",
+      "kind": "trap_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "maliss",
+      "priority": 89,
+      "publicKind": "search",
+      "removalStops": false,
+      "descriptionZero": true
+    },
+    {
+      "card": 20726052,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "GWC 复活",
+      "kind": "trap_activation",
+      "tags": [
+        "grave_special",
+        "banished_special"
+      ],
+      "component": "maliss",
+      "priority": 88,
+      "publicKind": "summon",
+      "removalStops": false,
+      "descriptionZero": true
+    },
+    {
+      "card": 68337209,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "地下界启动",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_banish"
+      ],
+      "component": "maliss",
+      "priority": 88,
+      "publicKind": "field-starter",
+      "removalStops": true,
+      "descriptionZero": true
+    },
+    {
+      "card": 40366667,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "descriptionZero": true,
+      "name": "灵王的波动：特召相关效果无效",
+      "kind": "trap_activation",
+      "tags": [
+        "interrupt"
+      ],
+      "component": "common",
+      "priority": 95
+    },
+    {
+      "card": 57111661,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "TB-11：卡组调度码丽丝身体",
+      "kind": "trap_activation",
+      "tags": [
+        "deck_special"
+      ],
+      "priority": 85,
+      "descriptionZero": true,
+      "component": "maliss",
+      "publicKind": "summon"
+    },
+    {
+      "card": 1225009,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "阿里安娜：拉比林斯检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "labrynth",
+      "priority": 85
+    },
+    {
+      "card": 1225009,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "阿里安娜：抽卡并手牌接续",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "hand_special"
+      ],
+      "component": "labrynth",
+      "priority": 78
+    },
+    {
+      "card": 92714517,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "大欢迎：卡组／手牌／墓地特殊召唤",
+      "kind": "trap_activation",
+      "tags": [
+        "deck_special",
+        "hand_special",
+        "grave_special"
+      ],
+      "component": "labrynth",
+      "priority": 100,
+      "descriptionZero": true
+    },
+    {
+      "card": 92714517,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "大欢迎墓地：返回场上卡",
+      "kind": "trap_effect",
+      "tags": [
+        "return"
+      ],
+      "component": "labrynth",
+      "priority": 85,
+      "descriptionZero": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 5380979,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "欢迎：卡组特殊召唤",
+      "kind": "trap_activation",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "labrynth",
+      "priority": 95
+    },
+    {
+      "card": 5380979,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "欢迎：墓地再盖放",
+      "kind": "trap_effect",
+      "tags": [
+        "grave_set"
+      ],
+      "component": "labrynth",
+      "priority": 65
+    },
+    {
+      "card": 81497285,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "白银姬：手牌特殊召唤",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "labrynth",
+      "priority": 75
+    },
+    {
+      "card": 81497285,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "白银姬：卡组盖放通常陷阱",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "labrynth",
+      "priority": 95
+    },
+    {
+      "card": 2347656,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "拉比林斯：墓地陷阱再盖放",
+      "kind": "monster",
+      "tags": [
+        "grave_set"
+      ],
+      "component": "labrynth",
+      "priority": 88
+    },
+    {
+      "card": 2347656,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "拉比林斯：破坏手牌或场上卡",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "component": "labrynth",
+      "priority": 85,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 2511,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "狂时钟：允许新盖陷阱发动",
+      "kind": "monster",
+      "tags": [
+        "trap_acceleration"
+      ],
+      "component": "labrynth",
+      "priority": 40,
+      "byMode": {
+        "named_chain": 70,
+        "monster_chain": 70
+      }
+    },
+    {
+      "card": 2511,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "狂时钟：回收或苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "grave_to_hand"
+      ],
+      "component": "labrynth",
+      "priority": 55
+    },
+    {
+      "card": 37629703,
+      "effect": 0,
+      "locations": [
+        2,
+        4
+      ],
+      "name": "龙饰灯：手牌／卡组盖放陷阱",
+      "kind": "monster",
+      "tags": [
+        "deck_set",
+        "hand_set"
+      ],
+      "component": "labrynth",
+      "priority": 85
+    },
+    {
+      "card": 37629703,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "龙饰灯：墓地资源回收",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "labrynth",
+      "priority": 60
+    },
+    {
+      "card": 74018812,
+      "effect": 0,
+      "locations": [
+        2,
+        4
+      ],
+      "name": "火吹炉：手牌／卡组盖放陷阱",
+      "kind": "monster",
+      "tags": [
+        "deck_set",
+        "hand_set"
+      ],
+      "component": "labrynth",
+      "priority": 85
+    },
+    {
+      "card": 74018812,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "火吹炉：墓地资源回收",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "labrynth",
+      "priority": 60
+    },
+    {
+      "card": 73602965,
+      "effect": 0,
+      "locations": [
+        2,
+        4
+      ],
+      "name": "阿里亚斯：手牌特召或盖放即用陷阱",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "hand_set"
+      ],
+      "component": "labrynth",
+      "priority": 80
+    },
+    {
+      "card": 73602965,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "阿里亚斯：墓地苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "labrynth",
+      "priority": 65,
+      "descriptionZero": true
+    },
+    {
+      "card": 6351147,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "事务回滚：复制墓地通常陷阱",
+      "kind": "trap_effect",
+      "tags": [
+        "copy_trap"
+      ],
+      "component": "labrynth",
+      "priority": 90,
+      "descriptionZero": true
+    },
+    {
+      "card": 6351147,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "事务回滚：复制对方墓地通常陷阱",
+      "kind": "trap_activation",
+      "tags": [
+        "copy_trap"
+      ],
+      "component": "labrynth",
+      "priority": 85,
+      "descriptionZero": true
+    },
+    {
+      "card": 24269961,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "阎摩：卡组／墓地破械检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "grave_to_hand"
+      ],
+      "component": "unchained",
+      "priority": 90
+    },
+    {
+      "card": 24269961,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "阎摩：恶魔族苏生并触发破械",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "grave_special"
+      ],
+      "component": "unchained",
+      "priority": 90
+    },
+    {
+      "card": 41165831,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "萨巴拉：破坏己方卡并特殊召唤",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "destroy_own"
+      ],
+      "component": "unchained",
+      "priority": 80,
+      "descriptionZero": true
+    },
+    {
+      "card": 41165831,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "萨巴拉：卡组盖放破械魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "unchained",
+      "priority": 80,
+      "descriptionZero": true
+    },
+    {
+      "card": 67680512,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "罗寂刹：使用对方怪兽连接召唤",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "remove_material"
+      ],
+      "component": "unchained",
+      "priority": 95
+    },
+    {
+      "card": 93084621,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "阿罗魃：使用对方怪兽连接召唤",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "remove_material"
+      ],
+      "component": "unchained",
+      "priority": 92
+    },
+    {
+      "card": 53417695,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "破械唱导：破坏并触发己方遗言",
+      "kind": "trap_activation",
+      "tags": [
+        "destroy",
+        "destroy_own"
+      ],
+      "component": "unchained",
+      "priority": 85
+    },
+    {
+      "card": 53417695,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "破械唱导：卡组特殊召唤",
+      "kind": "trap_effect",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "unchained",
+      "priority": 85
+    },
+    {
+      "card": 34022970,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "外燃：雷族炎属性检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "rank4_material"
+      ],
+      "component": "ryzeal",
+      "priority": 85
+    },
+    {
+      "card": 35844557,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "剑式阴极：炎族光属性检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "rank4_material"
+      ],
+      "component": "ryzeal",
+      "priority": 85
+    },
+    {
+      "card": 8633261,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "内燃：卡组特殊召唤",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "rank4_material"
+      ],
+      "component": "ryzeal",
+      "priority": 95
+    },
+    {
+      "card": 72238166,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "节式阳极：墓地苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "rank4_material"
+      ],
+      "component": "ryzeal",
+      "priority": 80
+    },
+    {
+      "card": 7511613,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "油电双动：补充素材",
+      "kind": "monster",
+      "tags": [
+        "attach_material"
+      ],
+      "component": "ryzeal",
+      "priority": 40
+    },
+    {
+      "card": 7511613,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "油电双动：卡组两卡检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "ryzeal",
+      "priority": 100
+    },
+    {
+      "card": 34909328,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "死旋爆震：补充素材",
+      "kind": "monster",
+      "tags": [
+        "attach_material"
+      ],
+      "component": "ryzeal",
+      "priority": 45
+    },
+    {
+      "card": 34909328,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "死旋爆震：取素材破坏",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "component": "ryzeal",
+      "priority": 85,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 6798031,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "交界机：建立持续怪兽效果无效",
+      "kind": "spell_activation",
+      "tags": [
+        "continuous_negation"
+      ],
+      "component": "ryzeal",
+      "priority": 90,
+      "descriptionZero": true
+    },
+    {
+      "card": 6798031,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "交界机：回收两卡并抽卡",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "recycle"
+      ],
+      "component": "ryzeal",
+      "priority": 70
+    },
+    {
+      "card": 60394026,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "插电：墓地或除外怪兽苏生",
+      "kind": "spell_activation",
+      "tags": [
+        "grave_special",
+        "banished_special",
+        "deck_attach"
+      ],
+      "component": "ryzeal",
+      "priority": 85
+    },
+    {
+      "card": 45852939,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "蚀之双子：苏生超量并补充素材",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "attach_material"
+      ],
+      "component": "ryzeal",
+      "priority": 85
+    },
+    {
+      "card": 66011101,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "杜加雷斯：抽卡／苏生／攻击强化",
+      "kind": "monster",
+      "tags": [
+        "utility"
+      ],
+      "component": "common",
+      "priority": 85,
+      "descriptionZero": true
+    },
+    {
+      "card": 29301450,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "S:P：场上或墓地除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "component": "common",
+      "priority": 85,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 29301450,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "S:P：暂时除外两只怪兽",
+      "kind": "monster",
+      "tags": [
+        "banish",
+        "temporary"
+      ],
+      "component": "common",
+      "priority": 85,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 50588353,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "继承玻纤：手牌／卡组调整特殊召唤",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "common",
+      "priority": 100
+    },
+    {
+      "card": 50588353,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "继承玻纤：额外同调调整特殊召唤",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "common",
+      "priority": 85
+    },
+    {
+      "card": 9742784,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "喷气同调士：墓地苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "common",
+      "priority": 80,
+      "descriptionZero": true
+    },
+    {
+      "card": 24010609,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "多任务战刀机：建立持续魔法资源引擎",
+      "kind": "spell_activation",
+      "tags": [],
+      "component": "sky_striker",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 50005218,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "零区：建立检索与特召场地",
+      "kind": "spell_activation",
+      "tags": [],
+      "component": "sky_striker",
+      "priority": 75,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 97616504,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "大力神基地：回收额外闪刀姬",
+      "kind": "spell_effect",
+      "tags": [
+        "recycle"
+      ],
+      "component": "sky_striker",
+      "priority": 65
+    },
+    {
+      "card": 73594093,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "炼装融合：回卡组并抽卡",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "recycle"
+      ],
+      "component": "common",
+      "priority": 65
+    },
+    {
+      "card": 9940036,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "分体论聚合员：墓地发动场上卡无效",
+      "kind": "monster",
+      "tags": [
+        "interrupt",
+        "targeted_field_negate"
+      ],
+      "component": "common",
+      "priority": 95,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 7477101,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "时空之七皇：检索四星展开资源",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "common",
+      "priority": 85,
+      "descriptionZero": true
+    },
+    {
+      "card": 85106525,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "篝火：炎族检索",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "common",
+      "priority": 80
+    },
+    {
+      "card": 87126721,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "喵喵豹猫：墓地／除外特召持续抽卡",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "draw_pressure"
+      ],
+      "component": "common",
+      "priority": 85
+    },
+    {
+      "card": 45484331,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "姬特：烙印检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "branded",
+      "priority": 85,
+      "descriptionZero": true
+    },
+    {
+      "card": 45484331,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "姬特：手牌特殊召唤",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "normal_summon_alternative"
+      ],
+      "component": "branded",
+      "priority": 65,
+      "descriptionZero": true
+    },
+    {
+      "card": 36577931,
+      "effect": 0,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "悲剧：死狱乡检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "branded",
+      "priority": 80,
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 17751597,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "烙印断罪：墓地烙印魔陷回收",
+      "kind": "trap_effect",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "branded",
+      "priority": 75,
+      "descriptionZero": true
+    },
+    {
+      "card": 22850702,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "混沌之双翼：特殊召唤成功时除外场上卡",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 95,
+      "purpose": "protect_board",
+      "component": "common"
+    },
+    {
+      "card": 93039339,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "提丰：回手并维持高攻击怪兽发动封锁",
+      "kind": "monster",
+      "tags": [
+        "return",
+        "activation_lock"
+      ],
+      "priority": 95,
+      "purpose": "protect_board",
+      "descriptionZero": false,
+      "component": "common"
+    },
+    {
+      "card": 94259633,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "阿尼玛：吸收连接区怪兽",
+      "kind": "monster",
+      "tags": [
+        "equip_opponent"
+      ],
+      "priority": 90,
+      "purpose": "protect_board",
+      "descriptionZero": false,
+      "component": "common"
+    },
+    {
+      "card": 30748475,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "达磨羯磨：全场盖放并送墓",
+      "kind": "trap_activation",
+      "tags": [
+        "board_wipe",
+        "face_down",
+        "send_to_grave"
+      ],
+      "priority": 100,
+      "purpose": "protect_board",
+      "descriptionZero": true,
+      "component": "common"
+    },
+    {
+      "card": 83326048,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "次元障壁：封锁指定召唤种类并无效",
+      "kind": "trap_activation",
+      "tags": [
+        "summon_lock",
+        "interrupt"
+      ],
+      "priority": 100,
+      "purpose": "stop_combo",
+      "descriptionZero": true,
+      "component": "common"
+    },
+    {
+      "card": 71607202,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "魔界特派员复活恶魔族",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "labrynth",
+      "priority": 80
+    },
+    {
+      "card": 45852939,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "蚀之双子追加怪兽攻击",
+      "kind": "monster",
+      "tags": [
+        "extra_attack"
+      ],
+      "component": "ryzeal",
+      "priority": 70
+    },
+    {
+      "card": 59438930,
+      "effect": 0,
+      "locations": [
+        2,
+        4
+      ],
+      "name": "幽鬼兔：破坏发动效果的场上卡",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 85,
+      "component": "common",
+      "descriptionZero": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 20938824,
+      "effect": 2,
+      "locations": [
+        32
+      ],
+      "name": "三月兔：回收除外的码丽丝怪兽",
+      "kind": "monster",
+      "tags": [
+        "banished_to_hand"
+      ],
+      "priority": 70,
+      "component": "maliss",
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 95454996,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "白棋：从卡组或墓地盖放陷阱",
+      "kind": "monster",
+      "tags": [
+        "deck_set",
+        "grave_set"
+      ],
+      "priority": 85,
+      "component": "maliss"
+    },
+    {
+      "card": 93453053,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "镜中奇像：除外本家并无效对方怪兽",
+      "kind": "trap_activation",
+      "tags": [
+        "negate",
+        "banish"
+      ],
+      "priority": 95,
+      "component": "maliss"
+    },
+    {
+      "card": 93453053,
+      "effect": 1,
+      "locations": [
+        32
+      ],
+      "name": "镜中奇像：除外墓地并检索",
+      "kind": "trap_effect",
+      "tags": [
+        "banish",
+        "deck_to_hand"
+      ],
+      "priority": 85,
+      "component": "maliss",
+      "banishTriggerFrom": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 25311006,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "三战之才：抽牌、夺取或手牌洗回",
+      "kind": "spell_activation",
+      "tags": [
+        "modal_resource_swing"
+      ],
+      "priority": 85,
+      "component": "common",
+      "descriptionZero": true
+    },
+    {
+      "card": 99550630,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "烈火再燃：破坏怪兽并可能追加后场",
+      "kind": "spell_activation",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 85,
+      "component": "skystriker",
+      "descriptionZero": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 25955749,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "妨害波纹：破坏盖卡并可能追加怪兽",
+      "kind": "spell_activation",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 80,
+      "component": "skystriker",
+      "descriptionZero": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 46772449,
+      "effect": 0,
+      "name": "励辉士 入魔蝇王：破坏其他全部场上卡",
+      "kind": "monster",
+      "tags": [
+        "board_wipe"
+      ],
+      "component": "common",
+      "priority": 110,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ],
+      "purpose": "protect_board",
+      "removalStops": false
+    },
+    {
+      "card": 67972302,
+      "effect": 0,
+      "name": "幸魂：追加通常召唤灵魂怪兽",
+      "kind": "monster",
+      "tags": [
+        "additional_normal",
+        "rank4_material"
+      ],
+      "component": "spirit",
+      "priority": 80,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 9627299,
+      "effect": 1,
+      "name": "斋狭依姬：追加通常召唤自身",
+      "kind": "monster",
+      "tags": [
+        "additional_normal",
+        "rank4_material"
+      ],
+      "component": "spirit",
+      "priority": 80,
+      "locations": [
+        2
+      ]
+    },
+    {
+      "card": 9627299,
+      "effect": 2,
+      "name": "斋狭依姬：检索四星光暗八百攻守怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "spirit",
+      "priority": 90,
+      "plainFieldTarget": true,
+      "locations": [
+        4
+      ]
+    },
+    {
+      "card": 68304193,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "独角兽检索本家魔法",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 95,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 68304193,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "独角兽额外里侧除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 85,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 32909498,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "芬里尔检索本家怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 90,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 32909498,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "芬里尔场上里侧除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 105,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 31149212,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "莱斯哈特手牌特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 80,
+      "component": "kashtira"
+    },
+    {
+      "card": 31149212,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "莱斯哈特除外卡组并升七星",
+      "kind": "monster",
+      "tags": [
+        "banish",
+        "rank7_material"
+      ],
+      "priority": 90,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 34447918,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "他化自在天牌组特召",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_special"
+      ],
+      "priority": 105,
+      "component": "kashtira",
+      "descriptionZero": true
+    },
+    {
+      "card": 34447918,
+      "effect": 0,
+      "locations": [
+        32
+      ],
+      "name": "他化自在天回收除外卡",
+      "kind": "spell_effect",
+      "tags": [
+        "banished_to_hand"
+      ],
+      "priority": 80,
+      "component": "kashtira",
+      "descriptionZero": true
+    },
+    {
+      "card": 69540484,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "停泊地卡片发动",
+      "kind": "spell_activation",
+      "tags": [
+        "additional_normal"
+      ],
+      "priority": 65,
+      "component": "kashtira",
+      "descriptionZero": true
+    },
+    {
+      "card": 69540484,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "停泊地复活本家",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_special",
+        "banished_special"
+      ],
+      "priority": 95,
+      "component": "kashtira"
+    },
+    {
+      "card": 69540484,
+      "effect": 2,
+      "locations": [
+        8
+      ],
+      "name": "停泊地墓地三卡里侧除外",
+      "kind": "spell_effect",
+      "tags": [
+        "banish"
+      ],
+      "priority": 90,
+      "component": "kashtira"
+    },
+    {
+      "card": 71832012,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "天魔世界检索",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 90,
+      "component": "kashtira",
+      "descriptionZero": true
+    },
+    {
+      "card": 71832012,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "天魔世界破坏",
+      "kind": "spell_effect",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 90,
+      "component": "kashtira"
+    },
+    {
+      "card": 33925864,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "根清净双方保留一怪",
+      "kind": "trap_activation",
+      "tags": [
+        "board_wipe",
+        "banish"
+      ],
+      "priority": 110,
+      "component": "kashtira",
+      "descriptionZero": true
+    },
+    {
+      "card": 33925864,
+      "effect": 1,
+      "locations": [
+        32
+      ],
+      "name": "根清净取回素材并特召",
+      "kind": "trap_effect",
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 95,
+      "component": "kashtira"
+    },
+    {
+      "card": 73542331,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "香格里拉准备阶段牌组特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "priority": 100,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 73542331,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "香格里拉封锁区域",
+      "kind": "monster",
+      "tags": [
+        "zone_lock"
+      ],
+      "priority": 85,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 48626373,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "阿莱斯哈特补充素材",
+      "kind": "monster",
+      "tags": [
+        "xyz_material"
+      ],
+      "priority": 65,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 48626373,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "阿莱斯哈特场上里侧除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 110,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 95474755,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "电脑兽额外里侧除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 90,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 95474755,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "电脑兽卡组里侧除外",
+      "kind": "monster",
+      "tags": [
+        "banish"
+      ],
+      "priority": 95,
+      "component": "kashtira",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 4928565,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "珠泪型俱舍手牌特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 75,
+      "component": "kashtira"
+    },
+    {
+      "card": 4928565,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "珠泪型俱舍堆墓三张",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "priority": 85,
+      "component": "kashtira",
+      "descriptionZero": true,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 4928565,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "珠泪型俱舍堆墓两张",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "priority": 75,
+      "component": "kashtira",
+      "descriptionZero": true
+    },
+    {
+      "card": 78534861,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "恐吓爪牙型俱舍手牌特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 80,
+      "component": "kashtira"
+    },
+    {
+      "card": 10389142,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "银河战斧鹰大量衍生物",
+      "kind": "monster",
+      "tags": [
+        "tokens"
+      ],
+      "priority": 105,
+      "component": "common",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 44097050,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "曙光女神百头龙产生衍生物",
+      "kind": "monster",
+      "tags": [
+        "tokens"
+      ],
+      "priority": 95,
+      "component": "common",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 44097050,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "曙光女神百头龙解放分支",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "destroy"
+      ],
+      "priority": 110,
+      "component": "common",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 21915012,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "小爱神烧血并检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 95,
+      "component": "common",
+      "plainFieldTarget": false
+    },
+    {
+      "card": 72090076,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "绿廊兽回收除外并特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 85,
+      "component": "common",
+      "plainFieldTarget": false
+    },
+    {
+      "card": 27548199,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "狞猛龙装备连接补充康",
+      "kind": "monster",
+      "tags": [
+        "equip",
+        "negation_setup"
+      ],
+      "priority": 95,
+      "component": "common",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 27548199,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "狞猛龙发动无效",
+      "kind": "monster",
+      "tags": [
+        "negation"
+      ],
+      "priority": 105,
+      "component": "common",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 65741786,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "百变莱娜加速连接",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "priority": 100,
+      "component": "common",
+      "plainFieldTarget": true
+    },
+    {
+      "card": 53143898,
+      "effect": 0,
+      "name": "傀儡师盖放",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "deck_set"
+      ],
+      "priority": 85,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 53143898,
+      "effect": 1,
+      "name": "傀儡师苏生",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "grave_special"
+      ],
+      "priority": 90,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 42790071,
+      "effect": 0,
+      "name": "诈骗者自身特召",
+      "kind": "monster",
+      "locations": [
+        2
+      ],
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 90,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 42790071,
+      "effect": 1,
+      "name": "诈骗者卡组特召",
+      "oncePerTurnUse": true,
+      "spentFieldNegationPriority": 0,
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "deck_special"
+      ],
+      "priority": 100,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 25533642,
+      "effect": 0,
+      "name": "梅露辛送墓",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "field_to_grave"
+      ],
+      "priority": 100,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 25533642,
+      "effect": 1,
+      "name": "梅露辛检索",
+      "kind": "monster",
+      "locations": [
+        16
+      ],
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 90,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 89538537,
+      "effect": 0,
+      "name": "羽衣精回手",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "field_to_hand"
+      ],
+      "priority": 95,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 89538537,
+      "effect": 1,
+      "name": "羽衣精回收",
+      "kind": "monster",
+      "locations": [
+        16
+      ],
+      "tags": [
+        "grave_to_hand"
+      ],
+      "priority": 75,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 1508649,
+      "effect": 0,
+      "name": "赫斯提魔陷康",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "negate"
+      ],
+      "priority": 100,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 1508649,
+      "effect": 1,
+      "name": "赫斯提检索",
+      "kind": "monster",
+      "locations": [
+        16
+      ],
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 90,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 27541563,
+      "effect": 1,
+      "name": "协议怪效康",
+      "kind": "trap_effect",
+      "locations": [
+        8
+      ],
+      "tags": [
+        "negate",
+        "destroy"
+      ],
+      "priority": 100,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 53936268,
+      "effect": 0,
+      "name": "欺骗攻击检索",
+      "kind": "trap_effect",
+      "locations": [
+        8
+      ],
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 90,
+      "plainFieldTarget": false,
+      "descriptionZero": true
+    },
+    {
+      "card": 35146019,
+      "effect": 0,
+      "name": "物化苏生",
+      "kind": "trap_activation",
+      "locations": [
+        8
+      ],
+      "tags": [
+        "grave_special"
+      ],
+      "priority": 90,
+      "plainFieldTarget": false,
+      "descriptionZero": true
+    },
+    {
+      "card": 27132400,
+      "effect": 0,
+      "name": "鬼火自身特召",
+      "kind": "monster",
+      "locations": [
+        2
+      ],
+      "tags": [
+        "hand_special"
+      ],
+      "priority": 85,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 27132400,
+      "effect": 1,
+      "name": "鬼火苏生",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "grave_special"
+      ],
+      "priority": 90,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 61470213,
+      "effect": 0,
+      "name": "提泰妮娅盖放",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "deck_set"
+      ],
+      "priority": 90,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 61470213,
+      "effect": 1,
+      "name": "提泰妮娅夺控",
+      "kind": "monster",
+      "locations": [
+        4
+      ],
+      "tags": [
+        "control"
+      ],
+      "priority": 100,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 18144506,
+      "effect": 0,
+      "name": "羽毛扫后场清除",
+      "kind": "spell_activation",
+      "tags": [
+        "destroy",
+        "mass_backrow_removal"
+      ],
+      "priority": 100,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 49238328,
+      "effect": 0,
+      "name": "金满之壶补充手牌",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 85,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 40605147,
+      "effect": 0,
+      "name": "神之通告效果无效",
+      "kind": "trap_activation",
+      "tags": [
+        "negate"
+      ],
+      "priority": 100,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 41420027,
+      "effect": 0,
+      "name": "神之宣告发动无效",
+      "kind": "trap_activation",
+      "tags": [
+        "negate"
+      ],
+      "priority": 100,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 61740673,
+      "effect": 0,
+      "name": "敕命魔法压制",
+      "kind": "trap_activation",
+      "tags": [
+        "negate"
+      ],
+      "priority": 90,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 27541563,
+      "effect": 0,
+      "name": "协议保护场上效果",
+      "kind": "trap_activation",
+      "tags": [
+        "protection"
+      ],
+      "priority": 90,
+      "descriptionZero": true,
+      "locations": [
+        8
+      ]
+    },
+    {
+      "card": 31786629,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "雷龙弃手检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 65,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 44586426,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "太阳电池人堆墓",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "priority": 85,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 44586426,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "太阳电池人衍生物",
+      "kind": "monster",
+      "tags": [
+        "token_special"
+      ],
+      "priority": 75,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 92998610,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "孤高除兽除外手卡与牌组",
+      "kind": "monster",
+      "tags": [
+        "deck_banish"
+      ],
+      "priority": 95,
+      "plainFieldTarget": true,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 92998610,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "孤高除兽回收除外",
+      "kind": "monster",
+      "tags": [
+        "banished_to_hand"
+      ],
+      "priority": 65,
+      "plainFieldTarget": false,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 95238394,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "雷龙融合",
+      "kind": "spell_activation",
+      "tags": [
+        "fusion_summon",
+        "extra_special"
+      ],
+      "priority": 100,
+      "plainFieldTarget": false,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 95238394,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "雷龙融合墓地检索",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 92,
+      "plainFieldTarget": false,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 41685633,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "雷神龙破坏",
+      "kind": "monster",
+      "tags": [
+        "destroy"
+      ],
+      "priority": 95,
+      "plainFieldTarget": true
+    },
+    {
+      "card": 83152482,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "运输车卡组装备",
+      "kind": "monster",
+      "tags": [
+        "deck_equip"
+      ],
+      "priority": 100,
+      "plainFieldTarget": true,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 56713174,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "雷电龙弃手同名检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 65,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 56713174,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "雷电龙离场或除外检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 95,
+      "plainFieldTarget": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        16
+      ],
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 29596581,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "雷兽龙弃手回收",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand",
+        "banished_to_hand"
+      ],
+      "priority": 80,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 29596581,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "雷兽龙离场或除外特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "priority": 95,
+      "plainFieldTarget": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        16
+      ],
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 83107873,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "雷鸟龙弃手复活",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "banished_special"
+      ],
+      "priority": 95,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 83107873,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "雷鸟龙换手",
+      "kind": "monster",
+      "tags": [
+        "draw"
+      ],
+      "priority": 70,
+      "plainFieldTarget": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        16
+      ],
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 20318029,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "雷源龙增攻",
+      "kind": "monster",
+      "tags": [
+        "attack_boost"
+      ],
+      "priority": 35,
+      "plainFieldTarget": false
+    },
+    {
+      "card": 20318029,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "雷源龙同名检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "priority": 75,
+      "plainFieldTarget": false,
+      "banishTriggerFrom": [
+        2,
+        4,
+        16
+      ],
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 60764609,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "刻印群魔的刻魔锻冶师：弃手检索魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "fiendsmith",
+      "priority": 93,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 60764609,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "刻印群魔的刻魔锻冶师：回收光恶魔并自苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "fiendsmith",
+      "priority": 85,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 28803166,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "红泪之魔 落泪：堆墓刻魔卡",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "fiendsmith",
+      "priority": 95,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 28803166,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "红泪之魔 落泪：回卡组并苏生连接怪兽",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "fiendsmith",
+      "priority": 78,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 2463794,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "刻魔的镇魂棺：解放自身调度刻魔",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "fiendsmith",
+      "priority": 98
+    },
+    {
+      "card": 49867899,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "刻魔的大圣棺：回收墓地素材融合",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "fusion_summon",
+        "recycle"
+      ],
+      "component": "fiendsmith",
+      "priority": 96,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 98567237,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "刻魔的咏圣：检索光恶魔后弃牌",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "fiendsmith",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 98567237,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "刻魔的咏圣：除外自身融合",
+      "kind": "spell_effect",
+      "tags": [
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "fiendsmith",
+      "priority": 88,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 84433129,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "星式热气雷火沸动机：盖放本家魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "ryzeal",
+      "priority": 85,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 33787730,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "雷火沸动霍尔洞推进器：破坏表侧卡并补充素材",
+      "kind": "trap_activation",
+      "tags": [
+        "destroy",
+        "attach_material"
+      ],
+      "component": "ryzeal",
+      "priority": 80,
+      "oncePerTurnUse": true,
+      "purpose": "protect_board"
+    },
+    {
+      "card": 33787730,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "雷火沸动霍尔洞推进器：除外自身进行超量召唤",
+      "kind": "trap_effect",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "ryzeal",
+      "priority": 85,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 61116514,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "掌式永磁雷火沸动机：伤害计算时送墓四星增攻",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave",
+        "attack_change"
+      ],
+      "component": "ryzeal",
+      "priority": 65
+    },
+    {
+      "card": 75500286,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "封印之黄金柜：从卡组除外启动",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_banish"
+      ],
+      "component": "maliss",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 1475311,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "暗之诱惑：抽二后从手卡除外暗属性",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "draw",
+        "banish"
+      ],
+      "component": "maliss",
+      "priority": 76,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 30342076,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "连接解码员：作为连接素材送墓后苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "maliss",
+      "priority": 78,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 61245672,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "解码语者·炽热之魂：抽卡并可调度额外连接怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "draw",
+        "extra_special"
+      ],
+      "component": "maliss",
+      "priority": 70,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 6153210,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "计都星辰：检索怪兽并可融合",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "dracotail",
+      "priority": 96,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 32548318,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "罗睺星辰：可用卡组素材融合",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_grave",
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "dracotail",
+      "priority": 100,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 75003700,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "星辰枪手 巨蟹魔：检索星辰怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "dracotail",
+      "priority": 94,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 75003700,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "星辰枪手 巨蟹魔：融合素材送墓盖魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "dracotail",
+      "priority": 80,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 1498449,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "星辰炮手 宝瓶魔：弃手进行融合",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "dracotail",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 1498449,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "星辰炮手 宝瓶魔：融合素材送墓盖魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "dracotail",
+      "priority": 80,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 7375867,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "星辰龙 天蝎龙：双方主要阶段融合",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "dracotail",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 7375867,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "星辰龙 天蝎龙：融合素材送墓盖魔陷并可无效怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_set",
+        "negate"
+      ],
+      "component": "dracotail",
+      "priority": 87,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 81560239,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "巳剑降临：从卡组或手卡仪式召唤",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_special",
+        "hand_special"
+      ],
+      "component": "mitsurugi",
+      "priority": 98,
+      "note": "两种仪式各限选择一次，共用描述。仅从卡组仪式召唤的分支由原核提供灰流丽。"
+    },
+    {
+      "card": 45171524,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "巳剑劝请：检索或调度巳剑怪兽",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "hand_special",
+        "grave_special"
+      ],
+      "component": "mitsurugi",
+      "priority": 92
+    },
+    {
+      "card": 13332685,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "天羽羽斩之巳剑：从卡组特召后解放",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "mitsurugi",
+      "priority": 100,
+      "note": "每场决斗只能使用一次。"
+    },
+    {
+      "card": 13332685,
+      "effect": 2,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "天羽羽斩之巳剑：被解放检索并可特召自身",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "self_special"
+      ],
+      "component": "mitsurugi",
+      "priority": 96,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 19899073,
+      "effect": 2,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "天丛云之巳剑：被解放检索并可特召自身",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "self_special"
+      ],
+      "component": "mitsurugi",
+      "priority": 96,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 18176525,
+      "effect": 0,
+      "locations": [
+        4,
+        16,
+        32
+      ],
+      "name": "巳剑之尊 佐士：登场或被解放检索魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "mitsurugi",
+      "priority": 94,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 82782870,
+      "effect": 0,
+      "locations": [
+        4,
+        16,
+        32
+      ],
+      "name": "巳剑之尊 草那艺：登场或被解放回收巳剑卡",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand",
+        "banished_to_hand"
+      ],
+      "component": "mitsurugi",
+      "priority": 78,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 30581601,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "味美喵★点心抓取猫：从手卡或卡组放置场地",
+      "kind": "monster",
+      "tags": [
+        "deck_place"
+      ],
+      "component": "yummy",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 30581601,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "味美喵★点心抓取猫：进行同调召唤",
+      "kind": "monster",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "yummy",
+      "priority": 96
+    },
+    {
+      "card": 31425736,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "奶油蛋糕杯猫☆味美喵：检索本家或抽卡",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "draw"
+      ],
+      "component": "yummy",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 31603289,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "奶油蛋糕杯猫★味美喵奖品：检索两只怪兽后弃牌",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "yummy",
+      "priority": 98,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 31603289,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "奶油蛋糕杯猫★味美喵奖品：返回额外苏生最多两只",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "yummy",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 66975205,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "味美喵娱乐☆小巧可爱箱庭：苏生一星味美喵",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "yummy",
+      "priority": 85,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 86762958,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "协助摆位★味美喵！：除外自身堆墓味美喵卡",
+      "kind": "trap_effect",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "yummy",
+      "priority": 80,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        1,
+        2
+      ]
+    },
+    {
+      "card": 56870908,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "味美☆味美☆味美喵：响应对方效果进行连接召唤",
+      "kind": "spell_effect",
+      "tags": [
+        "extra_special"
+      ],
+      "component": "yummy",
+      "priority": 83,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 25592142,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "白森林的阿斯忒瑞亚：调度光魔法师调整",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "white_forest",
+      "priority": 97,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 25592142,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "白森林的阿斯忒瑞亚：魔陷作为费用送墓后自苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "white_forest",
+      "priority": 82,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 98385955,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "白森林的森厄维：检索白森林魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "white_forest",
+      "priority": 91,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 98385955,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "白森林的森厄维：回收同调怪兽后自苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special",
+        "recycle"
+      ],
+      "component": "white_forest",
+      "priority": 80,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 61980241,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "白森林的莉泽特：手牌特召并检索怪兽",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_to_hand"
+      ],
+      "component": "white_forest",
+      "priority": 95,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 38648860,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "白森林的圣徒 莉泽特：蓟花融合",
+      "kind": "monster",
+      "tags": [
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "white_forest",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 38648860,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "白森林的圣徒 莉泽特：同调素材送墓检索罪宝",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "white_forest",
+      "priority": 88,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 66328392,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "罪宝的欺骗：解放怪兽检索蓟花卡",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "azamina",
+      "priority": 97,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 66328392,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "罪宝的欺骗：结束阶段重新盖放",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_set"
+      ],
+      "component": "azamina",
+      "priority": 70,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 94845588,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "神圣蓟花：送墓罪宝进行融合",
+      "kind": "spell_activation",
+      "tags": [
+        "extra_special",
+        "fusion_summon"
+      ],
+      "component": "azamina",
+      "priority": 97
+    },
+    {
+      "card": 94845588,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "神圣蓟花：回收蓟花并返回手卡",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_to_hand",
+        "recycle"
+      ],
+      "component": "azamina",
+      "priority": 78,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 73391962,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "告死圣徒 濡血蝠鬼：融合召唤检索蓟花或罪宝",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "azamina",
+      "priority": 95,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 46396218,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "背信圣徒 森厄狼母：解放自身无效效果",
+      "kind": "monster",
+      "tags": [
+        "negate"
+      ],
+      "component": "azamina",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 85065943,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "圣蓟花：从卡组或额外调度蓟花",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "extra_special"
+      ],
+      "component": "azamina",
+      "priority": 88,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 9674034,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "蛇眼梣树灵：检索炎属性一星",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "snake_eye",
+      "priority": 96,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 9674034,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "蛇眼梣树灵：送墓两卡调度蛇眼",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "snake_eye",
+      "priority": 97,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 90241276,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "蛇眼炎磷：检索后自身特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "snake_eye",
+      "priority": 82,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 90241276,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "蛇眼炎磷：检索蛇眼魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "snake_eye",
+      "priority": 93,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 89023486,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "原罪宝-蛇眼：调度炎属性一星",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_special",
+        "hand_special"
+      ],
+      "component": "snake_eye",
+      "priority": 98,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 89023486,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "原罪宝-蛇眼：检索并回收墓地怪兽",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "recycle"
+      ],
+      "component": "snake_eye",
+      "priority": 85,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 48452496,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "蛇眼炎龙：送墓苏生两只炎属性一星",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "snake_eye",
+      "priority": 92,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 57554544,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "炎王的孤岛：破坏并检索炎王",
+      "kind": "spell_effect",
+      "tags": [
+        "destroy_own",
+        "deck_to_hand"
+      ],
+      "component": "fire_king",
+      "priority": 96,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 57554544,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "炎王的孤岛：手牌特召炎属性鸟兽族",
+      "kind": "spell_effect",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "fire_king",
+      "priority": 73,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 65305978,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "炎王的圣域：放置孤岛或进行炎属性超量召唤",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_place",
+        "extra_special"
+      ],
+      "component": "fire_king",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "note": "卡发动与后续效果在魔陷区均为描述0，只按共有范围判断。",
+      "allowedModes": [
+        "field_card",
+        "effect_chain",
+        "spell_trap_chain",
+        "named_chain"
+      ]
+    },
+    {
+      "card": 66431519,
+      "effect": 0,
+      "locations": [
+        2,
+        16
+      ],
+      "name": "圣炎王 大鹏不死鸟：炎属性怪兽被破坏后特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "grave_special"
+      ],
+      "component": "fire_king",
+      "priority": 88,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 66431519,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "圣炎王 大鹏不死鸟：破坏炎属性怪兽并增攻",
+      "kind": "monster",
+      "tags": [
+        "destroy_own",
+        "attack_change"
+      ],
+      "component": "fire_king",
+      "priority": 88,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 2526224,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "炎王神兽 麒麟：被破坏送墓后特召并可破坏",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "grave_special",
+        "destroy"
+      ],
+      "component": "fire_king",
+      "priority": 91,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 2772337,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "赐炎之咎姬：苏生炎属性怪兽",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "fire_king",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 2772337,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "赐炎之咎姬：破坏双方怪兽并自苏生",
+      "kind": "monster",
+      "tags": [
+        "destroy",
+        "grave_special",
+        "self_special"
+      ],
+      "component": "fire_king",
+      "priority": 93,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 93729896,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "噩梦之玉座：检索或破坏零攻守恶魔族",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "destroy_own"
+      ],
+      "component": "yubel",
+      "priority": 98,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 93729896,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "噩梦之玉座：调度相邻等级于贝尔",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "grave_to_hand",
+        "banished_to_hand",
+        "hand_special"
+      ],
+      "component": "yubel",
+      "priority": 87
+    },
+    {
+      "card": 81034083,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "暗黑之招来神：通召检索幻魔或关联卡",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "yubel",
+      "priority": 93,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 65261141,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "噩梦之苦痛：破坏暗属性并检索",
+      "kind": "spell_effect",
+      "tags": [
+        "destroy_own",
+        "deck_to_hand"
+      ],
+      "component": "yubel",
+      "priority": 96,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 90829280,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "于贝尔精灵：特召检索或盖放关联魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_set"
+      ],
+      "component": "yubel",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 90829280,
+      "effect": 3,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "于贝尔精灵：被破坏调度于贝尔",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special",
+        "grave_special",
+        "banished_special"
+      ],
+      "component": "yubel",
+      "priority": 87,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 80312545,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "七精的解门：检索幻魔或关联怪兽",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "yubel",
+      "priority": 92,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 80312545,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "七精的解门：弃牌苏生零攻守恶魔族",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "yubel",
+      "priority": 81
+    },
+    {
+      "card": 29302858,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "征服斗魂 螺禅：检索非战士族怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "vanquish_soul",
+      "priority": 98,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 29280200,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "征服斗魂 狂爱博士：检索本家魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "vanquish_soul",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 35550352,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "向征服斗魂进发！：检索不同属性怪兽",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "vanquish_soul",
+      "priority": 88,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 9091064,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "征服斗魂 蛟龙：展示两只炎属性检索",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "vanquish_soul",
+      "priority": 91,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 28168628,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "斗神的虚像：手牌特召征服斗魂",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "vanquish_soul",
+      "priority": 85,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 28168628,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "斗神的虚像：回收征服斗魂怪兽",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "vanquish_soul",
+      "priority": 78,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 92248362,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "K9-17号 饭纲：对方使用手牌或墓地怪兽效果后特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "k9",
+      "priority": 80,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 92248362,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "K9-17号 饭纲：登场堆墓K9卡",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "k9",
+      "priority": 94,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 28642461,
+      "effect": 1,
+      "locations": [
+        2
+      ],
+      "name": "K9-66a号 霜妖：展示并特召两只五星",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "k9",
+      "priority": 94,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 28642461,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "K9-66a号 霜妖：检索非水族K9怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "k9",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 27420823,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "K9-17号 “撕裂者”：检索并可盖放速攻魔法",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_set",
+        "grave_set"
+      ],
+      "component": "k9",
+      "priority": 99,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 55031170,
+      "effect": 1,
+      "locations": [
+        2
+      ],
+      "name": "K9-66b号 灯鬼：手牌与墓地双体特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "grave_special"
+      ],
+      "component": "k9",
+      "priority": 93,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 55031170,
+      "effect": 2,
+      "locations": [
+        4
+      ],
+      "name": "K9-66b号 灯鬼：检索K9魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "k9",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 80181649,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "“K9案件”：检索K9怪兽",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "k9",
+      "priority": 90
+    },
+    {
+      "card": 37495766,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "救援ACE队 涡轮湍流消防战车：除外墓地两卡特召",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "rescue_ace",
+      "priority": 80,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 37495766,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "救援ACE队 涡轮湍流消防战车：盖放最多四张异名速攻魔法或通常陷阱",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "rescue_ace",
+      "priority": 100,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 37617348,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "救援ACE队 消防栓：检索本家怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "rescue_ace",
+      "priority": 94,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 61292243,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "E紧急！：卡组特召后解放",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "rescue_ace",
+      "priority": 97,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 61292243,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "E紧急！：墓地除外盖放陷阱",
+      "kind": "spell_effect",
+      "tags": [
+        "grave_set"
+      ],
+      "component": "rescue_ace",
+      "priority": 72,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 65734501,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "救援ACE队 空中起吊员：检索本家魔法",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "rescue_ace",
+      "priority": 95,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 47425162,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "救援ACE队 消防摩托车：解放自身检索并可特召",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "hand_special"
+      ],
+      "component": "rescue_ace",
+      "priority": 90,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 26236560,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "破械童子 阿罗汉：破坏己方卡并特召",
+      "kind": "monster",
+      "tags": [
+        "destroy_own",
+        "hand_special"
+      ],
+      "component": "unchained",
+      "priority": 82,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 26236560,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "破械童子 阿罗汉：被破坏后调度破械",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "unchained",
+      "priority": 87,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 53624265,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "破械童子 罗鬼刹：被破坏后调度破械",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "unchained",
+      "priority": 87,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 31588572,
+      "effect": 1,
+      "locations": [
+        16,
+        32
+      ],
+      "name": "破械童子 娑罗摩：被破坏后调度破械",
+      "kind": "monster",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "unchained",
+      "priority": 87,
+      "oncePerTurnUse": true,
+      "graveTriggerOnly": true
+    },
+    {
+      "card": 88554436,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "破械神 萨玛：破坏恶魔或盖卡并自苏生",
+      "kind": "monster",
+      "tags": [
+        "destroy_own",
+        "grave_special",
+        "self_special"
+      ],
+      "component": "unchained",
+      "priority": 88,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 54498517,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "巨大喷流卫星闪灵：调度二星并限制双方特召",
+      "kind": "monster",
+      "tags": [
+        "deck_special",
+        "summon_lock"
+      ],
+      "component": "spright",
+      "priority": 100,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 76145933,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "卫星闪灵·蓝色喷流灵：检索本家怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "spright",
+      "priority": 93,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 13533678,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "卫星闪灵·喷流灵：检索本家魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "spright",
+      "priority": 91,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 15443125,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "卫星闪灵启辉器：调度本家怪兽",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "spright",
+      "priority": 96,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 72329844,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "卫星闪灵迅妖龙炮：堆墓二星怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "spright",
+      "priority": 92,
+      "oncePerTurnUse": true,
+      "oncePerTurnSharedEffects": [
+        0,
+        1
+      ]
+    },
+    {
+      "card": 56506740,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "原石的皇脉：发动检索或宣言通常怪兽特召",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "deck_special",
+        "hand_special",
+        "grave_special"
+      ],
+      "component": "primite",
+      "priority": 95,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "note": "卡发动与后续效果在魔陷区均为描述0，只按共有范围判断。两项各限使用一次，均涉及卡组加手或特召。",
+      "allowedModes": [
+        "field_card",
+        "effect_chain",
+        "spell_trap_chain",
+        "named_chain",
+        "ash",
+        "deck_effect"
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 63198739,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "原石龙 变种绿柱石龙：通召盖放原石魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_set"
+      ],
+      "component": "primite",
+      "priority": 92
+    },
+    {
+      "card": 63198739,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "原石龙 变种绿柱石龙：解放自身堆墓通常怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave"
+      ],
+      "component": "primite",
+      "priority": 81,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 63198739,
+      "effect": 2,
+      "locations": [
+        16
+      ],
+      "name": "原石龙 变种绿柱石龙：准备阶段回手",
+      "kind": "monster",
+      "tags": [
+        "grave_to_hand"
+      ],
+      "component": "primite",
+      "priority": 68,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 99161253,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "原石融合：回收素材融合龙族",
+      "kind": "spell_activation",
+      "tags": [
+        "extra_special",
+        "fusion_summon",
+        "recycle"
+      ],
+      "component": "primite",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 99161253,
+      "effect": 1,
+      "locations": [
+        16
+      ],
+      "name": "原石融合：除外自身检索或回收上级原石怪兽",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand",
+        "grave_to_hand"
+      ],
+      "component": "primite",
+      "priority": 85,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 30336082,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "杯满的灿幻庄：主要阶段一保护炎属性龙族",
+      "kind": "spell_activation",
+      "tags": [
+        "protection"
+      ],
+      "component": "tenpai",
+      "priority": 96,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 30336082,
+      "effect": 1,
+      "locations": [
+        8
+      ],
+      "name": "杯满的灿幻庄：检索天杯龙后弃牌",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "tenpai",
+      "priority": 97,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 39931513,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "天杯龙 白龙：检索或盖放灿幻魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand",
+        "deck_set"
+      ],
+      "component": "tenpai",
+      "priority": 95,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 65326118,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "天杯龙 发龙：苏生下级炎属性龙族",
+      "kind": "monster",
+      "tags": [
+        "grave_special"
+      ],
+      "component": "tenpai",
+      "priority": 87,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 91810826,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "天杯龙 中龙：伤害步骤开始时调度下级炎属性龙族",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "tenpai",
+      "priority": 95,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 23657016,
+      "effect": 1,
+      "locations": [
+        4
+      ],
+      "name": "幻禄之天杯龙：解放自身调度天杯龙",
+      "kind": "monster",
+      "tags": [
+        "deck_special"
+      ],
+      "component": "tenpai",
+      "priority": 93,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 66730191,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "灿幻开门：检索或手牌特召炎属性龙族",
+      "kind": "spell_activation",
+      "tags": [
+        "deck_to_hand",
+        "hand_special"
+      ],
+      "component": "tenpai",
+      "priority": 97,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 25801745,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "肃声的祈祷者 理：放置永续魔陷",
+      "kind": "monster",
+      "tags": [
+        "deck_place"
+      ],
+      "component": "voiceless_voice",
+      "priority": 97,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 25801745,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "肃声的祈祷者 理：仪式怪兽特召后自苏生",
+      "kind": "monster",
+      "tags": [
+        "grave_special",
+        "self_special"
+      ],
+      "component": "voiceless_voice",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 51296484,
+      "effect": 0,
+      "locations": [
+        2
+      ],
+      "name": "肃声的龙贤姬 萨菲拉：堆墓仪式魔法并可调度仪式怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_grave",
+        "deck_to_hand",
+        "grave_to_hand"
+      ],
+      "component": "voiceless_voice",
+      "priority": 97,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 51296484,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "肃声的龙贤姬 萨菲拉：除外自身从手卡仪式召唤",
+      "kind": "monster",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "voiceless_voice",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 98477480,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "肃声之结界：检索肃声卡或法理守护者",
+      "kind": "spell_effect",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "voiceless_voice",
+      "priority": 94,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 10774240,
+      "effect": 0,
+      "locations": [
+        4
+      ],
+      "name": "肃声之守护者 法理守护者：仪式召唤检索怪兽",
+      "kind": "monster",
+      "tags": [
+        "deck_to_hand"
+      ],
+      "component": "voiceless_voice",
+      "priority": 92,
+      "oncePerTurnUse": true
+    },
+    {
+      "card": 52472775,
+      "effect": 0,
+      "locations": [
+        8
+      ],
+      "name": "肃声之祈祷：从手卡仪式召唤",
+      "kind": "spell_activation",
+      "tags": [
+        "hand_special"
+      ],
+      "component": "voiceless_voice",
+      "priority": 90,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ]
+    },
+    {
+      "card": 52472775,
+      "effect": 0,
+      "locations": [
+        16
+      ],
+      "name": "肃声之祈祷：仪式怪兽离场后调度仪式怪兽",
+      "kind": "spell_effect",
+      "tags": [
+        "hand_special",
+        "deck_special"
+      ],
+      "component": "voiceless_voice",
+      "priority": 85,
+      "descriptionZero": true,
+      "descriptions": [
+        0
+      ],
+      "oncePerTurnUse": true
+    }
+  ],
+  "sources": [
+    "MDPro3-source/MDPro3-master/Data/locales/zh-CN/cards.cdb",
+    "MDPro3-source/MDPro3-master/Data/script.zip",
+    "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=13507&ope=2&request_locale=cn",
+    "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=12950&ope=2&request_locale=cn",
+    "Local cards.cdb and script.zip: Kashtira effects audited in experiments/kashtira/COVERAGE.md",
+    "Local script.zip Thunder Dragon effects and mutually exclusive hard once per turn audited in experiments/thunderdragon/card-audit.json"
+  ],
+  "defaults_enabled": false,
+  "description": "One canonical shared table; optional defaults are disabled in training/evaluation.",
+  "removalRules": [
+    {
+      "card": 20001443,
+      "mode": "material_pair",
+      "companions": [
+        20001444,
+        56495148,
+        93490857
+      ],
+      "priority": 92,
+      "reason": "公开的相剑本体与调整衍生物已配对；移除本体阻断同调素材，衍生物效果已结算，不按无效计算"
+    },
+    {
+      "card": 56495147,
+      "mode": "material_pair",
+      "companions": [
+        20001444,
+        56495148,
+        93490857
+      ],
+      "priority": 92,
+      "reason": "公开的相剑本体与调整衍生物已配对；移除本体阻断同调素材，衍生物效果已结算，不按无效计算"
+    },
+    {
+      "card": 93490856,
+      "mode": "material_pair",
+      "companions": [
+        20001444,
+        56495148,
+        93490857
+      ],
+      "priority": 92,
+      "reason": "公开的相剑本体与调整衍生物已配对；移除本体阻断同调素材，衍生物效果已结算，不按无效计算"
+    },
+    {
+      "card": 68468459,
+      "mode": "source_required",
+      "effect": 0,
+      "descriptionZero": true,
+      "priority": 97,
+      "reason": "阿不思融合要求自身仍与效果有关；移除本体切断该次融合，其他已发动效果仍分别处理"
+    },
+    {
+      "card": 83755611,
+      "mode": "future_effect",
+      "effect": 0,
+      "priority": 91,
+      "reason": "辉龙星回卡组仍会结算；现在移除本体，阻止之后启动破坏场卡并苏生的第二效果"
+    },
+    {
+      "card": 45883110,
+      "mode": "future_effect",
+      "effect": 0,
+      "priority": 86,
+      "reason": "奎姆的堆墓仍会结算；移除留场的后续苏生引擎，避免额外卡组离开后继续接续"
+    },
+    {
+      "card": 84815190,
+      "mode": "future_effect",
+      "effect": 0,
+      "priority": 94,
+      "reason": "鲜花主动破坏时，整张场上卡无效同时压制其后续发动无效能力；单次连锁无效不获得这项收益。未确认能力已经消耗时采用该留场威胁估计。"
+    },
+    {
+      "card": 7511613,
+      "mode": "future_effect",
+      "effect": 0,
+      "priority": 100,
+      "reason": "整张场上卡无效可在补素材时一并阻止之后的两卡检索；单次连锁无效等待实际检索"
+    },
+    {
+      "card": 34909328,
+      "mode": "future_effect",
+      "effect": 0,
+      "priority": 96,
+      "reason": "整张场上卡无效压制后续多次破坏与破坏代替；单次连锁无效不只为补素材消耗"
+    },
+    {
+      "card": 34909328,
+      "mode": "future_effect",
+      "effect": 1,
+      "priority": 96,
+      "reason": "整张场上卡无效同时压制后续多次破坏与破坏代替"
+    },
+    {
+      "card": 2347656,
+      "mode": "future_effect",
+      "effect": 1,
+      "priority": 90,
+      "reason": "整张场上卡无效同时解除怪兽响应通常陷阱的封锁并压制再盖放"
+    },
+    {
+      "card": 29301450,
+      "mode": "future_effect",
+      "effect": 0,
+      "priority": 90,
+      "reason": "整张场上卡无效同时压制后续暂时除外能力"
+    },
+    {
+      "card": 93039339,
+      "mode": "future_effect",
+      "effect": 1,
+      "priority": 100,
+      "reason": "整张场上卡无效同时解除攻击力3000以上怪兽的发动封锁"
+    }
+  ]
+}

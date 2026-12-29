@@ -22,7 +22,63 @@ export interface OpponentDeckEntry {
   readonly ydk: string;
 }
 
-export const DECK_LIBRARY: readonly OpponentDeckEntry[] = library as unknown as readonly OpponentDeckEntry[];
+const BUILTIN_DECK_LIBRARY: readonly OpponentDeckEntry[] = library as unknown as readonly OpponentDeckEntry[];
+const liveDeckLibrary: OpponentDeckEntry[] = [...BUILTIN_DECK_LIBRARY];
+export const DECK_LIBRARY: readonly OpponentDeckEntry[] = liveDeckLibrary;
+
+let deckLibraryVersion = 0;
+const deckLibraryListeners = new Set<() => void>();
+
+export function getDeckLibraryVersion(): number {
+  return deckLibraryVersion;
+}
+
+export function onDeckLibraryChange(listener: () => void): () => void {
+  deckLibraryListeners.add(listener);
+  return () => {
+    deckLibraryListeners.delete(listener);
+  };
+}
+
+/** Hot-swap the active opponent DeckLibrary in place so story directives and random draws use updated decks without reinstalling the extension. */
+export function applyHotDeckLibrary(entries: readonly OpponentDeckEntry[]): boolean {
+  if (!Array.isArray(entries) || entries.length === 0) return false;
+  const valid: OpponentDeckEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of entries) {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      typeof item.id !== 'string' ||
+      !item.id.trim() ||
+      seen.has(item.id) ||
+      typeof item.pilotId !== 'string' ||
+      typeof item.name !== 'string' ||
+      typeof item.ydk !== 'string' ||
+      !item.ydk.trim() ||
+      !Array.isArray(item.aliases) ||
+      !Array.isArray(item.tags)
+    ) {
+      return false;
+    }
+    seen.add(item.id);
+    valid.push(item);
+  }
+  liveDeckLibrary.splice(0, liveDeckLibrary.length, ...valid);
+  deckLibraryVersion++;
+  for (const listener of deckLibraryListeners) {
+    try { listener(); } catch { /* ignore listener errors */ }
+  }
+  return true;
+}
+
+export function resetHotDeckLibrary(): void {
+  liveDeckLibrary.splice(0, liveDeckLibrary.length, ...BUILTIN_DECK_LIBRARY);
+  deckLibraryVersion++;
+  for (const listener of deckLibraryListeners) {
+    try { listener(); } catch { /* ignore listener errors */ }
+  }
+}
 
 export type OpponentMatchReason = 'exact' | 'alias' | 'tag' | 'character' | 'random' | 'fallback';
 

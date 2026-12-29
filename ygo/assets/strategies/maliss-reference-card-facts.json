@@ -1,0 +1,650 @@
+{
+  "64865": {
+    "name": "电子界代码魔术师",
+    "type": 161,
+    "level": 7,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2500,
+    "link": 0
+  },
+  "3723262": {
+    "name": "男巫@火灵天星",
+    "type": 33,
+    "level": 4,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 1800,
+    "link": 0
+  },
+  "4993187": {
+    "name": "W：P变幻舞夜",
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2400,
+    "link": 133
+  },
+  "5043010": {
+    "name": "防火龙",
+    "type": 67108897,
+    "level": 4,
+    "race": 16777216,
+    "attribute": 16,
+    "attack": 2500,
+    "link": 170
+  },
+  "5088741": {
+    "name": "代码点火员",
+    "type": 8388641,
+    "level": 4,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2300,
+    "link": 0
+  },
+  "9763474": {
+    "name": "盛悴之致命毒蜥",
+    "type": 67108897,
+    "level": 2,
+    "race": 524288,
+    "attribute": 2,
+    "attack": 800,
+    "link": 34
+  },
+  "10045474": {
+    "name": "无限泡影",
+    "type": 4,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "11398059": {
+    "name": "精怪王",
+    "type": 8388641,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 2300,
+    "link": 0
+  },
+  "11688916": {
+    "name": "七音服·普莉莫娅",
+    "type": 16777249,
+    "level": 1,
+    "race": 4,
+    "attribute": 1,
+    "attack": 0,
+    "link": 0
+  },
+  "13048472": {
+    "name": "仪式的事前准备",
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "13332685": {
+    "name": "天羽羽斩之巳剑",
+    "type": 161,
+    "level": 8,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 2400,
+    "link": 0
+  },
+  "14558127": {
+    "name": "灰流丽",
+    "type": 4129,
+    "level": 3,
+    "race": 16,
+    "attribute": 4,
+    "attack": 0,
+    "link": 0
+  },
+  "17954937": {
+    "name": "巳剑大祓",
+    "type": 4,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "18176525": {
+    "name": "巳剑之尊 佐士",
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 1000,
+    "link": 0
+  },
+  "19510093": {
+    "name": "超重僧兵 大弁庆-K",
+    "type": 16777249,
+    "level": 8,
+    "race": 32,
+    "attribute": 1,
+    "attack": 1000,
+    "link": 0
+  },
+  "19899073": {
+    "name": "天丛云之巳剑",
+    "type": 161,
+    "level": 8,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 3200,
+    "link": 0
+  },
+  "20295753": {
+    "name": "夜刀蛇巳",
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 2,
+    "attack": 500,
+    "link": 0
+  },
+  "20508881": {
+    "name": "绚岚之见神",
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "20726052": {
+    "name": "码丽丝<代码>GWC-06",
+    "type": 4,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "20938824": {
+    "name": "码丽丝<兵卒>三月兔",
+    "type": 33,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 600,
+    "link": 0
+  },
+  "21637210": {
+    "name": "防火龙·奇点",
+    "type": 67108897,
+    "level": 6,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 3500,
+    "link": 490
+  },
+  "21848500": {
+    "name": "码丽丝<王后>红心加密",
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2500,
+    "link": 133
+  },
+  "23434538": {
+    "name": "增殖的G",
+    "type": 33,
+    "level": 2,
+    "race": 2048,
+    "attribute": 1,
+    "attack": 500,
+    "link": 0
+  },
+  "24842059": {
+    "name": "连环栗仔球",
+    "type": 67108897,
+    "level": 1,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 300,
+    "link": 1
+  },
+  "27204311": {
+    "name": "原始生命态 尼比鲁",
+    "type": 33,
+    "level": 11,
+    "race": 256,
+    "attribute": 16,
+    "attack": 3000,
+    "link": 0
+  },
+  "27519978": {
+    "name": "四花缭乱之灵使",
+    "type": 67108897,
+    "level": 4,
+    "race": 2,
+    "attribute": 16,
+    "attack": 1850,
+    "link": 45
+  },
+  "29301450": {
+    "name": "S：P小夜骑士",
+    "type": 67108897,
+    "level": 2,
+    "race": 1,
+    "attribute": 32,
+    "attack": 1600,
+    "link": 40
+  },
+  "30118811": {
+    "name": "备份员@火灵天星",
+    "type": 4129,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 1200,
+    "link": 0
+  },
+  "30342076": {
+    "name": "连接解码员",
+    "type": 67108897,
+    "level": 1,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 300,
+    "link": 2
+  },
+  "32061192": {
+    "name": "码丽丝<兵卒>睡鼠",
+    "type": 33,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 900,
+    "link": 0
+  },
+  "32452818": {
+    "name": "路易斯",
+    "type": 17,
+    "level": 4,
+    "race": 32768,
+    "attribute": 1,
+    "attack": 1200,
+    "link": 0
+  },
+  "37972500": {
+    "name": "大钢琴之七音服·缪塞西娅",
+    "type": 67108897,
+    "level": 2,
+    "race": 4,
+    "attribute": 16,
+    "attack": 1900,
+    "link": 5
+  },
+  "39138610": {
+    "name": "协心代码语者@火灵天星",
+    "type": 67108897,
+    "level": 5,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2300,
+    "link": 47
+  },
+  "40543231": {
+    "name": "巳剑之尊 麁正",
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 1200,
+    "link": 0
+  },
+  "41999284": {
+    "name": "连接栗子球",
+    "type": 67108897,
+    "level": 1,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 300,
+    "link": 2
+  },
+  "45112597": {
+    "name": "世海龙 西兰提斯",
+    "type": 67108897,
+    "level": 4,
+    "race": 262144,
+    "attribute": 2,
+    "attack": 2500,
+    "link": 170
+  },
+  "45171524": {
+    "name": "巳剑劝请",
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "46947713": {
+    "name": "转码语者",
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 1,
+    "attack": 2300,
+    "link": 162
+  },
+  "49721684": {
+    "name": "巳剑之神镜",
+    "type": 130,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "52698008": {
+    "name": "电子界小男巫",
+    "type": 67108897,
+    "level": 2,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 800,
+    "link": 6
+  },
+  "54143349": {
+    "name": "绚岚之达维",
+    "type": 33,
+    "level": 3,
+    "race": 16384,
+    "attribute": 8,
+    "attack": 1300,
+    "link": 0
+  },
+  "55226153": {
+    "name": "多之七音服·丘蒂娅",
+    "type": 16777249,
+    "level": 1,
+    "race": 4,
+    "attribute": 1,
+    "attack": 100,
+    "link": 0
+  },
+  "55397172": {
+    "name": "布都御魂之巳剑",
+    "type": 161,
+    "level": 8,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 2000,
+    "link": 0
+  },
+  "56727340": {
+    "name": "超重武者装留 地铠推进器",
+    "type": 33,
+    "level": 4,
+    "race": 32,
+    "attribute": 1,
+    "attack": 0,
+    "link": 0
+  },
+  "57111661": {
+    "name": "码丽丝<代码>TB-11",
+    "type": 4,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "58699500": {
+    "name": "彼岸的黑天使 基路伯",
+    "type": 67108897,
+    "level": 2,
+    "race": 4,
+    "attribute": 32,
+    "attack": 500,
+    "link": 5
+  },
+  "59859086": {
+    "name": "飞溅闪屏法师",
+    "type": 67108897,
+    "level": 2,
+    "race": 16777216,
+    "attribute": 2,
+    "attack": 1100,
+    "link": 260
+  },
+  "60303245": {
+    "name": "转生炎兽 独角兔",
+    "type": 67108897,
+    "level": 1,
+    "race": 16777216,
+    "attribute": 4,
+    "attack": 0,
+    "link": 4
+  },
+  "61245672": {
+    "name": "解码语者·炽热之魂",
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 4,
+    "attack": 2300,
+    "link": 133
+  },
+  "65037172": {
+    "name": "电子界贤者",
+    "type": 4257,
+    "level": 1,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 0,
+    "link": 0
+  },
+  "65741786": {
+    "name": "I：P百变莱娜",
+    "type": 67108897,
+    "level": 2,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 800,
+    "link": 5
+  },
+  "67115133": {
+    "name": "绚岚之献咏",
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "68059897": {
+    "name": "码丽丝<王后>红棋勒索",
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2300,
+    "link": 42
+  },
+  "68337209": {
+    "name": "码丽丝梦游地下界",
+    "type": 524290,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "69272449": {
+    "name": "码丽丝<兵卒>白兔",
+    "type": 33,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 1200,
+    "link": 0
+  },
+  "73628505": {
+    "name": "星球改造",
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "75500286": {
+    "name": "封印之黄金柜",
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "79606837": {
+    "name": "虹光之宣告者",
+    "type": 8225,
+    "level": 4,
+    "race": 4,
+    "attribute": 16,
+    "attack": 600,
+    "link": 0
+  },
+  "80538047": {
+    "name": "绚岚之风神",
+    "type": 33,
+    "level": 3,
+    "race": 32768,
+    "attribute": 8,
+    "attack": 1600,
+    "link": 0
+  },
+  "81560239": {
+    "name": "巳剑降临",
+    "type": 130,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "82112494": {
+    "name": "超重神童 牛若-U4",
+    "type": 16781345,
+    "level": 4,
+    "race": 32,
+    "attribute": 32,
+    "attack": 1000,
+    "link": 0
+  },
+  "82782870": {
+    "name": "巳剑之尊 草那艺",
+    "type": 33,
+    "level": 4,
+    "race": 524288,
+    "attribute": 32,
+    "attack": 1600,
+    "link": 0
+  },
+  "83566725": {
+    "name": "幻影骑士团 厄运钢甲靴",
+    "type": 33,
+    "level": 3,
+    "race": 1,
+    "attribute": 32,
+    "attack": 400,
+    "link": 0
+  },
+  "84521924": {
+    "name": "大钢琴之七音服·库莉娅",
+    "type": 67108897,
+    "level": 3,
+    "race": 4,
+    "attribute": 16,
+    "attack": 2700,
+    "link": 7
+  },
+  "84693918": {
+    "name": "七音服·索尔费吉娅",
+    "type": 16777249,
+    "level": 2,
+    "race": 4,
+    "attribute": 16,
+    "attack": 400,
+    "link": 0
+  },
+  "85257384": {
+    "name": "幻影骑士团 本影烈焰剑苍骑",
+    "type": 4,
+    "level": 3,
+    "race": 1,
+    "attribute": 32,
+    "attack": 0,
+    "link": 0
+  },
+  "93453053": {
+    "name": "码丽丝镜中奇像",
+    "type": 65538,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "93481594": {
+    "name": "幸福的多重奏",
+    "type": 2,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "94145021": {
+    "name": "小丑与锁鸟",
+    "type": 33,
+    "level": 1,
+    "race": 2,
+    "attribute": 8,
+    "attack": 0,
+    "link": 0
+  },
+  "94722358": {
+    "name": "码丽丝<代码>MTP-07",
+    "type": 4,
+    "level": 0,
+    "race": 0,
+    "attribute": 0,
+    "attack": 0,
+    "link": 0
+  },
+  "95454996": {
+    "name": "码丽丝<王后>白棋捆绑",
+    "type": 67108897,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 2300,
+    "link": 168
+  },
+  "96676583": {
+    "name": "码丽丝<兵卒>柴郡猫",
+    "type": 33,
+    "level": 3,
+    "race": 16777216,
+    "attribute": 32,
+    "attack": 1500,
+    "link": 0
+  }
+}
