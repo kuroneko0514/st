@@ -62,7 +62,7 @@ assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(initEntry
 
 // 4. Regex scripts compile, ordering & sanity check
 const regexes = card.data.extensions.regex_scripts;
-assert.equal(regexes.length, 8);
+assert.equal(regexes.length, 9);
 assert.equal(regexes[0].id, 'duel-omniverse-no-send-mvu-update');
 assert.equal(regexes[1].id, 'duel-omniverse-hide-mvu-update');
 assert.ok(
@@ -83,6 +83,20 @@ const sampleReport = '【决斗战报】\n对手（P2）：十六夜秋\n结果�
 const compactedReport = sampleReport.replace(oldReportRe, oldReportRegex.replaceString);
 assert.ok(!compactedReport.includes('【双方卡组】') && !compactedReport.includes('【登场卡片资料】'), 'old battle report body must be stripped');
 assert.ok(compactedReport.includes('对手（P2）：十六夜秋') && compactedReport.includes('【玩家接下来的行动】\n收起决斗盘。'), 'old battle report summary and player action must be kept');
+
+const foldReportRegex = regexes.find(r => r.id === 'duel-omniverse-battle-report-fold');
+assert.ok(foldReportRegex, 'missing battle report display fold regex');
+assert.deepEqual(foldReportRegex.placement, [1]);
+assert.equal(foldReportRegex.markdownOnly, true);
+assert.equal(foldReportRegex.promptOnly, false);
+assert.equal(foldReportRegex.minDepth, null);
+assert.equal(foldReportRegex.maxDepth, null);
+const foldReportMatch = foldReportRegex.findRegex.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
+const foldReportRe = new RegExp(foldReportMatch[1], foldReportMatch[2]);
+const foldedReport = sampleReport.replace(foldReportRe, foldReportRegex.replaceString);
+assert.ok(foldedReport.includes('<details class="fer-br">') && foldedReport.includes('<summary class="fer-br-bar">'), 'battle report must wrap in <details>');
+assert.ok(foldedReport.includes('十六夜秋') && foldedReport.includes('P1 6400 / P2 0') && foldedReport.includes('【双方卡组】'), 'battle report display must preserve metadata and log inside details');
+assert.ok(foldedReport.endsWith('\n\n【玩家接下来的行动】\n收起决斗盘。'), 'player next action must remain visible outside folded details');
 for (const r of regexes) {
   const m = r.findRegex.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
   assert.ok(m, `invalid findRegex format on ${r.id}`);
