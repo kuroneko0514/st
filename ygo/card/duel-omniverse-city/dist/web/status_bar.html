@@ -1278,6 +1278,64 @@
   }
   .fer-fx-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #dfca6f; }
   .fer-fx-row input[type="range"] { width: 140px; accent-color: #dfca6f; }
+  .fer-mode-block {
+    padding-bottom: 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.22);
+  }
+  .fer-mode-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .fer-mode-title {
+    font-family: var(--font-serif);
+    font-size: 13.5px; font-weight: 500; letter-spacing: 0.08em; color: var(--white);
+  }
+  .fer-mode-sub {
+    font-size: 11px; letter-spacing: 0.05em; color: var(--sub);
+  }
+  .fer-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .fer-mode-card {
+    position: relative;
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 12px 13px;
+    border: 1px solid rgba(184, 243, 255, 0.22);
+    background: rgba(184, 243, 255, 0.05);
+    color: var(--text); text-align: left; cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+  }
+  .fer-mode-card:hover {
+    border-color: var(--aqua);
+    background: rgba(184, 243, 255, 0.11);
+    transform: translateY(-1px);
+  }
+  .fer-mode-card.active {
+    border-color: var(--gold-text);
+    box-shadow: 0 0 0 1px var(--gold-text);
+    background: rgba(243, 223, 133, 0.11);
+  }
+  .fer-mode-name {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: var(--font-serif);
+    font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--white);
+  }
+  .fer-mode-badge {
+    padding: 1px 7px;
+    background: var(--gold-bar); color: var(--gold-ink);
+    font-family: var(--font-sans); font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+    display: none;
+  }
+  .fer-mode-card.active .fer-mode-badge { display: inline-block; }
+  .fer-mode-desc {
+    font-size: 11.5px; line-height: 1.5; color: var(--sub); letter-spacing: 0.03em;
+  }
+  @media (max-width: 520px) {
+    .fer-mode-grid { grid-template-columns: 1fr; }
+  }
 
   .fer-modal-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
@@ -1682,7 +1740,7 @@
       <div class="fer-tabs" id="appTabs" role="tablist">
         <button class="fer-tab-btn active" type="button" data-apptab="near">我方外观</button>
         <button class="fer-tab-btn" type="button" data-apptab="far">对方外观</button>
-        <button class="fer-tab-btn" type="button" data-apptab="fx">演出与速度</button>
+        <button class="fer-tab-btn" type="button" data-apptab="fx">演出与战报</button>
       </div>
       <input class="fer-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
       <div id="appPanelContent"><div class="fer-empty">正在加载外观图库…</div></div>
@@ -1976,6 +2034,120 @@
     }
   }
 
+  var REPORT_MODE_KEY = 'mdpro3-battle-report-mode';
+  var REPORT_NOVEL_PREFIX = '战报演绎模式 · 全程小说演绎';
+  var REPORT_SUMMARY_PREFIX = '战报演绎模式 · 终盘速接自由发挥';
+  var currentReportMode = (function () {
+    var saved = lsRead(REPORT_MODE_KEY, 'novel');
+    return saved === 'summary' ? 'summary' : 'novel';
+  })();
+
+  function resolveWorldbookApi() {
+    var g = window;
+    var th = g.TavernHelper || null;
+    var getCharWbs = typeof g.getCharWorldbookNames === 'function' ? g.getCharWorldbookNames : (th && th.getCharWorldbookNames);
+    var getWbNames = typeof g.getWorldbookNames === 'function' ? g.getWorldbookNames : (th && th.getWorldbookNames);
+    var getWb = typeof g.getWorldbook === 'function' ? g.getWorldbook : (th && th.getWorldbook);
+    var updateWb = typeof g.updateWorldbookWith === 'function' ? g.updateWorldbookWith : (th && th.updateWorldbookWith);
+    if (typeof getWb === 'function' && typeof updateWb === 'function') {
+      return { getCharWbs: getCharWbs, getWbNames: getWbNames, getWb: getWb, updateWb: updateWb };
+    }
+    return null;
+  }
+
+  function findReportModeEntries(entries) {
+    if (!Array.isArray(entries)) return null;
+    var novel = null, summary = null;
+    for (var i = 0; i < entries.length; i++) {
+      var name = String((entries[i] && entries[i].name) || '');
+      if (name.indexOf(REPORT_NOVEL_PREFIX) === 0) novel = entries[i];
+      else if (name.indexOf(REPORT_SUMMARY_PREFIX) === 0) summary = entries[i];
+    }
+    return (novel || summary) ? { novel: novel, summary: summary } : null;
+  }
+
+  async function locateReportModeWorldbook(api) {
+    var candidates = [];
+    try {
+      if (typeof api.getCharWbs === 'function') {
+        var bound = api.getCharWbs('current');
+        if (bound && bound.primary) candidates.push(bound.primary);
+        if (bound && Array.isArray(bound.additional)) {
+          bound.additional.forEach(function (n) { if (n && candidates.indexOf(n) === -1) candidates.push(n); });
+        }
+      }
+    } catch (_e1) {}
+    try {
+      if (typeof api.getWbNames === 'function') {
+        var allNames = api.getWbNames() || [];
+        if (allNames.indexOf('大师决斗 · 世界书') !== -1 && candidates.indexOf('大师决斗 · 世界书') === -1) {
+          candidates.push('大师决斗 · 世界书');
+        }
+      }
+    } catch (_e2) {}
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var entries = await api.getWb(candidates[i]);
+        var hit = findReportModeEntries(entries);
+        if (hit) return { wbName: candidates[i], hit: hit };
+      } catch (_e3) {}
+    }
+    return null;
+  }
+
+  async function syncReportModeFromWorldbook() {
+    var api = resolveWorldbookApi();
+    if (!api) return currentReportMode;
+    try {
+      var found = await locateReportModeWorldbook(api);
+      if (!found || !found.hit) return currentReportMode;
+      var mode = (found.hit.novel && found.hit.novel.enabled)
+        ? 'novel'
+        : ((found.hit.summary && found.hit.summary.enabled) ? 'summary' : currentReportMode);
+      currentReportMode = mode;
+      try { localStorage.setItem(REPORT_MODE_KEY, JSON.stringify(mode)); } catch (_e) {}
+      return mode;
+    } catch (_e) {
+      return currentReportMode;
+    }
+  }
+
+  async function applyReportMode(mode) {
+    var next = mode === 'summary' ? 'summary' : 'novel';
+    currentReportMode = next;
+    try { localStorage.setItem(REPORT_MODE_KEY, JSON.stringify(next)); } catch (_e) {}
+    var label = next === 'novel' ? '全程小说演绎' : '终盘速接自由发挥';
+    var api = resolveWorldbookApi();
+    if (!api) {
+      appSaveStatus.textContent = '✓ 已记录偏好「' + label + '」（请在酒馆世界书中开关对应条目）';
+      return false;
+    }
+    try {
+      var found = await locateReportModeWorldbook(api);
+      if (!found) {
+        appSaveStatus.textContent = '未找到战报演绎模式世界书条目，请确认已导入最新版角色卡';
+        return false;
+      }
+      await api.updateWb(found.wbName, function (entries) {
+        return entries.map(function (entry) {
+          var name = String((entry && entry.name) || '');
+          if (name.indexOf(REPORT_NOVEL_PREFIX) === 0) {
+            return Object.assign({}, entry, { enabled: next === 'novel' });
+          }
+          if (name.indexOf(REPORT_SUMMARY_PREFIX) === 0) {
+            return Object.assign({}, entry, { enabled: next === 'summary' });
+          }
+          return entry;
+        });
+      });
+      appSaveStatus.textContent = '✓ 已同步世界书：战报演绎模式 → 「' + label + '」';
+      return true;
+    } catch (_err) {
+      appSaveStatus.textContent = '世界书同步失败，可直接前往酒馆世界书手动切换「战报演绎模式」';
+      return false;
+    }
+  }
+
   function renderAppearanceView() {
     if (!appCatalog) {
       appContent.innerHTML = '<div class="fer-empty">正在加载外观图库…</div>';
@@ -2056,6 +2228,22 @@
       if (!Number.isFinite(acc) || acc < 1 || acc > 5) acc = 2;
       var autoAcc = lsRead('mdpro3-DuelAutoAcc', false) === true;
       appContent.innerHTML =
+        '<div class="fer-mode-block" id="reportModePicker">' +
+          '<div class="fer-mode-head">' +
+            '<span class="fer-mode-title">战报演绎模式</span>' +
+            '<span class="fer-mode-sub">直连角色卡世界书，随时切换</span>' +
+          '</div>' +
+          '<div class="fer-mode-grid">' +
+            '<button type="button" class="fer-mode-card' + (currentReportMode === 'novel' ? ' active' : '') + '" data-report-mode="novel">' +
+              '<span class="fer-mode-name"><span>全程小说演绎</span><span class="fer-mode-badge">启用中</span></span>' +
+              '<span class="fer-mode-desc">像演戏一样按回合演完整份战报攻防，再收束到赛后与赌注兑现</span>' +
+            '</button>' +
+            '<button type="button" class="fer-mode-card' + (currentReportMode === 'summary' ? ' active' : '') + '" data-report-mode="summary">' +
+              '<span class="fer-mode-name"><span>终盘速接自由发挥</span><span class="fer-mode-badge">启用中</span></span>' +
+              '<span class="fer-mode-desc">只解读最后几步决胜瞬间与结果，把篇幅留给自由发挥与后续承接</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
         '<div class="fer-fx-list">' +
           '<label class="fer-fx-row"><span>怪兽召唤立绘演出</span><input type="checkbox" id="fxCloseup"' + (closeup ? ' checked' : '') + ' /></label>' +
           '<label class="fer-fx-row"><span>投硬币演出</span><input type="checkbox" id="fxCoin"' + (coin ? ' checked' : '') + ' /></label>' +
@@ -2063,6 +2251,25 @@
           '<label class="fer-fx-row"><span>开局自动加速</span><input type="checkbox" id="fxAutoAcc"' + (autoAcc ? ' checked' : '') + ' /></label>' +
           '<label class="fer-fx-row"><span>决斗加速倍率（<b id="fxAccVal">' + acc.toFixed(1) + 'x</b>）</span><input type="range" id="fxAcc" min="1" max="5" step="0.1" value="' + acc + '" /></label>' +
         '</div>';
+      var modePicker = document.getElementById('reportModePicker');
+      if (modePicker) {
+        modePicker.querySelectorAll('[data-report-mode]').forEach(function (btn) {
+          btn.onclick = function () {
+            var m = btn.getAttribute('data-report-mode') === 'summary' ? 'summary' : 'novel';
+            modePicker.querySelectorAll('[data-report-mode]').forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            applyReportMode(m);
+          };
+        });
+      }
+      syncReportModeFromWorldbook().then(function (synced) {
+        var mp = document.getElementById('reportModePicker');
+        if (!mp) return;
+        mp.querySelectorAll('[data-report-mode]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-report-mode') === synced);
+        });
+      });
       document.getElementById('fxCloseup').onchange = function (e) { lsWrite('mdpro3-duel-closeup', e.target.checked); };
       document.getElementById('fxCoin').onchange = function (e) { lsWrite('mdpro3-duel-coin', e.target.checked); };
       document.getElementById('fxDice').onchange = function (e) { lsWrite('mdpro3-duel-dice', e.target.checked); };
@@ -2970,9 +3177,12 @@
   document.getElementById('btnResetAppearance').addEventListener('click', function () {
     try {
       ['mdpro3-field-appearance', 'mdpro3-protector-appearance', 'mdpro3-mate-appearance',
-       'mdpro3-duel-closeup', 'mdpro3-duel-coin', 'mdpro3-duel-dice', 'mdpro3-DuelAcc', 'mdpro3-DuelAutoAcc'
+       'mdpro3-duel-closeup', 'mdpro3-duel-coin', 'mdpro3-duel-dice', 'mdpro3-DuelAcc', 'mdpro3-DuelAutoAcc',
+       REPORT_MODE_KEY
       ].forEach(function (k) { localStorage.removeItem(k); });
-      appSaveStatus.textContent = '✓ 已恢复默认外观设置';
+      currentReportMode = 'novel';
+      applyReportMode('novel');
+      appSaveStatus.textContent = '✓ 已恢复默认外观与战报演绎设置';
       refreshDockThumbs();
       renderAppearanceView();
     } catch (_e) {}

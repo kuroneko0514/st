@@ -43,6 +43,7 @@ function makeEntry({
   extPosition = 0,
   depth = 4,
   role = 0,
+  scan_depth = null,
 }) {
   return {
     id,
@@ -70,7 +71,7 @@ function makeEntry({
       group_weight: 100,
       prevent_recursion: false,
       delay_until_recursion: false,
-      scan_depth: null,
+      scan_depth,
       match_whole_words: null,
       use_group_scoring: false,
       case_sensitive: null,

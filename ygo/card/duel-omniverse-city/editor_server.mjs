@@ -851,8 +851,9 @@ const server = http.createServer(async (req, res) => {
       const manifestPath = path.join(LORE_DIR, 'manifest.json');
       const manifest = readJsonFile(manifestPath);
       const idx = manifest.findIndex(x => x.file === body.file);
+      const prevEntry = idx >= 0 ? manifest[idx] : null;
       const nextEntry = {
-        id: Number.isFinite(Number(body.id)) ? Math.floor(Number(body.id)) : (idx >= 0 ? manifest[idx].id : Math.max(0, ...manifest.map(x => Number(x.id) || 0)) + 1),
+        id: Number.isFinite(Number(body.id)) ? Math.floor(Number(body.id)) : (prevEntry ? prevEntry.id : Math.max(0, ...manifest.map(x => Number(x.id) || 0)) + 1),
         comment: String(body.comment || body.file),
         file: body.file,
         keys: Array.isArray(body.keys)
@@ -865,6 +866,13 @@ const server = http.createServer(async (req, res) => {
         extPosition: Number.isFinite(Number(body.extPosition)) ? Math.floor(Number(body.extPosition)) : 1,
         depth: Number.isFinite(Number(body.depth)) ? Math.floor(Number(body.depth)) : 4,
       };
+      if (Number.isFinite(Number(body.role))) nextEntry.role = Math.floor(Number(body.role));
+      else if (prevEntry && prevEntry.role !== undefined) nextEntry.role = prevEntry.role;
+      if (body.scan_depth !== undefined && body.scan_depth !== null && Number.isFinite(Number(body.scan_depth))) {
+        nextEntry.scan_depth = Math.floor(Number(body.scan_depth));
+      } else if (prevEntry && prevEntry.scan_depth !== undefined) {
+        nextEntry.scan_depth = prevEntry.scan_depth;
+      }
       if (idx >= 0) manifest[idx] = nextEntry;
       else manifest.push(nextEntry);
       manifest.sort((a, b) => a.insertion_order - b.insertion_order || a.id - b.id);

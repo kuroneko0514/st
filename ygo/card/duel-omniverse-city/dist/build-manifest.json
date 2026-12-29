@@ -1,16 +1,16 @@
 {
   "name": "大师决斗",
   "version": "0.1.0",
-  "builtAt": "2026-12-29T13:37:32.793Z",
+  "builtAt": "2026-12-29T15:14:12.268Z",
   "output": "dist/大师决斗.json",
-  "bytes": 666258,
-  "sha256": "2867b2653e0f8be6456f5884e897df4183e549de6c22ce362b60d8f1ca4f0552",
+  "bytes": 675161,
+  "sha256": "82999d539d35647513a2936701398375373bf17bbf258cb4eb2f61a4ccdf3621",
   "pngOutput": "dist/大师决斗.png",
-  "pngBytes": 2603385,
-  "pngSha256": "23d8f470b098b51d49dbb0fc3ce6d12c4603760eb4a875fbec6354c3ab18729b",
+  "pngBytes": 2623625,
+  "pngSha256": "d5a4f6175d0aee865c91877eea5c18a82e931935370f640fa58babce3c0ace54",
   "counts": {
     "greetings": 10,
-    "lorebookEntries": 86,
+    "lorebookEntries": 88,
     "regexScripts": 9,
     "tavernHelperScripts": 2
   }

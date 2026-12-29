@@ -60,6 +60,21 @@ assert.ok(initEntry && initEntry.enabled === false, 'initvar entry must exist an
 assert.ok(initEntry.content.includes('世界:') && initEntry.content.includes('玩家:') && initEntry.content.includes('角色: {}'));
 assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(initEntry.content), 'initvar must not contain removed fields');
 
+// 3b. Dual battle-report interpretation mode entries
+const baseDuelEntry = entries.find(e => e.id === 3);
+const novelModeEntry = entries.find(e => e.comment.startsWith('战报演绎模式 · 全程小说演绎'));
+const summaryModeEntry = entries.find(e => e.comment.startsWith('战报演绎模式 · 终盘速接自由发挥'));
+assert.ok(baseDuelEntry && baseDuelEntry.constant === true && baseDuelEntry.enabled === true, 'base duel rule entry missing or misconfigured');
+assert.ok(novelModeEntry && novelModeEntry.enabled === true && novelModeEntry.constant === false, 'novel report mode entry must be enabled by default and keyword-triggered');
+assert.ok(summaryModeEntry && summaryModeEntry.enabled === false && summaryModeEntry.constant === false, 'summary report mode entry must be disabled by default and keyword-triggered');
+for (const modeEntry of [novelModeEntry, summaryModeEntry]) {
+  assert.ok(modeEntry.keys.includes('【决斗战报】'), `${modeEntry.comment} must trigger on 【决斗战报】`);
+  assert.equal(modeEntry.extensions.position, 4, `${modeEntry.comment} must inject at depth`);
+  assert.equal(modeEntry.extensions.depth, 2, `${modeEntry.comment} must inject at depth 2`);
+  assert.equal(modeEntry.extensions.scan_depth, 2, `${modeEntry.comment} must use scan_depth 2`);
+}
+assert.ok(card.data.system_prompt.includes('战报演绎模式'), 'system_prompt must reference battle report interpretation mode');
+
 // 4. Regex scripts compile, ordering & sanity check
 const regexes = card.data.extensions.regex_scripts;
 assert.equal(regexes.length, 9);
@@ -117,9 +132,16 @@ assert.ok(fs.existsSync(webOpeningPath), 'dist/web/opening.html missing');
 assert.ok(fs.existsSync(webStatusPath), 'dist/web/status_bar.html missing');
 const webOpeningHtml = fs.readFileSync(webOpeningPath, 'utf8');
 assert.ok(webOpeningHtml.includes('do-opening-root'), 'dist/web/opening.html missing do-opening-root');
+assert.ok(webOpeningHtml.includes('md-report-mode-grid'), 'dist/web/opening.html missing report mode switcher');
 const webScriptMatch = webOpeningHtml.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(webScriptMatch, 'dist/web/opening.html missing inline <script>');
 new vm.Script(webScriptMatch[1]);
+
+const webStatusHtml = fs.readFileSync(webStatusPath, 'utf8');
+assert.ok(webStatusHtml.includes('reportModePicker'), 'dist/web/status_bar.html missing reportModePicker');
+const statusScriptMatch = webStatusHtml.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(statusScriptMatch, 'dist/web/status_bar.html missing inline <script>');
+new vm.Script(statusScriptMatch[1]);
 
 // 5. Tavern Helper scripts syntax & removed-field check
 const scripts = card.data.extensions.tavern_helper.scripts;

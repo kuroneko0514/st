@@ -52,7 +52,7 @@
   },
   {
     "id": 3,
-    "comment": "决斗指令与战报演绎规则",
+    "comment": "决斗指令与战报基础规则",
     "file": "03_duel_directive_rules.md",
     "keys": [],
     "constant": true,
@@ -60,7 +60,44 @@
     "insertion_order": 30,
     "position": "before_char",
     "extPosition": 4,
-    "depth": 2
+    "depth": 2,
+    "role": 0
+  },
+  {
+    "id": 7,
+    "comment": "战报演绎模式 · 全程小说演绎（二选一·默认开）",
+    "file": "03b_report_mode_novel.md",
+    "keys": [
+      "【决斗战报】",
+      "【决斗公开摘要】",
+      "【决斗经过】"
+    ],
+    "constant": false,
+    "enabled": true,
+    "insertion_order": 31,
+    "position": "before_char",
+    "extPosition": 4,
+    "depth": 2,
+    "role": 0,
+    "scan_depth": 2
+  },
+  {
+    "id": 8,
+    "comment": "战报演绎模式 · 终盘速接自由发挥（二选一）",
+    "file": "03c_report_mode_summary.md",
+    "keys": [
+      "【决斗战报】",
+      "【决斗公开摘要】",
+      "【决斗经过】"
+    ],
+    "constant": false,
+    "enabled": false,
+    "insertion_order": 32,
+    "position": "before_char",
+    "extPosition": 4,
+    "depth": 2,
+    "role": 0,
+    "scan_depth": 2
   },
   {
     "id": 5,

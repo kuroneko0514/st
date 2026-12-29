@@ -733,6 +733,66 @@
   }
 
   /* Floating Deck Equip Slot */
+  .md-report-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .md-report-mode-btn {
+    position: relative;
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 13px 15px;
+    border: 1px solid rgba(184, 243, 255, 0.24);
+    background: rgba(184, 243, 255, 0.045);
+    color: #e6f7ff;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.16s ease;
+  }
+  .md-report-mode-btn:hover {
+    border-color: rgba(184, 243, 255, 0.62);
+    background: rgba(184, 243, 255, 0.10);
+    transform: translateY(-1px);
+  }
+  .md-report-mode-btn.active {
+    border-color: #f3df85;
+    box-shadow: 0 0 0 1px #f3df85;
+    background: rgba(243, 223, 133, 0.11);
+  }
+  .md-report-mode-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+  }
+  .md-report-mode-tag {
+    padding: 1px 7px;
+    background: linear-gradient(90deg, #e5d178 0%, #cfb34f 100%);
+    color: #08152c;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    display: none;
+  }
+  .md-report-mode-btn.active .md-report-mode-tag { display: inline-block; }
+  .md-report-mode-desc {
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(196, 234, 255, 0.72);
+    letter-spacing: 0.03em;
+  }
+  @media (max-width: 600px) {
+    .md-report-mode-grid { grid-template-columns: 1fr; }
+  }
   .md-deck-slot {
     position: relative;
     overflow: hidden;
@@ -1715,6 +1775,20 @@
             </div>
             <span class="md-slot-btn" id="md-slot-btn">选择卡组</span>
           </button>
+        </div>
+
+        <div class="md-field">
+          <span class="md-label">战报演绎模式（随时可在状态栏或世界书切换）</span>
+          <div class="md-report-mode-grid" id="md-report-mode-grid" role="radiogroup" aria-label="战报演绎模式">
+            <button type="button" class="md-report-mode-btn active" data-report-mode="novel" aria-checked="true">
+              <span class="md-report-mode-top"><span>全程小说演绎</span><span class="md-report-mode-tag">当前</span></span>
+              <span class="md-report-mode-desc">像演戏一样按回合演完整场战报攻防，再自然承接赛后剧情</span>
+            </button>
+            <button type="button" class="md-report-mode-btn" data-report-mode="summary" aria-checked="false">
+              <span class="md-report-mode-top"><span>终盘速接自由发挥</span><span class="md-report-mode-tag">当前</span></span>
+              <span class="md-report-mode-desc">只演最后几步决胜瞬间与结果，留足篇幅自由发挥与承接</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -3256,12 +3330,129 @@
     if (currentStep === 'deck') renderCustomRow();
   });
 
+  var REPORT_MODE_KEY = 'mdpro3-battle-report-mode';
+  var REPORT_NOVEL_PREFIX = '战报演绎模式 · 全程小说演绎';
+  var REPORT_SUMMARY_PREFIX = '战报演绎模式 · 终盘速接自由发挥';
+  var reportModeGrid = document.getElementById('md-report-mode-grid');
+  var selectedReportMode = (function () {
+    try {
+      var raw = localStorage.getItem(REPORT_MODE_KEY);
+      var parsed = raw ? JSON.parse(raw) : 'novel';
+      return parsed === 'summary' ? 'summary' : 'novel';
+    } catch (_e) { return 'novel'; }
+  })();
+
+  function renderReportModeButtons() {
+    if (!reportModeGrid) return;
+    reportModeGrid.querySelectorAll('[data-report-mode]').forEach(function (btn) {
+      var isAct = btn.getAttribute('data-report-mode') === selectedReportMode;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-checked', isAct ? 'true' : 'false');
+    });
+  }
+
+  function resolveOpeningWorldbookApi() {
+    var g = window;
+    var th = g.TavernHelper || null;
+    var getCharWbs = typeof g.getCharWorldbookNames === 'function' ? g.getCharWorldbookNames : (th && th.getCharWorldbookNames);
+    var getWbNames = typeof g.getWorldbookNames === 'function' ? g.getWorldbookNames : (th && th.getWorldbookNames);
+    var getWb = typeof g.getWorldbook === 'function' ? g.getWorldbook : (th && th.getWorldbook);
+    var updateWb = typeof g.updateWorldbookWith === 'function' ? g.updateWorldbookWith : (th && th.updateWorldbookWith);
+    if (typeof getWb === 'function' && typeof updateWb === 'function') {
+      return { getCharWbs: getCharWbs, getWbNames: getWbNames, getWb: getWb, updateWb: updateWb };
+    }
+    return null;
+  }
+
+  async function locateOpeningReportWorldbook(api) {
+    var candidates = [];
+    try {
+      if (typeof api.getCharWbs === 'function') {
+        var bound = api.getCharWbs('current');
+        if (bound && bound.primary) candidates.push(bound.primary);
+        if (bound && Array.isArray(bound.additional)) {
+          bound.additional.forEach(function (n) { if (n && candidates.indexOf(n) === -1) candidates.push(n); });
+        }
+      }
+    } catch (_e1) {}
+    try {
+      if (typeof api.getWbNames === 'function') {
+        var allNames = api.getWbNames() || [];
+        if (allNames.indexOf('大师决斗 · 世界书') !== -1 && candidates.indexOf('大师决斗 · 世界书') === -1) {
+          candidates.push('大师决斗 · 世界书');
+        }
+      }
+    } catch (_e2) {}
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var entries = await api.getWb(candidates[i]);
+        if (!Array.isArray(entries)) continue;
+        var novel = entries.find(function (e) { return String((e && e.name) || '').indexOf(REPORT_NOVEL_PREFIX) === 0; });
+        var summary = entries.find(function (e) { return String((e && e.name) || '').indexOf(REPORT_SUMMARY_PREFIX) === 0; });
+        if (novel || summary) return { wbName: candidates[i], novel: novel, summary: summary };
+      } catch (_e3) {}
+    }
+    return null;
+  }
+
+  async function syncOpeningReportModeToWorldbook(mode, showNotice) {
+    var next = mode === 'summary' ? 'summary' : 'novel';
+    selectedReportMode = next;
+    renderReportModeButtons();
+    try { localStorage.setItem(REPORT_MODE_KEY, JSON.stringify(next)); } catch (_e) {}
+    var api = resolveOpeningWorldbookApi();
+    if (!api) return false;
+    try {
+      var found = await locateOpeningReportWorldbook(api);
+      if (!found) return false;
+      await api.updateWb(found.wbName, function (entries) {
+        return entries.map(function (entry) {
+          var name = String((entry && entry.name) || '');
+          if (name.indexOf(REPORT_NOVEL_PREFIX) === 0) return Object.assign({}, entry, { enabled: next === 'novel' });
+          if (name.indexOf(REPORT_SUMMARY_PREFIX) === 0) return Object.assign({}, entry, { enabled: next === 'summary' });
+          return entry;
+        });
+      });
+      if (showNotice) {
+        setStatus(status2, 'info', '战报演绎模式已同步至世界书：「' + (next === 'novel' ? '全程小说演绎' : '终盘速接自由发挥') + '」');
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async function hydrateOpeningReportMode() {
+    renderReportModeButtons();
+    var api = resolveOpeningWorldbookApi();
+    if (!api) return;
+    try {
+      var found = await locateOpeningReportWorldbook(api);
+      if (!found) return;
+      selectedReportMode = (found.novel && found.novel.enabled)
+        ? 'novel'
+        : ((found.summary && found.summary.enabled) ? 'summary' : selectedReportMode);
+      try { localStorage.setItem(REPORT_MODE_KEY, JSON.stringify(selectedReportMode)); } catch (_e) {}
+      renderReportModeButtons();
+    } catch (_e) {}
+  }
+
+  if (reportModeGrid) {
+    reportModeGrid.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-report-mode]') : null;
+      if (!btn) return;
+      var m = btn.getAttribute('data-report-mode') === 'summary' ? 'summary' : 'novel';
+      syncOpeningReportModeToWorldbook(m, true);
+    });
+  }
+
   document.getElementById('md-save-mvu-next').addEventListener('click', async function () {
     var btn = this;
     btn.disabled = true;
     try {
       saveDraft();
       await writeProfileToMvu(null);
+      await syncOpeningReportModeToWorldbook(selectedReportMode, false);
       goToStep('3');
     } finally {
       btn.disabled = false;
@@ -3281,6 +3472,7 @@
   selectScene(0, false);
   loadDraft();
   renderDeckSlot();
+  hydrateOpeningReportMode();
   startAuto();
 
   /* Fate/EXTRA Record living underwater parallax, click water-ripple, magnetic CTA & veil sweep */
