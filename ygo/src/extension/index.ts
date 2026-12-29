@@ -59,6 +59,144 @@ export function onActivate(): void {
   let pendingLaunchDirective: DuelLaunchRequest | undefined;
   let nextLaunchRequestId = 0;
   let frameReady = false;
+  let prewarmTimer: number | undefined;
+  let prewarmController: AbortController | undefined;
+  const prewarmedManifests = new Set<string>();
+  const cancelIdlePrewarm = () => {
+    if (prewarmTimer !== undefined) { window.clearTimeout(prewarmTimer); prewarmTimer = undefined; }
+    prewarmController?.abort();
+    prewarmController = undefined;
+  };
+  const runIdlePrewarm = async (manifestURL: string, signal: AbortSignal) => {
+    if (signal.aborted || dialog || typeof caches === 'undefined' || typeof fetch !== 'function' || !window.crypto?.subtle) return;
+    if (location.protocol === 'https:' && new URL(manifestURL).protocol === 'http:') return;
+    if (typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
+      void navigator.storage.persist().catch(() => {});
+    }
+    const RES_CACHE = 'mdpro3-resources-v1';
+    const META_CACHE = 'mdpro3-metadata-v1';
+    const KEY_PREFIX = 'https://mdpro3.invalid/sha256/';
+    const [resCache, metaCache] = await Promise.all([
+      caches.open(RES_CACHE).catch(() => undefined),
+      caches.open(META_CACHE).catch(() => undefined),
+    ]);
+    if (!resCache || signal.aborted || dialog) return;
+    const hexDigest = async (buf: ArrayBuffer) =>
+      [...new Uint8Array(await window.crypto.subtle.digest('SHA-256', buf))].map(n => n.toString(16).padStart(2, '0')).join('');
+    const ensureCached = async (url: string, sha256: string, expectedBytes?: number) => {
+      if (signal.aborted || dialog) return;
+      const key = KEY_PREFIX + sha256;
+      if (await resCache.match(key)) return;
+      const resp = await fetch(url, { signal, credentials: 'same-origin', mode: 'cors', cache: 'default', referrerPolicy: 'no-referrer' });
+      if (!resp.ok || signal.aborted) return;
+      const bytes = await resp.arrayBuffer();
+      if (signal.aborted) return;
+      if (expectedBytes !== undefined && bytes.byteLength !== expectedBytes) return;
+      if (await hexDigest(bytes) !== sha256) return;
+      const headers = new Headers(resp.headers);
+      headers.set('x-mdpro3-bytes', String(bytes.byteLength));
+      headers.set('x-mdpro3-used', String(Date.now()));
+      await resCache.put(key, new Response(bytes, { headers, status: 200 })).catch(() => {});
+    };
+    const metaKey = 'https://mdpro3.invalid/manifest/' + encodeURIComponent(manifestURL) + '/' + encodeURIComponent('mdpro3-w10-1:' + RESOURCE_VERSION);
+    let descriptor: { version?: string; programVersion?: string; roots?: { assets: string; runtime: string }; catalogs?: Record<'assets' | 'runtime', { url: string; sha256: string; bytes: number }> } | undefined;
+    const metaHit = await metaCache?.match(metaKey).catch(() => undefined);
+    if (metaHit) {
+      descriptor = await metaHit.json().catch(() => undefined);
+    }
+    if (!descriptor) {
+      const r = await fetch(manifestURL, { signal, credentials: 'same-origin', mode: 'cors', cache: 'default', referrerPolicy: 'no-referrer' });
+      if (!r.ok || signal.aborted) return;
+      const txt = await r.text();
+      descriptor = JSON.parse(txt);
+      if (descriptor?.version === RESOURCE_VERSION && descriptor?.programVersion === 'mdpro3-w10-1' && metaCache) {
+        await metaCache.put(metaKey, new Response(txt, { headers: { 'content-type': 'application/json' }, status: 200 })).catch(() => {});
+      }
+    }
+    if (!descriptor?.roots || !descriptor.catalogs || signal.aborted || dialog) return;
+    const readCatalog = async (kind: 'assets' | 'runtime') => {
+      const cat = descriptor!.catalogs![kind];
+      const url = new URL(cat.url, manifestURL).href;
+      await ensureCached(url, cat.sha256);
+      const hit = await resCache.match(KEY_PREFIX + cat.sha256);
+      return hit ? (await hit.json() as Record<string, [number, string]>) : undefined;
+    };
+    const [runtimeCat, assetsCat] = await Promise.all([readCatalog('runtime'), readCatalog('assets')]);
+    if (!runtimeCat || signal.aborted || dialog) return;
+    const existingKeys = new Set(
+      (await resCache.keys().catch(() => [])).map(req => req.url).filter(u => u.startsWith(KEY_PREFIX)).map(u => u.slice(KEY_PREFIX.length)),
+    );
+    const runtimeRoot = new URL(descriptor.roots.runtime, manifestURL).href;
+    const assetsRoot = new URL(descriptor.roots.assets, manifestURL).href;
+    const queue: Array<{ url: string; sha256: string; bytes: number }> = [];
+    for (const [rel, [bytes, sha256]] of Object.entries(runtimeCat)) {
+      if (rel.endsWith('.gz') || rel.startsWith('windbot/') || existingKeys.has(sha256)) continue;
+      queue.push({ url: new URL(rel, runtimeRoot).href, sha256, bytes });
+    }
+    if (assetsCat) {
+      const coreAssets = [
+        'deck-editor/cards.json',
+        'deck-editor/samples.json',
+        'duel-ui/layout.json',
+        'duel-presentation/interactions.json',
+        'duel-presentation/models.json.gz',
+        'duel-presentation/cinematics.json.gz',
+        'monster-cutins/manifest.json',
+        'mates/catalog.json',
+        'cards/models.json',
+        'cards/closeups.json',
+        'cards/UnknownCard.png',
+        'cards/position.json.gz',
+      ];
+      const coreSet = new Set(coreAssets);
+      for (const [rel, entry] of Object.entries(assetsCat)) {
+        if (existingKeys.has(entry[1])) continue;
+        const isCore =
+          coreSet.has(rel) ||
+          rel.startsWith('native-card-faces/') ||
+          rel.startsWith('cards/shared/') ||
+          rel.startsWith('cards/position/');
+        if (!isCore || rel.endsWith('provenance.json') || (rel.endsWith('.json') && assetsCat[rel + '.gz'])) continue;
+        queue.push({ url: new URL(rel, assetsRoot).href, sha256: entry[1], bytes: entry[0] });
+      }
+    }
+    if (!queue.length) {
+      prewarmedManifests.add(manifestURL);
+      return;
+    }
+    // Prewarm smaller core files first, then scripts.bin, at gentle concurrency 3 so chat browsing stays smooth.
+    queue.sort((a, b) => a.bytes - b.bytes);
+    let cursor = 0;
+    await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
+      for (;;) {
+        if (signal.aborted || dialog) return;
+        const item = queue[cursor++];
+        if (!item) return;
+        try { await ensureCached(item.url, item.sha256, item.bytes); }
+        catch { if (signal.aborted) return; }
+      }
+    }));
+    if (!signal.aborted && !dialog) {
+      prewarmedManifests.add(manifestURL);
+      console.info('[MDPro3-ST] Story-reading core runtime prewarm completed', { cached: queue.length });
+    }
+  };
+  const scheduleIdlePrewarm = () => {
+    if (dialog || prewarmController || prewarmTimer !== undefined) return;
+    if (typeof caches === 'undefined' || typeof fetch !== 'function' || !window.crypto?.subtle) return;
+    if (typeof document.querySelector !== 'function' || !document.querySelector('[data-ygo-duel-card]')) return;
+    const manifestURL = readSettings(context().extensionSettings[EXTENSION_ID]).manifestURL;
+    if (prewarmedManifests.has(manifestURL)) return;
+    prewarmTimer = window.setTimeout(() => {
+      prewarmTimer = undefined;
+      if (dialog || prewarmController || prewarmedManifests.has(manifestURL)) return;
+      const ctrl = new AbortController();
+      prewarmController = ctrl;
+      void runIdlePrewarm(manifestURL, ctrl.signal).catch(() => {}).finally(() => {
+        if (prewarmController === ctrl) prewarmController = undefined;
+      });
+    }, 1500);
+  };
   const syncRenderedDuelCards = () => {
     const current = (() => {
       try { return context(); }
@@ -70,6 +208,7 @@ export function onActivate(): void {
       duelRunning: Boolean(dialog),
       chat: current.chat ?? [],
     });
+    scheduleIdlePrewarm();
   };
   const postHostVisibility = (visible: boolean) => {
     if (!frameReady || !frame?.contentWindow) return;
@@ -147,6 +286,7 @@ export function onActivate(): void {
     }
   }
   const openDuelWindow = (directiveText?: string | null, targetKey?: string, openDeckEditor = false) => {
+    cancelIdlePrewarm();
     try {
       if (!window.isSecureContext || !window.crypto?.subtle || typeof Worker === 'undefined' || typeof WebAssembly === 'undefined')
         throw Error('游戏需要 HTTPS 或 localhost 安全环境，以及 WebAssembly、Worker 和 SHA-256 支持。');
@@ -286,6 +426,7 @@ export function onActivate(): void {
     }
   });
   cleanup = () => {
+    cancelIdlePrewarm();
     if (cardSyncTimer !== undefined) { window.clearTimeout(cardSyncTimer); cardSyncTimer = undefined; }
     cardObserver?.disconnect();
     for (const [eventName, fn] of hostEvents) {

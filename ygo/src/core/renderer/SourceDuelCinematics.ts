@@ -293,6 +293,38 @@ export class SourceDuelCinematics {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
   }
+  /** Non-blocking frame-budgeted deck & Cutin warmup during Turn 1 thinking (Cutin aces first). */
+  async prepareDeckBackground(codes: readonly number[], signal: AbortSignal): Promise<void> {
+    await this.ready;
+    if (signal.aborted || this.disposed) return;
+    const generation = ++this.deckGeneration;
+    this.budgetVictims.clear();
+    this.deckKeys = new Set(codes.map(code => this.cutins.originalCode(code)));
+    this.trimCutins(true);
+    const cutinFirst = [...codes].sort((a, b) => Number(this.cutins.has(b)) - Number(this.cutins.has(a)));
+    const yieldGap = () =>
+      new Promise<void>(resolve => {
+        if (signal.aborted) { resolve(); return; }
+        const done = () => { signal.removeEventListener('abort', done); resolve(); };
+        signal.addEventListener('abort', done, { once: true });
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(() => { done(); }, { timeout: 80 });
+        } else {
+          setTimeout(done, 32);
+        }
+      });
+    for (const code of cutinFirst) {
+      if (signal.aborted || this.disposed || generation !== this.deckGeneration) return;
+      try {
+        await this.prepareCard(this.data({ code, name: '', controller: 0, location: 4, sequence: 2 }), false, signal);
+      } catch {
+        if (signal.aborted || this.disposed || generation !== this.deckGeneration) return;
+      }
+      if (signal.aborted || this.disposed || generation !== this.deckGeneration) return;
+      this.trimCutins();
+      await yieldGap();
+    }
+  }
   private trimCutins(deckChanged = false) {
     const sizes = this.cutins.atlasBytes;
     if (!sizes?.size) return;

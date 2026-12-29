@@ -36,7 +36,8 @@ export function rollbackPrepared(added: Set<string>) {
   added.clear();
 }
 type Waiter = { bytes: number; start(): void };
-const defaultFetchConcurrency = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 2 : 6;
+// HTTP/2 multiplexes small files cleanly at 6 concurrent fetches; large bodies stay bounded by flightLimit (32 MiB).
+const defaultFetchConcurrency = 6;
 let maxConcurrentFetches = defaultFetchConcurrency;
 export function setResourceConcurrency(limit: number) {
   maxConcurrentFetches = Math.max(1, Math.min(8, Math.floor(limit)));

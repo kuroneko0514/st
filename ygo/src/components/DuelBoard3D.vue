@@ -562,7 +562,7 @@ import { ref, reactive, shallowRef, onMounted, onUnmounted, computed, watch } fr
 import GraveCardList from './GraveCardList.vue';
 import DuelReplayControls from './DuelReplayControls.vue';
 import NativeDuelControls from './NativeDuelControls.vue';
-import { prepareDuelBytes, type DuelPreloadNotify } from '../core/resources/DuelPreload';
+import { prepareDuelBytes, streamBackgroundDuelFiles, type DuelPreloadNotify } from '../core/resources/DuelPreload';
 import SourceConfirmDialog from './SourceConfirmDialog.vue';
 import { NativeFieldBridge } from '../core/duel/NativeFieldBridge';
 import { nativeCardFaces } from '../core/duel/NativeCardFaces';
@@ -620,6 +620,7 @@ const retryingScene = ref(false);
 let mounted = false;
 const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true });
 let scene3D: DuelScene3D | null = null;
+let backgroundWarmup: AbortController | null = null;
 function syncSceneActive(isActive: boolean) {
   if (!scene3D) return;
   const internal = scene3D as unknown as {
@@ -1164,6 +1165,8 @@ async function prepareDuelStart(
     skipCardEffects: !perfSettings.value.cardEffectsEnabled,
     skipMates: !perfSettings.value.matesEnabled,
   };
+  backgroundWarmup?.abort();
+  backgroundWarmup = null;
   const result = await prepareDuelBytes(decks, [nearTheme.value, targetFarField],
     fieldBgmPlayer.reserveDuelBgm(nearTheme.value), windbot, notify, signal, appearance);
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
@@ -1222,15 +1225,30 @@ async function prepareDuelStart(
     }
   }
 
-  notify({ ...result.progress, stage: '正在准备模型、演出和卡面' });
+  notify({ ...result.progress, stage: '正在初始化卡库并进入决斗' });
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
-  await fieldSoundPlayer.preload(result.soundNames);
   const catalog = await nativeFaces.catalog();
   scene.cardModels.setStatusCatalog(catalog); scene.cinematics.setCatalog(catalog); nativeFaces.pinForDuel(result.codes);
-  await scene.cinematics.prepareDeck(result.codes, (completed, total) => notify({ stage: '正在处理双方卡面与专属演出',
-    completed, total, bytes: 0, totalBytes: 0 }), signal);
-  if (signal.aborted) throw new DOMException('开局准备已取消', 'AbortError');
-  console.info('[MDPro3-ST] Duel resources prepared', { files: result.files.length, sounds: result.soundNames.length, bytes: result.progress.totalBytes, cards: result.codes.length });
+  if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+
+  // Start Turn 1 immediately; stream deferred Cutins/effects/animations/audio and compile Cutin shaders in background.
+  const bg = new AbortController();
+  backgroundWarmup = bg;
+  void fieldSoundPlayer.preload(result.soundNames);
+  void streamBackgroundDuelFiles(result.backgroundFiles, bg.signal).catch(() => {});
+  const warmupTimer = window.setTimeout(() => {
+    if (!bg.signal.aborted && scene3D === scene) {
+      void scene.cinematics.prepareDeckBackground(result.codes, bg.signal).catch(() => {});
+    }
+  }, 300);
+  bg.signal.addEventListener('abort', () => window.clearTimeout(warmupTimer), { once: true });
+  console.info('[MDPro3-ST] Duel core ready; background warmup queued', {
+    coreFiles: result.files.length,
+    backgroundFiles: result.backgroundFiles.length,
+    sounds: result.soundNames.length,
+    coreBytes: result.progress.totalBytes,
+    cards: result.codes.length,
+  });
 }
 const isLoadingNear = ref(false);
 const isLoadingFar = ref(false);
@@ -1678,6 +1696,8 @@ onMounted(() => {
 });
 
 function disposeScene() {
+  backgroundWarmup?.abort();
+  backgroundWarmup = null;
   presentEpoch++;
   introActive.value = false;
   flushPresentationWaits();

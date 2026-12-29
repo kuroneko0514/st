@@ -2,7 +2,7 @@ import { parseYdk } from '../deck/DeckEditorModel';
 import { assetURL, runtimeURL } from './ResourceConfig';
 import { commitPrepared, rollbackPrepared, prepareResource, recordPreparedCacheHits, resourceCatalog } from './ResourceLoader';
 import { hasHardwareKtx2Support, isPreferKtx2Enabled } from './Ktx2TextureSupport';
-import { scheduleResourceTrim, setActiveResourceHashes, openResourceCache, readCachedResourceHashes, type ResourceFile } from './ResourceIO';
+import { setActiveResourceHashes, openResourceCache, readCachedResourceHashes, suspendResourceTrim, type ResourceFile } from './ResourceIO';
 import { soundNamesForAssetPaths } from '../audio/FieldSoundPlayer';
 import { premiumMateIds, premiumMateRule } from '../renderer/SourcePremiumMate';
 import cutins from '../../../assets/monster-cutins/manifest.json' with { type: 'json' };
@@ -90,6 +90,68 @@ function customMateModelPaths(mates: readonly number[], stands: readonly number[
   return { paths, needShaders, audioPrefixes, extraVoiceNames };
 }
 
+const CORE_SE_RE = /^SE_(?:DUEL_(?:START|WIN|LOSE)|TURN_CHANGE|PHASE_CHANGE|DRAW|SUMMON|SP_SUMMON|SET|ACTIVATE|CHAIN|ATTACK|DAMAGE|DESTROY|BANISH|LP_COUNT|SELECT|DECIDE|CANCEL|COIN|DICE|FIELD_MAT)/i;
+
+const DEFERRED_BUCKETS = new Set([
+  'attack-presentation', 'blue-eyes-final', 'card-break-release', 'card-effects', 'card-material',
+  'card-status', 'card-token', 'cinematics-28', 'xyz', 'xyz-in',
+  'card-info-detail', 'card-expand', 'card-picture-save',
+  'duel-log', 'duel-log-counter', 'duel-log-attack', 'duel-pendulum-actions', 'card-finish',
+]);
+
+function isWrongMatSide(path: string, mats: readonly string[]): boolean {
+  if (mats.length < 2) return false;
+  const [nearMat, farMat] = mats;
+  if (!nearMat || !farMat || nearMat === farMat) return false;
+  const parts = path.split('/');
+  if (parts[0] !== 'mats') return false;
+  const mat = parts[1], rel = parts.slice(2).join('/');
+  if (mat === nearMat && /(?:^|_|\/)far(?:[._/]|$)/i.test(rel)) return true;
+  if (mat === farMat && /(?:^|_|\/)near(?:[._/]|$)/i.test(rel)) return true;
+  return false;
+}
+
+function backgroundPriority(path: string, primaryBgm: string | undefined): number {
+  const parts = path.split('/');
+  const root = parts[0];
+  // 0 = blocking core (required before Turn 1 opens)
+  // 1 = high-priority background (deck Cutins, closeups, core SEs, climax BGM)
+  // 2 = mid-priority background (summon/effect/attack cinematics)
+  // 3 = low-priority background (damage/tap animations, extra UI icons, detail popups, fonts, remaining audio)
+  if (root === 'monster-cutins' && path !== 'monster-cutins/manifest.json') return 1;
+  if (root === 'cards' && parts[1] === 'closeups') return 1;
+  if (root === 'mates' && parts[1] === 'audio') return 1;
+  if (root === 'audio') {
+    // Stream BGM & core SE immediately in Priority 1 right after Turn 1 opens (FieldBgmPlayer & FieldSoundPlayer start asynchronously).
+    if (parts[1] === 'bgm') return primaryBgm && parts[2] === primaryBgm + '.ogg' ? 1 : 2;
+    return CORE_SE_RE.test(parts[2] ?? '') ? 1 : 3;
+  }
+  if (root === 'duel-presentation') {
+    if (path === 'duel-presentation/interactions.json' || path === 'duel-presentation/models.json.gz' || path === 'duel-presentation/cinematics.json.gz') return 0;
+    return 2;
+  }
+  if (root === 'duel-ui') {
+    // Keep layout.json and direct root files (e.g. unit test fixtures) blocking; stream Texture/Fonts/AssetBundles in background.
+    return parts.length <= 2 ? 0 : 3;
+  }
+  if (root === 'mats') {
+    const rel = parts.slice(2).join('/');
+    if (/^(?:manifest|material_rules|materials_map|source_materials_(?:near|far)|(?:near|far)_nodes(?:_full)?)\.json$/i.test(rel)) return 0;
+    if (/(?:damage|tap)_animations_(?:near|far)\.json$/i.test(rel)) return 3;
+    // Active field meshes/textures are already fetched directly by FieldModelLoader at concurrency 6.
+    return 2;
+  }
+  if (root === 'graves' || root === 'grave-kits' || root === 'models' || root === 'field-peripherals' || root === 'phase-banner-presentation') {
+    // Core scene subsystems load their own exact assets during scene.ready / setGraveKit.
+    return 2;
+  }
+  if (root === 'deck-editor' && parts[1] === 'finish') return 3;
+  if (DEFERRED_BUCKETS.has(root)) {
+    return root === 'card-info-detail' || root === 'card-expand' || root === 'card-picture-save' || root.startsWith('duel-log') || root === 'duel-pendulum-actions' || root === 'card-finish' ? 3 : 2;
+  }
+  return 0;
+}
+
 function isRuntimeRequiredSourceJson(path: string, mats: readonly string[]): boolean {
   if (path === 'cinematics-28/exodia-spine/source.json') return true;
   const match = path.match(/^mats\/([^/]+)\/source_materials_(?:near|far)\.json$/);
@@ -110,13 +172,17 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
     appearance?.stands?.length ? appearance.stands : [1110001],
   );
   const selectedPaths: string[] = [];
+  const blockingPaths: string[] = [];
+  const backgroundEntries: Array<{ path: string; priority: number }> = [];
   const soundAssetPaths: string[] = [];
+  const primaryBgm = bgms[0];
   for (const path of Object.keys(assets)) {
     const requiredSourceJson = isRuntimeRequiredSourceJson(path, mats);
     const keepUncompressedJson = path === 'duel-presentation/interactions.json';
     if (path === 'duel-presentation/interactions.json.gz') continue;
     if (!requiredSourceJson && /provenance|(?:^|\/)source[^/]*\.json$|contract\.json$/.test(path)) continue;
     if (!keepUncompressedJson && path.endsWith('.json') && assets[path + '.gz']) continue;
+    if (isWrongMatSide(path, mats)) continue;
     const parts = path.split('/'), field = path.match(/SE_FIELD_MAT(\d{3})/);
     const isMatAudio = parts[0] === 'audio' && parts[1] !== 'bgm' && (!field || matIDs.has(field[1]));
     const isSelectedMateAudio = path.startsWith('mates/audio/') && path.endsWith('.ogg') && (
@@ -157,13 +223,17 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
         else if (assets[ktx2Rel]) targetPath = ktx2Rel;
       }
       selectedPaths.push(targetPath);
+      const priority = backgroundPriority(path, primaryBgm);
+      if (priority === 0) blockingPaths.push(targetPath);
+      else backgroundEntries.push({ path: targetPath, priority });
       if (/^(?:audio\/se_|card-status\/audio\/|field-peripherals\/audio\/)/.test(path) || isSelectedMateAudio) {
         soundAssetPaths.push(path);
       }
     }
   }
+  backgroundEntries.sort((a, b) => a.priority - b.priority);
   const soundNames = [...new Set([...soundNamesForAssetPaths(soundAssetPaths), ...mateSelection.extraVoiceNames])];
-  return { selectedPaths, soundNames };
+  return { selectedPaths, blockingPaths, backgroundPaths: backgroundEntries.map(e => e.path), soundNames };
 }
 
 export function duelCardCodes(decks: readonly string[]) {
@@ -172,15 +242,19 @@ export function duelCardCodes(decks: readonly string[]) {
 export function duelPreloadSoundNames(assets: Catalog, mats: readonly string[], appearance?: DuelPreloadAppearance): string[] {
   return selectDuelAssetPaths(assets, [], mats, [], appearance).soundNames;
 }
-function buildDuelPreloadFiles(assets: Catalog, runtime: Catalog, selectedPaths: readonly string[]) {
-  const files: Array<ResourceFile & { kind: 'assets' | 'runtime'; path: string }> = [];
+export type DuelPreloadFile = ResourceFile & { kind: 'assets' | 'runtime'; path: string };
+
+function buildDuelPreloadFiles(assets: Catalog, runtime: Catalog, selectedPaths: readonly string[], includeRuntime = true): DuelPreloadFile[] {
+  const files: DuelPreloadFile[] = [];
   for (const path of selectedPaths) {
     const [bytes, sha256] = assets[path];
     files.push({ kind: 'assets', path, url: assetURL(path), bytes, sha256 });
   }
-  for (const [path, [bytes, sha256]] of Object.entries(runtime))
-    if (!path.endsWith('.gz') && !path.startsWith('windbot/'))
-      files.push({ kind: 'runtime', path, url: runtimeURL(path), bytes, sha256 });
+  if (includeRuntime) {
+    for (const [path, [bytes, sha256]] of Object.entries(runtime))
+      if (!path.endsWith('.gz') && !path.startsWith('windbot/'))
+        files.push({ kind: 'runtime', path, url: runtimeURL(path), bytes, sha256 });
+  }
   return [...new Map(files.map(file => [file.sha256, file])).values()];
 }
 
@@ -190,25 +264,69 @@ export function duelPreloadPlan(assets: Catalog, runtime: Catalog, codes: readon
   const { selectedPaths } = selectDuelAssetPaths(assets, codes, mats, bgms, appearance);
   return buildDuelPreloadFiles(assets, runtime, selectedPaths);
 }
+
+/** Gently stream deferred duel assets into CacheStorage after Turn 1 opens without dropping frames. */
+export async function streamBackgroundDuelFiles(files: readonly DuelPreloadFile[], signal: AbortSignal): Promise<void> {
+  if (!files.length || signal.aborted) return;
+  const releaseTrim = suspendResourceTrim();
+  try {
+    const cache = await openResourceCache();
+    const cachedHashes = cache ? await readCachedResourceHashes(cache) : undefined;
+    if (signal.aborted) return;
+    const missing = files.filter(file => !(file.sha256 && cachedHashes?.has(file.sha256)));
+    if (!missing.length) return;
+    const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const workers = Math.min(isMobile ? 2 : 3, missing.length);
+    const budget = new FrameWorkBudget(6);
+    let cursor = 0;
+    await Promise.all(Array.from({ length: workers }, async () => {
+      for (;;) {
+        if (signal.aborted) return;
+        const file = missing[cursor++];
+        if (!file) return;
+        try {
+          await prepareResource(file, signal, false, { cache });
+        } catch (error) {
+          if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+          // Non-fatal background prefetch error; on-demand fetch remains available.
+        }
+        const pause = budget.checkpoint(signal);
+        if (pause) await pause;
+        else await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, isMobile ? 16 : 4);
+          const onAbort = () => { clearTimeout(timer); resolve(); };
+          signal.addEventListener('abort', onAbort, { once: true });
+        });
+      }
+    }));
+  } finally {
+    releaseTrim();
+  }
+}
+
 export async function prepareDuelBytes(decks: readonly string[], mats: readonly string[], bgms: readonly string[],
   windbot: boolean, notify: DuelPreloadNotify, signal: AbortSignal, appearance?: DuelPreloadAppearance) {
-  notify({ stage: '正在核对本局资源清单', completed: 0, total: 0, bytes: 0, totalBytes: 0 });
+  notify({ stage: '正在核对本局核心资源', completed: 0, total: 0, bytes: 0, totalBytes: 0 });
   const [assets, runtime] = await Promise.all([resourceCatalog('assets'), resourceCatalog('runtime')]);
   const codes = duelCardCodes(decks);
   const assetCatalog = assets ?? {}, runtimeCatalog = runtime ?? {};
-  const { selectedPaths, soundNames } = selectDuelAssetPaths(assetCatalog, codes, mats, bgms, appearance);
-  const files = buildDuelPreloadFiles(assetCatalog, runtimeCatalog, selectedPaths);
-  const progress = { stage: '正在读取并校验本局资源', completed: 0, total: files.length, bytes: 0,
+  const { blockingPaths, backgroundPaths, soundNames } = selectDuelAssetPaths(assetCatalog, codes, mats, bgms, appearance);
+  const files = buildDuelPreloadFiles(assetCatalog, runtimeCatalog, blockingPaths, true);
+  const blockingHashes = new Set(files.map(file => file.sha256));
+  const backgroundFiles = buildDuelPreloadFiles(assetCatalog, runtimeCatalog, backgroundPaths, false)
+    .filter(file => !blockingHashes.has(file.sha256));
+  const progress = { stage: '正在读取并校验核心资源', completed: 0, total: files.length, bytes: 0,
     totalBytes: files.reduce((sum, file) => sum + (file.bytes ?? 0), 0) };
   notify({ ...progress });
   signal.throwIfAborted();
   const added = new Set<string>();
-  const unpin = setActiveResourceHashes(files.map(file => file.sha256!));
+  const allHashes = [...files, ...backgroundFiles].map(file => file.sha256!).filter(Boolean);
+  const unpin = setActiveResourceHashes(allHashes);
   const rollback = () => { rollbackPrepared(added); unpin(); };
   signal.addEventListener('abort', rollback, { once: true });
+  const releaseTrim = suspendResourceTrim();
   try {
     const cache = await openResourceCache();
-    if (cache) scheduleResourceTrim(cache);
     const cachedHashes = cache ? await readCachedResourceHashes(cache) : undefined;
     if (signal.aborted) throw new DOMException('开局准备已取消', 'AbortError');
     const warmUrls: string[] = [];
@@ -248,11 +366,12 @@ export async function prepareDuelBytes(decks: readonly string[], mats: readonly 
     if (signal.aborted) throw new DOMException('开局准备已取消', 'AbortError');
     if (failures.length) throw failures[0];
     commitPrepared(added);
-    return { codes, files, soundNames, progress };
+    return { codes, files, backgroundFiles, soundNames, progress };
   } catch (error) {
     rollback();
     throw error;
   } finally {
+    releaseTrim();
     signal.removeEventListener('abort', rollback);
   }
 }

@@ -57,7 +57,7 @@ export async function readVerifiedResource(file: ResourceFile, options: Resource
       notice('network', { attempt });
       // Local extension files may require the host's Basic Auth; external assets stay credential-free.
       const response = await fetch(file.url, {
-        signal: controller.signal, credentials: 'same-origin', mode: 'cors', cache: 'no-store', referrerPolicy: 'no-referrer',
+        signal: controller.signal, credentials: 'same-origin', mode: 'cors', cache: 'default', referrerPolicy: 'no-referrer',
       });
       if (!response.ok) {
         retryable = response.status === 408 || response.status === 429 || response.status >= 500;
@@ -86,10 +86,15 @@ export async function readVerifiedResource(file: ResourceFile, options: Resource
 const RESOURCE_CACHE_NAME = 'mdpro3-resources-v1';
 const RESOURCE_CACHE_KEY_PREFIX = 'https://mdpro3.invalid/sha256/';
 const openedResourceCaches = new WeakMap<CacheStorage, Promise<Cache | undefined>>();
+let storagePersistRequested = false;
 
 /** Reuse a single Cache handle per CacheStorage instance to avoid repeated caches.open() overhead. */
 export function openResourceCache(): Promise<Cache | undefined> {
   if (typeof caches === 'undefined') return Promise.resolve(undefined);
+  if (!storagePersistRequested && typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
+    storagePersistRequested = true;
+    void navigator.storage.persist().catch(() => {});
+  }
   const storage = caches;
   let pending = openedResourceCaches.get(storage);
   if (!pending) {
@@ -153,10 +158,33 @@ function idle(delay: number) {
 }
 const scheduled = new WeakSet<Cache>();
 const dirty = new WeakSet<Cache>();
+let trimSuspended = 0;
+let pendingTrimCache: Cache | undefined;
+
+/** Pause automatic cache-trim scans during bulk preload so flash I/O is not contested. */
+export function suspendResourceTrim(): () => void {
+  trimSuspended++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    trimSuspended = Math.max(0, trimSuspended - 1);
+    if (trimSuspended === 0 && pendingTrimCache) {
+      const target = pendingTrimCache;
+      pendingTrimCache = undefined;
+      scheduleResourceTrim(target);
+    }
+  };
+}
+
 export function scheduleResourceTrim(cache: Cache) {
   // The host owns the active duel pins. A dedicated worker shares its disk cache,
   // but cannot see those pins and must not run a competing sweep.
   if (typeof self !== 'undefined' && 'importScripts' in self) return;
+  if (trimSuspended > 0) {
+    pendingTrimCache = cache;
+    return;
+  }
   dirty.add(cache);
   if (scheduled.has(cache)) return;
   scheduled.add(cache);
