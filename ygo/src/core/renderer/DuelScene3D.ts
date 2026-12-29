@@ -56,6 +56,12 @@ export type FieldThemeChange =
   | { status: 'superseded' }
   | { status: 'failed'; error: unknown };
 
+export type DuelSceneInitProgress = {
+  completed: number;
+  total: number;
+  stage: string;
+};
+
 export class DuelScene3D {
   readonly frameProfile = new DuelFrameProfile();
   private shaderWarmup = new SourceDuelShaderWarmup();
@@ -294,8 +300,11 @@ export class DuelScene3D {
     point: { x: number; y: number },
   ) => boolean;
 
-  constructor(container: HTMLElement, appearance = { near: 'Mat_001', far: 'Mat_001',
-    nearGrave: DEFAULT_GRAVE_KIT as string, farGrave: DEFAULT_GRAVE_KIT as string }) {
+  constructor(
+    container: HTMLElement,
+    appearance = { near: 'Mat_001', far: 'Mat_001', nearGrave: DEFAULT_GRAVE_KIT as string, farGrave: DEFAULT_GRAVE_KIT as string },
+    onInitProgress?: (progress: DuelSceneInitProgress) => void,
+  ) {
     this.container = container;
 
     // 1. 场景创建 (设置深邃冷暗夜空底色，杜绝纯黑虚空穿帮)
@@ -492,6 +501,18 @@ export class DuelScene3D {
       summonEffectsEnabled: boolParam('summonEffects', storedPerf.summonEffectsEnabled),
     });
     this.peripherals.setMatesEnabled(boolParam('mates', storedPerf.matesEnabled));
+    const INIT_TOTAL = 10;
+    let initCompleted = 0;
+    const reportInit = (stage: string, advance = true) => {
+      if (advance && initCompleted < INIT_TOTAL) initCompleted++;
+      if (!this.disposed) onInitProgress?.({ completed: initCompleted, total: INIT_TOTAL, stage });
+    };
+    const trackStep = <T>(promise: Promise<T>, doneStage: string): Promise<T> =>
+      promise.then(value => {
+        reportInit(doneStage, true);
+        return value;
+      });
+    reportInit('正在初始化 3D 决斗场与渲染管线…', false);
     const prepareFields = async () => {
       const fields = await this.setDualFieldThemes(appearance.near, appearance.far);
       if (this.disposed) return;
@@ -499,26 +520,30 @@ export class DuelScene3D {
         if (result.status === 'failed') throw result.error;
         if (result.status !== 'committed') throw Error('Initial field replacement was superseded');
       }
+      reportInit('双方 3D 决斗场地加载完成', true);
       const graves = await Promise.all(
         (['near', 'far'] as const).map(side => this.setGraveKit(side, side === 'near' ? appearance.nearGrave : appearance.farGrave)),
       );
       if (!this.disposed && graves.some(committed => !committed)) throw Error('Initial grave replacement was superseded');
+      reportInit('墓地与除外套件加载完成', true);
     };
     this.ready = Promise.all([
-      this.phaseButton.ready,
-      this.peripherals.ready,
-      this.chainSpots.ready,
-      this.interactions.ready,
-      this.confirmations.ready,
-      this.cardModels.ready,
-      this.cinematics.ready,
+      trackStep(this.phaseButton.ready, '阶段控制器就绪'),
+      trackStep(this.peripherals.ready, '桌宠与伴侣台就绪'),
+      trackStep(this.chainSpots.ready, '连锁特效就绪'),
+      trackStep(this.interactions.ready, '场地交互层就绪'),
+      trackStep(this.confirmations.ready, '卡片展示组件就绪'),
+      trackStep(this.cardModels.ready, '卡组与卡背模型就绪'),
+      trackStep(this.cinematics.ready, '决斗演出模块就绪'),
       prepareFields(),
     ]).then(async () => {
       if (this.disposed) return;
       const { fault } = this.cardModels.inspect();
       if (!this.cardModels.isReady || fault) throw Error(fault || 'Card models did not initialize');
+      reportInit('正在预热 3D 渲染着色器…', false);
       await this.withContext(generation => this.prepareSceneShaders(generation));
       if (this.disposed) return;
+      reportInit('3D 决斗场就绪', true);
       this.initialization = 'ready';
     }).catch(error => {
       this.initialization = 'failed';

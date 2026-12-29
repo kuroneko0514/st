@@ -1,19 +1,42 @@
 <template>
   <section v-if="preload" class="native-preload" role="dialog" aria-modal="true" aria-label="开局资源准备">
-    <strong>正在准备本局对决</strong><p role="status">{{ preload.stage }}</p>
-    <progress :max="preload.total || 1" :value="preload.completed"></progress>
-    <span>{{ preload.completed }} / {{ preload.total }} 项<span v-if="preload.totalBytes"> · {{ Math.round(preload.bytes / 1048576) }} / {{ Math.round(preload.totalBytes / 1048576) }} MB</span></span>
-    <p>准备完成后开始决斗。未预见的临时素材仍会自动补载。</p>
-    <button type="button" @click="preloadController?.abort()">取消准备</button>
+    <div class="init-card init-card-preload">
+      <div class="init-eyebrow"><span class="init-ring"></span><span>MASTER DUEL / PREPARE</span></div>
+      <strong>正在准备本局对决</strong>
+      <p class="init-stage" role="status">{{ preload.stage }}</p>
+      <div class="init-bar-wrap">
+        <div class="init-bar-track" role="progressbar" :aria-valuenow="preloadPercent" aria-valuemin="0" aria-valuemax="100">
+          <div class="init-bar-fill" :style="{ width: `${preloadPercent}%` }"></div>
+        </div>
+        <span class="init-pct">{{ preloadPercent }}%</span>
+      </div>
+      <progress class="init-native-progress" :max="preload.total || 1" :value="preload.completed"></progress>
+      <span class="init-meta">{{ preload.completed }} / {{ preload.total }} 项<span v-if="preload.totalBytes"> · {{ Math.round(preload.bytes / 1048576) }} / {{ Math.round(preload.totalBytes / 1048576) }} MB</span></span>
+      <p class="init-hint">准备完成后开始决斗。未预见的临时素材仍会自动补载。</p>
+      <button type="button" @click="preloadController?.abort()">取消准备</button>
+    </div>
   </section>
   <div
-    v-else-if="(pendingAutoStart || (autoStartParam && busy)) && !state?.session && !setup && !error"
+    v-else-if="showInitBanner"
     class="native-autostart-banner"
     role="status"
     aria-live="polite"
   >
-    <strong>{{ pendingAutoStart ? '正在初始化决斗场…' : '正在开局…' }}</strong>
-    <span>{{ opponentName ? `即将对战 ${opponentName}` : '正在载入对局配置与场地' }}</span>
+    <div class="init-card">
+      <div class="init-eyebrow"><span class="init-ring"></span><span>MASTER DUEL / INITIALIZING</span></div>
+      <strong>{{ startingDuel ? '正在开局…' : '正在初始化决斗场…' }}</strong>
+      <span class="init-opponent">{{ opponentName ? `即将对战 ${opponentName}` : '正在载入对局配置与 3D 场地' }}</span>
+      <div class="init-bar-wrap">
+        <div class="init-bar-track" role="progressbar" :aria-valuenow="initPercent" aria-valuemin="0" aria-valuemax="100">
+          <div class="init-bar-fill init-bar-active" :style="{ width: `${initPercent}%` }"></div>
+        </div>
+        <span class="init-pct">{{ initPercent }}%</span>
+      </div>
+      <div class="init-foot">
+        <span class="init-stage">{{ initStageText }}</span>
+        <span v-if="initDetailText" class="init-meta">{{ initDetailText }}</span>
+      </div>
+    </div>
   </div>
   <SourceDuelUI
     v-if="!debug"
@@ -157,6 +180,15 @@
         <p v-if="deckLoading.some(Boolean)" role="status">正在加载卡组正文…</p>
         <p v-if="deckErrors.some(Boolean)" role="alert">{{ deckErrors.filter(Boolean).join(' / ') }}</p>
         <button v-if="deckErrors.some(Boolean)" type="button" :disabled="busy" @click="retryDeckLoads">重试加载卡组</button>
+        <div v-if="appearanceBusy" class="setup-init-progress" role="status" aria-live="polite">
+          <div class="init-bar-wrap">
+            <div class="init-bar-track" role="progressbar" :aria-valuenow="initPercent" aria-valuemin="0" aria-valuemax="100">
+              <div class="init-bar-fill init-bar-active" :style="{ width: `${initPercent}%` }"></div>
+            </div>
+            <span class="init-pct">{{ initPercent }}%</span>
+          </div>
+          <span class="init-meta">{{ initStageText }}<template v-if="initDetailText"> · {{ initDetailText }}</template></span>
+        </div>
         <button type="submit" :disabled="busy || appearanceBusy || !decksReady">{{ preloadFailed ? '重试开局' : state?.session ? '重新开局' : '开始决斗' }}</button>
       </form>
     </template>
@@ -585,6 +617,8 @@ import { captureBattleReportChat, type BattleReportChatTarget } from '../core/du
 import type { DuelBattleReportInput } from '../core/duel/DuelBattleReport';
 import { BrowserDuelError } from '../core/duel/browser/BrowserDuelContract';
 import type { DuelPreloadProgress, DuelPreloadNotify } from '../core/resources/DuelPreload';
+import { onResourceProgress, resourceProgress } from '../core/resources/ResourceLoader';
+import type { DuelSceneInitProgress } from '../core/renderer/DuelScene3D';
 import SourceAnnounceCard from './SourceAnnounceCard.vue';
 import SourceLifePoints from './SourceLifePoints.vue';
 import { nativeInteractionState, type NativeInteractionState } from '../core/duel/NativeInteractionState';
@@ -603,6 +637,7 @@ const props = withDefaults(
     active?: boolean;
     debug?: boolean;
     appearanceBusy?: boolean;
+    initProgress?: DuelSceneInitProgress;
     muted?: boolean;
     phaseReady?: boolean;
     hoveredZone?: string | null;
@@ -1093,6 +1128,82 @@ const inspected = shallowRef<NativeCard | null>(null),
 let disposed = false;
 const preload = ref<DuelPreloadProgress | null>(null), preloadFailed = ref(false);
 let preloadController: AbortController | undefined;
+const startingDuel = ref(false);
+const resProgress = ref(resourceProgress());
+const offResProgress = onResourceProgress(() => {
+  resProgress.value = resourceProgress();
+});
+const initHighWater = ref(22);
+const preloadPercent = computed(() => {
+  const p = preload.value;
+  if (!p) return 0;
+  if (!p.total) return 100;
+  return Math.max(0, Math.min(100, Math.round((p.completed / p.total) * 100)));
+});
+const showInitBanner = computed(() => {
+  if (preload.value || error.value) return false;
+  const inActiveDuel = Boolean(state.value?.session && !state.value?.winner);
+  if (inActiveDuel) return false;
+  if (startingDuel.value) return true;
+  if (setup.value) return false;
+  return Boolean(
+    pendingAutoStart.value ||
+      (autoStartParam && (busy.value || props.appearanceBusy || !connected.value || !decksReady.value)),
+  );
+});
+const rawInitPercent = computed(() => {
+  if (startingDuel.value) return 96;
+  const sceneDone = props.initProgress
+    ? Math.min(props.initProgress.completed, props.initProgress.total)
+    : props.appearanceBusy
+      ? 0
+      : 10;
+  const sceneTotal = props.initProgress?.total || 10;
+  const sceneScore = (sceneDone / sceneTotal) * 48;
+  const connScore = connected.value ? 10 : 0;
+  const deckScore = decksReady.value ? 8 : 0;
+  const appScore = props.appearanceBusy ? 0 : 6;
+  const resPending = resProgress.value.active + resProgress.value.queued;
+  const resTotal = resProgress.value.loaded + resPending;
+  const resBonus = resTotal > 0 ? Math.min(4, Math.round((resProgress.value.loaded / resTotal) * 4)) : 0;
+  return Math.max(22, Math.min(96, Math.round(22 + sceneScore + connScore + deckScore + appScore + resBonus)));
+});
+const initPercent = computed(() => Math.max(initHighWater.value, rawInitPercent.value));
+watch(
+  rawInitPercent,
+  val => {
+    if ((showInitBanner.value || props.appearanceBusy) && val > initHighWater.value) {
+      initHighWater.value = val;
+    }
+  },
+  { immediate: true },
+);
+watch(
+  () => showInitBanner.value || props.appearanceBusy,
+  visible => {
+    if (!visible) initHighWater.value = 22;
+    else initHighWater.value = Math.max(22, rawInitPercent.value);
+  },
+);
+const initStageText = computed(() => {
+  if (startingDuel.value) return '正在启动决斗引擎并抽取起手…';
+  if (!connected.value) return '正在连接决斗引擎与卡库…';
+  if (props.appearanceBusy && props.initProgress?.stage) return props.initProgress.stage;
+  if (!decksReady.value) return '正在读取双方卡组…';
+  if (pendingAutoStart.value) return '正在校验场地与开局配置…';
+  return '正在准备决斗环境…';
+});
+const initDetailText = computed(() => {
+  const pending = resProgress.value.active + resProgress.value.queued;
+  if (pending > 0) {
+    const total = resProgress.value.loaded + pending;
+    return `资源载入 ${resProgress.value.loaded} / ${total}`;
+  }
+  if (props.initProgress && props.appearanceBusy) {
+    return `模块 ${props.initProgress.completed} / ${props.initProgress.total}`;
+  }
+  return '';
+});
 async function prepareStart(
   selectedDecks: readonly string[],
   windbot: boolean,
@@ -1416,18 +1527,23 @@ async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', s
     botStrategy: strategy,
     hintText,
   });
-  const next = await client.start(selectedDecks, mode, startSeed, shuffleDisabled,
-    supported.strategy && mode === 'pilot' ? strategy : undefined, startOptions);
-  if (disposed) return;
-  reportBinding.value = { session: next.session, target, options: startOptions };
-  refreshChatTarget();
-  reportExport = undefined;
-  restartRequired = false;
-  explicitDirectiveActive = false;
-  seed.value = startSeed;
-  noShuffle.value = shuffleDisabled;
-  setup.value = false;
-  await apply(next);
+  startingDuel.value = true;
+  try {
+    const next = await client.start(selectedDecks, mode, startSeed, shuffleDisabled,
+      supported.strategy && mode === 'pilot' ? strategy : undefined, startOptions);
+    if (disposed) return;
+    reportBinding.value = { session: next.session, target, options: startOptions };
+    refreshChatTarget();
+    reportExport = undefined;
+    restartRequired = false;
+    explicitDirectiveActive = false;
+    seed.value = startSeed;
+    noShuffle.value = shuffleDisabled;
+    setup.value = false;
+    await apply(next);
+  } finally {
+    startingDuel.value = false;
+  }
 }
 async function rematch() {
   await run(async () => {
@@ -1703,6 +1819,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   disposed = true;
+  offResProgress();
   selectionLifecycle.clear();
   flushDuelSetupSave();
   window.removeEventListener('message', onHostMessage);
@@ -1719,12 +1836,28 @@ onBeforeUnmount(() => {
 .setup-display { display: flex; flex-wrap: wrap; gap: 12px 20px; }
 .setup-appearance .setup-display :deep(label) { display: flex; align-items: center; gap: 6px; }
 .setup-appearance .setup-display :deep(input[type='checkbox']) { width: auto; margin: 0; }
-.native-preload { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: #080c16f5; color: #eee; font: 16px system-ui; text-align: center; }
-.native-preload strong { font-size: 24px; }.native-preload p { margin: 0; }.native-preload progress { width: min(500px, 80vw); height: 18px; }
-.native-preload button { padding: 9px 20px; color: #eee; background: #253149; border: 1px solid #8a9cba; cursor: pointer; }
-.native-autostart-banner { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 80; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 26px; border: 1px solid rgba(154, 184, 226, 0.55); background: rgba(8, 12, 22, 0.88); color: #eef4ff; font: 15px/1.4 system-ui; text-align: center; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
-.native-autostart-banner strong { font-size: 18px; }
-.native-autostart-banner span { font-size: 13px; color: #b8d2f4; }
+.native-preload { position: fixed; inset: 0; z-index: 900; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; background: rgba(3, 10, 26, 0.90); backdrop-filter: blur(8px); color: #e6f7ff; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; }
+.native-autostart-banner { position: fixed; inset: 0; z-index: 80; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(60% 45% at 50% 42%, rgba(8, 36, 76, 0.52), rgba(3, 9, 24, 0.72)); }
+.init-card { box-sizing: border-box; width: min(440px, 88vw); padding: 20px 24px 18px; border: 1px solid rgba(184, 243, 255, 0.30); background: radial-gradient(70% 55% at 50% -10%, rgba(168, 246, 255, 0.22), rgba(36, 150, 206, 0.08) 48%, transparent 78%), linear-gradient(180deg, rgba(10, 44, 86, 0.94) 0%, rgba(5, 22, 54, 0.96) 60%, rgba(3, 13, 36, 0.97) 100%); box-shadow: 0 18px 48px rgba(1, 8, 24, 0.68); display: flex; flex-direction: column; align-items: stretch; gap: 10px; color: #e6f7ff; text-align: left; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.init-card-preload { width: min(500px, 90vw); gap: 12px; }
+.init-eyebrow { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.2em; color: rgba(184, 243, 255, 0.68); }
+.init-ring { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; border: 1.4px solid #b8f3ff; box-shadow: 0 0 8px rgba(184, 243, 255, 0.72); }
+.init-card strong { font-family: "Noto Serif SC", "Songti SC", Georgia, serif; font-size: 19px; font-weight: 500; letter-spacing: 0.06em; color: #ffffff; margin: 0; }
+.init-opponent { font-size: 13px; color: #f3df85; letter-spacing: 0.04em; }
+.init-stage { margin: 0; font-size: 12.5px; color: #cde9ff; }
+.init-hint { margin: 0; font-size: 12px; color: rgba(196, 234, 255, 0.62); }
+.init-meta { font-size: 12px; color: rgba(184, 243, 255, 0.76); font-variant-numeric: tabular-nums; }
+.init-bar-wrap { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.init-bar-track { position: relative; flex: 1 1 auto; height: 8px; background: rgba(184, 243, 255, 0.14); border: 1px solid rgba(184, 243, 255, 0.24); overflow: hidden; }
+.init-bar-fill { position: relative; height: 100%; background: linear-gradient(90deg, #3fb8ff 0%, #9eeeff 58%, #f3df85 100%); box-shadow: 0 0 12px rgba(158, 238, 255, 0.55); transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+.init-bar-active::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%); transform: translateX(-100%); animation: initBarShimmer 1.6s ease-in-out infinite; }
+@keyframes initBarShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.init-pct { flex: 0 0 auto; min-width: 38px; text-align: right; font-size: 12.5px; font-weight: 600; color: #f3df85; font-variant-numeric: tabular-nums; }
+.init-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.init-native-progress { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.init-card button { align-self: flex-end; margin-top: 4px; padding: 8px 18px; color: #e6f7ff; background: rgba(184, 243, 255, 0.10); border: 1px solid rgba(184, 243, 255, 0.36); font-size: 13px; letter-spacing: 0.06em; cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease; }
+.init-card button:hover { background: rgba(243, 223, 133, 0.14); border-color: rgba(243, 223, 133, 0.56); color: #f3df85; }
+.setup-init-progress { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid rgba(184, 243, 255, 0.26); background: rgba(6, 22, 52, 0.72); }
 .debug-life-layer {
   position: absolute;
   inset: 0;

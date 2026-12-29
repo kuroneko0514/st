@@ -27,6 +27,7 @@
       :active="props.active"
       :debug="showDebug"
       :appearance-busy="sceneInitializing || !!sceneError || isLoadingNear || isLoadingFar || graveLoading.near || graveLoading.far || mateLoading || protectorLoading"
+      :init-progress="sceneInitProgress"
       :present="presentNativeState"
       :prepare-duel="prepareDuelStart"
       :phase-ready="phaseReady"
@@ -569,7 +570,7 @@ import { nativePhase, type NativeState, type NativeCard } from '../core/duel/Nat
 import { duelCardAPI } from '../core/cards/DuelCardAPI';
 import type { DuelMessageSession } from '../core/cards/DuelMessageSession';
 import type { DuelCardRuntime } from '../core/cards/DuelCardRuntime';
-import { DuelScene3D } from '../core/renderer/DuelScene3D';
+import { DuelScene3D, type DuelSceneInitProgress } from '../core/renderer/DuelScene3D';
 import { CameraViewMode } from '../core/types/camera';
 import { DuelPhase } from '../core/types/duel';
 import { FIELD_THEMES } from '../core/field/FieldThemes';
@@ -614,6 +615,7 @@ import {
 const canvasContainer = ref<HTMLDivElement | null>(null);
 const sceneError = ref('');
 const sceneInitializing = ref(true);
+const sceneInitProgress = ref<DuelSceneInitProgress>({ completed: 0, total: 10, stage: '正在初始化 3D 决斗场…' });
 const retryingScene = ref(false);
 let mounted = false;
 const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true });
@@ -1520,8 +1522,15 @@ function handleKeyDown(e: KeyboardEvent) {
 }
 
 function mountScene(container: HTMLDivElement): DuelScene3D {
-  scene3D = new DuelScene3D(container, { near: nearTheme.value, far: farTheme.value,
-    nearGrave: graveKits.near, farGrave: graveKits.far });
+  sceneInitProgress.value = { completed: 0, total: 10, stage: '正在初始化 3D 决斗场…' };
+  const created = new DuelScene3D(
+    container,
+    { near: nearTheme.value, far: farTheme.value, nearGrave: graveKits.near, farGrave: graveKits.far },
+    progress => {
+      if (mounted && scene3D === created) sceneInitProgress.value = progress;
+    },
+  );
+  scene3D = created;
   syncSceneActive(props.active);
   scene3D.applyPerformanceSettings(perfSettings.value);
   scene3D.cardModels.closeups.enabled = closeupEnabled.value;
