@@ -48,6 +48,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile || pnpm install
 
+      - name: Build hot-update bundle
+        run: node ygo/tools/browser-duel/build_hot_updates.cjs
+
       - name: Run AI pilot fallback & deck coverage gate
         run: |
           cd ygo
@@ -56,9 +59,6 @@ jobs:
             tests/maliss-lancea-fallback.test.mjs \
             tests/all-pilots-runtime-fallback.test.mjs \
             tests/deck-library-coverage.test.mjs
-
-      - name: Build hot-update bundle
-        run: node ygo/tools/browser-duel/build_hot_updates.cjs
 
       - name: Publish Channel A (GitHub orphan branch hot-updates + jsDelivr purge)
         env:
