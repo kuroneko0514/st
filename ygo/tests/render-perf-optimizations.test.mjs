@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import * as THREE from 'three';
 
@@ -452,4 +452,67 @@ test('GraveShadows.setEnabled(false) skips shadow passes and static cb arrays sc
   assert.match(sceneSrc, /probeWeakGpuRenderer\(\)/);
   assert.match(sceneSrc, /this\.graveShadows\.setEnabled\(shadowsEnabled\)/);
   assert.match(sceneSrc, /requestedMaxFpsRaw !== null && requestedMaxFpsRaw !== ''/, 'missing ?maxFps must not coerce Number(null) to 0 and clobber saved maxFps');
+});
+
+test('DuelScene3D defers canvas resize/pixelRatio mutations before render and binds capture targets post-capture (no black flicker)', () => {
+  const sceneSrc = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
+
+  // 1) updateDynamicResolution runs after renderer.render() and must never call setPixelRatio() synchronously.
+  const drsStart = sceneSrc.indexOf('private updateDynamicResolution(');
+  const drsEnd = sceneSrc.indexOf('public getRenderQuality(', drsStart);
+  assert.ok(drsStart > 0 && drsEnd > drsStart);
+  const drsBlock = sceneSrc.slice(drsStart, drsEnd);
+  assert.doesNotMatch(drsBlock, /this\.renderer\.setPixelRatio\(/, 'DRS must defer pixelRatio changes to avoid wiping a freshly rendered canvas');
+  assert.match(drsBlock, /this\.pendingPixelRatio = next;/);
+  assert.match(drsBlock, /this\.applyPixelRatioBounds\(true\);/);
+
+  // 2) onResize defers setSize/setPixelRatio when the RAF loop is active and skips no-op ResizeObserver fires.
+  const resizeStart = sceneSrc.indexOf('const onResize = () => {');
+  const resizeEnd = sceneSrc.indexOf('const resizeObserver =', resizeStart);
+  assert.ok(resizeStart > 0 && resizeEnd > resizeStart);
+  const resizeBlock = sceneSrc.slice(resizeStart, resizeEnd);
+  assert.match(resizeBlock, /this\.applyPixelRatioBounds\(this\.loopStarted\);/);
+  assert.match(resizeBlock, /this\.pendingResize = \{ width: w, height: h \};/);
+
+  // 3) Pending pixelRatio/resize is flushed at the start of loop() strictly BEFORE prepareSourceShaders() & renderer.render().
+  const loopStart = sceneSrc.indexOf('const loop = (currentTime: number) => {');
+  const prepIdx = sceneSrc.indexOf('this.prepareSourceShaders(delta);', loopStart);
+  const flushIdx = sceneSrc.indexOf('this.pendingResize !== null', loopStart);
+  assert.ok(loopStart > 0 && flushIdx > loopStart && flushIdx < prepIdx, 'pending surface resize/DPR must flush before render');
+
+  // 4) prepareSourceShaders binds sourceDepth / _CameraOpaqueTexture strictly AFTER capture passes finish.
+  const psStart = sceneSrc.indexOf('private prepareSourceShaders(');
+  const psEnd = sceneSrc.indexOf('private contextGeneration =', psStart);
+  assert.ok(psStart > 0 && psEnd > psStart);
+  const psBlock = sceneSrc.slice(psStart, psEnd);
+  const depthPassIdx = psBlock.indexOf('renderSourceFieldDepth(');
+  const bindDepthIdx = psBlock.indexOf('material.uniforms.sourceDepth.value = this.sourceDepthTarget?.depthTexture ?? null;');
+  const bindOpaqueIdx = psBlock.indexOf('nativeScene.textures._CameraOpaqueTexture = this.sourceOpaqueTarget.texture;');
+  assert.ok(depthPassIdx > 0 && bindDepthIdx > depthPassIdx && bindOpaqueIdx > depthPassIdx,
+    'sourceDepth and _CameraOpaqueTexture must bind strictly after opaque/depth capture passes');
+});
+
+test('Mat_049 native shader pack includes all 4 previously unadapted shaders (grenyado, alpha, circle, plasma)', t => {
+  const packUrl = new URL('../assets/data/source_field_native_programs.json', import.meta.url);
+  if (!existsSync(packUrl)) {
+    t.skip('generated native field shader pack not present in this checkout');
+    return;
+  }
+  const nativePrograms = JSON.parse(readFileSync(packUrl, 'utf8'));
+  const required = [
+    'Mat_049/far/fxm_Mat049_grenyado01',
+    'Mat_049/far/MT_Mat_049_04_2_far',
+    'Mat_049/far/MT_Mat_049_04_5_far',
+    'Mat_049/far/fxm_Mat049_circle01',
+    'Mat_049/far/fxm_Plasuma_arc_01_b',
+    'Mat_049/near/fxm_Mat049_grenyado01',
+    'Mat_049/near/MT_Mat_049_04_2_near',
+    'Mat_049/near/fxm_Mat049_circle01',
+    'Mat_049/near/fxm_Plasuma_arc_01_b',
+  ];
+  for (const key of required) {
+    const binding = nativePrograms.bindings[key];
+    assert.ok(binding, `Missing native binding for ${key}`);
+    assert.ok(nativePrograms.forms[binding.form], `Missing native form ${binding.form} for ${key}`);
+  }
 });
