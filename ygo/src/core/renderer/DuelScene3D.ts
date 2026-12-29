@@ -379,7 +379,7 @@ export class DuelScene3D {
     const rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? '') : '';
     if (!this.autoReliefDisabled) {
       if (/SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render/i.test(rendererName)) {
-        this.gpuTierCapDpr = 0.85;
+        this.gpuTierCapDpr = 1.0;
         this.autoReliefLevel = 1;
       } else if (/Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel/i.test(rendererName)) {
         this.gpuTierCapDpr = 1.0;
@@ -720,11 +720,13 @@ export class DuelScene3D {
     const nativeDpr = window.devicePixelRatio || 1;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const presetMaxDpr = this.renderQuality === 'performance' ? 1 : (this.renderQuality === 'balanced' && isMobile ? 1.5 : 2);
-    const reliefCap = this.autoReliefLevel >= 2 ? 0.65 : this.autoReliefLevel === 1 ? Math.min(1.0, this.gpuTierCapDpr) : this.gpuTierCapDpr;
+    // Never auto-drop below 1.0 DPR (1:1 CSS pixels) so 3D cards & text stay crisp; only explicit renderScale < 1 sub-samples.
+    const reliefCap = this.autoReliefLevel >= 1 ? Math.min(1.0, this.gpuTierCapDpr) : this.gpuTierCapDpr;
     const scaledMax = Math.max(0.5, Math.min(nativeDpr, presetMaxDpr, reliefCap) * this.renderScale);
     this.drsMaxDpr = Math.round(scaledMax * 20) / 20;
-    const minFactor = this.renderQuality === 'performance' ? 0.5 : this.renderQuality === 'balanced' ? 0.7 : 0.75;
-    this.drsMinDpr = Math.max(0.5, Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * minFactor * 20) / 20));
+    const minFactor = this.renderQuality === 'performance' ? 0.75 : this.renderQuality === 'balanced' ? 0.85 : 1.0;
+    const sharpFloor = this.renderScale >= 1 ? Math.min(this.drsMaxDpr, 1.0) : 0.5;
+    this.drsMinDpr = Math.max(sharpFloor, Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * minFactor * 20) / 20));
     if (!this.contextLost) this.renderer.setPixelRatio(this.drsMaxDpr);
   }
 
@@ -798,6 +800,11 @@ export class DuelScene3D {
           this.offscreenPassInterval = this.autoReliefLevel >= 2 ? 4 : 2;
           setSourceFastTextureSampling(true);
           this.graveShadows.setRenderInterval(this.autoReliefLevel >= 2 ? 6 : 3);
+          if (this.autoReliefLevel >= 2 && this.maxFps === 0) {
+            // Prefer steady sharp 30 FPS over blurry sub-1.0 resolution on weak GPUs.
+            this.maxFps = 30;
+            this.drsTargetFps = 30;
+          }
           this.applyPixelRatioBounds();
           this.drsEnabled = true;
           console.info('[DuelScene3D] Engaged auto low-FPS GPU relief', {
