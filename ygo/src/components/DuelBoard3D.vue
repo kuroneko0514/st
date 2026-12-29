@@ -1541,11 +1541,12 @@ function handleKeyDown(e: KeyboardEvent) {
 
 function mountScene(container: HTMLDivElement): DuelScene3D {
   sceneInitProgress.value = { completed: 0, total: 10, stage: '正在初始化 3D 决斗场…' };
-  const created = new DuelScene3D(
+  let created: DuelScene3D | null = null;
+  created = new DuelScene3D(
     container,
     { near: nearTheme.value, far: farTheme.value, nearGrave: graveKits.near, farGrave: graveKits.far },
     progress => {
-      if (mounted && scene3D === created) sceneInitProgress.value = progress;
+      if (mounted && (!created || scene3D === created)) sceneInitProgress.value = progress;
     },
   );
   scene3D = created;

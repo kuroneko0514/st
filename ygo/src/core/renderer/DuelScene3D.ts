@@ -512,7 +512,6 @@ export class DuelScene3D {
         reportInit(doneStage, true);
         return value;
       });
-    reportInit('正在初始化 3D 决斗场与渲染管线…', false);
     const prepareFields = async () => {
       const fields = await this.setDualFieldThemes(appearance.near, appearance.far);
       if (this.disposed) return;
