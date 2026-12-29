@@ -576,8 +576,7 @@ function build() {
   ].join('');
 
   const battleReportDisplayHtml =
-    `<style>${battleReportCss}</style>\n\n` +
-    `<div class="fer-br-wrap"><details class="fer-br">` +
+    `<div class="fer-br-wrap"><style>${battleReportCss}</style><details class="fer-br">` +
       `<summary class="fer-br-bar">` +
         `<span class="fer-br-left">` +
           `<span class="fer-br-ring"></span>` +

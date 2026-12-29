@@ -95,6 +95,7 @@ const foldReportMatch = foldReportRegex.findRegex.match(/^\/([\s\S]+)\/([gimsuy]
 const foldReportRe = new RegExp(foldReportMatch[1], foldReportMatch[2]);
 const foldedReport = sampleReport.replace(foldReportRe, foldReportRegex.replaceString);
 assert.ok(foldedReport.includes('<details class="fer-br">') && foldedReport.includes('<summary class="fer-br-bar">'), 'battle report must wrap in <details>');
+assert.ok(foldedReport.startsWith('<div class="fer-br-wrap"><style>'), 'battle report <style> must live inside wrapper div so DOMParser/body.innerHTML hooks never hoist it to head');
 assert.ok(foldedReport.includes('十六夜秋') && foldedReport.includes('P1 6400 / P2 0') && foldedReport.includes('【双方卡组】'), 'battle report display must preserve metadata and log inside details');
 assert.ok(foldedReport.endsWith('\n\n【玩家接下来的行动】\n收起决斗盘。'), 'player next action must remain visible outside folded details');
 for (const r of regexes) {

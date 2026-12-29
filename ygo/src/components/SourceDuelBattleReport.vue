@@ -98,6 +98,10 @@ async function send() {
     console.info('[MDPro3-ST] Battle report delivery confirmed', result);
     return result;
   });
+  if ((draft.value.status === 'sent' || draft.value.status === 'already-sent') &&
+      typeof window !== 'undefined' && window.parent && window.parent !== window && typeof location !== 'undefined') {
+    window.parent.postMessage({ type: 'mdpro3-duel:close' }, location.origin);
+  }
 }
 watch(() => props.state.session, () => {
   revision++;

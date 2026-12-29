@@ -390,7 +390,7 @@ export function onActivate(): void {
     const { type, targetKey, requestId } = data as Record<string, unknown>;
     const size = Reflect.ownKeys(data).length;
     if (!Object.hasOwn(data, 'type')) return;
-    if (type === 'mdpro3-duel:minimize' || type === 'mdpro3-duel:ready') {
+    if (type === 'mdpro3-duel:minimize' || type === 'mdpro3-duel:close' || type === 'mdpro3-duel:ready') {
       if (size === 1) return { type } as const;
     } else if (type === 'mdpro3-duel:launch-ack' && size === 3 &&
         Object.hasOwn(data, 'targetKey') && Object.hasOwn(data, 'requestId') &&
@@ -416,6 +416,7 @@ export function onActivate(): void {
     if (!frame?.contentWindow || message.source !== frame.contentWindow) return;
     const data = parseFrameMessage(message.data);
     if (data?.type === 'mdpro3-duel:minimize') minimize();
+    else if (data?.type === 'mdpro3-duel:close') end();
     else if (data?.type === 'mdpro3-duel:ready') {
       frameReady = true;
       postFrameContext();
