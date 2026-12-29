@@ -15,9 +15,11 @@ interface Stage {
   uniform_bindings: Field[]; textures: Array<{ name: string; index: number; source_index?: number; sampler?: number }>;
   derivative_slices?: Array<{ prefix: string; source_expression: string; axis: 'x' | 'y' }>;
 }
-interface Form { material_keywords?: string[]; static_uvs?: number[]; name: string; key: string; helpers: string; stages: Record<string, Stage>; defaults: Record<string, number[]>; state: any; scene_depth?: boolean; scene_lighting?: boolean; scene_color?: boolean; static_tangent?: boolean; particle_tangent?: boolean; particle_extra_texcoords?: true | 'custom1-custom2' | 'custom2'; particle_packed_texcoords?: boolean }
+interface Form { particle_mips_rgba?: string; material_keywords?: string[]; static_uvs?: number[]; name: string; key: string; helpers: string; stages: Record<string, Stage>; defaults: Record<string, number[]>; state: any; scene_depth?: boolean; scene_lighting?: boolean; scene_color?: boolean; static_tangent?: boolean; particle_tangent?: boolean; particle_extra_texcoords?: true | 'custom1-custom2' | 'custom2'; particle_packed_texcoords?: boolean }
 export interface NativeFieldBinding {
   form: string; shader: string;
+  particle_mip_property?: string;
+  particle_uv_alias?: boolean;
   builtin_textures?: Record<string, 'white' | 'black'>;
   texture_settings: Record<string, { color_space: number; mip_count: number; settings: { m_WrapU: number; m_WrapV: number; m_FilterMode: number; m_Aniso: number } }>;
   sampler_states?: Record<string, { m_WrapU: number; m_WrapV: number; m_FilterMode: number; comparison: boolean }>;
@@ -120,6 +122,7 @@ function acquireSamplerTexture(base: THREE.Texture, sampler: SamplerSettings): {
 function fieldGlslCacheKey(form: Form, binding: NativeFieldBinding, rule: SourceMaterialRule, sourceWorldBasis: boolean): string {
   const fastSampling = getSourceFastTextureSampling();
   let key = `${fastSampling ? 'fast' : 'exact'}:${binding.form}:${sourceWorldBasis ? 1 : 0}`;
+  if (binding.particle_uv_alias) key += '|field-uv-alias';
   for (const [stageName, stage] of [['progVertex', form.stages.progVertex], ['progFragment', form.stages.progFragment]] as const) {
     for (const tex of stage.textures) {
       const depth = form.scene_depth && tex.name === '_CameraDepthTexture';
@@ -174,6 +177,32 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
   }
   const form = loadedData.forms[binding.form];
   if (!form || binding.shader !== rule.shader || form.name !== rule.shader) throw new Error('Field shader source identity differs');
+  const packed = form.particle_packed_texcoords || binding.particle_uv_alias;
+  if (binding.particle_mip_property) {
+    const property = binding.particle_mip_property;
+    const rgba = Uint8Array.from(atob(form.particle_mips_rgba ?? ''), c => c.charCodeAt(0));
+    if (rgba.length !== 21844 || rule.textures[property]?.texture !== 'Default-Particle.webp')
+      throw new Error('Invalid archived Default-Particle texture');
+    // Unity RGBA32 is already bottom-up. Three manual mip arrays include level 0.
+    let offset = 0;
+    const levels = Array.from({ length: 7 }, (_, level) => {
+      const size = 64 >> level;
+      const data = rgba.subarray(offset, offset + size * size * 4);
+      offset += data.length;
+      return { width: size, height: size, data };
+    });
+    const map = new THREE.DataTexture(levels[0].data, 64, 64);
+    map.name = 'archive:Default-Particle';
+    map.userData.preserveColorSpace = true;
+    map.mipmaps = levels;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.magFilter = THREE.LinearFilter;
+    map.minFilter = THREE.LinearMipmapNearestFilter; // Unity FilterMode.Bilinear
+    map.generateMipmaps = false;
+    map.needsUpdate = true;
+    textures = { ...textures, [property]: map };
+    releaseSamplerTextures.push(() => map.dispose());
+  }
   if (binding.builtin_textures) {
     textures = { ...textures };
     for (const [name, color] of Object.entries(binding.builtin_textures)) {
@@ -316,7 +345,8 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       if (!depth && !opaque && !shadow && !textures[texture.name]) throw new Error(`Missing field texture: ${texture.name}`);
       const name = depth ? 'sourceDepth' : opaque ? 'sourceOpaque' : shadow ? 'sourceShadow' : `native${vertex ? 'Vertex' : 'Pixel'}Texture${texture.index}`;
       let map = textures[texture.name];
-      if (sampler && !depth && !opaque && !shadow) {
+      const archivedMip = texture.name === binding.particle_mip_property;
+      if (sampler && !depth && !opaque && !shadow && !archivedMip) {
         const acquired = acquireSamplerTexture(map, sampler);
         map = acquired.texture;
         releaseSamplerTextures.push(acquired.release);
@@ -336,7 +366,10 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       const helper = `nativeSample${vertex ? 'Vertex' : 'Pixel'}${texture.index}`;
       const fastSampling = getSourceFastTextureSampling();
       const filterMode = sampler?.m_FilterMode ?? binding.texture_settings[rule.textures[texture.name]?.texture]?.settings.m_FilterMode ?? 1;
-      if (fastSampling) {
+      if (archivedMip) {
+        // Original sample / sample_b with _GlobalMipBias.x = 0 use derivatives in both modes.
+        declarations.push(`vec4 ${helper}(sampler2D image,vec2 uv){return texture(image,uv);}`);
+      } else if (fastSampling) {
         if (depth || opaque) {
           declarations.push(`vec4 ${helper}(sampler2D image,vec2 uv){return textureLod(image,vec2(uv.x,1.0-uv.y),0.0);}`);
         } else if (!vertex && filterMode !== 0) {
@@ -436,7 +469,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
         #include <skinning_vertex>
         vec4 nativePosition=vec4(transformed,1.0),nativeUv=vec4(uv,0.0,0.0),nativeVertexColor=nativeColor;
         ${form.particle_tangent ? 'vec4 nativeParticleTangent=nativeTangent;' : ''}
-        ${form.particle_extra_texcoords || form.particle_packed_texcoords ? 'vec4 nativeTexcoord1=vec4(0.0),nativeTexcoord2=vec4(0.0);' : ''}
+        ${form.particle_extra_texcoords || packed ? 'vec4 nativeTexcoord1=vec4(0.0),nativeTexcoord2=vec4(0.0);' : ''}
         ${(form.static_uvs ?? []).map(channel => `vec4 nativeTexcoord${channel}=vec4(0.0);
         #ifndef USE_INSTANCING
         nativeTexcoord${channel}.xy=nativeUv${channel};
@@ -458,7 +491,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
         #ifdef SOURCE_HORIZONTAL_CUSTOM1X_CUSTOM2X
         nativeUv.zw=vec2(particleCustom1.x,particleCustom2.x);
         #endif
-        ${form.particle_packed_texcoords ? `
+        ${packed ? `
         #ifdef SOURCE_PACKED_TEXCOORD0
         nativeUv=SOURCE_PACKED_TEXCOORD0;
         nativeTexcoord1=SOURCE_PACKED_TEXCOORD1;
@@ -471,7 +504,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       for (const index of stage.inputs) {
         if (!new RegExp(`\\bv${index}\\b`).test(body)) continue;
         const signature = stage.signatures.inputs[index];
-        const input = (form.static_uvs?.includes(signature.index) || form.particle_extra_texcoords || form.particle_packed_texcoords) && signature.semantic==='TEXCOORD' && [1,2].includes(signature.index)
+        const input = (form.static_uvs?.includes(signature.index) || form.particle_extra_texcoords || packed) && signature.semantic==='TEXCOORD' && [1,2].includes(signature.index)
           ? `nativeTexcoord${signature.index}` : signature.index===0 ? inputs[signature.semantic] : undefined;
         if (!input) throw new Error('Unadapted native vertex input');
         assignments.push(`v${index}=floatBitsToUint(${input});`);
@@ -558,7 +591,8 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
   material.userData.sourcePropertyUniforms = properties;
   material.userData.sourcePropertyWidths = widths;
   material.userData.nativeSamplerBindings = samplerBindings;
-  material.userData.packedParticleTexcoords = Boolean(form.particle_packed_texcoords);
+  material.userData.packedParticleTexcoords = Boolean(packed);
+  material.userData.fieldUvAlias = Boolean(binding.particle_uv_alias);
   material.addEventListener('dispose', () => { releaseSamplerTextures.forEach(release => release()); });
   material.userData.sourceRule = rule;
   return material;

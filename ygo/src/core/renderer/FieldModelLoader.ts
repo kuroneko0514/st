@@ -35,6 +35,30 @@ import defaultMat01FarFullNodes from '../../../assets/mats/Mat_001/far_nodes_ful
 import defaultMat01Rules from '../../../assets/mats/Mat_001/material_rules.json';
 
 const staticUvFields = new Set(['Mat_016', 'Mat_019', 'Mat_022', 'Mat_038', 'Mat_040', 'Mat_042']);
+const tangentFields = new Set(['Mat_024', 'Mat_025', 'Mat_038', 'Mat_040']);
+type TangentRows = Record<string, { vertexCount: number; tangent: number[] }>;
+
+async function fieldTangents(mat: string, side: string): Promise<TangentRows | undefined> {
+  if (!tangentFields.has(mat)) return;
+  const data = await import(
+    /* webpackChunkName: "field-static-tangents" */ '../../../assets/data/source_field_static_tangents.json',
+    { with: { type: 'json' } }
+  );
+  const rows = (data.default as Record<string, Record<string, TangentRows>>)[mat]?.[side];
+  if (!rows) throw new Error(`Missing field tangent table: ${mat}/${side}`);
+  return rows;
+}
+
+function attachFieldTangents(geometry: THREE.BufferGeometry, mesh: string, rows?: TangentRows) {
+  if (!rows) return; // Older tangent profiles already carry nativeTangent in their geometry.
+  const id = mesh.match(/_(-?\d+)$/)?.[1];
+  const row = id && rows[id];
+  if (!row || row.vertexCount !== geometry.getAttribute('position').count || row.tangent.length !== row.vertexCount * 4)
+    throw new Error(`Missing or mismatched field tangents: ${mesh}`);
+  if (geometry.hasAttribute('nativeTangent')) return;
+  if (!row.tangent.every(Number.isFinite)) throw new Error(`Non-finite field tangents: ${mesh}`);
+  geometry.setAttribute('nativeTangent', new THREE.Float32BufferAttribute(row.tangent, 4));
+}
 type ExtraUV = { vertexCount: number; uv0?: number[]; uv1?: number[]; uv2?: number[] };
 type UVTable = Record<string, Record<string, Record<string, ExtraUV>>>;
 
@@ -237,6 +261,7 @@ export class FieldModelLoader {
       const textures: Record<string, THREE.Texture> = {};
       if (program)
         for (const [property, entry] of Object.entries(source.textures)) {
+          if (source.native_field?.particle_mip_property === property) continue;
           const map = this.textureLoader.load(`${themePath}/textures/${entry.texture}`);
           const settings = program.texture_settings[entry.texture];
           // Source programs run in the inspected Gamma project. Texture data
@@ -549,7 +574,7 @@ export class FieldModelLoader {
     ownedMaterials: Set<THREE.Material>,
   ): Promise<void> {
     const { matId, side } = halfGroup.userData;
-    const extraUVs = await staticFieldUVs(matId, side);
+    const [extraUVs, tangents] = await Promise.all([staticFieldUVs(matId, side), fieldTangents(matId, side)]);
     const assetRoot = nodes.map(node => node.path?.split('/')[0]).find(Boolean);
     const animationPath = (node: FieldNodeInfo): string => {
       const rawPath = node.path || node.name;
@@ -590,6 +615,8 @@ export class FieldModelLoader {
           const source = await this.loadSkin(`${themePath}/models/${node.geometry}`);
           visualObject = new THREE.Group();
           attachFieldUVs(source.geometry, node, extraUVs);
+          if (materials.some(m => m.userData.requiresStaticSourceTangent))
+            attachFieldTangents(source.geometry, node.mesh, tangents);
           visualObject.add(new THREE.Mesh(source.geometry, materials));
         } else visualObject = (await this.loadModelMesh(targetMesh, themePath)).clone(true);
         if (materials.some(material => material.userData.requiresStaticSourceTangent)) {
@@ -731,6 +758,8 @@ export class FieldModelLoader {
             ? (await this.loadSkin(`${themePath}/models/${source.mesh}.geometry.json`)).geometry
             : new THREE.PlaneGeometry(1, 1);
           const base = this.createMaterialFromRule(source.materials[0] ?? 'Lit', materialRules, themePath);
+          if (base.userData.requiresParticleSourceTangent && sharedGeometry)
+            attachFieldTangents(geometry, sharedGeometry, tangents);
           const material = base.clone();
           ownedMaterials.add(material);
           if ((base as THREE.ShaderMaterial).uniforms?.sourceMap)

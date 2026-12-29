@@ -556,7 +556,7 @@ test('native field sweep keeps all 50 audited material bindings and their input 
         if (!Object.hasOwn(shaders, shader)) continue;
         const id = `${mat}/${side}/${name}`;
         if (mat === 'Mat_024' && name === 'fxm_mat024_tex_01_k') {
-          assert.equal(bindings[id], undefined, id);
+          assert.equal(bindings[id]?.particle_uv_alias, true, id);
           continue;
         }
         assert.equal(bindings[id]?.shader, shader, id);
@@ -584,5 +584,62 @@ test('native field sweep keeps all 50 audited material bindings and their input 
     const fields = constant.decoded.buffers.find(b => b.name === name).fields;
     assert.deepEqual(uniform_bindings.filter(f => f.buffer === 1).map(f => [f.name, f.offset]),
       fields.map(f => [f.name, f.data[5]]), id);
+  }
+});
+
+test('field archive resolves all 26 remaining bindings with their verified mesh, particle and mip profiles', t => {
+  const requiredFiles = [
+    'data/source_field_native_programs.json',
+    'data/source_field_native_acceptance.json',
+    'data/source_field_static_tangents.json',
+  ];
+  if (requiredFiles.some(path => !existsSync(new URL('../assets/' + path, import.meta.url)))) {
+    return t.skip('generated native field shader / tangent archives not present in this checkout');
+  }
+  const read = path => JSON.parse(readFileSync(new URL('../assets/' + path, import.meta.url), 'utf8'));
+  const { forms, bindings } = read('data/source_field_native_programs.json');
+  const { archive_extension: extension } = read('data/source_field_native_acceptance.json');
+  const table = read('data/source_field_static_tangents.json');
+  const loader = readFileSync(new URL('../src/core/renderer/FieldModelLoader.ts', import.meta.url), 'utf8');
+  assert.match(loader, /import\(\s*\/\* webpackChunkName: "field-static-tangents" \*\/.*source_field_static_tangents\.json/);
+  assert.deepEqual(Object.keys(table), ['Mat_024', 'Mat_025', 'Mat_038', 'Mat_040']);
+  const records = Object.values(table).flatMap(sides => Object.values(sides).flatMap(Object.values));
+  assert.equal(records.length, 24);
+  assert.equal(records.reduce((n, row) => n + row.vertexCount, 0), 3224);
+  for (const row of records) {
+    assert.equal(row.tangent.length, row.vertexCount * 4);
+    assert.ok(row.tangent.every((v, i) => Number.isFinite(v) && (i % 4 !== 3 || Math.abs(v) === 1)));
+  }
+  for (const side of ['near', 'far']) {
+    for (const [mat, name, shader, profile] of [
+      ['012', 'Default-Particle', 'Legacy Shaders/Particles/Alpha Blended Premultiply', 'mips'],
+      ['012', 'fxm_BG_Mat_012_crack_03', 'Shader Graphs/fxs_BG_Mat012_crack', 'uv2'],
+      ['014', 'fxn_BG_Mat014_smoke2', 'Shader Graphs/fxs_BG_Mat014_smoke2', 'mips'],
+      ['019', 'fxm_BG_Mat019_explosion', 'Shader Graphs/fxs_BG_mat019_explosion', 'alias'],
+      ['021', 'fxm_mat021_fire_001_k', 'VFX_Shader/fxs_AlphaStep_TC_01_b', 'alias'],
+      ['024', 'fxm_mat024_crl_01_b', 'Shader Graphs/fxs_mat024_crystal_01', 'crystal'],
+      ['024', 'fxm_mat024_tex_01_k', 'VFX_Shader/Particle/fxs_SimpleHDR_MASKplus_01_v14_k', 'alias'],
+      ['025', 'MT_Mat_025_parallax_' + side, 'Shader Graphs/fxs_Mat025_parallax', 'static'],
+      ['038', 'MT_Mat_038_glass_crack', 'Shader Graphs/fxs_mat038_glass_crack', 'static'],
+      ['040', 'fxm_BG_mat040_Decals_' + side, 'Shader Graphs/fxs_BG_mat040_decal01', 'static'],
+      ['040', 'fxm_BG_mat040_explosion', 'Shader Graphs/fxs_BG_mat040_explosion', 'uv2'],
+      ['040', 'fxm_BG_mat040_logo2', 'Shader Graphs/fxs_BG_mat040_logo2', 'alias'],
+      ['040', 'fxm_BG_mat040_logo3', 'Shader Graphs/fxs_BG_mat040_logo3', 'alias'],
+    ]) {
+      const id = `Mat_${mat}/${side}/${name}`;
+      const binding = bindings[id];
+      assert.ok(extension.bindings.includes(id) && !(id in extension.differences), id);
+      assert.equal(binding?.shader, shader, id);
+      const form = forms[binding.form];
+      assert.equal(form.name, shader, id);
+      if (profile === 'static') assert.equal(form.static_tangent, true, id);
+      if (profile === 'crystal') assert.equal(form.particle_tangent, true, id);
+      if (profile === 'crystal' || profile === 'uv2') assert.equal(form.particle_packed_texcoords, true, id);
+      if (profile === 'alias') assert.equal(binding.particle_uv_alias, true, id);
+      if (profile === 'mips') {
+        assert.equal(binding.texture_settings['Default-Particle.webp'].mip_count, 7);
+        assert.equal(Buffer.from(form.particle_mips_rgba, 'base64').length, 21844);
+      }
+    }
   }
 });

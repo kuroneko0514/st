@@ -9,6 +9,7 @@ import GLSLDecoder from 'three/addons/transpiler/GLSLDecoder.js';
 // Keep the production loader, shader packs, geometry and animator. Only the
 // browser resource/audio adapters are replaced. Textures retain their real paths.
 let uvImports = 0;
+let tangentImports = 0;
 const mocks = {
   ResourceMedia: `import * as T from 'three';
     export class ResourceTextureLoader {
@@ -37,6 +38,7 @@ registerHooks({
   },
   load(url, context, next) {
     if (url.endsWith('/source_field_static_uvs.json')) uvImports++;
+    if (url.endsWith('/source_field_static_tangents.json')) tangentImports++;
     if (url.includes('/__') && url.endsWith('.mjs'))
       return { shortCircuit: true, format: 'module', source: mocks[url.split('/__').at(-1).slice(0, -4)] ?? 'export default ""' };
     if (url.endsWith('.json'))
@@ -49,6 +51,7 @@ const { bindFieldVertexInputs, bindMaterialProperties } = await import('../src/c
 const { bindSourceClip } = await import('../src/core/animation/DamageAnimationPlayer.ts');
 const data = name => readFileSync(new URL('../assets/data/source_field_' + name + '.json', import.meta.url));
 const uvTable = JSON.parse(data('static_uvs'));
+const tangentTable = JSON.parse(data('static_tangents'));
 const acceptance = JSON.parse(data('native_acceptance'));
 const extension = acceptance.archive_extension;
 const { setSourceFastTextureSampling } = await import('../src/core/renderer/SourceGraveMaterial.ts');
@@ -294,6 +297,44 @@ async function checkAssembly(loader, group, totals) {
   });
   assert.equal(objects.size, nodes.length);
   const visible = new Set(visibleMeshes(group));
+  const tangents = tangentTable[matId]?.[side];
+  const checkTangent = (geometry, mesh) => {
+    const row = tangents[mesh.split('_').at(-1)];
+    const attribute = geometry.getAttribute('nativeTangent');
+    assert.equal(attribute.itemSize, 4, mesh);
+    assert.equal(attribute.count, row.vertexCount, mesh);
+    assert.deepEqual(attribute.array, new Float32Array(row.tangent), mesh);
+  };
+  const tested = new Set();
+  for (const particle of group.userData.sourceParticles) {
+    const { renderer, materials, mesh } = particle.source;
+    if (matId === 'Mat_024' && materials[0] === 'fxm_mat024_crl_01_b') checkTangent(particle.geometry, mesh);
+    const streams = renderer.m_VertexStreams.join(',');
+    const profile = materials[0] + '/' + streams;
+    const lanes = {
+      fxm_BG_Mat_012_crack_03: ['nativeUv.x,nativeUv.y', 'particleCustom1.x,particleCustom1.y,particleCustom1.z,particleCustom1.w'],
+      fxm_BG_mat040_explosion: ['nativeUv.x,nativeUv.y', 'particleCustom1.x,particleCustom1.y,particleCustom1.z,particleCustom1.w'],
+      fxm_BG_Mat019_explosion: ['0.0,1.0', 'nativeUv.x,nativeUv.y,0.0,1.0'],
+      fxm_mat021_fire_001_k: renderer.m_UseCustomVertexStreams
+        ? ['particleStableRandom.x,particleStableRandom.y', 'particleCustom1.x,particleCustom1.y,particleCustom1.z,particleCustom1.w']
+        : ['0.0,1.0', 'nativeUv.x,nativeUv.y,0.0,1.0'],
+      fxm_mat024_tex_01_k: ['0.0,1.0', 'nativeUv.x,nativeUv.y,0.0,1.0'],
+      fxm_mat024_crl_01_b: ['particleStableRandom.x,particleStableRandom.y', 'particleCustom1.x,particleCustom1.y,particleCustom1.z,particleCustom1.w'],
+      fxm_BG_mat040_logo2: ['particleCustom1.x,1.0', 'nativeUv.x,nativeUv.y,particleCustom1.x,1.0'],
+      fxm_BG_mat040_logo3: ['particleCustom1.x,particleCustom1.y', 'nativeUv.x,nativeUv.y,particleCustom1.x,particleCustom1.y'],
+    }[materials[0]];
+    if (!lanes || tested.has(profile)) continue;
+    tested.add(profile);
+    const { defines } = particle.prepareCompile().material;
+    assert.equal(defines.SOURCE_PACKED_TEXCOORD0, 'vec4(nativeUv.x,nativeUv.y,' + lanes[0] + ')', profile);
+    assert.equal(defines.SOURCE_PACKED_TEXCOORD1, 'vec4(' + lanes[1] + ')', profile);
+    if (materials[0] === 'fxm_mat024_crl_01_b')
+      assert.equal(defines.SOURCE_PACKED_TEXCOORD2, 'vec4(particleCustom2.x,particleCustom2.y,particleCustom2.z,particleCustom2.w)');
+    if (!renderer.m_UseCustomVertexStreams) {
+      assert.equal(defines.SOURCE_STABLE_RANDOM_UV, undefined, profile);
+      assert.equal(defines.SOURCE_CUSTOM_UV, undefined, profile);
+    }
+  }
   const seen = {};
   for (const node of nodes) {
     const path = node.path.split('/').slice(1).join('/');
@@ -307,6 +348,7 @@ async function checkAssembly(loader, group, totals) {
     assert.equal(visual.parent, object);
     const parts = visual.children;
     const { geometry } = await loader.skinCache.get(assetPath + '/models/' + (node.skin || node.geometry));
+    if (tangents?.[node.mesh_source?.path_id]) checkTangent(geometry, node.mesh);
     const extra = uvTable[matId]?.[side]?.[node.mesh_source?.path_id];
     for (const channel of [1, 2]) {
       const attribute = geometry.attributes['nativeUv' + channel];
@@ -405,6 +447,7 @@ test('48 fields × both halves: Unity bindings, render groups, fallbacks and sev
   assert.equal(fields.length, 48);
   const loader = new FieldModelLoader();
   assert.equal(uvImports, 0);
+  assert.equal(tangentImports, 0);
   const uvEntries = Object.values(uvTable).flatMap(mat => Object.values(mat).flatMap(side => Object.values(side)));
   assert.equal(uvEntries.filter(v => v.uv1).length, 146);
   assert.equal(uvEntries.filter(v => v.uv2).length, 3);
@@ -414,6 +457,7 @@ test('48 fields × both halves: Unity bindings, render groups, fallbacks and sev
       for (const side of ['near', 'far']) {
         const group = await loader.loadHierarchicalHalf(id, side);
         assert.equal(uvImports, Number(id >= 'Mat_016'), id);
+        assert.equal(tangentImports, Number(id >= 'Mat_024'), id);
         try {
           await loader.initializeFieldAnimation(group);
           await exercise(group, () => checkAssembly(loader, group, totals));
@@ -626,7 +670,18 @@ function checkUniforms(stage, m) {
       assert.ok(value?.isTexture, label);
       if (name.startsWith('native')) {
         assert.ok(value.userData.preserveColorSpace && value.colorSpace === T.NoColorSpace, label);
-        if (value.isDataTexture) {
+        if (value.isDataTexture && value.name === 'archive:Default-Particle') {
+          assert.equal(value.generateMipmaps, false);
+          assert.equal(value.flipY, false);
+          assert.equal(value.magFilter, T.LinearFilter);
+          assert.equal(value.minFilter, T.LinearMipmapNearestFilter);
+          assert.deepEqual(value.mipmaps.map(level => [level.width, level.height, level.data.length]),
+            [64, 32, 16, 8, 4, 2, 1].map(size => [size, size, size * size * 4]));
+          const hash = createHash('sha256');
+          for (const level of value.mipmaps) hash.update(level.data);
+          assert.equal(hash.digest('hex'), '7120d29a22dd998b8d69f3bb0ca561ab7b595aacede42949bea06b5c0e523106');
+          assert.match(m.fragmentShader, /return texture\(image,uv\);/);
+        } else if (value.isDataTexture) {
           assert.ok(value.userData.nativeBuiltin && /^builtin:(white|black)$/.test(value.name), label);
           assert.equal(value.image.data.length, 4);
         } else {

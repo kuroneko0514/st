@@ -197,11 +197,23 @@ export class SourceParticles {
   private noiseStrengthZ = { minMaxState: 0, scalar: 0 };
   private presentationNoise?: RecordData;
 
-  private prepareAllocatedMaterial(baseMaterial: THREE.Material) {
+  private vertexLayout(baseMaterial: THREE.Material) {
     const hitUV2 = !!baseMaterial.userData.sourceDuelPresentation && !this.source.config.UVModule.enabled &&
       /^(?:fxp_hitM_fin_m04998_(?:near|far)_001\/RotOffset\/Scale\/(?:CrackB(?:\/CrackK)?|mokumoku(?:\/mokumokuBlue)?|cardDebri|flareSmoke)|fxp_hitM_fin_m04999_(?:near|far)_001\/RotOffset\/Offset\/tRotOffse\/(?:Set01\/HitEf02|Set01_02\/HitEf03|Set01_03\/HitEf02))$/.test(this.source.path);
-    const streams: number[] = hitUV2 && this.source.renderer.m_UseCustomVertexStreams === false
-      ? [0, 1, 3, 4] : (this.source.renderer.m_VertexStreams ?? []);
+    // Unity ignores stale serialized channels on a default renderer. Grid
+    // animation transforms UV0 below; it does not enable flipbook blending.
+    const field = !!baseMaterial.userData.sourceNativeField && !!baseMaterial.userData.packedParticleTexcoords;
+    const defaults = this.source.renderer.m_UseCustomVertexStreams === false;
+    const streams: number[] = (hitUV2 || field) && defaults ? [0, 1, 3, 4] : (this.source.renderer.m_VertexStreams ?? []);
+    return {
+      streams,
+      aliasMissing: !!baseMaterial.userData.fieldUvAlias || (!!baseMaterial.userData.sourceDuelPresentation && !(hitUV2 && defaults)),
+      disabledSheetUV2: hitUV2 || (field && this.source.config.UVModule.enabled === false),
+    };
+  }
+
+  private prepareAllocatedMaterial(baseMaterial: THREE.Material) {
+    const { streams } = this.vertexLayout(baseMaterial);
     const extra = streams[streams.indexOf(4) + 1];
     const needsCustomUv = Boolean(baseMaterial.userData.sourceGpuProgram && extra >= 31 && extra <= 38);
     const needsHorizontalDefine = Boolean(
@@ -387,7 +399,7 @@ export class SourceParticles {
         material.userData.sourceDuelPresentation ||
         material.userData.sourceGraveSoul ||
         material.userData.sourceGraveAction) &&
-      source.renderer.m_VertexStreams?.some((stream: number) => stream === 23 || stream === 24),
+      (material.userData.sourceNativeField ? this.vertexLayout(material).streams : source.renderer.m_VertexStreams)?.some((stream: number) => stream === 23 || stream === 24),
     );
     if (material.userData.sourceGraveSoul) {
       geometry.computeBoundingBox();
@@ -588,10 +600,7 @@ export class SourceParticles {
       // Enum values follow UnityCsReference ParticleSystemVertexStream.
       // Original Unity BakeMesh: the 14 custom-stream hit systems duplicate
       // disabled-sheet UV2=UV0; four default-stream siblings ignore serialized5.
-      const hitUV2 = !!material.userData.sourceDuelPresentation && !this.source.config.UVModule.enabled &&
-        /^(?:fxp_hitM_fin_m04998_(?:near|far)_001\/RotOffset\/Scale\/(?:CrackB(?:\/CrackK)?|mokumoku(?:\/mokumokuBlue)?|cardDebri|flareSmoke)|fxp_hitM_fin_m04999_(?:near|far)_001\/RotOffset\/Offset\/tRotOffse\/(?:Set01\/HitEf02|Set01_02\/HitEf03|Set01_03\/HitEf02))$/.test(this.source.path);
-      const streams: number[] = hitUV2 && this.source.renderer.m_UseCustomVertexStreams === false
-        ? [0, 1, 3, 4] : (this.source.renderer.m_VertexStreams ?? []);
+      const { streams, aliasMissing, disabledSheetUV2 } = this.vertexLayout(material);
       const extra = streams[streams.indexOf(4) + 1];
       if (extra >= 31 && extra <= 38) {
         const shader = material as THREE.ShaderMaterial;
@@ -602,8 +611,7 @@ export class SourceParticles {
         streams.join(',') === '0,1,3,4,31,35')
         (material as THREE.ShaderMaterial).defines.SOURCE_HORIZONTAL_CUSTOM1X_CUSTOM2X = 1;
       if (material.userData.packedParticleTexcoords)
-        sourceParticleTexcoordLayout(streams, !!material.userData.sourceDuelPresentation &&
-          !(hitUV2 && this.source.renderer.m_UseCustomVertexStreams === false), hitUV2,
+        sourceParticleTexcoordLayout(streams, aliasMissing, disabledSheetUV2,
           !!material.userData.sourceMateSystem && !this.source.config.NoiseModule.enabled, !!material.userData.sourceMateSystem).forEach(
           (components, slot) => {
             (material as THREE.ShaderMaterial).defines[`SOURCE_PACKED_TEXCOORD${slot}`] =
