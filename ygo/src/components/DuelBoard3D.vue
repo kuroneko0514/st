@@ -104,7 +104,15 @@
             @change="updatePerfSetting('summonEffectsEnabled', ($event.target as HTMLInputElement).checked)" />融合 / 同调 / 超量 / 连接召唤过场</label>
           <label><input type="checkbox" aria-label="3D 桌宠" :checked="perfSettings.matesEnabled"
             @change="updatePerfSetting('matesEnabled', ($event.target as HTMLInputElement).checked)" />3D 桌宠（关闭可免除骨骼蒙皮与阴影）</label>
-          <small>卡面始终保持 724×1054 高清并开启三线性 Mipmap + 16× 各向异性过滤；关闭演出会立即释放已驻留 Spine 图集显存。</small>
+          <label>战报发送后窗口行为
+            <select aria-label="战报发送后窗口行为" :value="postReportAction"
+              @change="updatePostReportAction(($event.target as HTMLSelectElement).value as PostReportWindowAction)">
+              <option value="ask">每次询问</option>
+              <option value="standby">热待机（后台保留引擎，下一局秒开）</option>
+              <option value="close">彻底关闭（释放全部内存，下次重新加载）</option>
+            </select>
+          </label>
+          <small>卡面始终保持 724×1054 高清并开启三线性 Mipmap + 16× 各向异性过滤；关闭演出会立即释放已驻留 Spine 图集显存；热待机时会自动暂停渲染与音乐，但会保留引擎内存以便下一局秒开。</small>
         </fieldset>
         <fieldset class="duel-speed-settings" aria-label="决斗加速设置">
           <legend>决斗加速</legend>
@@ -585,15 +593,20 @@ import { sourceDuelStartState } from '../core/duel/SourceDuelStart';
 import { tossText, type NativeToss } from '../core/duel/SourceToss';
 import { GRAVE_KITS } from '../core/renderer/GraveKits';
 import {
+  DUEL_POST_REPORT_ACTION_EVENT,
+  DUEL_POST_REPORT_ACTION_KEY,
   FIELD_APPEARANCE_KEY,
   presetPerformanceSettings,
   readDuelPerformanceSettings,
   readDuelPreference,
   readFieldAppearance,
+  readPostReportWindowAction,
   saveDuelPerformanceSettings,
   saveDuelPreference,
+  savePostReportWindowAction,
   type DuelPerformanceSettings,
   type FpsCap,
+  type PostReportWindowAction,
   type RenderQualityPreset,
   type TextureResolutionMode,
 } from '../core/duel/DuelPreferences';
@@ -669,8 +682,17 @@ function setCloseupEnabled(value: boolean) {
 }
 const emit = defineEmits<{ 'debug-view': [value: boolean]; deck: [] }>();
 const perfSettings = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
+const postReportAction = ref<PostReportWindowAction>(readPostReportWindowAction());
 const liveAntialias = ref(true);
 const weakGpu = ref(false);
+function updatePostReportAction(next: PostReportWindowAction) {
+  postReportAction.value = next;
+  savePostReportWindowAction(next);
+}
+function onPostReportActionSync(event?: Event) {
+  if (event instanceof StorageEvent && event.key !== null && event.key !== DUEL_POST_REPORT_ACTION_KEY) return;
+  postReportAction.value = readPostReportWindowAction();
+}
 function applyPerfSettings(next: DuelPerformanceSettings) {
   perfSettings.value = { ...next };
   saveDuelPerformanceSettings(perfSettings.value);
@@ -1714,6 +1736,8 @@ onMounted(() => {
   mounted = true;
   window.addEventListener('keydown', handleKeyDown);
   window.addEventListener('mdpro3:resources-retried', onResourcesRetried);
+  window.addEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
+  window.addEventListener('storage', onPostReportActionSync);
   void initializeScene();
 });
 
@@ -1748,6 +1772,8 @@ onUnmounted(() => {
   mounted = false;
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('mdpro3:resources-retried', onResourcesRetried);
+  window.removeEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
+  window.removeEventListener('storage', onPostReportActionSync);
   disposeScene();
 });
 

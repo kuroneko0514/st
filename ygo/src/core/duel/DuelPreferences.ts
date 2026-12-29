@@ -6,11 +6,14 @@ import { DEFAULT_GRAVE_KIT, GRAVE_KITS } from '../renderer/GraveKits';
 export const DUEL_SETUP_KEY = 'mdpro3-duel-setup';
 export const FIELD_APPEARANCE_KEY = 'mdpro3-field-appearance';
 export const DUEL_PERFORMANCE_KEY = 'mdpro3-duel-performance';
+export const DUEL_POST_REPORT_ACTION_KEY = 'mdpro3-duel-post-report-action';
+export const DUEL_POST_REPORT_ACTION_EVENT = 'mdpro3-duel:post-report-action-changed';
 export const CUSTOM_DUEL_DECK = '__custom__';
 
 export type RenderQualityPreset = 'high' | 'balanced' | 'performance';
 export type TextureResolutionMode = 'full' | 'half';
 export type FpsCap = 0 | 30 | 60;
+export type PostReportWindowAction = 'ask' | 'standby' | 'close';
 
 export interface DuelPerformanceSettings {
   quality: RenderQualityPreset;
@@ -96,6 +99,21 @@ export function readDuelPerformanceSettings(mobile = isMobileUserAgent()): DuelP
 
 export function saveDuelPerformanceSettings(settings: DuelPerformanceSettings): void {
   saveDuelPreference(DUEL_PERFORMANCE_KEY, settings);
+}
+
+const postReportActionSchema = z.enum(['ask', 'standby', 'close']).catch('ask');
+
+export function readPostReportWindowAction(): PostReportWindowAction {
+  const result = postReportActionSchema.safeParse(readDuelPreference(DUEL_POST_REPORT_ACTION_KEY));
+  return result.success ? result.data : 'ask';
+}
+
+export function savePostReportWindowAction(action: PostReportWindowAction): void {
+  const parsed = postReportActionSchema.parse(action);
+  saveDuelPreference(DUEL_POST_REPORT_ACTION_KEY, parsed);
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(DUEL_POST_REPORT_ACTION_EVENT, { detail: parsed }));
+  }
 }
 
 export function readDuelPreference(key: string): unknown {

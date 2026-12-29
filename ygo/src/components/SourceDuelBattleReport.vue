@@ -34,7 +34,33 @@
       <button type="button" :disabled="!canSend || !selectedReport || loading || sending || sent" @click="send">
         {{ sending ? '发送中…' : sent ? '已发送' : '发送' }}
       </button>
+      <button v-if="sent && !postReportPromptOpen && inHostedFrame" type="button" @click="postReportPromptOpen = true">
+        关闭窗口
+      </button>
     </footer>
+    <div v-if="postReportPromptOpen" class="post-report-prompt-backdrop" role="dialog" aria-modal="true" aria-labelledby="post-report-prompt-title">
+      <div class="post-report-prompt">
+        <h2 id="post-report-prompt-title">战报已发送 · 选择窗口处理方式</h2>
+        <p class="post-report-desc">
+          选择<strong>「热待机」</strong>会让决斗引擎继续在后台待机，下一局决斗无需重新加载即可快速进入。待机期间会自动暂停 3D 画面渲染与背景音乐（几乎不占 CPU / GPU），但仍会占用一定内存。
+        </p>
+        <p class="post-report-desc">
+          如果设备内存较紧，也可以选择<strong>「彻底关闭」</strong>释放全部内存（下一局会重新加载）。
+        </p>
+        <label class="post-report-remember">
+          <input type="checkbox" v-model="rememberPostReportChoice" />
+          <span>下次默认选择本次选项（之后可随时在决斗「设置 → 画质与性能」中修改）</span>
+        </label>
+        <div class="post-report-actions">
+          <button type="button" class="post-report-btn primary" @click="choosePostReportAction('standby')">
+            热待机（后台保留 · 下一局秒开）
+          </button>
+          <button type="button" class="post-report-btn" @click="choosePostReportAction('close')">
+            彻底关闭（释放全部内存）
+          </button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -45,6 +71,8 @@ import type { NativeState } from '../core/duel/NativeDuelClient';
 import { battleReportMessage, buildDuelBattleReport, type DuelBattleReport, type DuelBattleReportInput } from '../core/duel/DuelBattleReport';
 import { sendDuelBattleReport, type BattleReportChatTarget } from '../core/duel/DuelBattleReportChat';
 import { duelBattleReportDraft, submitDuelBattleReportDraft } from '../core/duel/DuelBattleReportDraft';
+import { readPostReportWindowAction, savePostReportWindowAction } from '../core/duel/DuelPreferences';
+import { fieldBgmPlayer } from '../core/audio/FieldBgmPlayer';
 
 const props = defineProps<{ state: NativeState; catalog: ReadonlyMap<number, Card>; busy: boolean;
   target: BattleReportChatTarget | null; canSend: boolean; readReport: () => Promise<DuelBattleReportInput> }>();
@@ -90,6 +118,26 @@ async function load() {
     if (!disposed && current === revision) loadError.value = cause instanceof Error ? cause.message : String(cause);
   } finally { if (!disposed && current === revision) loading.value = false; }
 }
+const postReportPromptOpen = ref(false);
+const rememberPostReportChoice = ref(true);
+const inHostedFrame =
+  typeof window !== 'undefined' && window.parent && window.parent !== window && typeof location !== 'undefined';
+function applyPostReportWindowAction(action: 'standby' | 'close') {
+  postReportPromptOpen.value = false;
+  if (!inHostedFrame) return;
+  if (action === 'standby') {
+    fieldBgmPlayer.stopBgm();
+    window.parent.postMessage({ type: 'mdpro3-duel:minimize' }, location.origin);
+    return;
+  }
+  window.parent.postMessage({ type: 'mdpro3-duel:close' }, location.origin);
+}
+function choosePostReportAction(action: 'standby' | 'close') {
+  if (rememberPostReportChoice.value) {
+    savePostReportWindowAction(action);
+  }
+  applyPostReportWindowAction(action);
+}
 async function send() {
   const current = selectedReport.value, target = props.target;
   if (!props.canSend || !current || !target || loading.value || sending.value || sent.value) return;
@@ -98,9 +146,14 @@ async function send() {
     console.info('[MDPro3-ST] Battle report delivery confirmed', result);
     return result;
   });
-  if ((draft.value.status === 'sent' || draft.value.status === 'already-sent') &&
-      typeof window !== 'undefined' && window.parent && window.parent !== window && typeof location !== 'undefined') {
-    window.parent.postMessage({ type: 'mdpro3-duel:close' }, location.origin);
+  if ((draft.value.status === 'sent' || draft.value.status === 'already-sent') && inHostedFrame) {
+    const mode = readPostReportWindowAction();
+    if (mode === 'standby' || mode === 'close') {
+      applyPostReportWindowAction(mode);
+    } else {
+      rememberPostReportChoice.value = true;
+      postReportPromptOpen.value = true;
+    }
   }
 }
 watch(() => props.state.session, () => {
@@ -108,6 +161,10 @@ watch(() => props.state.session, () => {
   report.value = null;
   loadError.value = '';
   loading.value = false;
+  postReportPromptOpen.value = false;
+});
+watch(() => props.busy, isBusy => {
+  if (isBusy) postReportPromptOpen.value = false;
 });
 watch(() => [props.state.session, props.catalog.size], () => { void load(); }, { immediate: true });
 onBeforeUnmount(() => { disposed = true; revision++; });
@@ -136,6 +193,92 @@ onBeforeUnmount(() => { disposed = true; revision++; });
 .source-battle-report footer button:active:not(:disabled) { border-image-source: var(--button-press); }
 .source-battle-report footer button:focus-visible { outline: 2px solid #dddf9d; outline-offset: 2px; }
 .source-battle-report footer button:disabled { opacity: .5; cursor: default; }
+.post-report-prompt-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 16, 0.84);
+}
+.post-report-prompt {
+  box-sizing: border-box;
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border: 1px solid rgba(223, 223, 179, 0.55);
+  background: linear-gradient(180deg, rgba(11, 24, 48, 0.97), rgba(4, 10, 24, 0.98));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #edf4ff;
+}
+.post-report-prompt h2 {
+  margin: 0;
+  font-size: clamp(16px, 1.8vw, 20px);
+  font-weight: 600;
+  color: #e8e2a6;
+  letter-spacing: 0.04em;
+}
+.post-report-desc {
+  margin: 0;
+  font-size: clamp(13px, 1.25vw, 15px);
+  line-height: 1.6;
+  color: #d6e4f7;
+}
+.post-report-desc strong {
+  color: #fff3b0;
+}
+.post-report-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 197, 255, 0.25);
+  background: rgba(15, 36, 70, 0.55);
+  font-size: clamp(12.5px, 1.2vw, 14px);
+  line-height: 1.45;
+  color: #d9ecff;
+  cursor: pointer;
+}
+.post-report-remember input[type='checkbox'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: #38bdf8;
+}
+.post-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+.post-report-btn {
+  flex: 1 1 180px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: rgba(24, 34, 54, 0.92);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: clamp(13px, 1.25vw, 15px);
+  cursor: pointer;
+}
+.post-report-btn.primary {
+  border-color: rgba(125, 211, 252, 0.85);
+  background: linear-gradient(180deg, rgba(16, 89, 148, 0.95), rgba(10, 56, 102, 0.96));
+  color: #ffffff;
+  font-weight: 600;
+}
+.post-report-btn:hover {
+  filter: brightness(1.12);
+}
 @media (max-width: 600px) { .source-battle-report { width: 92%; max-height: 92%; padding: 14px; gap: 8px; } .source-battle-report header { flex-wrap: wrap; } .report-count { text-align: left; } .report-body { padding: 8px; } .source-battle-report footer button { min-width: 100px; padding: 6px 15px; } }
 @media (max-height: 520px) {
   .source-battle-report { max-height: 94%; padding: 10px; gap: 5px; font-size: 13px; }
