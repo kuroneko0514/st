@@ -516,3 +516,73 @@ test('Mat_049 native shader pack includes all 4 previously unadapted shaders (gr
     assert.ok(nativePrograms.forms[binding.form], `Missing native form ${binding.form} for ${key}`);
   }
 });
+
+test('native field sweep keeps all 50 audited material bindings and their input profiles', t => {
+  const packUrl = new URL('../assets/data/source_field_native_programs.json', import.meta.url);
+  if (!existsSync(packUrl)) return t.skip('generated native field shader pack not present in this checkout');
+  const { forms, bindings } = JSON.parse(readFileSync(packUrl, 'utf8'));
+  const hdr = 'VFX_Shader/Particle/fxs_SimpleHDR_MASKplus_01_v14_k';
+  const expected = {
+    Mat_005: { 'Shader Graphs/fxs_BG_mgm_003': 2 },
+    Mat_015: { 'Shader Graphs/fxs_mat015_UnlitRecieveShadow_alpha': 2, 'Shader Graphs/fxs_mat015_seaweed_001': 2 },
+    Mat_018: { 'Shader Graphs/fxs_Mat018_Glitch_01': 2, [hdr]: 4 },
+    Mat_019: { 'Shader Graphs/fxs_BG_mat019_waterfall': 2 },
+    Mat_021: { 'Shader Graphs/fxs_mat021_slash_001_b': 2 },
+    Mat_024: { [hdr]: 2 },
+    Mat_027: { fxs_Mat027_UnlitRecieveShadow_alpha: 2, 'VFX_Shader/Particle/fxs_ParticleColorTexture_01_v14_b': 2 },
+    Mat_034: { 'Shader Graphs/fxs_mat034_simpleAlpha': 1 },
+    Mat_036: { 'Shader Graphs/fxs_mat036_flash02': 1 },
+    Mat_039: {
+      'Shader Graphs/MT_Mat039_ch01': 2,
+      'Shader Graphs/fxs_Mat039_SpeedLine': 2,
+      'Shader Graphs/fxs_Mat039_UnlitOpaque': 2,
+      'Shader Graphs/fxs_Mat039_UnlitRecieveShadow_alpha': 3,
+      'Shader Graphs/fxs_Mat039_UnlitRecieveShadow_softparticle': 4,
+    },
+    Mat_041: {
+      'Shader Graphs/fxs_Mat041_UnlitOpaque': 2,
+      'Shader Graphs/fxs_Mat041_alp_soft': 8,
+      'Shader Graphs/fxs_Mat041_slash_001': 1,
+    },
+    Mat_802: { 'Shader Graphs/UnlitRecieveShadow_vc': 2 },
+  };
+  const packed = new Set(['fxs_BG_mgm_003', 'fxs_Mat018_Glitch_01', 'fxs_mat021_slash_001_b', 'fxs_Mat041_slash_001']);
+  const seen = new Set();
+  for (const [mat, shaders] of Object.entries(expected)) {
+    const counts = {};
+    for (const side of ['near', 'far']) {
+      const rules = JSON.parse(readFileSync(new URL(`../assets/mats/${mat}/source_materials_${side}.json`, import.meta.url), 'utf8'));
+      for (const [name, { shader }] of Object.entries(rules)) {
+        if (!Object.hasOwn(shaders, shader)) continue;
+        const id = `${mat}/${side}/${name}`;
+        if (mat === 'Mat_024' && name === 'fxm_mat024_tex_01_k') {
+          assert.equal(bindings[id], undefined, id);
+          continue;
+        }
+        assert.equal(bindings[id]?.shader, shader, id);
+        const form = forms[bindings[id].form];
+        assert.equal(form?.name, shader, id);
+        if (packed.has(shader.split('/').at(-1))) {
+          assert.equal(form.particle_packed_texcoords, true, id);
+          assert.equal(form.static_uvs, undefined, id);
+        }
+        counts[shader] = (counts[shader] ?? 0) + 1;
+        seen.add(form.key);
+      }
+    }
+    assert.deepEqual(counts, shaders, mat);
+  }
+  assert.equal(seen.size, 20);
+  for (const [id, stage, name] of [
+    ['Mat_019/near/fxm_BG_Mat019_waterfall', 'progVertex', 'UnityPerDraw'],
+    ['Mat_034/far/MT_Mat_034_11_far', 'progFragment', 'UnityPerMaterial'],
+    ['Mat_039/near/MT_Mat_039_01_2_near', 'progFragment', 'UnityPerMaterial'],
+  ]) {
+    const { uniform_bindings, constant_binding_proof: { constant } } = forms[bindings[id].form].stages[stage];
+    assert.deepEqual(constant.native_only_slots, { [name]: 1 }, id);
+    assert.deepEqual(constant.decoded.resources, [{ name, kind: 'buffer', index: 1 }], id);
+    const fields = constant.decoded.buffers.find(b => b.name === name).fields;
+    assert.deepEqual(uniform_bindings.filter(f => f.buffer === 1).map(f => [f.name, f.offset]),
+      fields.map(f => [f.name, f.data[5]]), id);
+  }
+});
