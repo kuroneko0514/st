@@ -102,13 +102,28 @@ interface SceneBinding {
 }
 
 let fastTextureSampling = false;
-/** Opt-in hardware bilinear sampling for balanced/performance quality tiers.
- * Replaces 4x software texelFetch bilinear interpolation with native textureLod. */
+/** Opt-in hardware trilinear/anisotropic sampling for live gameplay.
+ * Replaces 4x software D3D11 WARP texelFetch/shadow emulation with native GPU texture()
+ * so oblique 3D fields/cards/mates gain hardware mipmaps + anisotropy (zero texture jaggies)
+ * while cutting fragment texture ALU/bandwidth overhead by ~4x. */
 export function setSourceFastTextureSampling(enabled: boolean): void {
   fastTextureSampling = Boolean(enabled);
 }
 export function getSourceFastTextureSampling(): boolean {
   return fastTextureSampling;
+}
+export function resolveSourceShaderHelpers(helpers: string, vertex: boolean): string {
+  if (!fastTextureSampling) return helpers;
+  const repeatImpl = vertex
+    ? 'vec4 sourceSampleRepeatL0(sampler2D image,vec2 uv){return textureLod(image,uv,0.0);}'
+    : 'vec4 sourceSampleRepeatL0(sampler2D image,vec2 uv){return texture(image,uv);}';
+  const compareImpl = vertex
+    ? 'float sourceSampleCompareL0(sampler2DShadow image,vec2 uv,float reference){return 0.0;}'
+    : 'float sourceSampleCompareL0(sampler2DShadow image,vec2 uv,float reference){return texture(image,vec3(uv,reference));}';
+  return helpers
+    .replace(/vec4\s+sourceRepeatTexel\s*\([^)]*\)\s*\{[^}]*\}\s*/g, '')
+    .replace(/vec4\s+sourceSampleRepeatL0\s*\([^)]*\)\s*\{[^}]*\}\s*/g, repeatImpl + '\n')
+    .replace(/float\s+sourceSampleCompareL0\s*\([^)]*\)\s*\{[^}]*\}\s*/g, compareImpl + '\n');
 }
 
 export function sourceGraveProgram(formKey: string): GraveProgram | undefined {
@@ -446,12 +461,16 @@ export function sourceGraveMaterial(
         // Match the native field adapter: D3D source subtexel floor precedes
         // the row inversion required by a WebGL render-target attachment.
         const helper = `sourceOpaqueSample${texture.index}`;
-        declarations.push(`vec4 ${helper}Texel(sampler2D image,ivec2 p){ivec2 size=textureSize(image,0);
+        if (fastTextureSampling) {
+          declarations.push(`vec4 ${helper}(sampler2D image,vec2 uv){return textureLod(image,vec2(clamp(uv.x,0.0,1.0),1.0-clamp(uv.y,0.0,1.0)),0.0);}`);
+        } else {
+          declarations.push(`vec4 ${helper}Texel(sampler2D image,ivec2 p){ivec2 size=textureSize(image,0);
           ivec2 q=clamp(p,ivec2(0),size-1);return texelFetch(image,ivec2(q.x,size.y-1-q.y),0);}
           vec4 ${helper}(sampler2D image,vec2 uv){ivec2 size=textureSize(image,0);
           vec2 p=floor(uv*vec2(size)*256.0)/256.0-.5;ivec2 b=ivec2(floor(p));vec2 f=fract(p);
           return mix(mix(${helper}Texel(image,b),${helper}Texel(image,b+ivec2(1,0)),f.x),
           mix(${helper}Texel(image,b+ivec2(0,1)),${helper}Texel(image,b+ivec2(1,1)),f.x),f.y);}`);
+        }
         body=body.replaceAll(`sourceSampleRepeatL0(sourceTexture${texture.index},`,`${helper}(sourceTexture${texture.index},`);
       }
       if (pointDepth) {
@@ -480,14 +499,37 @@ export function sourceGraveMaterial(
       }
       const isCompressed = Boolean((value as THREE.CompressedTexture).isCompressedTexture);
       if (
+        fastTextureSampling &&
+        !vertex &&
         !comparison &&
         !pointDepth &&
         !opaque &&
         !cube &&
         !isCardFrontMip &&
-        (value.generateMipmaps ||
-          (isCompressed ? value.mipmaps.length === 0 : value.mipmaps.length > 0) ||
-          value.minFilter !== THREE.LinearFilter ||
+        !(value as THREE.DataTexture).isDataTexture &&
+        value.magFilter === THREE.LinearFilter &&
+        value.colorSpace === THREE.NoColorSpace
+      ) {
+        const canMip = !isCompressed || value.mipmaps.length > 1;
+        if (canMip) {
+          if (!isCompressed && !value.generateMipmaps) value.generateMipmaps = true;
+          if (value.minFilter === THREE.LinearFilter) value.minFilter = THREE.LinearMipmapLinearFilter;
+          if ((value.anisotropy || 1) < 8) value.anisotropy = 8;
+          value.needsUpdate = true;
+        }
+      }
+      const validMinFilter = fastTextureSampling
+        ? value.minFilter === THREE.LinearFilter || value.minFilter === THREE.LinearMipmapLinearFilter
+        : value.minFilter === THREE.LinearFilter;
+      if (
+        !comparison &&
+        !pointDepth &&
+        !opaque &&
+        !cube &&
+        !isCardFrontMip &&
+        ((!fastTextureSampling && value.generateMipmaps) ||
+          (isCompressed ? value.mipmaps.length === 0 : value.mipmaps.length > 0) && (!fastTextureSampling || isCompressed) ||
+          !validMinFilter ||
           value.magFilter !== THREE.LinearFilter ||
           (!clampSamplers.includes(texture) && (value.wrapS !== THREE.RepeatWrapping ||
           value.wrapT !== THREE.RepeatWrapping)) ||
@@ -587,7 +629,7 @@ export function sourceGraveMaterial(
         }
       }
       const skinning = sourceSkinningVertex(declarations.includes('attribute vec4 sourceTangent;'));
-      return `${declarations.join('\n')}\n${sourceSkinningDeclarations}${form.helpers}\nvoid sourceProgram(){${body}}\nvoid main(){${skinning}${assignments.join('\n')}sourceProgram();${outputs.join('\n')}}`;
+      return `${declarations.join('\n')}\n${sourceSkinningDeclarations}${resolveSourceShaderHelpers(form.helpers, true)}\nvoid sourceProgram(){${body}}\nvoid main(){${skinning}${assignments.join('\n')}sourceProgram();${outputs.join('\n')}}`;
     }
     for (const index of inputIndices) {
       if (!new RegExp(`\\bv${index}\\b`).test(program.body)) continue;
@@ -666,14 +708,14 @@ export function sourceGraveMaterial(
       }`);
     }
     const linearClampHelper = fastTextureSampling
-      ? `vec4 sourceSampleLinearClampL0(sampler2D image,vec2 uv){return textureLod(image,clamp(uv,vec2(0.0),vec2(1.0)),0.0);}`
+      ? `vec4 sourceSampleLinearClampL0(sampler2D image,vec2 uv){return texture(image,clamp(uv,vec2(0.0),vec2(1.0)));}`
       : `vec4 sourceClampTexel(sampler2D image,ivec2 p,ivec2 size){return texelFetch(image,clamp(p,ivec2(0),size-1),0);}
       vec4 sourceSampleLinearClampL0(sampler2D image,vec2 uv){
         ivec2 size=textureSize(image,0);vec2 p=floor(uv*vec2(size)*256.0)/256.0-.5;
         ivec2 b=ivec2(floor(p));vec2 f=fract(p);
         return mix(mix(sourceClampTexel(image,b,size),sourceClampTexel(image,b+ivec2(1,0),size),f.x),
           mix(sourceClampTexel(image,b+ivec2(0,1),size),sourceClampTexel(image,b+ivec2(1,1),size),f.x),f.y);}`;
-    return `out vec4 sourceOutput;\n#define gl_FragColor sourceOutput\n${declarations.join('\n')}\n${form.helpers}
+    return `out vec4 sourceOutput;\n#define gl_FragColor sourceOutput\n${declarations.join('\n')}\n${resolveSourceShaderHelpers(form.helpers, false)}
       ${linearClampHelper}
       ${derivativeFunctions.join('\n')}
       // MirrorOnce reflects signed UVs around zero, then clamps each bilinear

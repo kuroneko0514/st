@@ -204,7 +204,6 @@ export class DuelScene3D {
   private offscreenPassInterval = 1;
   private offscreenFrameCounter = 0;
   private weakGpu = false;
-  private softwareGpu = false;
   private nearShadowCasters: THREE.Mesh[] = [];
   private farShadowCasters: THREE.Mesh[] = [];
   private readonly transparentCards: THREE.Object3D[] = [];
@@ -360,9 +359,9 @@ export class DuelScene3D {
 
     const aaParam = params.get('antialias');
     const useAntialias = aaParam === '1' ? true : aaParam === '0' ? false : storedPerf.antialias;
-    setSourceFastTextureSampling(
-      params.get('fastSampler') === '1' || (params.get('fastSampler') !== '0' && initialQuality !== 'high'),
-    );
+    // Enable GPU hardware trilinear mipmapping + anisotropic texture() sampling across all live presets
+    // (eliminates oblique texture aliasing/jaggies AND removes 4x software WARP texelFetch overhead).
+    setSourceFastTextureSampling(params.get('fastSampler') !== '0');
     this.renderer = new THREE.WebGLRenderer({
       antialias: useAntialias,
       stencil: true,
@@ -383,10 +382,11 @@ export class DuelScene3D {
     if (!this.autoReliefDisabled) {
       if (/SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render/i.test(rendererName)) {
         this.weakGpu = true;
-        this.softwareGpu = true;
         this.autoReliefLevel = 1;
-      } else if (/Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel/i.test(rendererName)) {
+      } else if (/Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel|Intel\(R\)\s*Graphics\b/i.test(rendererName)) {
         this.weakGpu = true;
+        // Engage zero-blur Level-1 offscreen/shadow relief immediately on integrated Intel GPUs.
+        this.autoReliefLevel = 1;
       }
     }
     this.renderScale = initialRenderScale;
@@ -715,7 +715,10 @@ export class DuelScene3D {
     const defaultTarget = preset === 'performance' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 30 : 60;
     this.drsTargetFps = this.maxFps > 0 ? Math.min(defaultTarget, this.maxFps) : defaultTarget;
     this.drsEmaMs = 1000 / this.drsTargetFps;
-    setSourceFastTextureSampling(preset !== 'high' || relief >= 1);
+    if (new URLSearchParams(window.location.search).get('fastSampler') !== '0') {
+      setSourceFastTextureSampling(true);
+    }
+    this.graveShadows.setResolutionScale(preset !== 'high' || relief >= 1 || this.weakGpu ? 0.5 : 1);
     this.graveShadows.setRenderInterval(
       preset === 'performance' || relief >= 2 ? 6 : preset === 'balanced' || relief >= 1 ? 3 : 1,
     );
@@ -793,8 +796,8 @@ export class DuelScene3D {
     this.renderScale = Math.max(0.5, Math.min(1.0, Math.round(settings.renderScale * 20) / 20));
     this.maxFps = settings.maxFps === 30 || settings.maxFps === 60 ? settings.maxFps : 0;
     this.lastRenderedAt = 0;
-    // Respect explicit user preset changes by clearing prior low-FPS auto-relief state.
-    this.autoReliefLevel = this.softwareGpu && !this.autoReliefDisabled ? 1 : 0;
+    // Respect explicit user preset changes while retaining zero-blur L1 relief on weak/integrated GPUs.
+    this.autoReliefLevel = this.weakGpu && !this.autoReliefDisabled ? 1 : 0;
     this.autoReliefPoorSince = 0;
     this.autoReliefEmaMs = 16.67;
     this.setRenderQuality(settings.quality);
@@ -823,7 +826,7 @@ export class DuelScene3D {
     // Automatic low-FPS self-rescue for weak/integrated GPUs even in default high mode (no effect on smooth GPUs).
     if (!this.autoReliefDisabled) {
       this.autoReliefEmaMs = this.autoReliefEmaMs * 0.92 + frameMs * 0.08;
-      const threshold = this.autoReliefLevel === 0 ? 36 : 50;
+      const threshold = this.autoReliefLevel === 0 ? 36 : 38;
       if (this.autoReliefLevel < 2 && this.autoReliefEmaMs > threshold) {
         if (!this.autoReliefPoorSince) this.autoReliefPoorSince = now;
         else if (now - this.autoReliefPoorSince >= 2000) {
@@ -831,7 +834,7 @@ export class DuelScene3D {
           this.autoReliefPoorSince = 0;
           this.depthScale = 0.35;
           this.offscreenPassInterval = this.autoReliefLevel >= 2 ? 4 : 2;
-          setSourceFastTextureSampling(true);
+          this.graveShadows.setResolutionScale(0.5);
           this.graveShadows.setRenderInterval(this.autoReliefLevel >= 2 ? 6 : 3);
           if (this.autoReliefLevel >= 2 && this.maxFps === 0) {
             // Prefer steady sharp 30 FPS over blurry sub-1.0 resolution on weak GPUs.

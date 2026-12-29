@@ -41,6 +41,7 @@ export class GraveShadows {
     version: number; matrix: THREE.Matrix4; box: THREE.Box3;
   }>();
   private disposed = false;
+  private resolution = contract.resolution;
   private renderInterval = 1;
   private renderCounter = 0;
   private lastRenderedCasterCount = -1;
@@ -61,6 +62,23 @@ export class GraveShadows {
   setRenderInterval(interval: number): void {
     this.renderInterval = Number.isFinite(interval) ? Math.max(1, Math.trunc(interval)) : 1;
     this.renderCounter = 0;
+  }
+
+  /** Scale shadow map resolution (0.5 => 1024x1024 = 4x fewer shadow pixels on weak GPUs). */
+  setResolutionScale(scale: 0.5 | 1): void {
+    const next = scale === 0.5 ? Math.max(256, Math.round(contract.resolution * 0.5)) : contract.resolution;
+    if (next === this.resolution || this.disposed) return;
+    this.resolution = next;
+    const oldDepth = this.target.depthTexture;
+    const depth = new THREE.DepthTexture(next, next, THREE.UnsignedShortType);
+    depth.compareFunction = THREE.LessEqualCompare;
+    depth.minFilter = depth.magFilter = THREE.LinearFilter;
+    depth.generateMipmaps = false;
+    this.target.depthTexture = depth;
+    this.target.setSize(next, next);
+    this.inputs.texture = depth;
+    oldDepth?.dispose();
+    this.lastRenderedCasterCount = -1;
   }
 
   constructor() {
@@ -255,10 +273,10 @@ export class GraveShadows {
     const lightBounds = this._lightBounds;
     // Conservative square fit and one texel guard, snapped to prevent crawling.
     const size = Math.max(1e-6, lightBounds.max.x-lightBounds.min.x, lightBounds.max.y-lightBounds.min.y);
-    const texel = size / (contract.resolution - 2);
+    const texel = size / (this.resolution - 2);
     const cx = Math.round((lightBounds.min.x+lightBounds.max.x)/2/texel)*texel;
     const cy = Math.round((lightBounds.min.y+lightBounds.max.y)/2/texel)*texel;
-    const half = texel * contract.resolution / 2;
+    const half = texel * this.resolution / 2;
     this.camera.left = cx-half; this.camera.right = cx+half;
     this.camera.bottom = cy-half; this.camera.top = cy+half;
     this.camera.near = contract.near_plane;

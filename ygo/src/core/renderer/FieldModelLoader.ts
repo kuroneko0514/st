@@ -18,6 +18,7 @@ import type { SourceMaterialRule } from './SourceMaterial';
 import { sourceFieldProgram } from './SourceFieldMaterial';
 import { sourceFogProgram } from './SourceFogMaterial';
 import { ensureNativeFieldPrograms, nativeFieldBinding } from './SourceNativeFieldMaterial';
+import { getSourceFastTextureSampling } from './SourceGraveMaterial';
 import sourceRenderQueues from '../../../assets/data/source_field_render_queues.json' with {type:'json'};
 import { applySourceRenderQueue } from './SourceRenderQueue';
 import { SourceParticles } from './SourceParticles';
@@ -202,12 +203,14 @@ export class FieldModelLoader {
           const wrapping = [THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.MirroredRepeatWrapping] as const;
           map.wrapS = wrapping[settings?.settings.m_WrapU ?? 0];
           map.wrapT = wrapping[settings?.settings.m_WrapV ?? 0];
-          // All four audited textures contain a single source mip, bilinear.
-          // Preserve that sampling rather than creating a new blurred mip chain.
-          map.generateMipmaps = (settings?.mip_count ?? 1) > 1;
+          // Enable hardware trilinear mipmapping + 8x anisotropy in live gameplay so 70-degree
+          // oblique field textures stay smooth without minification aliasing; offline parity mode
+          // preserves single-mip sampling.
+          const fastFieldMip = getSourceFastTextureSampling() && settings?.settings.m_FilterMode !== 0;
+          map.generateMipmaps = fastFieldMip || (settings?.mip_count ?? 1) > 1;
           map.magFilter = settings?.settings.m_FilterMode === 0 ? THREE.NearestFilter : THREE.LinearFilter;
           map.minFilter = map.generateMipmaps ? THREE.LinearMipmapLinearFilter : map.magFilter;
-          map.anisotropy = settings?.settings.m_Aniso ?? 1;
+          map.anisotropy = fastFieldMip ? Math.max(settings?.settings.m_Aniso ?? 1, 8) : (settings?.settings.m_Aniso ?? 1);
           textures[property] = map;
         }
       // The targeted GPU programs apply raw source UVs; do not apply a second

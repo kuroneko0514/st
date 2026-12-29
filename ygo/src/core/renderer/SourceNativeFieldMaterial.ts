@@ -2,7 +2,7 @@ import * as THREE from 'three';
 // Native field shader programs are lazy-loaded via ensureNativeFieldPrograms().
 import acceptance from '../../../assets/data/source_field_native_acceptance.json' with { type: 'json' };
 import type { SourceMaterialRule } from './SourceMaterial';
-import type { SourceGraveSceneInputs } from './SourceGraveMaterial';
+import { getSourceFastTextureSampling, resolveSourceShaderHelpers, type SourceGraveSceneInputs } from './SourceGraveMaterial';
 
 interface Signature { semantic: string; index: number }
 interface Field {
@@ -57,12 +57,18 @@ function acquireSamplerTexture(base: THREE.Texture, sampler: SamplerSettings): {
   const targetWrapS = wrapModes[sampler.m_WrapU];
   const targetWrapT = wrapModes[sampler.m_WrapV];
   const targetFilter = sampler.m_FilterMode === 0 ? THREE.NearestFilter : THREE.LinearFilter;
+  const isCompressed = Boolean((base as THREE.CompressedTexture).isCompressedTexture);
+  const fastMip = getSourceFastTextureSampling() && sampler.m_FilterMode !== 0 && (!isCompressed || base.mipmaps.length > 1);
+  const targetMinFilter = fastMip ? THREE.LinearMipmapLinearFilter : targetFilter;
+  const targetGenMip = fastMip && !isCompressed;
+  const targetAniso = fastMip ? Math.max(base.anisotropy || 1, 8) : base.anisotropy || 1;
   if (
     base.wrapS === targetWrapS &&
     base.wrapT === targetWrapT &&
     base.magFilter === targetFilter &&
-    base.minFilter === targetFilter &&
-    base.generateMipmaps === false
+    base.minFilter === targetMinFilter &&
+    base.generateMipmaps === targetGenMip &&
+    (base.anisotropy || 1) >= targetAniso
   ) {
     return { texture: base, release: () => {} };
   }
@@ -77,15 +83,16 @@ function acquireSamplerTexture(base: THREE.Texture, sampler: SamplerSettings): {
       });
     }
   }
-  const key = `${base.uuid ?? ''}:${sampler.m_WrapU}:${sampler.m_WrapV}:${sampler.m_FilterMode}`;
+  const key = `${base.uuid ?? ''}:${sampler.m_WrapU}:${sampler.m_WrapV}:${sampler.m_FilterMode}:${fastMip ? 1 : 0}`;
   let entry = variants.get(key);
   if (!entry) {
     const variant = base.clone();
     variant.wrapS = targetWrapS;
     variant.wrapT = targetWrapT;
     variant.magFilter = targetFilter;
-    variant.minFilter = targetFilter;
-    variant.generateMipmaps = false;
+    variant.minFilter = targetMinFilter;
+    variant.generateMipmaps = targetGenMip;
+    if (fastMip) variant.anisotropy = targetAniso;
     variant.needsUpdate = true;
     entry = { key, texture: variant, refs: 0 };
     variants.set(key, entry);
@@ -107,17 +114,20 @@ function acquireSamplerTexture(base: THREE.Texture, sampler: SamplerSettings): {
 }
 
 function fieldGlslCacheKey(form: Form, binding: NativeFieldBinding, rule: SourceMaterialRule, sourceWorldBasis: boolean): string {
-  let key = `${binding.form}:${sourceWorldBasis ? 1 : 0}`;
+  const fastSampling = getSourceFastTextureSampling();
+  let key = `${fastSampling ? 'fast' : 'exact'}:${binding.form}:${sourceWorldBasis ? 1 : 0}`;
   for (const [stageName, stage] of [['progVertex', form.stages.progVertex], ['progFragment', form.stages.progFragment]] as const) {
     for (const tex of stage.textures) {
       const depth = form.scene_depth && tex.name === '_CameraDepthTexture';
       const opaque = form.scene_color && tex.name === '_CameraOpaqueTexture';
       const sampler = binding.sampler_states?.[`${stageName}/${tex.index}`];
-      if ((sampler && (depth || opaque)) || form.key === '6fa62df10d1c1b68aee7fc32317e097abbb45966ca5a1670e599e5dd1b639af4') {
+      const texFilter = sampler?.m_FilterMode ?? binding.texture_settings[rule.textures[tex.name]?.texture]?.settings.m_FilterMode ?? 1;
+      if (fastSampling || (sampler && (depth || opaque)) || form.key === '6fa62df10d1c1b68aee7fc32317e097abbb45966ca5a1670e599e5dd1b639af4') {
         const settings = sampler ?? (opaque
           ? { m_WrapU: 1, m_WrapV: 1, m_FilterMode: 1 }
           : binding.texture_settings[rule.textures[tex.name]?.texture]?.settings);
         if (settings) key += `|${stageName}/${tex.index}:${settings.m_WrapU},${settings.m_WrapV},${settings.m_FilterMode}`;
+        else key += `|${stageName}/${tex.index}:f${texFilter}`;
       }
     }
   }
@@ -300,7 +310,17 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       }
       if (!emitGlsl) continue;
       const helper = `nativeSample${vertex ? 'Vertex' : 'Pixel'}${texture.index}`;
-      if ((sampler && (depth || opaque)) || form.key === '6fa62df10d1c1b68aee7fc32317e097abbb45966ca5a1670e599e5dd1b639af4') {
+      const fastSampling = getSourceFastTextureSampling();
+      const filterMode = sampler?.m_FilterMode ?? binding.texture_settings[rule.textures[texture.name]?.texture]?.settings.m_FilterMode ?? 1;
+      if (fastSampling) {
+        if (depth || opaque) {
+          declarations.push(`vec4 ${helper}(sampler2D image,vec2 uv){return textureLod(image,vec2(uv.x,1.0-uv.y),0.0);}`);
+        } else if (!vertex && filterMode !== 0) {
+          declarations.push(`vec4 ${helper}(sampler2D image,vec2 uv){return texture(image,uv);}`);
+        } else {
+          declarations.push(`vec4 ${helper}(sampler2D image,vec2 uv){return textureLod(image,uv,0.0);}`);
+        }
+      } else if ((sampler && (depth || opaque)) || form.key === '6fa62df10d1c1b68aee7fc32317e097abbb45966ca5a1670e599e5dd1b639af4') {
         // This derivative-heavy surface amplifies D3D WARP's subtexel floor.
         // Quantize in source texture coordinates, then invert render-target rows.
         const settings = sampler ?? (opaque ? {m_WrapU:1,m_WrapV:1,m_FilterMode:1} : binding.texture_settings[rule.textures[texture.name].texture].settings);
@@ -411,7 +431,7 @@ function buildNativeFieldMaterial(rule: SourceMaterialRule, textures: Record<str
       // Preserve its shader output through both opaque capture and display.
       outputs.push('nativeOutput=uintBitsToFloat(o0);');
     }
-    return `${[...new Set(declarations)].join('\n')}\n${form.helpers}\n${derivatives.join('\n')}\nvoid sourceProgram(){${body}}\nvoid main(){${assignments.join('\n')}\nsourceProgram();${outputs.join('\n')}\n}`;
+    return `${[...new Set(declarations)].join('\n')}\n${resolveSourceShaderHelpers(form.helpers, vertex)}\n${derivatives.join('\n')}\nvoid sourceProgram(){${body}}\nvoid main(){${assignments.join('\n')}\nsourceProgram();${outputs.join('\n')}\n}`;
   };
   const builtVertex = build(form.stages.progVertex, true);
   const builtFragment = build(form.stages.progFragment, false);

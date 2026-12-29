@@ -325,3 +325,50 @@ test('DuelScene3D preserves HiDPI physical sharpness in high quality on compact 
   assert.match(sceneSrc, /drawingBuffer: \[this\.renderer\.domElement\.width, this\.renderer\.domElement\.height\]/);
   assert.doesNotMatch(sceneSrc, /gpuTierCapDpr = 1\.0/, 'must not flat-cap weak GPUs to 1.0 DPR on compact HiDPI screens');
 });
+
+test('Hardware texture sampling replaces 4x software texelFetch/shadow loops and scales GraveShadows cleanly', async () => {
+  const {
+    resolveSourceShaderHelpers,
+    setSourceFastTextureSampling,
+    getSourceFastTextureSampling,
+  } = await import('../src/core/renderer/SourceGraveMaterial.ts');
+  const { GraveShadows } = await import('../src/core/renderer/GraveShadows.ts');
+
+  const rawHelpers = `
+vec4 sourceMin(vec4 a,vec4 b){return mix(mix(min(a,b),a,isnan(b)),b,isnan(a));}
+vec4 sourceRepeatTexel(sampler2D image,ivec2 p,ivec2 size){return texelFetch(image,((p%size)+size)%size,0);}
+vec4 sourceSampleRepeatL0(sampler2D image,vec2 uv){
+  ivec2 size=textureSize(image,0);return sourceRepeatTexel(image,ivec2(0),size);
+}
+float sourceSampleCompareL0(sampler2DShadow image,vec2 uv,float reference){
+  return texture(image,vec3(uv,reference));
+}
+`;
+  const orig = getSourceFastTextureSampling();
+  try {
+    setSourceFastTextureSampling(false);
+    assert.equal(resolveSourceShaderHelpers(rawHelpers, false), rawHelpers);
+
+    setSourceFastTextureSampling(true);
+    const frag = resolveSourceShaderHelpers(rawHelpers, false);
+    assert.doesNotMatch(frag, /texelFetch|sourceRepeatTexel/);
+    assert.match(frag, /sourceSampleRepeatL0\(sampler2D image,vec2 uv\)\{return texture\(image,uv\);\}/);
+    assert.match(frag, /sourceSampleCompareL0\(sampler2DShadow image,vec2 uv,float reference\)\{return texture\(image,vec3\(uv,reference\)\);\}/);
+
+    const vert = resolveSourceShaderHelpers(rawHelpers, true);
+    assert.match(vert, /sourceSampleRepeatL0\(sampler2D image,vec2 uv\)\{return textureLod\(image,uv,0\.0\);\}/);
+  } finally {
+    setSourceFastTextureSampling(orig);
+  }
+
+  const shadows = new GraveShadows();
+  assert.equal(shadows.target.width, 2048);
+  assert.equal(shadows.inputs.texture.image.width, 2048);
+  shadows.setResolutionScale(0.5);
+  assert.equal(shadows.target.width, 1024);
+  assert.equal(shadows.target.height, 1024);
+  assert.equal(shadows.inputs.texture.image.width, 1024, 'depthTexture must resize with WebGLRenderTarget');
+  assert.equal(shadows.inputs.texture.image.height, 1024);
+  assert.equal(shadows.target.depthTexture, shadows.inputs.texture);
+  shadows.dispose();
+});

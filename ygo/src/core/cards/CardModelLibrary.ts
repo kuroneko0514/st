@@ -7,7 +7,7 @@ import type { SourceHierarchyNode } from '../renderer/SourceHierarchy';
 import { graveGeometry } from '../renderer/GraveModel';
 import type { GraveModelDocument, GraveGeometryDocument } from '../renderer/GraveModel';
 import { bindMaterialProperties, sourceMaterial } from '../renderer/SourceMaterial';
-import { ensureGraveShadersForFormKeys, sourceGraveMaterial, sourceGraveProgram, updateSourceGraveScene } from '../renderer/SourceGraveMaterial';
+import { ensureGraveShadersForFormKeys, getSourceFastTextureSampling, sourceGraveMaterial, sourceGraveProgram, updateSourceGraveScene } from '../renderer/SourceGraveMaterial';
 import type { SourceGraveSceneInputs } from '../renderer/SourceGraveMaterial';
 import { bindSourceClip } from '../animation/DamageAnimationPlayer';
 import type { DamageClip } from '../animation/DamageAnimationPlayer';
@@ -145,10 +145,15 @@ const browserIO: CardModelIO = {
   texture: url => new ResourceTextureLoader().loadAsync(url),
 };
 function sourceTexture(texture: THREE.Texture) {
+  const fastMip = getSourceFastTextureSampling();
+  const isCompressed = Boolean((texture as THREE.CompressedTexture).isCompressedTexture);
+  const canMip = fastMip && (!isCompressed || texture.mipmaps.length > 1);
   texture.colorSpace = THREE.NoColorSpace;
   texture.flipY = false;
-  texture.generateMipmaps = false;
-  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = canMip && !isCompressed;
+  texture.minFilter = canMip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  if (canMip) texture.anisotropy = Math.max(texture.anisotropy || 1, 8);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.needsUpdate = true;
   return texture;
