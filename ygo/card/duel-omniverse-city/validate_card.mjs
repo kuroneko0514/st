@@ -62,7 +62,7 @@ assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(initEntry
 
 // 4. Regex scripts compile, ordering & sanity check
 const regexes = card.data.extensions.regex_scripts;
-assert.equal(regexes.length, 7);
+assert.equal(regexes.length, 8);
 assert.equal(regexes[0].id, 'duel-omniverse-no-send-mvu-update');
 assert.equal(regexes[1].id, 'duel-omniverse-hide-mvu-update');
 assert.ok(
@@ -70,6 +70,19 @@ assert.ok(
   regexes.findIndex(r => r.id === 'mdpro3-ygo-duel-card-1b'),
   'MVU update hide regex must run before <ygo-duel> card beautifier'
 );
+const oldReportRegex = regexes.find(r => r.id === 'duel-omniverse-no-send-old-battle-report');
+assert.ok(oldReportRegex, 'missing old battle report prompt-strip regex');
+assert.deepEqual(oldReportRegex.placement, [1]);
+assert.equal(oldReportRegex.promptOnly, true);
+assert.equal(oldReportRegex.markdownOnly, false);
+assert.equal(oldReportRegex.minDepth, 1);
+assert.equal(oldReportRegex.maxDepth, null);
+const oldReportMatch = oldReportRegex.findRegex.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
+const oldReportRe = new RegExp(oldReportMatch[1], oldReportMatch[2]);
+const sampleReport = '【决斗战报】\n对手（P2）：十六夜秋\n结果：P1获胜；第4回合结束（结束原因：LP 归零）\n最终 LP：P1 6400 / P2 0\n\n【双方卡组】\nP1 主卡组：码丽丝\n\n【登场卡片资料】\n长文本……\n\n【玩家接下来的行动】\n收起决斗盘。';
+const compactedReport = sampleReport.replace(oldReportRe, oldReportRegex.replaceString);
+assert.ok(!compactedReport.includes('【双方卡组】') && !compactedReport.includes('【登场卡片资料】'), 'old battle report body must be stripped');
+assert.ok(compactedReport.includes('对手（P2）：十六夜秋') && compactedReport.includes('【玩家接下来的行动】\n收起决斗盘。'), 'old battle report summary and player action must be kept');
 for (const r of regexes) {
   const m = r.findRegex.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
   assert.ok(m, `invalid findRegex format on ${r.id}`);

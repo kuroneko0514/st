@@ -515,6 +515,9 @@ function build() {
   const mvuUpdateStripRegex =
     '/<(update(?:variable)?|variableupdate)>(?:(?:(?!<\\1>(?:\\s*<(?:analysis|json_?patch|initvar)\\b|[ \\t]*\\r?\\n)|<\\/(?:konatan_planning(?:~[^>]*)?|thinking|think|thought)\\s*>)[\\s\\S])*?<\\/\\1>|(?![\\s\\S]*<\\/\\1>)(?:[ \\t]*(?:\\r?\\n|$)|\\s*<(?:analysis|json_?patch|initvar)\\b)(?:(?!<\\/(?:konatan_planning(?:~[^>]*)?|thinking|think|thought)\\s*>)[\\s\\S])*$)/gi';
 
+  const oldBattleReportStripRegex =
+    '/^\\s*【决斗(?:战报|公开摘要)】\\r?\\n((?:(?:对手[^\\r\\n]*|结果：[^\\r\\n]*|最终 LP：[^\\r\\n]*)\\r?\\n)*)[\\s\\S]*?(?=(?:\\r?\\n)【玩家接下来的行动】|$)/';
+
   const regexScripts = [
     {
       id: 'duel-omniverse-no-send-mvu-update',
@@ -574,6 +577,21 @@ function build() {
       runOnEdit: true,
       substituteRegex: 0,
       minDepth: null,
+      maxDepth: null,
+    },
+    {
+      id: 'duel-omniverse-no-send-old-battle-report',
+      scriptName: '[不发送]隐藏历史决斗战报',
+      findRegex: oldBattleReportStripRegex,
+      replaceString: '【历史决斗记录（详细战报已省略）】\n$1',
+      trimStrings: [],
+      placement: [1],
+      disabled: false,
+      markdownOnly: false,
+      promptOnly: true,
+      runOnEdit: true,
+      substituteRegex: 0,
+      minDepth: 1,
       maxDepth: null,
     },
     duelCardRegex,
