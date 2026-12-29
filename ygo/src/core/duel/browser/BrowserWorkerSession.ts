@@ -279,6 +279,7 @@ export class BrowserWorkerSession extends LiveDuel {
         const deck = game.originalDecks[1];
         const resolved = await createDeckStrategyPilotAsync(deck, {
           seat: game.aiCoreSeat,
+          validateAnswer: responseBytes,
           ...(game.requestedStrategy === 'default'
             ? { forceDefault: true }
             : game.requestedStrategy !== 'auto'

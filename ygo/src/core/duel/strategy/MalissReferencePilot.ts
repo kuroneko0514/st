@@ -108,7 +108,8 @@ export class MalissReferencePilot {
   }
   private shortContinue(state:any,cards:Card[],frame:InteractionFrame){
     if(state.prompt.opcode!==11||this.chains.size||this.replans>=32)return false;
-    const candidate=[...malissGrindPrograms(frame,this.normalUsed,!this.program||this.stopped||!this.remaining.length||!!this.interrupted||this.program.id.startsWith('grind-')),...malissReferenceModules(this.deck,cards,this.normalUsed)].map(r=>adaptMalissProgram(r,this.deck)).find(r=>this.usable(r,cards)&&this.choice(r.steps[0],state.prompt)&&this.canPayDrawTax(r.steps[0],frame));
+    const pool=[...malissGrindPrograms(frame,this.normalUsed,!this.program||this.stopped||!this.remaining.length||!!this.interrupted||this.program.id.startsWith('grind-')),...(this.banishLocked?[]:malissReferenceModules(this.deck,cards,this.normalUsed))];
+    const candidate=pool.map(r=>adaptMalissProgram(r,this.deck)).find(r=>this.usable(r,cards)&&this.choice(r.steps[0],state.prompt)&&this.canPayDrawTax(r.steps[0],frame));
     if(!candidate)return false;this.install(candidate,state,cards,'settled_resource_fallback');return true;
   }
   private readySteps(){
@@ -634,7 +635,7 @@ export class MalissReferencePilot {
         this.trace.push({event:'safety_replanned',program:exit.id,reason:'do_not_leave_low_attack_battle_indestructible_wicckid'});
       }else if(!this.trace.some(t=>t.event==='unsafe_wicckid_unavoidable'))this.trace.push({event:'unsafe_wicckid_unavoidable',reason:'no_reviewed_legal_exit',turn:state.turn});
     }
-    if(this.stopped){if(this.shortContinue(state,cards,frame))return this.answer(state,messages);return;}
+    if(this.stopped){if(this.shortContinue(state,cards,frame))return this.answer(state,messages);if(p.opcode===11)return this.finishMain(state,frame,record);return;}
     if(this.interrupted&&!this.chains.size){
       // Replan from the settled board, never from a transient negation packet.
       const interruption=this.interrupted;
@@ -656,6 +657,7 @@ export class MalissReferencePilot {
         if(this.shortContinue(state,cards,frame))return this.answer(state,messages);
         this.pause('no_reviewed_recovery_after_'+interruption.reason);
         if(p.opcode===11&&cards.some((c:Card)=>c.code===M.wicked&&c.location===4))return this.answer(state,messages);
+        if(p.opcode===11)return this.finishMain(state,frame,record);
         return;
       }
       this.interrupted=null;this.replans++;this.program=fallback;this.remaining=fallback.steps.map((_,i)=>i);this.active=null;this.pending=[];
@@ -663,7 +665,7 @@ export class MalissReferencePilot {
         retainedCost:[M.mtp,M.tb].includes(interruption.step.card as typeof M.mtp)&&cards.some((c:Card)=>c.code===M.dormouse&&c.location===32)?{card:M.dormouse,location:32}:undefined,
         usedEffects:[...this.used],hand:cards.filter((c:Card)=>c.location===2).map((c:Card)=>c.code)});
     }
-    if(!this.program&&p.opcode===11&&state.turnPlayer===0&&!cards.some((c:Card)=>c.location===4)){
+    if(!this.program&&!this.banishLocked&&p.opcode===11&&state.turnPlayer===0&&!cards.some((c:Card)=>c.location===4)){
       const covered=new Set(this.coverage().filter(p=>!p.missing.length).map(p=>p.id));
       this.program=this.catalog().find(prog=>(!this.programId||this.programId===prog.id)&&covered.has(prog.id)&&
         (!this.normalUsed||!prog.steps.some(s=>s.op==='summon'))&&prog.opening.every(code=>cards.some((c:Card)=>c.code===code&&c.location===2))&&
@@ -676,12 +678,13 @@ export class MalissReferencePilot {
       // A native-offered Hare activation is a real empty-field starter even
       // when no complete reference recipe matches. Keep normal-summon preflight.
       const emptyHare=!cards.some((c:Card)=>c.location===4)&&!!this.choice(R.a('hare','hand'),p);
-      if((this.coverage().every(r=>r.missing.length>0)||emptyHare||this.normalUsed||this.earthLightWindLocked||cards.some((c:Card)=>c.location===4)&&!cards.some((c:Card)=>c.location===4&&c.code===M.accord))&&this.shortContinue(state,cards,frame))return this.answer(state,messages);
+      if((this.coverage().every(r=>r.missing.length>0)||emptyHare||this.normalUsed||this.earthLightWindLocked||this.banishLocked||cards.some((c:Card)=>c.location===4)&&!cards.some((c:Card)=>c.location===4&&c.code===M.accord))&&this.shortContinue(state,cards,frame))return this.answer(state,messages);
       const offered=(p.choices??[]).filter((c:any)=>c.card);
       if(state.turnPlayer===0&&state.phase<4&&p.opcode===16&&!p.forced&&offered.length&&offered.every((c:any)=>c.card.controller===0&&c.card.code===23434538))
         return record({value:-1},'retain Maxx C during own opening draw/standby');
       if(p.opcode===20&&p.cards?.length){const ids=solveWeightedTribute(p.cards,p.min??1,p.max);if(ids)return record({indices:ids},'select weighted tribute materials');if(p.cancelable)return record({cancel:true},'cancel unpayable tribute');}
       if(p.opcode===23){const ids=solveSelectSum(p);if(ids)return record({indices:ids},'select legal SELECT_SUM materials');}
+      if(p.opcode===11)return this.finishMain(state,frame,record);
       return;
     }
     // A negated upper chain link does not cancel lower own effects. Finish

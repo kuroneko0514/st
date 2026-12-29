@@ -26,6 +26,12 @@ export interface UnifiedPilotAdapterOptions {
   seat?: UnifiedDeckPilot['seat'];
   /** Message observers receive each batch. History-based pilots process it in answer(). */
   forwardObservations?: boolean;
+  /** Optional fallback pilot when the specialist returns undefined, throws, or yields an invalid response. */
+  fallback?: PilotCore;
+  /** When true (and fallback is provided), catch specialist exceptions and degrade to fallback instead of aborting the duel. */
+  catchFallbackErrors?: boolean;
+  /** Optional protocol validator (e.g. responseBytes) to detect malformed specialist responses and degrade to fallback. */
+  validateAnswer?: (prompt: any, answer: any) => void;
 }
 
 // MDPro3 GPS4 offsets include the opcode byte. Candidate indices and response
@@ -270,6 +276,9 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
   readonly raw: PilotCore;
   readonly bossHooks?: BossRuntimeHooks;
   private readonly forwardObservations: boolean;
+  private readonly fallback?: PilotCore;
+  private readonly catchFallbackErrors: boolean;
+  private readonly validateAnswer?: (prompt: any, answer: any) => void;
   private history: unknown[] = [];
   private readonly equips = new EquipRelations();
   private calledTarget?: ReturnType<typeof calledRevivalTargetInstance>;
@@ -281,6 +290,9 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
     this.tier = options.tier;
     this.seat = options.seat ?? 0;
     this.forwardObservations = options.forwardObservations ?? true;
+    this.fallback = options.fallback;
+    this.catchFallbackErrors = options.catchFallbackErrors ?? false;
+    this.validateAnswer = options.validateAnswer;
   }
 
   observe(messages: readonly unknown[]): void {
@@ -300,7 +312,8 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
     const view = this.seat === 1 ? flipPerspectiveState(state) : state;
     if (this.forwardObservations) {
       const projected = view && typeof view === 'object' && !Array.isArray(view) ? this.equips.project(view) : view;
-      return this.raw.answer(projected, this.seat === 1 ? flipPerspectivePrompt(prompt) : prompt);
+      const flippedPrompt = this.seat === 1 ? flipPerspectivePrompt(prompt) : prompt;
+      return this.invokeWithFallback(projected, flippedPrompt, flippedPrompt ?? (projected as { prompt?: unknown })?.prompt);
     }
     if (!view || typeof view !== 'object' || Array.isArray(view)) throw new TypeError('Expected native duel state');
 
@@ -322,9 +335,37 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
     return this.answerFromHistory(question === undefined ? view : { ...view, prompt: question });
   }
 
+  private invokeWithFallback(projected: unknown, secondArg: unknown, promptForValidation: unknown): { answer?: NativeAnswer } | null | undefined {
+    let decision: { answer?: NativeAnswer } | null | undefined;
+    let fallbackReason: string | undefined;
+    try {
+      decision = this.raw.answer(projected, secondArg) as { answer?: NativeAnswer } | null | undefined;
+    } catch (error) {
+      if (!this.fallback || !this.catchFallbackErrors) throw error;
+      fallbackReason = `exception: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    if (!fallbackReason && decision?.answer !== undefined && this.fallback && this.validateAnswer && promptForValidation) {
+      try {
+        this.validateAnswer(promptForValidation, decision.answer);
+      } catch (error) {
+        fallbackReason = `invalid response: ${error instanceof Error ? error.message : String(error)}`;
+        decision = undefined;
+      }
+    }
+    if ((!decision || decision.answer === undefined) && this.fallback) {
+      const op = (promptForValidation as { opcode?: number } | undefined)?.opcode;
+      if (fallbackReason) {
+        console.warn(`[PilotFallback:${this.pilotId}] opcode ${op ?? '?'} -> SharedDefaultPilot (${fallbackReason})`);
+      }
+      decision = this.fallback.answer(projected, secondArg) as { answer?: NativeAnswer } | null | undefined;
+    }
+    return decision;
+  }
+
   private answerFromHistory(view: object): unknown {
-    const decision = this.raw.answer(this.equips.project(view), this.history) as { answer?: NativeAnswer } | null | undefined;
+    const projected = this.equips.project(view);
     const { prompt, cards } = view as NativeState;
+    const decision = this.invokeWithFallback(projected, this.history, prompt);
     if (!prompt || prompt.player !== 0 || prompt.retry || !decision?.answer) return decision;
 
     if (prompt.opcode === 15 && this.calledTarget) {

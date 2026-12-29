@@ -63,6 +63,10 @@ export interface AsyncDeckStrategyPilotOptions extends DeckStrategyPilotOptions,
   seat?: UnifiedDeckPilot['seat'];
   /** Bypass specialist matching and run the fallback chain (ComboAssistedPilot -> SharedDefaultPilot). */
   forceDefault?: boolean;
+  /** Disable SharedDefaultPilot safety fallback (intended for strict offline diagnostic harnesses). */
+  disableFallback?: boolean;
+  /** Optional protocol validator (e.g. responseBytes) so malformed specialist responses degrade cleanly to fallback. */
+  validateAnswer?: (prompt: any, answer: any) => void;
 }
 
 export async function createDeckStrategyPilotAsync(
@@ -95,6 +99,7 @@ export async function createDeckStrategyPilotAsync(
     const raw = entry.acceptsProgramId
       ? new (await entry.load())(pilotDeck, options?.programId)
       : new (await entry.load())(pilotDeck);
+    const useFallback = !options?.disableFallback;
     return {
       pilot: new UnifiedPilotAdapter(raw, {
         pilotId: entry.id,
@@ -103,6 +108,9 @@ export async function createDeckStrategyPilotAsync(
         // The registered pilots consume cumulative native history in answer().
         // Their internal observe methods take different arguments.
         forwardObservations: false,
+        fallback: useFallback ? new SharedDefaultPilot(pilotDeck) : undefined,
+        catchFallbackErrors: useFallback,
+        validateAnswer: useFallback ? options?.validateAnswer : undefined,
       }),
       match,
     };
