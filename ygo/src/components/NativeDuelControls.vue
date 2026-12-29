@@ -106,7 +106,6 @@
         :busy="busy" :target="battleReportTarget" :can-send="canSendBattleReport" :read-report="readBattleReport" @rematch="rematch" />
     </template>
     <template #setup>
-      <button type="button" class="setup-debug" @click="emit('debug')">调试界面</button>
       <p v-if="!connected">{{ error || '正在准备决斗…' }}</p>
       <button v-if="!connected" @click="connect">重新连接</button>
       <form v-else @submit.prevent="start">
@@ -2012,11 +2011,9 @@ ol {
   }
 }
 
-.setup-debug { display: none; }
 /* SourceDuelUI sizes prefab nodes inline. Reflow only the modal content,
    leaving field coordinates and transition transforms intact. */
 @media (max-width: 960px), (max-height: 500px), (pointer: coarse) {
-  .setup-debug { display: block; margin: 0 0 8px auto; }
   .native-preload {
     position: absolute;
     justify-content: safe center;

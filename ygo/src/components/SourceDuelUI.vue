@@ -120,14 +120,6 @@
           同步局面
         </button>
         <button @click="emit('audio')">{{ muted ? '开启音乐' : '静音音乐' }}</button>
-        <button
-          @click="
-            emit('debug');
-            menu = false;
-          "
-        >
-          调试界面
-        </button>
       </div>
       <button
         class="source-log-button"
@@ -180,8 +172,7 @@
       </div>
     </template>
     <p v-if="error || assetError" class="source-error" role="alert">
-      {{ error || assetError }} <button @click="emit('refresh')">重试同步</button
-      ><button @click="emit('debug')">打开调试界面</button>
+      {{ error || assetError }} <button @click="emit('refresh')">重试同步</button>
     </p>
 
     <aside v-if="preview && canPreview && !showSetup" class="source-detail source-window" aria-label="卡片详情">
@@ -419,7 +410,7 @@
       <section class="source-window source-result">
         <h1>{{ state.winner.player === viewerSeat ? 'VICTORY' : state.winner.player === playerAt(1) ? 'DEFEAT' : 'DRAW' }}</h1>
         <p>{{ state.winner.player === viewerSeat ? '我方获胜' : state.winner.player === playerAt(1) ? '对方获胜' : '平局' }}</p>
-        <button @click="emit('settings')">再来一局</button><button @click="emit('debug')">查看调试记录</button>
+        <button @click="emit('settings')">再来一局</button>
       </section>
       </slot>
     </div>

@@ -1,5 +1,5 @@
 <template>
-  <div class="md-duel-wrapper" :class="{ 'native-duel': nativeMode, 'native-intro': introActive, 'hosted-duel': hostedDuel }">
+  <div class="md-duel-wrapper" :class="{ 'native-duel': nativeMode, 'native-intro': introActive }">
     <SourceConfirmDialog
       :key="confirmationEvent ? 'event:' + confirmationEvent.index : 'preview'"
       :cards="confirmationDialog"
@@ -171,9 +171,6 @@
       <summary>桌宠与伴侣台</summary>
       <MateSettings :peripherals="scene3D.peripherals" />
     </details>
-    <button v-if="nativeMode" class="debug-view-toggle" :aria-pressed="showDebug" @click="showDebug = !showDebug">
-      {{ showDebug ? '返回决斗界面' : '调试界面' }}
-    </button>
     <button
       v-show="!nativeMode || showDebug"
       class="native-mode-toggle"
@@ -649,7 +646,6 @@ const cardRuntime = shallowRef<DuelCardRuntime | null>(null);
 const messageSession = shallowRef<DuelMessageSession | null>(null);
 let unbindFieldListener: (() => void) | null = null;
 const nativeMode = ref(new URLSearchParams(window.location.search).get('duel') === '1');
-const hostedDuel = window.parent !== window && new URLSearchParams(window.location.search).get('hosted') === '1';
 const showDebug = ref(new URLSearchParams(window.location.search).get('debug') === '1');
 const closeupEnabled = ref(readDuelPreference('mdpro3-duel-closeup') !== false);
 const tossResults = shallowRef<NativeToss[]>([]), tossViewer = ref(0);
@@ -3088,20 +3084,6 @@ defineExpose({
 </style>
 
 <style scoped>
-.debug-view-toggle {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  z-index: 100;
-  padding: 7px 12px;
-  color: #ddd;
-  background: #101722d9;
-  border: 1px solid #697584;
-  cursor: pointer;
-  font:
-    12px 'Microsoft YaHei',
-    sans-serif;
-}
 .native-mode-toggle {
   position: absolute;
   bottom: 22px;
@@ -3211,7 +3193,7 @@ defineExpose({
     height: calc(100dvh - var(--safe-y));
     overscroll-behavior: contain;
   }
-  .debug-view-toggle, .native-mode-toggle, .md-phase-btn, .scene-recovery button,
+  .native-mode-toggle, .md-phase-btn, .scene-recovery button,
   .mate-demo-settings summary, .field-theme-settings select, .grave-kit-settings select {
     min-width: 36px;
     min-height: 36px;
@@ -3236,14 +3218,5 @@ defineExpose({
   .md-phase-bar-wrapper { min-width: 0; max-width: 100%; }
   .md-phase-bar { overflow-x: auto; max-width: 100%; }
   .md-phase-btn { flex: none; }
-  .md-duel-wrapper:has(.source-modal:not([inert]), .source-card-info-detail, .confirmation-shadow) .debug-view-toggle {
-    visibility: hidden;
-  }
-}
-@media (orientation: landscape) and (max-height: 540px),
-  (orientation: landscape) and (pointer: coarse) and (max-height: 620px) {
-  .md-duel-wrapper.hosted-duel .debug-view-toggle {
-    left: 54px;
-  }
 }
 </style>
