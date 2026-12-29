@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { hasLinkSummonZone, planLinkMaterials, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import cardCatalog from '../../../../assets/deck-editor/cards.json' with { type: 'json' };
 import prereleaseCatalog from '../../../../assets/prerelease/cards.json' with { type: 'json' };
@@ -762,13 +763,14 @@ class Engine {
     if (destroy && this.oppHandCount() + this.oppMZ.length + this.oppSZ.length <=
       this.ownHand.length + this.ownMZ.length + this.ownSZ.length) return false;
     if (this.canLethalThisTurn()) return false;
-    const value = [...this.oppMZ, ...this.oppSZ].reduce((sum, c) => sum + Math.max(0, publicFieldRemovalValue(c,
-      undefined, { cards: this.cards, chains: this.memory.chain, mode: destroy ? 'destroy' : 'send', targeted: false })), 0);
-    const loss = [...this.ownMZ, ...this.ownSZ].filter(c => !sameSlot(c, source)).reduce((sum, c) =>
-      sum + this.ownFieldValue(c) * (this.threatened(c) ? 0.45 : 1), 0);
     const pressure = this.state.turnPlayer === 1 && this.oppMZ.reduce((sum, c) => sum +
       ((c.position ?? 1) & 1 ? effectiveAtk(c) : 0), 0) >= this.state.lp[0];
-    const sameTurnDamage = destroy && !this.memory.opponentDamageLocked &&
+    const cost = (c: Card) => this.ownFieldValue(c) * (this.threatened(c) ? 0.45 : 1);
+    if (!destroy) return zeusGain(this.cards, source, cost) >= (pressure ? 20 : 85);
+    const value = [...this.oppMZ, ...this.oppSZ].reduce((sum, c) => sum + Math.max(0, publicFieldRemovalValue(c,
+      undefined, { cards: this.cards, chains: this.memory.chain, mode: 'destroy', targeted: false })), 0);
+    const loss = [...this.ownMZ, ...this.ownSZ].filter(c => !sameSlot(c, source)).reduce((sum, c) => sum + cost(c), 0);
+    const sameTurnDamage = !this.memory.opponentDamageLocked &&
       this.state.turnPlayer === 0 && this.state.phase === MAIN1 ? this.ownTotalAttack() / 120 : 0;
     return value - loss - sameTurnDamage >= (pressure ? 20 : 85);
   }
@@ -932,7 +934,7 @@ class Engine {
         const offered = this.prompt.card;
         const description = this.prompt.description ?? offered?.description;
         const standbyXyz = code === C.redoer || code === C.perpetua;
-        const d = description === undefined && standbyXyz && this.state.phase !== STANDBY ? 1 : descIndex(code, description);
+        const d = code === C.zeus && description === 221 ? 2 : description === undefined && standbyXyz && this.state.phase !== STANDBY ? 1 : descIndex(code, description);
         const location = standbyXyz || code === C.spLittleKnight || code === C.winder ? MZ : undefined;
         const candidates = this.cards.filter(c => c.controller === 0 && c.code === code &&
           (offered || location === undefined || c.location === location));
@@ -1457,7 +1459,8 @@ class Engine {
     }
     // 4. AA-ZEUS in Main2 after battle!
     if (code === C.zeus) {
-      if (this.state.phase === MAIN2 && this.oppMZ.length + this.oppSZ.length >= 1) {
+      if (this.state.phase === MAIN2 && this.ownMZ.some(x => zeusBase(x) &&
+          zeusGain(this.cards, x, y => this.ownFieldValue(y)) >= 85)) {
         return { score: 860, reason: 'xyz-zeus' };
       }
       return { score: -80, reason: 'xyz-zeus-hold' };
@@ -1961,7 +1964,8 @@ class Engine {
     if (code === C.zeus && loc === MZ && d === 2) {
       return { score: this.materialKinds(c).count < 2 ? 875 : 700, reason: 'zeus-reload-material' };
     }
-    if (loc === MZ && (code === C.exciton || code === C.zeus && (d === 1 || d === 0)) && this.wipeWorthwhile(c)) {
+    if (loc === MZ && (code === C.exciton && this.wipeWorthwhile(c) ||
+        code === C.zeus && zeusWipe(c, this.memory.chain, this.wipeWorthwhile(c)))) {
       return { score: 870, reason: 'xyz-net-positive-wipe' };
     }
 
@@ -1978,6 +1982,8 @@ class Engine {
         : this.oppMZ.some(c => this.battleScore(live, c) > 0));
       return this.decide('confirm-battle-replay', { value: Number(yes) });
     }
+    if (description === C.zeus * 16)
+      return this.decide('confirm-zeus-overlay', { value: Number(this.state.phase === MAIN2 && this.ownMZ.some(zeusBase)) });
     if (description === C.powerReserve * 16 + 2 ||
         description === 2 && this.selectionAction.code === C.powerReserve) {
       const yes = this.ownMZ.filter(c => (c.sequence ?? 0) < 5).length < 5 && this.reserveTargets().length > 0;
@@ -2293,6 +2299,7 @@ class Engine {
         (code === C.bezelShip ? 90 : code === C.chronocorder ? 70 : code === C.tempwhaler ? 60 : 25) +
         (loc === GY ? 15 : loc === HAND ? -20 : 0);
     }
+    if (act === C.zeus && c.location === MZ) return zeusMaterial(c);
     if (act === C.zeus && effect === 2 && c.controller === 0)
       return (loc === EXTRA ? 900 : loc === DECK ? 600 : 350) -
         (TIMETHIEF_XYZ.has(code) || code === C.utopicDraco || code === C.zeus ? 700 : 0);

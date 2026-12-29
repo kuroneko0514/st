@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { calledRevivalTargetInstance, expandFieldFirstSelection, isDrawTax } from './SharedUtilityPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -1156,7 +1157,7 @@ class Policy {
         return !this.ownTurn && !this.m.extraLock && !this.m.summonLock && this.board.length >= 2 &&
           this.inExtra(C.sp) && !!this.opponents.length ? 253 : BLOCK;
       case C.zeus:
-        return index === 1 ? this.opponents.length >= 2 && this.opponents.length >= this.board.length + this.backrow.length - 1 ? 335 : BLOCK : 180;
+        return index === 2 || zeusReload(this.p.description) ? 180 : zeusWipe(c, this.chains, zeusGain(this.cards, c) >= 60) ? 335 : BLOCK;
       case C.typhon:
         return this.foes.some(x => this.removal(x, 'return') > 0) ? 267 : BLOCK;
       case C.baronne:
@@ -1256,7 +1257,8 @@ class Policy {
       case C.draglubion: return ranks.length >= 2 && this.numeronLethal(true) ? 358 : BLOCK;
       case C.garunix: return ranks.length >= 2 && this.wipeWorth(code, false) && this.foes.length >= 2 ? 334 : BLOCK;
       case C.giantTrainer: return ranks.length >= 3 && this.canSearch() && this.library.length > 6 ? 216 : BLOCK;
-      case C.zeus: return this.opponents.length >= 2 && this.opponents.length >= this.board.length + this.backrow.length - 1 ? 268 : BLOCK;
+      case C.zeus: return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
+        zeusGain(this.cards, x) >= 60) ? 268 : BLOCK;
       case C.typhon: return turn > 1 && this.foes.length && spare.length ? 213 : BLOCK;
       case C.destruction: {
         if (this.live(code) || this.m.specialEffectsLock) return BLOCK;
@@ -1634,6 +1636,7 @@ class Policy {
   }
 
   private material(c: Card, source: number, selected: readonly Card[]) {
+    if (source === C.zeus) return zeusMaterial(c);
     const result = this.m.fusionTarget || source;
     const guard = guardBossCostScore(c, source, isBoss);
     if (c.controller === 1) return 285 + this.removal(c, 'send');
@@ -1866,6 +1869,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const p = this.p;
     const source = this.source(), code = source.code;
     const index = effect(code, source.description);

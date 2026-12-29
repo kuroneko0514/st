@@ -1,3 +1,4 @@
+import { zeusBase, zeusBattleReady, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { isBattleAttackTargetPrompt, guardNormalSummon, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import { assessPublicEffect, choosePublicCounter, PublicNamedNegation, publicNegationTargetValue, publicEffectMovesFromGrave, publicEffectFusionSummons, publicEffectClearsBoard, publicEffectUsesOpponentFieldMaterials, publicEffectSpecialSummons,
@@ -46,7 +47,7 @@ export class ExosisterPilot {
   private normalUsed=false;private enemyNormal=false;private drawLocked=false;
   private taxes=new Map<number,number>();private ownTax=false;private hint=0;private attacker?:Card;
   private named=new PublicNamedNegation();private announced?:number;private summonTarget?:number;
-  private prosperity=false;private marthaLock=false;private marthaCommitted=false;private marthaOathLinks=new Set<number>();private attacked=false;
+  private prosperity=false;private marthaLock=false;private marthaCommitted=false;private marthaOathLinks=new Set<number>();
   private calledTarget?: PublicTarget & {code:number};
   private paxSearch?: Card;
   private returniaSecondBanish = false;
@@ -75,7 +76,7 @@ export class ExosisterPilot {
           if (key === address(5) || `${target.controller}:${target.location}:${target.sequence}` === address(5))
             this.equips.delete(key);
       }
-      if(m.opcode===40){this.used.clear();this.enemyUsed.clear();this.extraArrivals.clear();this.normalUsed=this.enemyNormal=this.drawLocked=this.ownTax=this.prosperity=this.marthaLock=this.marthaCommitted=this.attacked=this.returniaSecondBanish=false;this.marthaOathLinks.clear();this.taxes.clear();this.noDirect=this.xyzLock=false;this.impermColumns.clear();this.impermFromHand=undefined;this.attacks.clear();this.attacker=undefined;}
+      if(m.opcode===40){this.used.clear();this.enemyUsed.clear();this.extraArrivals.clear();this.normalUsed=this.enemyNormal=this.drawLocked=this.ownTax=this.prosperity=this.marthaLock=this.marthaCommitted=this.returniaSecondBanish=false;this.marthaOathLinks.clear();this.taxes.clear();this.noDirect=this.xyzLock=false;this.impermColumns.clear();this.impermFromHand=undefined;this.attacks.clear();this.attacker=undefined;}
       if(m.opcode===2&&b.length>=7){
         if(b[1]===3)this.hint=v.getUint32(3,true);
         if(b[1]===11&&this.resolving!==undefined){
@@ -214,7 +215,7 @@ export class ExosisterPilot {
       return handValue(c)-(has(c.code,2)?40:0);
     };
     const boardValue=(c:Card)=>c.code===E.magnifica?180:ranks.has(c.code)?95:c.location===8?liveTrap&&[E.returnia,E.arm,E.vadis].includes(c.code as never)?95:55:45+(c.attack??0)/100;
-    const wipe=(id:number)=>enemy.filter(c=>[4,8].includes(c.location)).reduce((n,c)=>n+Math.max(0,remove(c,false,id===E.zeus?'send':'destroy')),0)-
+    const wipe=(id:number)=>enemy.filter(c=>[4,8].includes(c.location)).reduce((n,c)=>n+Math.max(0,remove(c,false,'destroy')),0)-
       own.filter(c=>[4,8].includes(c.location)&&c.code!==id).reduce((n,c)=>n+boardValue(c),0);
     const battleCards = state.cards.map(c => ({
       ...c,
@@ -292,7 +293,8 @@ export class ExosisterPilot {
         if(field.some(c=>ranks.has(c.code))&&extra.some(c=>c.code===E.magnifica)&&!terminal)return id===E.kaspitell?159:155;
         return terminal?-1:110;
       }
-      if(id===E.zeus)return this.attacked&&wipe(id)>45?185:-1;
+      if(id===E.zeus)return ours && state.phase===256 && zeusBattleReady(messages) && !this.marthaLock && field.some(x=>zeusBase(x) &&
+        zeusGain(state.cards,x,boardValue) >= ((x.code===E.magnifica || ranks.has(x.code)) && !((x.status??0)&1) ? 120 : 55)) ? 205 : -1;
       if(id===E.exciton)return (state.counts?.[1]?.[2]??enemy.filter(c=>c.location===2).length)+enemy.filter(c=>[4,8].includes(c.location)).length>
         own.filter(c=>[2,4,8].includes(c.location)).length&&wipe(id)>50&&!lethal?188:-1;
       if(id===E.caduceus)return state.phase===256&&extra.some(x=>x.code===E.diamond)&&!terminal?120:-1;
@@ -390,7 +392,8 @@ export class ExosisterPilot {
           enemies.some(x=>face(x)&&!((x.status??0)&1)&&publicNegationTargetValue(x,frame)>=80);
         return !pendingTarget&&used(E.magnifica,0)&&(mikaReady||gibrineReady)?198:-1;}
       if(id===E.zeus&&n===2)return (c.overlays?.length??0)<2?240:195;
-      if(id===E.zeus||id===E.exciton)return !lethal&&wipe(id)>55?210:-1;
+      if(id===E.zeus)return zeusWipe(c,chain,!lethal && zeusGain(state.cards,c,boardValue)>=55)?210:-1;
+      if(id===E.exciton)return !lethal&&wipe(id)>55?210:-1;
       if(id===E.diamond)return opposing&&threat>=70?205:-1;
       if(id===E.donner)return enemies.length?170:-1;
       if(id===E.caduceus)return -1;
@@ -403,7 +406,7 @@ export class ExosisterPilot {
         this.calledTarget=calledRevivalTargetInstance(c,frame);
         this.announced=namedStarterProtection(c,frame,starters)??drawInterruptionCounterTarget(c,frame)??this.calledTarget?.code??calledEffectTarget(c,frame);
         if(c.code===E.pax)this.paxSearch=undefined;
-      }if(o.label==='通常召唤')this.normalUsed=true;if(['特殊召唤','通常召唤'].includes(o.label))this.summonTarget=o.card.code;if(o.label==='攻击'){this.attacker=detail(o.card);this.attacked=true;
+      }if(o.label==='通常召唤')this.normalUsed=true;if(['特殊召唤','通常召唤'].includes(o.label))this.summonTarget=o.card.code;if(o.label==='攻击'){this.attacker=detail(o.card);
         const seq=this.attacker.sequence??0;this.attacks.set(seq,(this.attacks.get(seq)??0)+1);}}return emit({value:o.value},reason);};
     if([10,11,16].includes(p.opcode)){
       const ranked=(p.choices??[]).filter(o=>o.card).map(o=>{const c=detail(o.card!),id=c.code;let score=-1;
@@ -518,6 +521,8 @@ export class ExosisterPilot {
           return battle(detail(this.attacker),c);
         }
         if(source===NAMED_COUNTERS.called)return c.controller===1&&id===this.announced?1000:-1000;
+        if(loc===4 && (this.summonTarget===E.zeus || p.code===E.zeus) && (p.opcode===26 || this.hint===513 || p.code===E.zeus))
+          return zeusMaterial(c);
         if(source===E.zeus&&[1,2,64].includes(loc))return boardValue(c)*-1-(loc===2?30:0);
         if(source===E.sp&&loc===4&&c.controller===0)return (threatened(c)?1000:0)+(id===E.sp?250:0)-boardValue(c);
         if(source===DD_CROW||source!==undefined&&BYSTIALS.includes(source))return graveInterruptionTargetValue(c,frame);

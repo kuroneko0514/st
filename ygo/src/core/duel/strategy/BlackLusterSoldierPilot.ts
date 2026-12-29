@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { DRAW_HAND_TRAPS, isDrawTax } from './SharedUtilityPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -979,7 +980,8 @@ class Policy {
         case C.unicorn: return this.bestRemoval('return') >= 62 && this.hand.length ? 288 : BLOCK;
         case C.underworld: return this.bestRemoval('send', this.foes, false) >= 90 ? 333 : BLOCK;
         case C.typhon: return this.foes.some(x => atk(x) >= 3000) && !loseBoss ? 320 : BLOCK;
-        case C.zeus: return this.opponents.length >= 2 || this.foes.some(x => atk(x) >= 2900) ? 385 : BLOCK;
+        case C.zeus: return this.state.phase === MAIN2 && this.board.some(x => zeusBase(x) &&
+          zeusGain(this.cards, x, y => this.keep(y)) >= 60) ? 385 : BLOCK;
         case C.accesscode: return this.opponents.length > 0 || this.state.lp[1] <= 5300 ? 364 : BLOCK;
         case C.vampire: return !loseBoss && !this.held(C.synthesis) ? 222 : BLOCK;
         case C.selene: return this.extra.some(x => x.code === C.accesscode) && this.grave.some(x => x.race === 2) ? 218 : BLOCK;
@@ -1371,8 +1373,7 @@ class Policy {
       case C.felgrand: return foeMonsterLink && this.foes.some(x => x.code === enemy.card && face(x)) ? 479 : BLOCK;
       case C.chaosAngel: return this.bestRemoval('banish') > 0 ? 488 : BLOCK;
       case C.dweller: return !this.ownTurn && (phase <= MAIN1 && (this.foeGrave.length > 0 || !!enemy)) ? 421 : BLOCK;
-      case C.zeus: return i === 1 ? this.wipeWorth(c, false) ? 487 : BLOCK :
-        i === 2 && (c.overlays?.length ?? 0) % 2 === 1 ? 410 : BLOCK;
+      case C.zeus: return zeusReload(description) ? 410 : zeusWipe(c, this.chain, this.wipeWorth(c, false)) ? 487 : BLOCK;
       case C.typhon: return this.bestRemoval('return', this.foes, false) > 0 ? 433 : BLOCK;
       case C.accesscode: return i === 0 || destroy > 0 && [...this.grave, ...this.board].some(x => typed(x, LINK) &&
         x.code !== code && !this.used(code, i, MZ) || x.location === GY && x.code === code) ? 473 : BLOCK;
@@ -1668,6 +1669,8 @@ class Policy {
         this.board.find(c => this.memory.battle && slot(c) === slot(this.memory.battle.attacker));
       if (!attacker) this.fail('battle replay has no live attacker');
       yes = this.safeAttack(this.detail(attacker));
+    } else if (this.p.opcode === 13 && this.p.description === C.zeus * 16) {
+      yes = this.state.phase === MAIN2 && this.board.some(zeusBase);
     } else if (this.p.opcode === 13 && code === C.drill && i === 0) {
       yes = !this.liveDrill();
     } else if (this.p.opcode === 13 && code === C.roar && i === 0) {
@@ -1764,6 +1767,7 @@ class Policy {
   }
 
   private material(c: Card, src: number, selected: readonly Card[]) {
+    if (src === C.zeus) return zeusMaterial(c);
     if (c.controller === 1) return src === C.underworld && !selected.some(x => x.controller === 1) ?
       490 + Math.max(0, this.removal(c, 'send', false)) : BLOCK;
     if (src === C.soldierOfChaos && selected.some(x => x.code === c.code)) return BLOCK;

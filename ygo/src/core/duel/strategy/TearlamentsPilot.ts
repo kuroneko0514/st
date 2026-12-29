@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
 import { planLinkMaterials, hasLinkSummonZone, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import { spellcasterLinkRank, spellcasterLinkActivation, spellcasterLinkSelection } from './SharedSpellcasterLinks.ts';
@@ -767,7 +768,8 @@ export class TearlamentsPilot {
         return !has(id, 4) && lv4.length >= 2 && (hasTearLv4 || has(M.dweller, 4) || !has(M.dweller, 64)) ? 332 : -1;
       }
       if (id === M.zeus) {
-        return !has(id, 4) && state.turn > 1 && state.phase === 256 && enemy.filter(x => [4, 8].includes(x.location)).length >= 2 ? 345 : -1;
+        return !has(id, 4) && state.turn > 1 && state.phase === 256 && field.some(x =>
+          zeusBase(x) && zeusGain(state.cards, x, zeusLoss) >= 60) ? 345 : -1;
       }
       if (id === M.baronne) return !has(id, 4) && spare.length >= 2 ? 355 : -1;
       if (id === M.dragster) return !has(id, 4) && spare.length >= 2 ? (has(M.winda, 4) && ours && state.phase === 4 ? 335 : 265) : -1;
@@ -831,6 +833,9 @@ export class TearlamentsPilot {
         (id===M.goddess?hasTowerThreat:id===M.avramax?hasTowerThreat:id===M.unicorn?hand.length>0:
           spBanishTargets().length>0||!!opposing&&enemies.some(x=>face(x)&&publicMonsterTargetable(x,frame))));
     };
+    const zeusLoss = (x: Card) => x.location === 4 && isProtectedBoss(x.code) ? 125 :
+      x.location === 8 && [M.sulliek, M.cryme, M.scream, M.perlereino].includes(x.code as never) ? 80 :
+      x.location === 4 ? Math.max(0, 55 - sulliekCost(x)) : 20;
     const activation = (raw: Card): number => {
       const c = detail(raw),
         id = c.code,
@@ -1148,11 +1153,9 @@ export class TearlamentsPilot {
           n === 1 && spCanDodge() ? 330 : -1;
       }
       if (id === M.zeus) {
-        const gain=enemy.filter(x=>[4,8].includes(x.location)).reduce((n,x)=>n+Math.max(0,sendBattleTarget(x)),0);
-        const lost=own.filter(x=>[4,8].includes(x.location)&&!slot(x,c)).reduce((n,x)=>
-          n+(x.location===4&&isProtectedBoss(x.code)?125:x.location===8&&[M.sulliek,M.cryme,M.scream,M.perlereino].includes(x.code as never)?80:
-          x.location===4?Math.max(0,55-sulliekCost(x)):20),0);
-        return gain>lost+55||imminentLethal&&gain>0?345:-1;
+        if (zeusReload(raw.description)) return 300;
+        return zeusWipe(c, chain, zeusGain(state.cards, c, zeusLoss) >= 60 ||
+          imminentLethal && enemy.some(x => [4, 8].includes(x.location) && sendBattleTarget(x) > 0)) ? 345 : -1;
       }
 
       // Spright Elf / I:P / Avramax / Goddess
@@ -1352,7 +1355,7 @@ export class TearlamentsPilot {
       if (required) return choose(required);
       const next =
         p.choices?.find(o => o.label === (ours && state.turn > 1 ? '进入战斗阶段' : '结束回合')) ??
-        p.choices?.find(o => ['结束回合', '进入主要阶段 2'].includes(o.label));
+        p.choices?.find(o => o.label === '进入主要阶段 2') ?? p.choices?.find(o => o.label === '结束回合');
       if (next) return choose(next);
     }
 
@@ -1486,6 +1489,8 @@ export class TearlamentsPilot {
           id = c.code,
           loc = c.location;
         if (p.opcode === 26 && p.selected?.some(x => slot(x, c))) return -10000;
+        if (loc === 4 && (this.summonTarget === M.zeus || p.code === M.zeus) &&
+            (p.opcode === 26 || this.hint === 513 || p.code === M.zeus)) return zeusMaterial(c);
         if (this.hint === 533) return expend(c) + (this.materialPlan.some(x => slot(x, c)) ? 10000 : 0);
         if (source === NAMED_COUNTERS.called) {
           if (c.controller !== 1 || c.location !== 16) return -5000;

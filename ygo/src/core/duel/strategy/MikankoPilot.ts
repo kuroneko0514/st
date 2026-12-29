@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import type { NativePrompt } from '../NativeDuelClient';
 import { sourceFieldSendable } from '../SourceSelection.ts';
@@ -1023,9 +1024,7 @@ class Engine {
     if (c.code === MK.sheridan && c.location === MZ) return this.foes.length + this.foeSz.length ? 223 : -100;
     if (c.code === MK.albaLenatus && c.location === GY) return 210;
     if (c.code === MK.typhon && c.location === MZ && this.foes.length > 0) return 195;
-    if (c.code === MK.zeus && c.location === MZ && (this.foes.length > 0 || this.foeSz.length > 0)) {
-      return this.foes.length + this.foeSz.length >= 2 ? 190 : -20;
-    }
+    if (c.code === MK.zeus && c.location === MZ) return this.scoreChainActivate(c, desc);
     if (c.code === MK.breakSword && c.location === MZ && (this.foes.length > 0 || this.foeSz.length > 0)) return 188;
     if (c.code === MK.accesscode && c.location === MZ && (this.foes.length > 0 || this.foeSz.length > 0)) return 204;
     if (c.code === MK.powerToolBraver && c.location === MZ) return 210;
@@ -1116,11 +1115,8 @@ class Engine {
     // 5. Zeus in Main Phase 2 after Xyz battled!
     if (c.code === MK.zeus && c.location === EXTRA) {
       if (this.s.phase !== MAIN2) return -30;
-      const threats = [...this.foes, ...this.foeSz];
-      const reflectXyz = this.board.some(m => m.code === MK.uzuhime && this.isReflectActive(m));
-      const otherXyz = this.board.some(m => m.code !== MK.uzuhime && ((typeOf(m) & TYPE_XYZ) || (m.rank ?? 0) > 0));
-      return threats.length > 0 && (!reflectXyz || otherXyz || threats.length >= 2 ||
-        threats.some(m => this.foeCardThreat(m) >= 75)) ? 215 : -30;
+      return this.board.some(m => zeusBase(m) && zeusGain(this.cards, m) >=
+        (m.code === MK.uzuhime && this.isReflectActive(m) ? 120 : 60)) ? 215 : -30;
     }
 
     // 6. Accesscode Talker on Turn 2+ if we have Link fodder and want to clear board
@@ -1312,6 +1308,8 @@ class Engine {
 
   private scoreChainActivate(c: Card, desc: number): number {
     if (c.location === SZ && this.mem.impermColumns.has(c.sequence)) return -300;
+    if (c.code === MK.zeus && c.location === MZ)
+      return zeusReload(desc) ? 220 : zeusWipe(c, this.buildUtilityFrame().chains, zeusGain(this.cards, c) >= 60) ? 255 : -100;
     if (c.code === MK.spLittleKnight) return this.scoreLittleKnight(c, desc);
     // 1. Free triggers!
     if (c.code === MK.huLi && c.location === MZ) return 265; // Equipped -> search Mikanko Trap!
@@ -1638,6 +1636,7 @@ class Engine {
 
   private scoreCardPick(c: Card, pool: Card[], selected: Card[]): number {
     const src = this.activeSourceCode();
+    if (src === MK.zeus && c.location === MZ) return zeusMaterial(c);
     if (src === MK.spLittleKnight && this.activeSourceDesc() === id(src, 1)) {
       const link = this.mem.chain.findLast(e => e.controller === 1 && !e.resolved && !e.negated);
       const targeted = link?.targets?.some(target => c.controller === target.controller &&

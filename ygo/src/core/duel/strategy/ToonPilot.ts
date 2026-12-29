@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC, SHARED_POS, canSafelyAttackTarget,
@@ -907,8 +908,8 @@ class Policy {
       case C.karmel: return !this.onBoard(code) ? 329 : SKIP;
       case C.valon: return spareLevels(5) >= 2 ? 291 : SKIP;
       case C.exciton: return !turnOne && this.wipeWorth() && spareLevels(4) >= 2 ? 424 : SKIP;
-      case C.zeus: return this.wipeWorth(c) ? 430 : !turnOne && !this.onBoard(code) &&
-        spare.some(x => typed(x, XYZ) && materials(x) >= 1) ? 292 : SKIP;
+      case C.zeus: return this.state.phase === MP2 && !this.onBoard(code) &&
+        this.board.some(x => zeusBase(x) && this.wipeWorth(x)) ? 430 : SKIP;
       case C.aggregator: return !turnOne && this.foeField.some(x => this.remove(x) >= 70) ? 245 : SKIP;
       case C.utopia:
         return !turnOne && spareLevels(4) >= 2 && (this.foes.length || spare.filter(x => atk(x) > 0).length < 2) ? 239 : SKIP;
@@ -1288,8 +1289,8 @@ class Policy {
         return this.grave.some(x => x.code === C.twins || x.code === C.aggregator) ? 244 : SKIP;
       case C.twins: return index === 1 ? this.space > 0 ? 379 : SKIP : this.ownTurn && this.state.turn > 1 && this.foes.length > 1 ? 249 : SKIP;
       case C.zeus:
-        if (index === 1) return materials(c) >= 2 && this.wipeWorth(c) ? 493 : SKIP;
-        return index === 2 && materials(c) % 2 === 1 ? 289 : SKIP;
+        if (zeusReload(desc)) return materials(c) % 2 === 1 ? 289 : SKIP;
+        return zeusWipe(c, this.chains, this.wipeWorth(c)) ? 493 : SKIP;
       case C.exciton: return this.wipeWorth() && !this.damageLethal() ? 478 : SKIP;
       case C.utopia:
         if (index === 1) return this.board.some(x => this.threatened(x)) || this.ownBodyUnderAttack() ? 297 : SKIP;
@@ -1749,7 +1750,9 @@ class Policy {
     const c = p.card ? this.detail(p.card) : this.board.find(x => x.code === code) ??
       [...this.backrow, ...this.hand, ...this.grave].find(x => x.code === code) ?? printedAt(code, MZ);
     let yes: boolean;
-    if (p.opcode === 30 || p.description === 30 || p.description === 31) {
+    if (p.opcode === 13 && p.description === C.zeus * 16) {
+      yes = this.state.phase === MP2 && this.board.some(zeusBase);
+    } else if (p.opcode === 30 || p.description === 30 || p.description === 31) {
       const attacker = this.m.attacker;
       if (!attacker) return this.fail('attack confirmation has no known attacker');
       yes = p.description === 31 ? this.canDirect(attacker) || !this.foes.length && !this.m.directLock : this.safeBattle(attacker);
@@ -1879,6 +1882,7 @@ class Policy {
   }
 
   private materialValue(c: Card, destination: number, picked: readonly Card[]) {
+    if (destination === C.zeus) return zeusMaterial(c);
     if (c.controller === 1) return this.remove(c, 'send') + 310;
     const benefit = 240 - this.keep(c) - (this.m.limitedSummons.get(slot(c)) !== c.code && this.ownTurn &&
       this.state.turn > 1 && this.state.phase === MP1 ? atk(c) / 80 : 0);

@@ -1,3 +1,4 @@
+import { zeusBase, zeusBattleReady, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { isBattleAttackTargetPrompt, guardNormalSummon, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { HORUS, horusActivation, horusSummon, horusSelection } from './SharedHorusEngine.ts';
 import { spellProtectionScore, spellProtectionTarget, barrierDeclaration } from './SharedSpellTactics.ts';
@@ -176,7 +177,6 @@ export class KashtiraPilot {
   private attacked = false;
   private pendingSummon?: Card;
   private recentSummon?: Card;
-  private attackFinished = false;
   private utilityQueue: string[] = [];
   private utilitySource?: number;
   private slumberSelected = 0;
@@ -205,13 +205,12 @@ export class KashtiraPilot {
         this.used.clear();
         this.extraDeckXyzOnly = false;
         this.enemyUsed.clear();
-        this.normalUsed = this.drawLocked = this.ownTax = this.attacked = this.attackFinished = false;
+        this.normalUsed = this.drawLocked = this.ownTax = this.attacked = false;
         this.enemyTaxes.clear();
         this.impermColumns.clear();
         this.noDirect = this.battleDamageZero = this.damageHalved = false;
         this.attacker=undefined;
       }
-      if (m.opcode === 114) this.attackFinished = true;
       if (m.opcode === 2 && b.length >= 7 && b[1] === 3) this.hint = v.getUint32(3, true);
       if (m.opcode === 2 && b.length >= 7 && b[1] === 11 && this.resolving !== undefined) {
         const link = this.chains.get(this.resolving);
@@ -387,9 +386,7 @@ export class KashtiraPilot {
     const lancelotLethal=ours&&state.turn>1&&state.phase<256&&!this.noDirect&&!this.attacked&&
       (lancelot?.attack ?? 2000) * damageScale >= state.lp[1];
     const ownBoardValue=(c:Card)=>bosses.has(c.code)?145:c.location===8?starters.has(c.code)||c.code===K.preparations?90:55:45+(c.attack??0)/100;
-    const wipeValue=enemy.filter(c=>[4,8].includes(c.location)).reduce((n,c)=>n+
-      Math.max(0,publicFieldRemovalValue(c,this.enemyUsed,{mode:'send',targeted:false,cards:state.cards,chains:chain})),0)-
-      own.filter(c=>[4,8].includes(c.location)&&c.code!==K.zeus).reduce((n,c)=>n+ownBoardValue(c),0);
+    const wipeValue = (source: Card) => zeusGain(state.cards, source, ownBoardValue);
     const negationValue=enemies.filter(c=>face(c)&&!((c.status??0)&1)).map(c=>
       Math.max(c.code===K.arise?95:0,publicNegationTargetValue(c,{...frame,targeted:false})));
     const sevens = field.filter(c => c.level === 7),
@@ -496,7 +493,8 @@ export class KashtiraPilot {
       if (c.code === K.cupid || c.code === K.savage) return 220;
       if (c.code === K.avramax) return !ours ? 220 : -1;
       if (c.code === K.zeus)
-        return this.attacked && wipeValue>50 ? 220 : -1;
+        return ours && state.phase === 256 && zeusBattleReady(messages) && field.some(x => zeusBase(x) &&
+          wipeValue(x) >= (bosses.has(x.code) && !((x.status ?? 0) & 1) ? 115 : 55)) ? 230 : -1;
       if (c.code === K.bigeye) return enemies.some(c => remove(c) > 100) && !has(K.arise, 4) ? 200 : -1;
       if (c.code === K.draco) return !has(K.arise, 64) && !has(K.shangri, 64) ? 150 : -1;
       return -1;
@@ -695,7 +693,7 @@ export class KashtiraPilot {
       }
       if (id === K.reborn) return canExtend(16) ? 210 : -1;
       if (id === K.bigeye || id === K.draco) return enemies.length ? 240 : -1;
-      if (id === K.zeus) return n===2?235:wipeValue>55?240:-1;
+      if (id === K.zeus) return n===2?235:zeusWipe(c, chain, !directLethal && !lancelotLethal && wipeValue(c)>=55)?240:-1;
       if (id === K.happiness) return n===2?(c.overlays?.length??0)>=5?250:-1:n===1&&
         (negationValue.some(n=>n>=90)||negationValue.filter(n=>n>=55).length>=2)?255:-1;
       return -1;
@@ -955,6 +953,8 @@ export class KashtiraPilot {
         }
         if(source===K.planet&&[4,8].includes(loc))return c.controller===1&&targetable(c)?
           publicFieldRemovalValue(c,this.enemyUsed,{mode:'destroy',targeted:true,cards:state.cards,chains:chain}):-1000;
+        if (loc === 4 && (this.summonTarget === K.zeus || p.code === K.zeus) &&
+            (p.opcode === 26 || this.hint === 513 || p.code === K.zeus)) return zeusMaterial(c);
         if(source===K.zeus&&[1,2,64].includes(loc))return -handValue(c)-(loc===2?35:0);
         if(source===K.preparations&&c.controller===0&&[2,32].includes(loc))
           return (canExtend(loc)?1000:0)+summonValue(c)+(c.code===K.fenrir&&!used(c.code,2)?100:0)+

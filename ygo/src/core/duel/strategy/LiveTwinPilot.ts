@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusReload, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -941,7 +942,8 @@ class Policy {
         return this.state.turn > 1 && this.state.phase === MAIN && (this.extraAllowed(C.zeus) ||
           this.foes.some(x => this.removal(x, 'return') >= 80)) ? 261 : BLOCK;
       case C.downerd: return this.extraAllowed(C.zeus) && this.state.phase === MAIN2 ? 352 : BLOCK;
-      case C.zeus: return this.foeField.length && !this.live(code) && !this.live(C.sunny) ? 348 : BLOCK;
+      case C.zeus: return this.state.phase === MAIN2 && !this.live(code) &&
+        this.board.some(x => zeusBase(x) && this.wipe('send', x, true)) ? 348 : BLOCK;
       default: return BLOCK;
     }
   }
@@ -1250,7 +1252,7 @@ class Policy {
       case C.chaosAngel: return this.removalWindow('banish', true) ? 332 : BLOCK;
       case C.centaurea: return 229;
       case C.downerd: return 100;
-      case C.zeus: return offset === 2 ? 315 : this.wipe('send', c) ? 251 : BLOCK;
+      case C.zeus: return zeusReload(desc) ? 315 : zeusWipe(c, this.chains, this.wipe('send', c, true)) ? 251 : BLOCK;
       case C.called: return calledEffectTarget(c, this.frame) || calledRevivalTargetInstance(c, this.frame) ?
         (previous?.owner === 0 ? 245 : 218) : BLOCK;
       case C.droplet: return this.foes.some(x => this.negateValue(x, false) >= (this.ownTurn ? 91 : 110)) &&
@@ -1261,8 +1263,9 @@ class Policy {
     }
   }
 
-  private wipe(mode: RemovalMode, keep: Card) {
-    const gain = this.foeField.reduce((n, c) => n + Math.max(0, this.removal(c, mode)), 0);
+  private wipe(mode: RemovalMode, keep: Card, zeus = false) {
+    const gain = this.foeField.reduce((n, c) => n + (zeus ? zeusThreat(c, this.removal(c, mode)) :
+      Math.max(0, this.removal(c, mode))), 0);
     const cost = this.field.filter(c => !sameSlot(c, keep)).reduce((n, c) => n + this.retain(c) / 2, 0);
     return gain >= 80 && (gain - cost >= 60 || this.threatened(keep) && gain > cost);
   }
@@ -1389,7 +1392,8 @@ class Policy {
         c.location === GY && this.extraAllowed(C.caesar)) return 34;
     if (destination === C.sprind && c.overlays?.length) return -247;
     if (destination === C.rex && c.code === C.fusionLacrima) return 326;
-    if (destination === C.downerd || destination === C.zeus)
+    if (destination === C.zeus) return this.wipe('send', c, true) ? zeusMaterial(c) : BLOCK;
+    if (destination === C.downerd)
       return type(c, XYZ) ? 230 + (c.overlays?.length ?? 0) * 62 - (boss(c) ? 160 : 0) : BLOCK;
     if (destination === C.sequence && lightFiend(c)) return 250 - this.retain(c) / 2;
     if (destination === C.requiem && c.code === C.lurrie) return 308;
@@ -1806,6 +1810,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MAIN2) }, 'Confirm Zeus overlay', C.zeus);
     const source = this.source(), code = source.code;
     const desc = this.p.description ?? this.m.source()?.description ?? this.m.intent?.desc ?? 0;
     const c = this.p.card ? this.details(this.p.card) : this.own.find(x => x.code === code && field(x)) ??

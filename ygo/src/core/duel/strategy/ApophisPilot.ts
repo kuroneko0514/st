@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -1154,7 +1155,8 @@ class Policy {
         return c.overlays?.some(code => !!((PRINTED[code]?.[0] ?? 0) & TRAP)) && this.bestRemoval('return') >= 65 ||
           c.overlays?.some(code => !!((PRINTED[code]?.[0] ?? 0) & SPELL)) && !this.history.drawLocked && this.state.phase === END ||
           enemy?.targets?.some(target => slot(c) === slot(target)) ? 251 : BLOCK;
-      case C.zeus: return i === 1 ? 199 : wipe >= (enemy && threat >= 85 ? 30 : 100) ? 278 : BLOCK;
+      case C.zeus: return i === 2 || zeusReload(this.p.description) ? 199 : zeusWipe(c, this.frame.chains,
+        zeusGain(this.cards, c, x => this.retain(x) * 0.6) >= (enemy && threat >= 85 ? 30 : 75)) ? 278 : BLOCK;
       case C.typhon: return this.bestRemoval('return', this.foes, false) >= 45 ? 249 : BLOCK;
       case C.exciton: return wipe > 80 && (theirTurn || this.main) ? 276 : BLOCK;
       case C.blackLuster: return 248;
@@ -1310,7 +1312,8 @@ class Policy {
       case C.gallant: return numberAt(4) >= 2 && spare.filter(x => level(x) === 4).length >= 2 &&
         this.inDeck(C.heavenlyPrison) && !this.inHand(C.heavenlyPrison) && !this.history.primiteLock ? 223 : BLOCK;
       case C.exciton: return numberAt(4) >= 2 && this.wipeWorth('destroy') > 85 && !this.history.primiteLock ? 263 : BLOCK;
-      case C.zeus: return this.state.phase === MP2 && this.wipeWorth() >= 75 ? 272 : BLOCK;
+      case C.zeus: return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
+        zeusGain(this.cards, x, y => this.retain(y) * 0.6) >= 75) ? 272 : BLOCK;
       case C.typhon: return this.ownTurn && this.history.ownSummons === 0 && this.bestRemoval('return', this.foes, false) >= 65 &&
         spare.some(x => attack(x) >= Math.max(...bodies.map(attack))) ? 214 : BLOCK;
       case C.rabbit: return this.backroom() > 0 && this.library.some(x => TRAP_BODIES.has(x.code)) &&
@@ -1497,6 +1500,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const p = this.p, source = this.source(), desc = p.description ?? source.desc;
     const described = desc >>> 4;
     const code = resolvePromptCardCode(p) || (names.has(described) ? described : source.code);
@@ -1774,6 +1779,7 @@ class Policy {
   private material(c: Card, source: number, selected: readonly Card[]) {
     const id = c.code;
     const fusion = this.history.fusionTarget;
+    if (source === C.zeus && c.location === MZ) return zeusMaterial(c);
     if (source === C.eldlichFusion) return this.eldlichTributeValue(c);
     if (source === C.superPoly && c.controller === 1) {
       const paired = selected.at(-1);
@@ -1795,7 +1801,7 @@ class Policy {
     if (source === C.varudras || source === C.gustav)
       return id === C.anubis || id === C.heavenlyPrison ? 250 : id === C.glorious ? 245 : 162 - this.retain(c);
     if (source === C.redoer && TRAP_BODIES.has(id)) return 290;
-    if (source === C.liebe || source === C.zeus && type(c) & XYZ) return 205 + (c.overlays?.length ?? 0) * 25;
+    if (source === C.liebe) return 205 + (c.overlays?.length ?? 0) * 25;
     if (source === C.imperial && normalBody(c)) return 240 - this.retain(c);
     if (source === C.spider && normalBody(c)) return 220 - this.retain(c);
     if (source === C.accesscode && type(c) & LINK) return 181 + 23 * (c.link ?? PRINTED[id]?.[1] ?? 0) - this.retain(c);

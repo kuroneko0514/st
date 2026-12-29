@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -1429,8 +1430,8 @@ class Policy {
     if (id === C.cowboy && this.expectedDamage(800) >= this.state.lp[1]) return 480;
     if (id === C.utopiaDouble && this.breakWithUtopia()) return 405;
     if (id === C.zeus) {
-      const pressure = this.wipeWorth(this.enemies(), 'send', C.zeus);
-      return this.state.phase === MP2 && (pressure >= 35 || !this.board.some(x => isBoss(x)) && this.enemies().length > 0) ? 273 : BLOCK;
+      return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
+        zeusGain(this.cards, x, y => this.retain(y) * 0.6) >= 55) ? 273 : BLOCK;
     }
     if (this.secretBackedByScale() && this.state.turn === 1 &&
       this.board.every(c => YOSENJU.has(c.code))) return BLOCK;
@@ -1876,9 +1877,9 @@ class Policy {
         }) ? 189 : BLOCK;
       case C.bagooska: return this.state.phase === 0x02 ? 225 : BLOCK;
       case C.zeus:
-        if (index === 2) return 184;
-        return this.forecastBattle() < this.state.lp[1] && this.wipeWorth(this.enemies(), 'send', id) >=
-          (this.ownTurn ? 55 : threat >= 90 ? 20 : 80) ? 263 : BLOCK;
+        if (zeusReload(desc)) return 184;
+        return zeusWipe(c, this.frame.chains, this.forecastBattle() < this.state.lp[1] &&
+          zeusGain(this.cards, c, x => this.retain(x) * 0.6) >= (this.ownTurn ? 55 : threat >= 90 ? 20 : 80)) ? 263 : BLOCK;
       case C.accesscode: return index === 0 || this.bestRemoval(this.enemies(), 'destroy', false) > 0 ? 314 : BLOCK;
       case C.darkRebellion:
         return this.canEnterBattle() && this.foes.some(x => face(x) && atk(x) >= 1000 && !this.reflects(x)) ? 289 : BLOCK;
@@ -2033,6 +2034,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const p = this.p;
     const source = this.source();
     const desc = p.description ?? source.desc;

@@ -14,6 +14,7 @@ import {
   drawHandTrapScore, drawInterruptionCounterTarget, HAND_TRAPS, isDrawTax, reserveInterruptionValue, standardHandTrapScore,
   type UtilityCard, type UtilityFrame,
 } from './SharedUtilityPolicy.ts';
+import { zeusBattleReady, zeusMaterial, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 
 export const ZOODIAC = {
   rat: 78872731, thoroughblade: 77150143, whiptail: 31755044,
@@ -28,6 +29,7 @@ export const ZOODIAC = {
 } as const;
 
 const C = ZOODIAC;
+
 const CREATURE_SWAP = 31036355, YUBEL = 78371393, LOVING_DEFENDER = 47172959, TCBOO = 24207889;
 const mikankoEquipped = new Set<number>([18377261, 54862960, 6327734]);
 const DECK = 1, HAND = 2, MONSTER = 4, SPELL = 8, GRAVE = 16, BANISHED = 32, EXTRA = 64, OVERLAY = 128;
@@ -350,8 +352,11 @@ export class ZoodiacPilot {
           }
           break;
         case 111: case 114:
-          if (this.battle && state.cards.some(c => isXyz(c) &&
-              (slot(c) === slot(this.battle!.attacker) || this.battle!.defender && slot(c) === slot(this.battle!.defender))))
+          if (state.cards.some(c => isXyz(c) && (
+              bytes[2] === MONSTER && slot(c) === slot(address(1)) ||
+              bytes[15] === MONSTER && slot(c) === slot(address(14)) ||
+              this.battle && (slot(c) === slot(this.battle.attacker) ||
+                this.battle.defender && slot(c) === slot(this.battle.defender)))))
             this.xyzBattled = true;
           if (event.opcode === 114) this.battle = undefined;
           break;
@@ -600,9 +605,10 @@ export class ZoodiacPilot {
     const invocationAvailable = own.some(c => c.code === C.invocation && [HAND, SPELL].includes(c.location));
     const reservesFusion = (c: Card) => invocationAvailable && fusionPlan?.fusion.code === C.mechaba &&
       fusionPlan.pair!.some(m => sameCard(m, c));
-    const boardGain = (mode: RemovalMode) => enemyField.filter(c => mode === 'send' || c.location === MONSTER)
-      .reduce((sum, c) => sum + Math.max(0, removal(c, mode, false)), 0) -
-      ownMonsters.reduce((sum, c) => sum + (mode === 'send' && c.code === C.zeus ? 0 : keepField(c) / 2), 0) -
+    const boardGain = (mode: RemovalMode, host?: Card) => enemyField.filter(c => mode === 'send' || c.location === MONSTER)
+      .reduce((sum, c) => sum + (mode === 'send' ? zeusThreat(c, removal(c, mode, false)) :
+        Math.max(0, removal(c, mode, false))), 0) -
+      ownMonsters.reduce((sum, c) => sum + (mode === 'send' && host && sameCard(c, host) ? 0 : keepField(c) / 2), 0) -
       (mode === 'send' ? ownBackrow.reduce((sum, c) => sum + (
         c.code === C.combo && grave.filter(x => zoo.has(x.code)).length >= 4 && !this.drawLocked ? 8 :
         c.code === C.imperm || c.code === C.called ? 65 :
@@ -791,7 +797,7 @@ export class ZoodiacPilot {
         Number(c.code === C.broadbull && unused(C.broadbull, 1) && live(c)) * 40;
       const options = code === C.zeus ? available.filter(isXyz) :
         code === C.utopicDracoFuture ? spare.filter(c => c.code === C.utopicFuture) :
-        zooXyz.has(code) ? (code === C.wildbow && canBattle && has(extra, C.zeus) && boardGain('send') >= 100 ? available : spare)
+        zooXyz.has(code) ? (code === C.wildbow && canBattle && has(extra, C.zeus) && available.some(x => zoo.has(x.code) && boardGain('send', x) >= 100) ? available : spare)
           .filter(c => zoo.has(c.code) && c.code !== code) : [];
       const choices = this.stacked.has(code) ? [] : options;
       if (choices.length) {
@@ -817,6 +823,7 @@ export class ZoodiacPilot {
     const extraScore = (plan: Plan) => {
       if (!plan.materials.length || lethal) return -1;
       const c = plan.card, first = plan.materials[0];
+      if (c.code === C.zeus && (phase !== MAIN2 || !zeusBattleReady(messages))) return -1;
       const attached = plan.alternate ? overlays(first).length + 1 : plan.materials.length;
       const ratStack = ratSupply && (overlays(first).includes(C.rat) || first.code === C.rat);
       const draw = tax(EXTRA);
@@ -824,8 +831,8 @@ export class ZoodiacPilot {
         const interaction = terminal || field.some(c => live(c) && [C.mechaba, C.zeus, C.utopicDracoFuture].some(id => id === c.code));
         // One summon for an answer is cheaper than a chain of overlay upgrades.
         if (c.code === C.drident && !interaction) return 1010 - 110 * draw;
-        if (c.code === C.zeus && attached >= 2 && boardGain('send') >= 95) return 1080 - 100 * draw;
-        if (c.code === C.wildbow && canBattle && has(extra, C.zeus) && boardGain('send') >= 130 + 25 * draw)
+        if (c.code === C.zeus && attached >= 2 && boardGain('send', first) >= 95) return 1080 - 100 * draw;
+        if (c.code === C.wildbow && canBattle && has(extra, C.zeus) && boardGain('send', first) >= 130 + 25 * draw)
           return 995 - 100 * draw;
         if (c.code === C.utopicDracoFuture && first.code === C.utopicFuture && !interaction)
           return 980 - 100 * draw;
@@ -849,10 +856,11 @@ export class ZoodiacPilot {
           return recycle >= 3 || has(extra, C.utopicDracoFuture) && field.some(isXyz) ? 718 : -1;
         }
         case C.wildbow:
-          if (canBattle && has(extra, C.zeus) && enemyField.length && (enemies.length || boardGain('send') >= 70)) return 902;
+          if (canBattle && has(extra, C.zeus) && enemyField.length && (enemies.length || boardGain('send', first) >= 70)) return 902;
           return plan.alternate && !terminal && !isXyz(first) ? 748 : -1;
         case C.zeus:
-          return attached >= 2 && (enemyField.length > 0 && (phase === MAIN2 || this.xyzBattled) || !terminal) ? 938 : -1;
+          return attached >= 2 && (boardGain('send', first) > 0 ||
+            this.xyzBattled && enemyField.some(x => atk(x) >= 3000) && !rootedDrident(first) || !terminal && !enemyField.length) ? 938 : -1;
         case C.utopicFuture:
           return has(extra, C.utopicDracoFuture) ? 915 : enemies.length && !terminal ? 681 : -1;
         case C.utopicDracoFuture: return 936;
@@ -1014,9 +1022,10 @@ export class ZoodiacPilot {
         case C.evenly: return inBattle(phase) && evenlyScore(c) > 0 ? 1205 : -1;
         case C.zeus:
           if (n === 2 || genericTrigger) return 1020;
-          return n === 1 && (boardGain('send') >= (ours ? 70 : 115) ||
-            enemyField.length >= 2 && boardGain('send') > 0 && targeted(c) ||
-            !ours && phase === END && boardGain('send') >= 60) ? 1065 : -1;
+          return n === 1 && zeusWipe(c, chains, !lethal && (boardGain('send', c) >= (ours ? 70 : 115) ||
+            enemyField.length >= 2 && boardGain('send', c) > 0 && targeted(c) ||
+            !ours && phase === END && boardGain('send', c) >= 60 ||
+            enemyField.some(x => atk(x) >= 3000) && boardGain('send', c) > 0)) ? 1065 : -1;
         case C.wildbow: return n === 1 || genericTrigger ? 1150 : -1;
         case C.utopicFuture:
           if (n === 0 || desc === 96) {
@@ -1151,7 +1160,7 @@ export class ZoodiacPilot {
       }
       const next = (canBattle && field.some(c => (c.position ?? 1) & 1 && attackValue(c) > 0) ?
         choices.find(o => o.label === '进入战斗阶段') : undefined) ??
-        choices.find(o => ['进入主要阶段 2', '结束回合'].includes(o.label)) ??
+        choices.find(o => o.label === '进入主要阶段 2') ?? choices.find(o => o.label === '结束回合') ??
         choices.find(o => o.label === '进入战斗阶段');
       return next ? choose(next, 'advance the native phase') : fail('No covered phase transition');
     };

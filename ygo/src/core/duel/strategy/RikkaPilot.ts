@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC, SHARED_POS,
@@ -97,6 +98,7 @@ export const RIKKA_CARDS = {
 } as const;
 
 const R = RIKKA_CARDS;
+const ZEUS = 90448279; // Side Deck option in rikka_pure.
 const { DECK, HAND, MZ, SZ, GY, BANISHED, EXTRA, OVERLAY } = SHARED_LOC;
 const { ATTACK, DEFENSE, FACE_UP, FACE_DOWN } = SHARED_POS;
 const MONSTER = 1, SPELL = 2, TRAP = 4, TUNER = 0x1000, LINK = 0x4000000, XYZ = 0x800000;
@@ -108,6 +110,7 @@ const YUBEL = new Set<number>([78371393, 4779091, 31764700, 90829280, 80453041, 
 
 // Live values from the same slot override printed facts in short native prompts.
 const printed = new Map<number, readonly [type: number, level: number, race: number, atk: number, def: number]>([
+  [ZEUS, [XYZ | 0x21, 12, 0x20, 3000, 3000]],
   [R.princess, [0x21, 4, 0x400, 0, 0]],
   [R.unexpectedDai, [0x2, 0, 0x0, 0, 0]],
   [R.oneForOne, [0x2, 0, 0x0, 0, 0]],
@@ -296,6 +299,7 @@ class Observations {
   chains: Chain[] = [];
   resolving = 0;
   pending?: Source;
+  xyzBattled = false;
   attacker?: Card;
   forcedAttack = false;
   attacked = new Map<number, number>();
@@ -333,6 +337,7 @@ class Observations {
     this.attacker = undefined;
     this.forcedAttack = false;
     this.attacked.clear();
+    this.xyzBattled = false;
     this.extraAttacks.clear();
     this.battle = undefined;
     this.pendingTargets = [];
@@ -410,7 +415,16 @@ class Observations {
       } else if (msg.opcode === 63) {
         this.skeletalIncompatibleSummon ||= this.pendingSpecial.some(c => !face(c) || !(race(c) & RAGNARAIKA_RACES));
         this.pendingSpecial = [];
-      } else if (msg.opcode === 114) {
+      } else if (msg.opcode === 111) {
+        const raw = bytes();
+        const involved = (offset: number) => raw[offset + 1] === MZ && state.cards.some(c =>
+          c.controller === raw[offset] && c.location === MZ && c.sequence === raw[offset + 2] && type(c) & XYZ);
+        this.xyzBattled ||= involved(1) || involved(14) || !!this.battle && state.cards.some(c =>
+          !!(type(c) & XYZ) && (sameSlot(c, this.battle!.attacker) || !!this.battle!.defender && sameSlot(c, this.battle!.defender!)));
+      } else if (msg.opcode === 114 || msg.opcode === 112) {
+        const attack = this.battle;
+        if (msg.opcode === 114 && attack && !attack.defender)
+          this.xyzBattled ||= state.cards.some(c => !!(type(c) & XYZ) && sameSlot(c, attack.attacker));
         this.battle = undefined;
       }
       for (const event of parseNativeMessages([msg])) {
@@ -908,12 +922,19 @@ class Policy {
   private specialScore(c: Card) {
     const score = this.baseSpecialScore(c);
     const code = c.code;
-    const payoff = [R.teardrop, R.hyperyton, R.benghalancer, R.dryatrentiay].some(id => id === code) ? 145 :
+    const payoff = [ZEUS, R.teardrop, R.hyperyton, R.benghalancer, R.dryatrentiay].some(id => id === code) ? 145 :
       code === R.strenna && [...this.hand, ...this.grave].some(x => x.code === R.princess) ? 135 :
       code === R.dryas ? 120 : 72;
     const next = code === R.dryas && this.sunStart ? [DECK, EXTRA, DECK] :
       code === R.terrortop && this.stock(R.torpedo, EXTRA) ? [HAND, EXTRA] : [];
     return this.taxed(score, payoff, c.location, ...next);
+  }
+
+  private zeusHost(c: Card) {
+    if (!zeusBase(c)) return -300;
+    const live = bosses.has(c.code) && !disabled(c) && !this.used(c.code, 0);
+    return zeusGain(this.cards, c, x => this.keep(x)) >= (live ? 125 : 60) ?
+      zeusMaterial(c) - Number(live) * 100 : -300;
   }
 
   private baseSpecialScore(c: Card) {
@@ -927,6 +948,9 @@ class Policy {
     const expendable = plantBodies.filter(x => this.keep(x) < 120);
     const spare = expendable.length;
     switch (c.code) {
+      case ZEUS:
+        return this.ownTurn && this.state.phase === MAIN2 && this.obs.xyzBattled &&
+          this.board.some(x => this.zeusHost(x) > 0) ? 355 : -275;
       case R.dryas:
         if (!duplicate && has(this.board, R.loci) && (this.sunStart || has(this.hand, R.sowing))) return 318;
         return has(this.hand, R.sowing) && !duplicate ? 220 : -24;
@@ -1102,6 +1126,8 @@ class Policy {
     const mine = this.ownTurn;
     const gy = c.location === GY;
     const hand = c.location === HAND;
+    if (code === ZEUS && c.location === MZ)
+      return zeusReload(desc) ? 245 : zeusWipe(c, this.frame.chains, zeusGain(this.cards, c, x => this.keep(x)) >= 60) ? 365 : -160;
     const foeface = this.foes.filter(face);
     const anyFoe = this.foes.length + this.foeBackrow.length > 0;
     const threat = this.opponentThreat;
@@ -1523,6 +1549,8 @@ class Policy {
       const painForced = this.battleTargets() !== this.foes;
       yes = !!live && this.ownTurn && this.fighting && !this.obs.directLocked && !painForced && attack(live) > 0 &&
         (!this.foes.length || attack(live) >= this.state.lp[1] || !this.foes.some(f => this.battleTarget(live, f) > 0));
+    } else if (desc === ZEUS * 16 && this.p.opcode === 13) {
+      yes = !!card && this.baseSpecialScore(card) > 0;
     } else if (desc === 98) {
       yes = source ? this.prefersKonkon(source.code) : this.canSubstitute;
       if (yes) this.obs.konkonSpent = true;
@@ -1705,6 +1733,7 @@ class Policy {
   private materialValue(c: Card, code: number, picked: readonly Card[]): number {
     if (c.controller !== 0) return -160;
     const reserve = this.keep(c);
+    if (code === ZEUS) return this.zeusHost(c);
     if (code === R.dryas) return c.code === R.loci ? 390 : 112 - reserve;
     if (code === R.healer || code === R.thrasher) return c.code === R.loci ? 306 : 107 - reserve;
     if (code === R.skeletal && c.code === R.samurai) return 308;
@@ -1760,6 +1789,8 @@ class Policy {
   private targetValue(c: Card, source: Source | undefined, hint: number, picked: readonly Card[], materials: boolean): number {
     const code = source?.code ?? 0;
     const effect = effectIndex(code, source?.description ?? 0);
+    if (code === ZEUS && [DECK, HAND, EXTRA].some(loc => loc === c.location))
+      return (c.location === HAND ? 0 : 180) - this.keep(c);
     if (materials) return this.materialValue(c, code === R.fullArmor && this.obs.armorXyzTarget ?
       this.obs.armorXyzTarget : code, picked);
     if (hint === H.detach || c.location & OVERLAY) return this.detachValue(c, code, picked);
@@ -1908,6 +1939,9 @@ class Policy {
         isMaterialSelectionPrompt(this.p.opcode, code, pool, nonMaterialToggles, nativeMaterialEffects));
     const ranked = selection(cards, c => this.targetValue(c, source, hint, picked, materials));
     const best = ranked[0];
+    if (code === ZEUS && materials && this.p.cancelable && !picked.length &&
+        cards.every(c => c.location === MZ) && (!best || best.score <= 0))
+      return { answer: { cancel: true }, reason: '没有值得叠放且能支付清场代价的超量怪兽' };
     if (this.p.opcode === 20) {
       const tribute = selection(cards, c => this.releaseValue(c, code, false));
       const indices = this.weightedChoices(tribute.map(o => ({ ...o, weights: [o.item.tribute ?? 1] })), 0, max, min, true);

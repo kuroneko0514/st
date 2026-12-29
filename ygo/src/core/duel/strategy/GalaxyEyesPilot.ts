@@ -1,3 +1,4 @@
+import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -1277,12 +1278,12 @@ class Policy {
   }
 
   private mayUpgrade(code: number, c: Card) {
+    if (code === C.zeus) return this.state.phase === MP2 && !!c.overlays?.length &&
+      zeusGain(this.state.cards, c, x => this.spend(x) / 2) >= (boss(c) && !disabled(c) ? 115 : 60);
     if (!boss(c) || disabled(c)) return true;
     if (this.upgradeBases(code).some(x => !boss(x) || disabled(x))) return false;
     if (code === C.c62 || code === C.draco) return true;
     if (code === C.shining38) return this.canBattle && this.foeSpells.length > 0;
-    if (code === C.zeus) return this.enemies.length >= 2 && this.state.phase === MP2 &&
-      c.code !== C.numeron && (c.overlays?.length ?? 0) >= 1;
     if (code === C.roar && c.code === C.gold) return !this.tachyonReady() &&
       !this.stock(C.tachyon, true) && this.stock(C.photon) && this.canBattle;
     return this.canBattle && oneOf(code, [C.armor, C.cipherBlade]) &&
@@ -1984,10 +1985,9 @@ class Policy {
           this.swordAvailable() && this.stock(C.seventhSword) ? 243 : -Infinity;
         return this.battle && this.board.some(x => this.satelliteGain(x) > 0) ? 224 : -Infinity;
       case C.zeus: {
-        if (index === 2) return 193;
-        const gain = this.foes.reduce((sum, x) => sum + Math.max(0, this.removal(x, 'send', false)), 0);
-        const loss = [...this.board, ...this.backrow].filter(x => !sameSlot(x, c)).reduce((sum, x) => sum + this.spend(x) / 2, 0);
-        return gain - loss >= (this.enemies.some(x => this.reflect(x)) ? 55 : 90) && (!this.top || this.top.owner === 1) ? 248 : -Infinity;
+        if (zeusReload(desc)) return 193;
+        const gain = zeusGain(this.state.cards, c, x => this.spend(x) / 2);
+        return zeusWipe(c, this.chains, gain >= 60 && (!this.top || this.top.owner === 1)) ? 248 : -Infinity;
       }
       case C.kaiju: return this.ownTurn && this.enemies.length > 0 ? 245 : -Infinity;
       case C.turtle: return this.ownTurn && this.board.some(x => this.lethalBurn(x)) ? 301 : -Infinity;
@@ -2103,7 +2103,7 @@ class Policy {
         const rank = fallbackRank(c.code);
         const bases = this.upgradeBases(c.code);
         if (bases.length && !bases.some(x => this.mayUpgrade(c.code, x)) ||
-          bases.length && c.code === C.zeus && !bases.some(x => (x.overlays?.length ?? 0) > 0)) return -Infinity;
+          c.code === C.zeus && !bases.length) return -Infinity;
         // An actual native offer proves legal material exists. Preserve a
         // live boss if the only printed substitute would consume it.
         if (!bases.length && (rank === 4 || rank === 8) &&
@@ -2159,6 +2159,8 @@ class Policy {
     const c = this.prompt.card ? this.detail(this.prompt.card) :
       src.card ?? this.own.find(x => x.code === code && x.location !== L.DECK && x.location !== L.EXTRA) ?? deckCard(code);
     let yes: boolean;
+    if (this.prompt.opcode === 13 && this.prompt.description === C.zeus * 16)
+      return this.chooseValue(Number(this.state.phase === MP2), '确认天霆号叠放');
     const battleDesc = this.prompt.description;
     if (this.prompt.opcode === 30 || battleDesc === 30 || battleDesc === 31) {
       const attacker = this.obs.attacker;
@@ -2302,6 +2304,8 @@ class Policy {
       const capacity = this.board.filter(x => this.futureMaterial(x) && xyzRank(x) === xyzRank(c)).length;
       return 160 + capacity * 15 - (boss(c) ? 25 : 0);
     }
+    if (source === C.zeus && c.location === L.MZ) return this.canOverlay(source, c) && this.mayUpgrade(source, c) ?
+      zeusMaterial(c) - this.spend(c) / 2 : -Infinity;
     if (source === C.turtle && this.lethalBurn(c)) return 350 + atk(c) / 100;
     if (c.location === L.MZ && boss(c) && this.canOverlay(source, c) && this.mayUpgrade(source, c))
       return 160 + (c.overlays?.length ?? 0) * 10;
@@ -2315,7 +2319,7 @@ class Policy {
     }
     if (source === C.seals && c.code === C.seals) return 250;
     if (source === C.armor || source === C.cipherBlade || source === C.cipherX || source === C.shining38 ||
-      source === C.roar || source === C.zeus || source === C.c62 || source === C.draco) {
+      source === C.roar || source === C.c62 || source === C.draco) {
       if (this.canOverlay(source, c)) return 145 + (c.overlays?.length ?? 0) * 10;
     }
     const protectedCost = guardBossCostScore(c, source, x => boss(x) && !disabled(x));

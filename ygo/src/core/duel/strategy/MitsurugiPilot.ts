@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import type { NativePrompt } from '../NativeDuelClient';
 import { sourceFieldSendable } from '../SourceSelection.ts';
@@ -1151,11 +1152,7 @@ class Engine {
       const tgt = calledRevivalTargetInstance(this.toUtilityCard(c), this.utilityFrame());
       return tgt ? 690 : -90;
     }
-    if (code === MITSU.zeus && loc === MZ) {
-      const foeCount = this.foes.length + this.foeSz.length;
-      const ownCount = this.board.length + this.sz.length;
-      return foeCount >= 2 && foeCount >= ownCount ? 725 : -120;
-    }
+    if (code === MITSU.zeus && loc === MZ) return this.scoreChainActivate(c, desc);
     if (code === MITSU.typhon && loc === MZ) return this.foes.length > 0 ? 740 : -30;
     if (code === MITSU.tract && loc === GY) return 760;
 
@@ -1294,7 +1291,8 @@ class Engine {
         const foeTotal = this.foes.length + this.foeSz.length + this.handCount(1, 0);
         return foeTotal > ownTotal && this.foes.length + this.foeSz.length >= 2 ? 750 : -100;
       }
-      if (code === MITSU.zeus) return this.s.phase >= 0x40 && this.foes.length + this.foeSz.length >= 1 ? 810 : -80;
+      if (code === MITSU.zeus) return this.s.phase === 0x100 &&
+        this.board.some(x => zeusBase(x) && zeusGain(this.cards, x) >= 60) ? 810 : -80;
       if (code === MITSU.typhon) return this.foes.some(m => atkOf(m) >= 3000) && !this.hasMitsuRitualOnBoard() ? 740 : -120;
       if (code === MITSU.underworldGoddess) return this.foes.some(m => this.foeThreatScore(m) >= 95) && this.board.length >= 4 ? 760 : -100;
       if (code === MITSU.linkSpider) return this.board.some(m => (typeOf(m) & TYPE_TOKEN) !== 0) ? 710 : -80;
@@ -1418,6 +1416,9 @@ class Engine {
     const topFoe = current?.controller === 1 && !current.resolved ? current : undefined;
     const frame = this.utilityFrame();
     const foeAssess = topFoe ? assessPublicEffect(this.toPublicEffect(topFoe)) : undefined;
+
+    if (code === MITSU.zeus && loc === MZ)
+      return zeusReload(desc) ? 825 : zeusWipe(c, frame.chains, zeusGain(this.cards, c) >= 60) ? 925 : -120;
 
     // 1. Always trigger Mitsurugi beneficial triggers!
     if (code === MITSU.murakumo && loc === MZ && desc === id(code, 0)) {
@@ -1952,6 +1953,9 @@ class Engine {
 
   private scoreCardChoice(c: Card, pool: readonly Card[]): number {
     const src = this.activeSourceCode();
+    if (src === MITSU.zeus && c.location === MZ) return zeusMaterial(c);
+    if (src === MITSU.zeus && (c.location === DECK || c.location === EXTRA || c.location === HAND))
+      return (c.location === HAND ? 0 : 220) - this.ownFieldMonsterValue(c);
     if (src === MITSU.spLittleKnight && this.activeSourceDesc() === id(src, 1)) {
       const link = this.mem.chain.findLast(e => e.controller === 1 && !e.resolved);
       const targeted = link?.targets?.some(target => c.controller === target.controller &&

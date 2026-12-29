@@ -1,3 +1,4 @@
+import { zeusReload, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC, SHARED_POS, canSafelyAttackTarget,
@@ -1094,7 +1095,7 @@ class Policy {
         return modes.spell && this.state.phase === END ? 218 : BLOCK;
       }
       case C.zeus:
-        return index === 2 ? 300 : this.wipe(c, false) >= 85 ? 263 : BLOCK;
+        return zeusReload(desc) ? 300 : zeusWipe(c, this.chains, this.wipe(c, false) >= 85) ? 263 : BLOCK;
       case C.exciton:
         return this.wipe(c, true) >= 90 && !this.lethal() ? 276 : BLOCK;
       case C.typhon:
@@ -1340,7 +1341,7 @@ class Policy {
     const offered = (code: number) => this.choices.some(c => c.label === L.special && c.card?.code === code);
     const rankFour = this.rk4.length >= 2 && (offered(C.redoer) && this.rk4.some(c => c.code === C.holeutea) ||
       offered(C.merrymaker) && this.has(this.extra, C.sargas));
-    const boardBreaker = this.foesOnField.length > 0 && (offered(C.zeus) && this.wipe(candidate(C.zeus, EXTRA), false) >= 90 ||
+    const boardBreaker = this.foesOnField.length > 0 && (offered(C.zeus) && this.board.some(x => this.zeusOverlayValue(x) > 0) ||
       !!this.nightmarePain && offered(C.atypus));
     return exceed || seraOpening || rankFour || boardBreaker ||
       this.has(this.hand, C.regulus) && !!this.therionEquip(C.regulus).length;
@@ -1381,7 +1382,8 @@ class Policy {
   }
   private wipe(source: Card, destroy: boolean) {
     const mode = destroy ? 'destroy' : 'send';
-    const benefits = this.foesOnField.reduce((n, c) => n + this.removal(c, mode, false), 0);
+    const benefits = this.foesOnField.reduce((n, c) => n + (destroy ? this.removal(c, mode, false) :
+      zeusThreat(c, this.removal(c, mode, false))), 0);
     const losses = this.own.filter(x => field(x) && !sameCard(x, source) &&
       !(destroy && this.live(C.rafflesia) && x.code !== C.rafflesia && TRAPTRIX.has(x.code)))
       .reduce((n, x) => n + (this.threatened(x) ? 0 : this.retain(x) * 0.72), 0);
@@ -1571,7 +1573,7 @@ class Policy {
         return this.state.turn > 1 && !this.m.ownNormal && this.foes.length > 0 &&
           !this.board.some(x => boss(x)) && this.best(this.foes, 'return', false) >= 75 ? 131 : BLOCK;
       case C.zeus: {
-        return this.state.turn > 1 && this.board.some(x => this.zeusOverlayValue(x) > 0) ? 282 : BLOCK;
+        return this.state.turn > 1 && this.state.phase === MP2 && this.board.some(x => this.zeusOverlayValue(x) > 0) ? 282 : BLOCK;
       }
       default: return BLOCK;
     }
@@ -1915,6 +1917,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const { p } = this;
     const src = this.source();
     let index = effect(src.code, src.desc);
@@ -1932,6 +1936,7 @@ class Policy {
     let yes: boolean;
     if (p.opcode === 12 && p.description === 221) {
       // MSG_SELECT_EFFECTYN uses the generic trigger question for delayed effects.
+      if (c.code === C.zeus) index = 2;
       if ([C.pudica, C.myrmeleo, C.dionaea].includes(c.code)) index = this.specialThisTurn(c) ? 1 : 0;
       if (c.code === C.sera) {
         const usedSummon = this.m.usedEffect(C.sera, 0, MZ);

@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusNativeWipe, zeusReload } from './SharedZeusPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
@@ -420,7 +421,8 @@ class Policy {
     const guard = guardTurnOneExtraSummon(id, this.s.turn);
     if (guard !== undefined || this.board.some(b => b.code === id)) return -1;
     if (id === C.downerd) return this.deck.extra.includes(C.zeus) && this.foes.length ? 1090 : -1;
-    if (id === C.zeus) return this.foes.length ? 1080 : -1;
+    if (id === C.zeus) return this.foes.length &&
+      (!this.board.length || this.s.phase === 256 && this.board.some(x => zeusBase(x) && zeusGain(this.cards, x) >= 55)) ? 1080 : -1;
     const free = this.board.filter(b => this.spare(b));
     if (id === C.caesar) return 975;
     if (id === C.sunny) return this.board.some(b => inGroup(b.code,C.kiLink,C.lilLink)) &&
@@ -539,8 +541,8 @@ class Policy {
       case C.smashers: return field && this.board.some(b => two(b) && this.spare(b)) ? 905 : -1;
       case C.ip: return field && this.board.some(b => this.spare(b)) ? 830 : -1;
       case C.sp: return n && (!this.monsters.length || !enemy) ? -1 : 910;
-      case C.zeus: return n === 2 || field && (this.foes.length >= this.board.length ||
-        this.monsters.some(v => (v.attack ?? 0) > 3000) && !this.board.some(b => b.code !== id && isBoss(b))) ? 1060 : -1;
+      case C.zeus: return zeusReload(desc) || zeusNativeWipe(c, [...this.mem.chains.values()], this.seat,
+        field && zeusGain(this.cards, c) >= 55) ? 1060 : -1;
       case C.mannequin: return n ? 780 : -1;
       case C.earlie: case C.meowmine: case C.oni: return field || c.location === L.GY && id === C.earlie ? 820 : -1;
       default: return 500;
@@ -670,8 +672,8 @@ class Policy {
     if (material) {
       if (src === C.sunny && inGroup(id,C.kiLink,C.lilLink)) return 200;
       if (src === C.caesar && inGroup(id,C.fusionLacrima,C.engraver)) return 200;
-      if (src === C.zeus && id === C.downerd) return 300;
-      if (inGroup(src,C.downerd,C.zeus) && zone === L.MZ && (xyz.has(id) || c.rank))
+      if (src === C.zeus && zone === L.MZ) return zeusMaterial(c);
+      if (src === C.downerd && zone === L.MZ && (xyz.has(id) || c.rank))
         return 200 + (c.overlays?.length ?? 0);
       if (src === C.rabbys && id === C.rabbys) return 210;
       return this.cost(c);

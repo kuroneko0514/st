@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -1565,8 +1566,8 @@ class Policy {
       case C.utopia: return i === 1 ? 100 : this.defense(code);
       case C.liebe: return this.ownTurn && this.state.phase === MP1 && !this.damageLocked && !this.hasTimelordRoute() ? 310 : -1;
       case C.zeus:
-        return i === 2 ? 250 : this.zeusWipeValue() >= 105 &&
-          (!this.hasTimelordRoute() || !this.ownTurn) ? 455 : -1;
+        return zeusReload(desc) ? 250 : zeusWipe(c, this.frame.chains, this.zeusWipeValue(c) >= 80 &&
+          (this.state.phase === MP2 || !this.hasTimelordRoute() || !this.ownTurn)) ? 455 : -1;
       case C.exciton:
         return this.foes.length + this.foeBackrow.length >= 3 + this.board.length - 1 + this.backrow.length ? 345 : -1;
       case C.ark:
@@ -1633,9 +1634,7 @@ class Policy {
       case C.dora: return 175;
       case C.liebe: return this.ownTurn && this.state.phase === MP1 && !this.damageLocked ? 235 : 105;
       case C.zeus: {
-        const xyz = this.board.filter(c => face(c) && (type(c) & XYZ));
-        if (xyz.some(c => (c.overlays?.length ?? 0) > 0) && this.zeusWipeValue() >= 105) return 285;
-        return xyz.some(c => !boss(c) && attack(c) < 2600 && !this.hasTimelordRoute()) ? 130 : -1;
+        return this.state.phase === MP2 && this.board.some(x => zeusBase(x) && this.zeusWipeValue(x) >= 80) ? 285 : -1;
       }
       case C.typhon: {
         const blocker = this.board.some(c => TIMELORDS.has(c.code) && face(c) && !disabled(c));
@@ -1714,10 +1713,9 @@ class Policy {
     return `${this.state.phase}:${c.code}:${keyOf(c)}:${materialState}`;
   }
 
-  private zeusWipeValue() {
-    const gain = [...this.foes, ...this.foeBackrow].reduce((sum, c) => sum + Math.max(0, this.removal(c)), 0);
-    const cost = this.backrow.reduce((sum, c) => sum + (this.enemyBlowout(c) ? 5 : face(c) ? 35 : 28), 0);
-    return gain - cost - this.board.filter(c => c.code !== C.zeus && !(type(c) & XYZ)).length * 45;
+  private zeusWipeValue(host: Card) {
+    return zeusGain(this.cards, host, c => c.location === SZ ? this.enemyBlowout(c) ? 5 : face(c) ? 35 : 28 :
+      boss(c) && !disabled(c) && (!(type(c) & XYZ) || !!c.overlays?.length) ? 125 : 45);
   }
 
   private keepValue(c: Card) {

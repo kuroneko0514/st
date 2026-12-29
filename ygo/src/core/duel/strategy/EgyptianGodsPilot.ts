@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { calledRevivalTargetInstance, drawHandTrapScore, expandFieldFirstSelection, isDrawTax, standardHandTrapScore } from './SharedUtilityPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -1422,7 +1423,8 @@ class Policy {
       case C.savior:
         return this.battlePhase && !!this.memory.attacker && this.inDeck(C.eldlich) ? 570 : BLOCK;
       case C.vampireSucker: return this.memory.searchLocked ? BLOCK : index === 0 && !this.enemyGrave.length ? BLOCK : 435;
-      case ZEUS: return this.enemyField.length > 0 && this.enemyField.length > this.board.filter(x => x.code !== ZEUS && isBoss(x)).length + 1 ? 690 : BLOCK;
+      case ZEUS: return index === 2 || zeusReload(this.p.description) ? 610 : zeusWipe(c, this.chains, zeusGain(this.cards, c,
+        x => isBoss(x) && !disabled(x) ? 170 : 50) >= 60) ? 690 : BLOCK;
       default: return BLOCK;
     }
   }
@@ -1536,7 +1538,8 @@ class Policy {
       case C.vampireSucker: return spare.filter(zombie).length >= 2 && this.hasGrave(C.eldlich) ? 550 : BLOCK;
       case C.savior: return this.state.turn > 1 && spare.filter(zombie).length >= 2 && this.foes.length ? 465 : BLOCK;
       case C.linkSpider: return this.state.turn > 1 && spare.some(x => typed(x, TOKEN)) && this.inExtra(C.sp) ? 310 : BLOCK;
-      case ZEUS: return this.enemyField.length >= 2 && !this.board.some(x => isBoss(x) && !typed(x, XYZ)) ? 630 : BLOCK;
+      case ZEUS: return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
+        zeusGain(this.cards, x, y => isBoss(y) && !disabled(y) ? 170 : 50) >= 60) ? 630 : BLOCK;
       default: return BLOCK;
     }
   }
@@ -2287,6 +2290,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === ZEUS * 16)
+      return this.decision({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', ZEUS);
     const p = this.p, source = this.source();
     const code = source.code, index = effect(code, source.description);
     let yes: boolean;

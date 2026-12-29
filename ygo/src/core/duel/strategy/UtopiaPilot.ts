@@ -1,3 +1,4 @@
+import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC as LOC, SHARED_POS as POS,
@@ -827,6 +828,10 @@ class Policy {
     return 0;
   }
 
+  private zeusValue(host: Card) {
+    return zeusGain(this.cards, host, x => 26 + this.interaction(x) + Number(face(x)) * attack(x) / 100);
+  }
+
   private wipeValue(source: number, mode: RemovalMode) {
     const gain = this.foes.reduce((sum, c) => sum + Math.max(0, this.removal(c, mode, false)), 0);
     const loss = [...this.board, ...this.backrow].filter(c => c.code !== source).reduce((sum, c) => {
@@ -914,7 +919,7 @@ class Policy {
     if (target === C.lightning || target === C.utopiaPrime) {
       if (UTOPIA.has(code)) return 205 + materialCount(c) * 5 - this.interaction(c);
     }
-    if (target === C.zeus) return 105 + materialCount(c) * 16 - this.interaction(c) * 1.15;
+    if (target === C.zeus) return zeusMaterial(c) - this.interaction(c);
     if (FUTURE.has(target) && code === C.gagagagaGirl) return 135;
     if (FUTURE.has(target) && code === C.gagagagaMagician) return 128;
     if (target === C.rafflesia && !RYZEAL.has(code) && !xyz(c)) return 124 + (family(c) ? 18 : 0);
@@ -1008,12 +1013,10 @@ class Policy {
       case C.exciton: return this.canUseExciton() ? 177 : -40;
       case C.zeus: {
         if (this.state.phase !== MAIN2 || this.directLethal()) return -50;
-        const fuel = this.board.some(x => xyz(x) && x.code !== C.lightning && materialCount(x) >= 1 && this.interaction(x) < 85);
-        if (!fuel) return -50;
-        const hasLiveBoss = this.board.some(x => x.code !== C.zeus && TERMINALS.has(x.code) && this.interaction(x) >= 95);
-        const wipe = this.wipeValue(c.code, 'send');
-        if (wipe >= (hasLiveBoss ? 185 : 75)) return 177;
-        return !hasLiveBoss && this.board.every(x => this.interaction(x) < 75) &&
+        const fuel = this.board.filter(x => face(x) && xyz(x) && x.code !== C.lightning && materialCount(x) >= 1);
+        if (!fuel.length) return -50;
+        if (fuel.some(x => this.zeusValue(x) >= (this.interaction(x) >= 85 ? 185 : 75))) return 202;
+        return this.board.every(x => this.interaction(x) < 75) &&
           this.backrow.filter(x => this.interaction(x) >= 58).length <= 1 ? 109 : -50;
       }
       case C.alembert:
@@ -1572,19 +1575,16 @@ class Policy {
           148 + value / 4 : -75;
       }
       case C.zeus: {
-        if (i === 2) return 153;
+        if (zeusReload(desc)) return 153;
         if (!this.foes.length || this.directLethal()) return -80;
-        const wipe = this.wipeValue(code, 'send');
+        const wipe = this.zeusValue(c);
         const enemyClearing = Boolean(top && publicEffectClearsBoard(top));
         const otherBoss = this.board.some(x => x.code !== C.zeus && TERMINALS.has(x.code) && this.interaction(x) >= 95);
         const otherInteraction = [...this.board, ...this.backrow]
           .filter(x => x.code !== C.zeus)
           .reduce((sum, x) => sum + this.interaction(x), 0);
-        if (otherBoss && !enemyClearing && wipe < 240) return -80;
-        if (otherInteraction >= 140 && !enemyClearing && wipe < 190) return -80;
-        const minWipe = enemyClearing ? 60 : 105;
-        return wipe >= minWipe && this.foes.some(x => this.removal(x, 'send', false) >= 50) ?
-          (otherBoss ? 195 : 210) + wipe / 14 : -80;
+        const minimum = enemyClearing ? 60 : otherBoss ? 240 : otherInteraction >= 140 ? 190 : 95;
+        return zeusWipe(c, this.chains, wipe >= minimum) ? (otherBoss ? 195 : 210) + wipe / 14 : -80;
       }
       case C.exciton: return this.canUseExciton() ? 219 + this.wipeValue(code, 'destroy') / 16 : -80;
       case C.masquerade:

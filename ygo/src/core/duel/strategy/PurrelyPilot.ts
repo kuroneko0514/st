@@ -1,3 +1,4 @@
+import { zeusBase, zeusBattleReady, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -202,7 +203,7 @@ class Memory {
   usedSprightStarterTurn = 0;
   usedRequiemTurn = 0;
   crossoutTargetCode = 0;
-  xyzBattledThisTurn = false;
+  zeusBattleReady = true;
   chain: ChainEntry[] = [];
   solving = 0;
   attackingCard: { controller: number; sequence: number; code: number; attack: number } | null = null;
@@ -228,7 +229,6 @@ class Memory {
       this.disabledMonsters.clear();
       this.calledTarget = undefined;
       this.spFirstTarget = '';
-      this.xyzBattledThisTurn = false;
     }
   }
 }
@@ -795,6 +795,16 @@ class Engine {
     return c.code === LOVING_DEFENDER && isFaceUp(c) && !c.disabled && !((c.status ?? 0) & 1);
   }
 
+  private zeusHost(c: Card) {
+    const stack = { ...c, overlays: this.materialCodesOf(c) };
+    if (!zeusBase(stack)) return -1000;
+    const live = !c.disabled && !((c.status ?? 0) & 1);
+    const count = stack.overlays.length;
+    if (live && c.code === C.exNoir && count >= 5) return -1000;
+    const boss = live && (c.code === C.exNoir && count >= 2 || c.code === C.utopicDraco || c.code === C.dddCaesar);
+    return this.wipeValue(c, false) >= (boss ? 160 : 55) ? zeusMaterial(stack) - Number(boss) * 110 : -1000;
+  }
+
   private wipeValue(source: Card, tribute: boolean, threat = 0): number {
     const context = { ...this.utilityFrame(), mode: 'send' as const, targeted: false };
     const removable = (c: Card) => !c.unaffected && (tribute ? c.location === MZ && isFaceUp(c) && c.releasable !== false : true);
@@ -1197,7 +1207,7 @@ class Engine {
     }
     if (code === C.zeus && loc === MZ) {
       // Don't wipe our own Expurrely Noir / Utopic Draco Future unless opponent has huge board!
-      if (this.wipeValue(card, false) >= 55) return { score: 905, reason: 'act-zeus-wipe-main' };
+      if (zeusWipe({ ...card, overlays: this.materialCodesOf(card) }, this.memory.chain, this.wipeValue(card, false) >= 55)) return { score: 905, reason: 'act-zeus-wipe-main' };
       return { score: -20, reason: 'hold-zeus-main' };
     }
     if (code === C.typhon && loc === MZ) {
@@ -1417,9 +1427,7 @@ class Engine {
 
     // 2g. Zeus / Downerd / Nightingale line!
     if (code === C.zeus) {
-      // Summon Zeus in Main 2 on top of Downerd / Nightingale / spent Xyz (NEVER on top of 5+ mat Expurrely Noir!)
-      const expendableXyz = this.ownMZ.some(m => isFaceUp(m) && isXyz(m) && m.code !== C.exNoir && m.code !== C.utopicDraco && m.code !== C.dddCaesar);
-      if (expendableXyz && (this.oppMZ.length + this.oppSZ.length > 0 || this.state.phase === MAIN2)) {
+      if (this.state.phase === MAIN2 && this.memory.zeusBattleReady && this.ownMZ.some(m => this.zeusHost(m) > 0)) {
         return { score: 918, reason: 'ss-zeus' };
       }
       return { score: -30, reason: 'skip-zeus-protect-boss' };
@@ -1571,7 +1579,6 @@ class Engine {
       this.memory.lastAttackCode = pickedCard.code;
       this.memory.attackSource = pickedCard;
       this.memory.attackedKeys.add(cardKey(pickedCard));
-      if (isXyz(pickedCard)) this.memory.xyzBattledThisTurn = true;
     }
     return this.decide(picked.reason, { value: picked.choice.value }, pickedCard);
   }
@@ -1772,11 +1779,9 @@ class Engine {
       return { score: -20, reason: 'hold-ip-masq' };
     }
     if (code === C.spLittleKnight && loc === MZ) return { score: this.spValue(idx), reason: 'chain-sp-banish' };
-    if (code === C.zeus && loc === MZ && !ownTurn) {
-      if (this.wipeValue(card, false, oppThreat) >= 55) {
-        return { score: 870, reason: 'chain-zeus-wipe-opp' };
-      }
-      return { score: -20, reason: 'hold-zeus-opp' };
+    if (code === C.zeus && loc === MZ) {
+      const use = zeusReload(desc) || zeusWipe({ ...card, overlays: this.materialCodesOf(card) }, this.memory.chain, this.wipeValue(card, false, oppThreat) >= 55);
+      return { score: use ? 970 : -20, reason: use ? 'chain-zeus' : 'hold-zeus' };
     }
 
     // Shifter is worth committing when the opponent needs the graveyard and our hand can Xyz without it.
@@ -1911,7 +1916,7 @@ class Engine {
       } : undefined, this.prompt.description ?? card?.description);
     }
 
-    if (card && (code === C.nightingale || code === C.mannequinCat)) {
+    if (card && (code === C.zeus || code === C.nightingale || code === C.mannequinCat)) {
       const desc = this.prompt.description ?? card.description;
       const yes = this.scoreChainChoice(this.resolveCard(card) ?? card, desc).score > 0;
       return this.decide(`effyn-${code}`, { value: Number(yes) }, yes ? card : undefined, desc);
@@ -2389,6 +2394,7 @@ class Engine {
       return this.scoreProsperityBanish(c);
     }
 
+    if (act === C.zeus && ctrl === 0 && loc === MZ) return this.zeusHost(c);
     // 3. Xyz / Link / Fusion Material selection
     if (hint === H.xyz || hint === H.release || act === C.utopicFuture || act === C.utopicDraco ||
         act === C.gtDullahan || act === C.gtAngel || act === C.exNoir || act === C.exHappiness ||
@@ -2924,6 +2930,7 @@ export class PurrelyPilot {
     const normalizedMessages = artworkMessages(history as never);
     ingestMessages(this.memory, normalizedMessages as readonly Message[], state.turn);
     const view = artworkView(state as never) as unknown as State;
+    if (view.phase === MAIN2) this.memory.zeusBattleReady = zeusBattleReady(history);
     if (this.memory.attackingCard) {
       const atkCard = (view.cards ?? []).find(
         c => c.controller === this.memory.attackingCard!.controller && c.location === MZ && c.sequence === this.memory.attackingCard!.sequence,

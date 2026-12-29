@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 // @ts-ignore Native Node execution requires .ts extensions and the root tsconfig omits allowImportingTsExtensions.
 import { sourceFieldSendable } from '../SourceSelection.ts';
 import type { NativePrompt } from '../NativeDuelClient';
@@ -1153,9 +1154,7 @@ class Engine {
     if (code === C.typhon && loc === MZ && this.oppMZ.length > 0) {
       return { score: 850, reason: 'act-typhon-bounce' };
     }
-    if (code === C.zeus && loc === MZ && this.oppMZ.length + this.oppSZ.length >= 2 && !this.hasOwnAuxilaOrLegatia()) {
-      return { score: 840, reason: 'act-zeus-wipe' };
-    }
+    if (code === C.zeus && loc === MZ) return this.scoreChainChoice(card, desc);
     if (code === C.bigGabonga) return { score: this.gabongaScore(card), reason: 'act-gabonga' };
     if (code === C.spLittleKnight) return { score: this.spActivation(desc), reason: 'act-sp' };
 
@@ -1352,8 +1351,7 @@ class Engine {
       return { score: -80, reason: 'skip-bagoo' };
     }
     if (code === C.zeus) {
-      // Overlay Zeus in Main 2 after an Xyz battled, only if we don't lose our own boss board
-      if (this.state.phase === MAIN2 && !this.hasOwnAuxilaOrLegatia() && this.ownMZ.some(m => isXyz(m) && isFaceUp(m))) {
+      if (this.state.phase === MAIN2 && this.ownMZ.some(m => (!m.type || isXyz(m)) && zeusBase(m) && this.zeusWorth(m))) {
         return { score: 800, reason: 'xyz-zeus-m2' };
       }
       return { score: -80, reason: 'skip-zeus' };
@@ -1506,6 +1504,11 @@ class Engine {
     return this.adjustActivation(this.scoreChainChoiceBase(card, desc), card, desc);
   }
 
+  private zeusWorth(host: Card) {
+    return zeusGain(this.cards, host, c => BOSS_PROTECTED.has(c.code) && !c.disabled ? 160 :
+      c.location === SZ ? 45 : 60) >= 60;
+  }
+
   private scoreChainChoiceBase(card: Card, desc?: number): { score: number; reason: string } {
     const code = card.code;
     const loc = card.location ?? 0;
@@ -1515,6 +1518,10 @@ class Engine {
     const ownChaining = !!last && last.player === 0 && !last.negated;
     const alreadyNegated = !oppChaining || (last ? this.memory.chain.some(e => e.player === 0 && e.index > last.index) : false);
 
+    if (code === C.zeus && loc === MZ) {
+      const use = zeusReload(desc) || zeusWipe(card, this.memory.chain, this.zeusWorth(card));
+      return { score: use ? 980 : -80, reason: use ? 'act-zeus' : 'hold-zeus' };
+    }
     // 1. Mandatory / Free Advantage Triggers (ALWAYS YES!)
     if (code === C.primera && loc === MZ) return { score: 1100, reason: 'trig-primera-search' };
     if (code === C.atrii && loc === MZ) return { score: 1090, reason: 'trig-atrii-draw' };
@@ -1836,6 +1843,9 @@ class Engine {
     const described = desc >>> 4;
     const code = this.prompt.code ?? this.prompt.card?.code ??
       (desc >= 160000 && Object.values(C).some(code => code === described) ? described : this.memory.lastActionCode);
+
+    if (desc === C.zeus * 16)
+      return this.decide('zeus-overlay', { value: Number(this.state.phase === MAIN2 && this.ownMZ.some(zeusBase)) });
 
     // Trudea ②: "Increase this card's Level by 4?" (becomes Lv8!)
     // If we have Lv8 Tuner Primera Primus on field (and NO Lv4 Tuner), stay Lv4 so 8+4=12 Auxila/Crimson!
@@ -2337,6 +2347,7 @@ class Engine {
         (hint === 533 || !hint && all.every(x => x.location === MZ && x.controller === 0))) {
       return this.memory.linkMaterials.some(x => cardKey(x) === cardKey(c)) ? 1600 : -1200;
     }
+    if (act === C.zeus && loc === MZ) return zeusMaterial(c);
     if (act === C.phalanx && hint === H.banish && c.controller === 0)
       return this.phalanxSavingValue(c) || -1000;
     if (act === C.crimsonDragon && loc === MZ) return this.crimsonTargetValue(c);

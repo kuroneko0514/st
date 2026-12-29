@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkView } from './SharedArtwork.ts';
 import {
@@ -243,7 +244,7 @@ interface State {
   seat?: number;
 }
 type Decision = { answer: NativeAnswer; reason: string; code?: number };
-type Link = { code: number; owner: number; targets: Place[]; negated?: boolean };
+type Link = { code: number; owner: number; location: number; effect: number; targets: Place[]; negated?: boolean };
 const EARTH = 1,
   FIRE = 4,
   DARK = 32;
@@ -363,7 +364,7 @@ class Memory {
             Object.assign(this, new Memory(), { turn });
             break;
           case 'chaining':
-            this.chain.set(e.chainIndex, { code: e.code, owner: e.controller ^ seat, targets: [] });
+            this.chain.set(e.chainIndex, { code: e.code, owner: e.controller ^ seat, location: e.location, effect: effect(e.code, e.desc), targets: [] });
             if (e.controller !== seat && (e.location === L.MZ || printed[e.code])) {
               this.monsterTrigger = true;
               if (e.location === L.HAND || e.location === L.GY) this.handTrigger = true;
@@ -717,7 +718,12 @@ class Policy {
         return field ? 430 : -1;
       case C.tornado:
         return field > monsters ? 390 : -1;
-      case C.zeus:
+      case C.zeus: {
+        const links = [...this.m.chain].map(([index, e]) => ({
+          ...e, card: e.code, key: String(index), disabled: e.negated,
+        }));
+        return n === 2 || zeusWipe(c, links, zeusGain(this.cards, c) >= 60) ? 495 : -1;
+      }
       case C.exciton:
         return field && (targeted || field >= this.board.length) ? 495 : -1;
       case C.sp:
@@ -839,7 +845,8 @@ class Policy {
       case C.ip:
         return this.board.filter(x => !boss(x)).length >= 2 ? 155 : -1;
       case C.zeus:
-        return this.foes.length >= 2 || this.state.phase === 256 ? 370 : -1;
+        return this.state.phase === 256 && this.foes.length &&
+          (!this.board.length || this.board.some(x => zeusBase(x) && zeusGain(this.cards, x) >= 60)) ? 370 : -1;
       case C.typhon:
         return pressure && !this.board.some(boss) ? 95 : -1;
       case C.accesscode:
@@ -966,6 +973,7 @@ class Policy {
   score(c: Body, material: boolean) {
     const id = c.code,
       src = this.src;
+    if (src === C.zeus && c.location === L.MZ) return zeusMaterial(c);
     if (material) return this.cost(c);
     if (src === C.smallWorld && this.hint === 516) {
       if (c.location === L.HAND) return this.bridge(id).route + this.cost(c);
@@ -1109,7 +1117,7 @@ class Policy {
       if (reveal && (src === C.snow || (vs.includes(src) && src !== C.jiaolong)) && shown.includes(r.x.attribute))
         continue;
       if (op !== 26 && picks.length >= min && (!multi || (!reveal && !r.x.controller))) break;
-      if (p.cancelable && !picks.length && material && boss(r.x) && !r.x.controller) return this.stop('保留终场怪兽');
+      if (p.cancelable && !picks.length && material && boss(r.x) && !r.x.controller && !(src === C.zeus && zeusBase(r.x))) return this.stop('保留终场怪兽');
       shown.push(r.x.attribute);
       picks.push(r.i);
     }
@@ -1146,7 +1154,8 @@ class Policy {
         }
         if (!src) return fail('unattributed native yes/no');
         const index = effect(src, d);
-        const yes = this.activate(c, index) > 0;
+        const yes = p.opcode === 13 && d === C.zeus * 16 ? this.state.phase === 256 :
+          this.activate(c, src === C.zeus && d === 221 ? 2 : index) > 0;
         if (yes && p.opcode === 12 && d !== 96) {
           this.m.intent = { action: 'activate', card: c, index };
           this.m.hint = 0;

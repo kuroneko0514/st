@@ -1,3 +1,4 @@
+import { zeusBase, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import { HORUS_BODIES, horusActivation, horusSelection } from './SharedHorusEngine.ts';
 import {
@@ -310,7 +311,7 @@ const MONSTER = 1, SPELL = 2, TRAP = 4, FUSION = 0x40, TUNER = 0x1000, SYNCHRO =
 const TOKEN = 0x4000, XYZ = 0x800000, PENDULUM = 0x1000000, LINK = 0x4000000;
 const EXTRA_TYPES = FUSION | SYNCHRO | XYZ | LINK;
 const LIGHT = 16, DARK = 32, FIEND = 8, ZOMBIE = 16;
-const STANDBY = 2, MP1 = 4, END = 0x200, BLOCK = -1000;
+const STANDBY = 2, MP1 = 4, MP2 = 0x100, END = 0x200, BLOCK = -1000;
 const H = {
   release: 500, discard: 501, destroy: 502, banish: 503, send: 504, bounce: 505, add: 506,
   recycle: 507, summon: 509, set: 510, fusion: 511, synchro: 512, xyz: 513,
@@ -847,7 +848,7 @@ class Policy {
   private zeusWipe(c: Card) {
     const threats = this.enemies().filter(x => this.removal(x, 'send') > 0);
     if (!threats.length) return BLOCK;
-    const gain = threats.reduce((sum, x) => sum + this.removal(x, 'send'), 0);
+    const gain = threats.reduce((sum, x) => sum + zeusThreat(x, this.removal(x, 'send')), 0);
     const lost = [...this.board, ...this.backrow].filter(x => !slot(x, c)).reduce((sum, x) => {
       const resolving = this.frame.chains.some(link => link.owner === 0 && link.card === x.code &&
         link.location === x.location && link.sequence === x.sequence);
@@ -1220,7 +1221,7 @@ class Policy {
       case C.vampire:
         return !this.taxed(DECK) && this.room() && (this.state.counts?.[0]?.[String(DECK)] ?? this.library.length) > 4 ? 254 : BLOCK;
       case C.zeus:
-        if (i === 1) return this.zeusWipe(c);
+        if (i === 1) return zeusWipe(c, this.frame.chains, this.zeusWipe(c) > 0) ? 288 : BLOCK;
         // The destruction trigger is a free attachment from hand, Deck or Extra Deck.
         if (i === 2 || this.p.opcode === 12 && desc === 221) return 195;
         return BLOCK;
@@ -1674,7 +1675,8 @@ class Policy {
       case C.numberOne: return spare.filter(x => level(x) === 8).length >= 2 && !turnOne && this.foes.length ? 252 : BLOCK;
       case C.gustav:
         return !turnOne && !this.board.some(x => face(x) && boss(x)) && spare.filter(levelTen).length >= 2 ? 245 : BLOCK;
-      case C.zeus: return this.bestRemoval('send') > 0 && (enemy >= 2 || !this.board.some(boss) || this.bestRemoval('send') >= 85) ? 303 : BLOCK;
+      case C.zeus: return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
+        this.zeusWipe(x) > 0) ? 303 : BLOCK;
       case C.typhon: {
         if (turnOne || this.state.lp[1] > 2000 && this.board.some(x => face(x) && boss(x)) ||
             this.bestRemoval('return', this.foes) < 65) return BLOCK;
@@ -1905,6 +1907,8 @@ class Policy {
   private effectYesNo() {
     const { code, desc, opponent } = this.source();
     const p = this.p;
+    if (p.opcode === 13 && p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2 && this.board.some(zeusBase)) }, 'Confirm Zeus overlay', C.zeus);
     if (p.opcode === 13 && (desc === 30 || desc === 31)) {
       const last = this.m.lastAttacker;
       const attacker = last && this.board.find(c => slot(c, last) && c.code === last.code);

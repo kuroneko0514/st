@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusNativeWipe } from './SharedZeusPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
@@ -426,15 +427,17 @@ export class FireKingPilot {
       if (GENERIC_HANDTRAPS.has(c.code)) return -80;
       return 35 + reward - (c.attack ?? 0) / 80;
     };
+    const zeusWorth = (host: Card) => zeusGain(cards, host, x =>
+      x.code === C.island ? 150 : boss(x) && live(x) ? 130 : 55) >= 60;
     const wipe = (id: number) => {
-      const all = is(id, C.astero, C.meteor, C.rose, C.exciton, C.zeus);
+      const all = is(id, C.astero, C.meteor, C.rose, C.exciton);
       const victims = all ? foes : monsters;
       if (!victims.length) return false;
       const losses = (all ? field : board).filter(c => c.code !== id || is(id, C.rose, C.meteor));
-      const cost = losses.reduce((n, c) => n + (id !== C.zeus && recover(c) >= 90 ? 0.15 :
+      const cost = losses.reduce((n, c) => n + (recover(c) >= 90 ? 0.15 :
         c.code === C.island ? 2 : boss(c) && live(c) ? 1.8 : 1), 0);
       const gain = victims.reduce((n, c) => n + (publicFieldRemovalValue(c, undefined,
-        { cards, mode: id === C.zeus ? 'send' : 'destroy' }) <= 0 ? 0 : boss(c) ? 1.8 : 1), 0);
+        { cards, mode: 'destroy' }) <= 0 ? 0 : boss(c) ? 1.8 : 1), 0);
       return gain > cost || (gain === cost && victims.length >= 2 && !own);
     };
 
@@ -499,7 +502,7 @@ export class FireKingPilot {
       if (is(id, C.whale, C.phoenix) && fireLock) return id === C.whale ? 185 : 175;
       if (id === C.goddess) return monsters.some(boss) ? 210 : -10;
       if (id === C.accesscode) return monsters.length || state.lp[1 - seat] <= 5300 ? 190 : -20;
-      if (id === C.zeus) return foes.length ? 165 : -20;
+      if (id === C.zeus) return state.phase === 256 && board.some(x => zeusBase(x) && zeusWorth(x)) ? 165 : -20;
       if (id === C.typhon) return monsters.some(boss) ? 70 : -50;
       if (id === C.doomed) return monsters.length ? 168 : -20;
       if (id === C.princess) return !fireLock && !sanctuaryReady && (grave.some(fire) || board.some(fire)) ? 150 : -40;
@@ -572,7 +575,8 @@ export class FireKingPilot {
           return n === 1 ? 330 : 190;
         case C.megalo: return gy || n === 2 ? 305 : n === 1 ? hand.length >= 4 ? 85 : -30 : 170;
         case C.xeno: return 290;
-        case C.hole: case C.exciton: case C.rose: case C.zeus:
+        case C.zeus: return n === 2 || zeusNativeWipe(c, chain, 0, zeusWorth(c)) ? 260 : -200;
+        case C.hole: case C.exciton: case C.rose:
           return n === 1 || wipe(id) ? 260 : -200;
         case C.whale: return n === 1 && !foes.length ? -100 : 225;
         case C.hope: return n === 0 && top && !enemy ? -150 : 300;
@@ -659,6 +663,8 @@ export class FireKingPilot {
       const n = indexOfEffect(source, desc);
       let yes: boolean;
       if (p.opcode === 13 && is(desc, 30, 31)) yes = !!m.attacker && attack(m.attacker, desc === 31) > 0;
+      else if (p.opcode === 13 && desc === C.zeus * 16) yes = state.phase === 256 && board.some(zeusBase);
+      else if (p.opcode === 12 && source === C.zeus && desc === 221) yes = true;
       else if (p.opcode === 13 && source === C.sanctuary && n === 0) yes = !islandUp;
       else if (p.opcode === 13 && source === C.ulcanix && n === 0)
         yes = !m.searched || printed[m.searched]?.level === 8;
@@ -760,6 +766,7 @@ export class FireKingPilot {
         !is(source, C.princess, C.whale, C.starling, C.punisher, C.diamond, C.sp, C.accesscode);
     const score = (c: Card) => {
       if (hint === 519 || c.location & L.OVERLAY) return c.code === C.sacred ? 200 : spend(c);
+      if (source === C.zeus && c.location === L.MZ) return zeusMaterial(c);
       if (source === C.sacred && !c.controller) return destroy(c);
       // 结袭按墓地、手卡、卡组顺序询问，原核逐次排除重复种族。
       // 先凑双八星，第三只留给结束阶段的破坏遗言。

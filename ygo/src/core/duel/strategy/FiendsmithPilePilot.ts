@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -742,6 +743,7 @@ class Turn {
   }
 
   private canSpendMaterial(c: Card, destination: number) {
+    if (destination === F.zeus) return zeusBase(c) && zeusGain(this.state.cards, c, x => this.boss(x) ? 115 : 35) >= 75;
     if (!this.boss(c)) return true;
     if (destination === F.troubleSunny) return matchesCode(c.code, F.evilKisikil, F.evilLilla);
     if (destination === F.lubellion && c.code === F.baldrake) {
@@ -760,7 +762,7 @@ class Turn {
     if (destination === F.caesar) return levelCount(6, fiend) >= 2;
     if (matchesCode(destination, F.m7, F.lars)) return levelCount(6) >= 2;
     if (destination === F.exciton) return levelCount(4) >= 2;
-    if (destination === F.zeus) return available.some(c => (c.type ?? 0) & 0x800000);
+    if (destination === F.zeus) return available.length > 0;
     if (destination === F.typhon) return available.some(c => atk(c) === Math.max(...this.board.map(atk)));
     if (destination === F.mirror) return available.some(c => this.gear(c).length &&
       [...available, ...this.hand, ...this.backrow].some(x => address(x) !== address(c) && fiend(x)));
@@ -967,8 +969,7 @@ class Turn {
     }
     if (c.code === F.promethean) return this.has(c.code, GY) || !this.gy.some(x => (x.attribute ?? 0) & 4) ? -90 : 135;
     if (c.code === F.lyna) return this.foeGy.some(x => (x.attribute ?? 0) & LIGHT) ? 147 : -70;
-    if (c.code === F.zeus) return (this.mem.attackedXyz || this.state.phase === MAIN2) &&
-      this.wipeValue(c.code, 'send') >= 75 ? 218 : -85;
+    if (c.code === F.zeus) return this.state.phase === MAIN2 && this.extraMaterialReady(F.zeus) ? 218 : -85;
     if (c.code === F.typhon) return this.state.turn > 1 && this.foes.length &&
       !this.board.some(x => this.boss(x)) ? 75 : -150;
     if (c.code === F.exciton) return this.wipeValue(c.code, 'destroy') >= 85 ? 205 : -90;
@@ -1219,7 +1220,8 @@ class Turn {
     if (c.code === F.exciton)
       return !(this.ownTurn && this.state.phase === MAIN1 && this.battleLethal()) &&
         this.wipeValue(c.code, 'destroy') >= 80 ? 240 : -100;
-    if (c.code === F.zeus) return n === 2 ? 218 : this.wipeValue(c.code, 'send') >= 90 ? 246 : -100;
+    if (c.code === F.zeus) return zeusReload(description) ? 218 : zeusWipe(c, this.chains,
+      zeusGain(this.state.cards, c, x => this.boss(x) ? 115 : 35) >= 75) ? 246 : -100;
     if (c.code === F.typhon) return this.foes.some(x => this.removal(x, 'return') >= 55) ? 215 : -100;
     return -160;
   }
@@ -1486,7 +1488,7 @@ class Turn {
     } else if (code === F.necroquip && n === 0) {
       accept = this.state.lp[0] > 1000;
     } else if (code === F.zeus && n === 0 || code === F.m7 && n === 1) {
-      accept = code === F.zeus && this.wipeValue(code, 'send') >= 75;
+      accept = code === F.zeus && this.extraMaterialReady(code);
     } else if (code === F.shyama && n === 1 || code === F.shachihoko && n === 4) {
       accept = this.foeField.some(x => (code === F.shachihoko || x.location === SZ) && this.removal(x) >= 45);
     } else if (code === F.shachihoko && n === 2) {
@@ -1776,6 +1778,7 @@ class Turn {
       }
       return this.specialScore(c);
     }
+    if (this.source === F.zeus && c.location === MZ) return this.canSpendMaterial(c, F.zeus) ? zeusMaterial(c) : -600;
     if (material) return c.controller === 1 ? 350 + Math.max(0, this.removal(c, 'send', false)) : this.cost(c, true);
     if (pairedSelections.has(src) && selected.length && !selected.some(x => x.controller === c.controller))
       return 120 + (c.controller === 1 ? this.opponentTarget(c) : this.usefulPop(c));

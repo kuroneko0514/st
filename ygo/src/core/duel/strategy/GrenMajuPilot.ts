@@ -1,12 +1,13 @@
+import { zeusReload, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
 import { HORUS, HORUS_BODIES, horusActivation, horusSelection, horusSummon } from './SharedHorusEngine.ts';
 import { hasLinkSummonZone, planLinkMaterials, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import {
   assessPublicEffect, PublicConfirmedSelection, publicActivationNegationProtected, publicEffectClearsBackrow,
-  publicEffectClearsBoard, publicEffectNegatesFaceupBoard, publicEffectOnlyNegatesFieldTargets,
+  publicEffectClearsBoard,
   publicEffectSpecialSummons, publicEffectThreatensFieldTarget, publicMonsterTargetable, publicNegationTargetValue,
-  publicProtocolProtection, publicSelectionDetails, sharedCounterRegistry, type PublicEffect, type PublicTarget,
+  publicProtocolProtection, publicSelectionDetails, type PublicEffect, type PublicTarget,
 } from './SharedPublicEffects.ts';
 import {
   publicBattleAttackValue, publicBattlePosition, publicDoubleAttackWindow, publicFieldRemovalValue, publicGraveRemovalValue,
@@ -467,7 +468,10 @@ export class GrenMajuPilot {
           }
           break;
         case 113: this.damageStep = true; break;
-        case 111: this.xyzBattled ||= this.xyzInBattle; break;
+        case 111:
+          this.xyzBattled ||= this.xyzInBattle || state.cards.some(c => isXyz(c) &&
+            (bytes[2] === MONSTER && sameSlot(address(1), c) || bytes[15] === MONSTER && sameSlot(address(14), c)));
+          break;
         case 112: case 114:
           if (event.opcode === 114) this.xyzBattled ||= this.xyzInBattle;
           this.battle = undefined;
@@ -948,8 +952,7 @@ export class GrenMajuPilot {
       const materials = xyzMaterials(c.code);
       const fieldThreat = Math.max(0, ...enemyField.map(sendThreat));
       if (c.code === C.zeus)
-        return phase === MAIN2 && this.xyzBattled && materials.some(x => overlayCount(x) > 0) &&
-          (enemyField.length >= 2 || fieldThreat >= 115 || materials.some(x => x.code === C.dingirsu)) ? 1080 : -1;
+        return phase === MAIN2 && this.xyzBattled && materials.some(x => overlayCount(x) > 0 && zeusGain(x) >= 105) ? 1080 : -1;
       if (c.code === C.typhon) {
         const alt = typhonAltAllowed && materials.length === 1;
         const regular = materials.length === 2 && materials.every(levelTwelveMaterial);
@@ -1042,7 +1045,7 @@ export class GrenMajuPilot {
       return targeted(c) || opposing && publicEffectClearsBoard(opposing) ? 350 + ownFieldValue(c) : 200 - ownFieldValue(c);
     };
     const zeusGain = (c: Card) => {
-      const enemyValue = enemyField.reduce((sum, x) => sum + Math.max(0, sendThreat(x)), 0);
+      const enemyValue = enemyField.reduce((sum, x) => sum + zeusThreat(x, sendThreat(x)), 0);
       const losses = [...monsters, ...spells].filter(x => !sameSlot(x, c) && !unaffected(x))
         .reduce((sum, x) => sum + ownFieldValue(x) * (targeted(x) ? 0.3 : 1), 0);
       return enemyValue - losses;
@@ -1147,20 +1150,8 @@ export class GrenMajuPilot {
           return c.location === MONSTER && (enemyField.length > 0 || own.some(x => x.location === BANISHED && face(x) &&
             (x.race === 32 || x.code === C.orochi || x.code === C.jizukiru))) ? 1100 : -1;
         case C.zeus: {
-          if (index === 2) return !used(c, 2) ? 990 : -1;
-          const prev = chains.at(-2);
-          const cl1ZeusNegated = Boolean(
-            opposing && prev?.owner === 0 && prev.card === id && prev.effect === 1 && (
-              (opposing.targets?.some(t => sameSlot(t, c)) && (opposing.card === C.imperm || opposing.card === 97268402 || publicEffectOnlyNegatesFieldTargets(opposing))) ||
-              publicEffectNegatesFaceupBoard(opposing) || opposing.card === 82732705 || opposing.card === 24299458 ||
-              sharedCounterRegistry.effects.some(e => e.card === opposing.card && e.effect === opposing.effect &&
-                (!e.locations || e.locations.includes(opposing.location)) && e.tags.some(t => t.includes('negate'))) ||
-              [84815190, 4280258, 27548199, 79606837, 10443957, 10604644, 80453041, 10774240, 27354732, 3611830, 82135803].includes(opposing.card)
-            ),
-          );
-          const alreadyChained = chains.some(e => e.owner === 0 && e.card === id && e.effect === 1);
-          return (!alreadyChained || cl1ZeusNegated) && overlayCount(c) >= 2 &&
-            (zeusGain(c) >= 105 || enemyAttacking && pressure >= lp && zeusGain(c) > 0) ? 1150 : -1;
+          if (zeusReload(description)) return !used(c, 2) ? 990 : -1;
+          return zeusWipe(c, chains, zeusGain(c) >= 105 || !!enemyAttacking && pressure >= lp && zeusGain(c) > 0) ? 1150 : -1;
         }
         case C.typhon:
           return ours && main && overlayCount(c) > 0 && !used(c, 1) &&
@@ -1498,7 +1489,7 @@ export class GrenMajuPilot {
       const goToBattle = battleAvailable && phase === MAIN1 && field.some(c => attackReady(c) &&
         attackValue({ ...c, direct: enemies.length === 0 }) > 0);
       const next = (goToBattle ? choices.find(o => o.label === '进入战斗阶段') : undefined) ??
-        choices.find(o => o.label === '进入主要阶段 2' || o.label === '结束回合') ??
+        choices.find(o => o.label === '进入主要阶段 2') ?? choices.find(o => o.label === '结束回合') ??
         choices.find(o => o.label === '进入战斗阶段');
       return next ? choose(next, 'advance the native phase') : fail('No covered phase transition');
     };

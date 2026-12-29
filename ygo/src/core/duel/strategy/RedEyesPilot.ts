@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -932,8 +933,9 @@ class Policy {
       case C.bigEye: return this.foes.some(x => this.removal(x, 'send', true) >= 75) ? 289 : BLOCK;
       case C.happiness: return this.foes.filter(x => publicNegationTargetValue(x, this.context) >= 70).length >= 2 ? 282 : BLOCK;
       case C.dracossack: return foes ? 184 : BLOCK;
-      case C.zeus: return this.state.phase === MP2 && foes &&
-          this.enemyField.reduce((sum, x) => sum + Math.max(0, this.removal(x, 'send')), 0) >= 85 ? 275 : BLOCK;
+      case C.zeus: return this.state.phase === MP2 && (this.board.length ?
+        this.board.some(x => zeusBase(x) && zeusGain(this.cards, x, y => this.preserve(y)) >= 85) :
+        zeusGain(this.cards, c, y => this.preserve(y)) >= 85) ? 275 : BLOCK;
       case C.typhon:
         return this.foes.some(x => this.removal(x, 'return') >= 78) &&
           !this.liveBoard.some(x => BOSSES.has(x.code)) ? (this.main && this.state.phase === MP2 ? 197 : 118) : BLOCK;
@@ -1527,10 +1529,9 @@ class Policy {
           this.liveBoard.some(x => x.code !== C.ip && this.preserve(x) < 100) &&
           (this.threatened || this.enemyField.some(x => this.removalWindow(x, 'banish') >= 88)) ? 238 : BLOCK;
       case C.zeus: {
-        if (effect === 2) return (c.overlays?.length ?? 0) < 2 ? 300 : 180;
-        const enemyValue = this.enemyField.reduce((sum, x) => sum + Math.max(0, this.removal(x, 'send')), 0);
-        const ownValue = [...this.board, ...this.row].filter(x => slot(x) !== slot(c)).reduce((sum, x) => sum + this.preserve(x), 0);
-        return (effect === 1 || effect < 0) && enemyValue - ownValue >= (this.threatened ? 35 : 85) ? 286 : BLOCK;
+        if (zeusReload(desc)) return (c.overlays?.length ?? 0) < 2 ? 300 : 180;
+        return zeusWipe(c, this.activeChains, zeusGain(this.cards, c, x => this.preserve(x)) >=
+          (this.threatened ? 35 : 85)) ? 286 : BLOCK;
       }
       case C.typhon: return worthwhile(this.foes, 'return') ? 245 : BLOCK;
       case ARISE_HEART:
@@ -1886,6 +1887,7 @@ class Policy {
   }
 
   private materialScore(c: Card, source: number, picked: readonly Card[]) {
+    if (source === C.zeus && c.location === MZ) return zeusMaterial(c);
     const result = this.m.fusionTarget || source;
     if (c.controller === 1) {
       if (source === C.goddess && c.location === MZ) return 380 + Math.max(0, this.removal(c, 'send')) +
@@ -1897,7 +1899,7 @@ class Policy {
     if (source === C.volnigesh && c.race === DRAGON && c.location === MZ) return 280 - this.preserve(c) / 3;
     if (c.code === C.blackMetal && c.location === MZ) return 344;
     if (c.code === C.redmd && c.location === MZ) return this.used(C.redmd) ? 205 : -220;
-    if (result === C.typhon || result === C.zeus) return has(c, XYZ) ? 190 + (c.overlays?.length ?? 0) * 29 - this.preserve(c) / 4 :
+    if (result === C.typhon) return has(c, XYZ) ? 190 + (c.overlays?.length ?? 0) * 29 - this.preserve(c) / 4 :
       180 - this.preserve(c);
     if (source === C.primiteFusion) {
       const fieldNormal = c.location === MZ && normalMonster(c);
@@ -2225,7 +2227,9 @@ class Policy {
       (code ? printed({ code, controller: 0, location: MZ, sequence: 0 }) : undefined);
     let yes: boolean;
     let reason: string | undefined;
-    if (p.opcode === 30 || p.opcode === 13 && desc === 30) {
+    if (p.opcode === 13 && p.description === C.zeus * 16) {
+      return this.emit({ value: Number(this.state.phase === MP2 && this.board.some(zeusBase)) }, 'Confirm Zeus overlay', C.zeus);
+    } else if (p.opcode === 30 || p.opcode === 13 && desc === 30) {
       const attacker = this.m.attacker ?? this.board.find(x => this.m.battleAttacker && slot(x) === slot(this.m.battleAttacker));
       if (!attacker) this.fail('battle replay has no known attacker');
       yes = !this.m.requiredAttack && this.safe(attacker);

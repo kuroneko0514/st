@@ -1,3 +1,4 @@
+import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import type { NativePrompt } from '../NativeDuelClient';
 import { sourceSelectionSum } from '../SourceSelection.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
@@ -1222,8 +1223,8 @@ class Policy {
         return fieldThreat || graveThreat ? (this.variant === 'paleo' ? 291 : 250) : BLOCK;
       }
       case C.zeus: {
-        const upgrade = bodies.some(x => this.zeusPlatform(x));
-        return this.worthZeus() && upgrade ? 315 : BLOCK;
+        const upgrade = bodies.some(x => face(x) && !!(type(x) & XYZ) && this.worthZeus(x));
+        return this.state.phase === MP2 && upgrade ? 315 : BLOCK;
       }
       case C.downerd: {
         const upgrade = bodies.some(x => (x.rank ?? 0) <= 3 && this.zeusPlatform(x) && materialCount(x) < 3);
@@ -1711,8 +1712,7 @@ class Policy {
         const threshold = this.state.phase === END ? 99 : 80;
         return urgent || threat >= threshold ? 224 + threat : BLOCK;
       }
-      case C.zeus: return i === 2 ? this.library.length > 0 ? 219 : BLOCK :
-        this.worthZeus() ? 278 : BLOCK;
+      case C.zeus: return zeusReload(desc) ? 219 : zeusWipe(c, this.frame.chains, this.worthZeus(c)) ? 278 : BLOCK;
       case C.onibimaru: return i === 0 ? this.bestRemoval('banish', this.foes) >= 40 ? 243 : BLOCK : 220;
       case C.crumbleLog: return this.enemies().some(face) && negate >= 45 ? 238 : BLOCK;
       case C.dragonGate: return this.ownTurn && this.state.turn > 1 && this.state.phase === MP1 ? 275 : BLOCK;
@@ -1777,10 +1777,18 @@ class Policy {
     return !isBoss(c) || disabled(c);
   }
 
-  private worthZeus() {
+  private worthZeus(host?: Card) {
+    const live = (x: Card) => isBoss(x) && !disabled(x) && !this.zeusPlatform(x);
+    if (host) {
+      const upgrade = host.code !== C.zeus;
+      const gain = zeusGain(this.cards, host, x => live(x) ? 115 : x.location === SZ ? 48 : 35);
+      // An empty host only makes a 3000 ATK body. Prefer a funded wipe.
+      if (upgrade && !materialCount(host)) return !live(host) && gain >= 95;
+      return gain >= (upgrade && live(host) ? 125 : 85);
+    }
     const enemies = this.enemies().filter(x => this.removal(x, 'send', false) >= 30);
-    const ownInterruption = this.bodies().filter(x => isBoss(x) && x.code !== C.zeus && !this.zeusPlatform(x) && !disabled(x)).length;
-    return enemies.length >= 2 && enemies.length > ownInterruption + 1;
+    return enemies.length > this.bodies().filter(live).length &&
+      (enemies.length >= 2 || enemies.some(x => attack(x) >= 3000));
   }
 
   private shouldSaveZeus() {
@@ -2097,6 +2105,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const p = this.p, source = this.source(), desc = p.description ?? source.desc;
     const code = resolvePromptCardCode(p) || (names.has(desc >>> 4) ? desc >>> 4 : source.code);
     const i = effectIndex(code, desc);
@@ -2383,18 +2393,19 @@ class Policy {
     if (c.controller !== 0) return 170 + this.removal(c, 'send', false);
     // Endboard monsters remain protected even when the core includes them
     // among viable materials. A spent Bahamut becomes an armor platform.
+    if (id === C.zeus) return this.worthZeus(c) ? (materialCount(c) ? zeusMaterial(c) : 1) : -1200;
     if (id === C.rageNeoDaedalus && this.rageRevives(c)) return 245 - this.retain(c) - (isBoss(c) ? 220 : 0);
     if (id === C.dragonGate && this.dragonGateMaterial(c))
       return 185 + Number(!!c.overlays?.some(code => PALEO.has(code))) * 65 - attack(c) / 55;
     if (id === C.rayLancer && this.canUpgradeBahamut(c)) return 190 + materialCount(c) * 10;
     if (isBoss(c) && !((id === C.gigantic || id === C.sprind) && this.sprightMaterial(c, id)) &&
-      !((id === C.zeus || id === C.downerd) && this.zeusPlatform(c)) &&
+      !(id === C.downerd && this.zeusPlatform(c)) &&
       !(id === C.fortress && c.code === C.bahamut && materialCount(c) === 0) &&
       !(c.code === C.abysstrite && id === C.poseidraAbyss) && !(c.code === C.crystalzeroLancer && id === C.darkKnightLancer))
       return -310 - this.retain(c) / 5;
     let score = 166 - this.retain(c);
     if (id === C.gigantic && c.code === C.sprind) return 198; // Extra Deck material doubles Gigantic's ATK.
-    if ((id === C.zeus || id === C.downerd) && this.zeusPlatform(c))
+    if (id === C.downerd && this.zeusPlatform(c))
       return 190 + materialCount(c) * 22 - (c.code === C.judgeBuster && materialCount(c) < 2 ? 0 : attack(c) / 48);
     if (id === C.toad) return score + (aqua(c) ? 45 : -300) + (PALEO.has(c.code) ? -16 : 0);
     if (id === C.opabinia || id === C.anomalocaris) {
@@ -2767,7 +2778,10 @@ class Policy {
       const fixed = index < mandatory.length;
       const next = fixed ? new Map<string, Group>() : new Map(groups);
       if (!integer(c.parameter)) this.fail('missing native sum parameter');
-      const [low, high] = sourceSelectionSum({ cards: [{ parameter: c.parameter }] } as NativePrompt, [0]);
+      // Bit 31 marks a single fixed contribution, not an alternate high word.
+      const scalar = c.parameter & 0x7fffffff;
+      const [low, high] = c.parameter & 0x80000000 ? [scalar, scalar] :
+        sourceSelectionSum({ cards: [{ parameter: c.parameter }] } as NativePrompt, [0]);
       for (const g of groups.values()) {
         if (!fixed && g.indices.length >= maximum) continue;
         for (const value of mode === 0 ? new Set([low, high]) : [Math.max(low, high)]) {

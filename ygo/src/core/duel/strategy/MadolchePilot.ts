@@ -1,3 +1,4 @@
+import { zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC, SHARED_POS, canSafelyAttackTarget,
@@ -402,11 +403,18 @@ class Observation {
       case 111: {
         const isXyz = (target: PublicTarget | undefined) => target && !!(kind(state.cards.find(c =>
           slot(c) === slot(target)) ?? candidate(0, MZ)) & XYZ);
-        if (this.attackInProgress && (this.attacker && kind(this.attacker) & XYZ ||
+        const actor = bytes[2] === MZ ? address(1) : undefined;
+        const defender = bytes[15] === MZ ? address(14) : undefined;
+        if (isXyz(actor) || isXyz(defender) || this.attackInProgress && (this.attacker && kind(this.attacker) & XYZ ||
             isXyz(this.battleActor) || isXyz(this.battleTarget))) this.xyzBattled = true;
         break;
       }
-      case 114:
+      case 112: case 114:
+        // A direct attack may finish its damage step without a monster comparison.
+        if (msg.opcode === 114 && this.attackInProgress && this.battleActor && !this.battleTarget) {
+          const actor = state.cards.find(c => slot(c) === slot(this.battleActor!));
+          if (actor && kind(actor) & XYZ) this.xyzBattled = true;
+        }
         this.battleActor = this.battleTarget = this.attacker = undefined;
         this.attackInProgress = this.forcedAttack = false;
         if (this.intent?.kind === 'attack') this.intent = undefined;
@@ -1008,8 +1016,8 @@ class Policy {
       case C.kaiju: return this.memory.enemySummons > 0 && this.foes.some(x => this.negate(x) >= 65) ? 212 : BLOCK;
       case C.zeus:
         if (index === 2) return 172;
-        return this.clearScore(c, 'send') >= 60 || this.enemyField.length && this.threat() >= 95 &&
-          this.own.filter(field).length <= 2 ? 365 : BLOCK;
+        return zeusWipe(c, this.activeChains, !(this.ownTurn && this.state.phase === MP1 && this.lethal()) && (this.clearScore(c, 'send') >= 60 ||
+          !!this.enemyField.length && this.threat() >= 95 && this.own.filter(field).length <= 2)) ? 365 : BLOCK;
       case C.typhon:
         return this.bestFoe('return', false, this.foes) > 0 && this.ownTurn ? 283 : BLOCK;
       case C.dweller:
@@ -1214,12 +1222,10 @@ class Policy {
         return extension || this.library.some(x => MADOLCHE_BACKROW.has(x.code) && !this.access(x.code)) ? 224 : BLOCK;
       }
       case C.zeus: {
-        const stack = xyz.filter(x => !disabled(x) && (x.overlays?.length ?? 0) >= 1);
-        if (this.state.phase !== MP2 || this.state.turn <= 1 || !this.memory.xyzBattled || !stack.length) return BLOCK;
-        const winningField = this.board.some(x => x.code === C.tiarafraise && (x.overlays?.length ?? 0) > 0);
-        const potential = Math.max(...stack.map(x => this.clearScore(x, 'send')));
-        return !winningField && (potential >= 45 || this.enemyField.length && stack.some(x => (x.overlays?.length ?? 0) >= 3))
-          ? 288 : !this.enemyField.length && !this.board.some(x => this.retain(x) >= 115) ? 184 : BLOCK;
+        if (this.state.phase !== MP2 || this.state.turn <= 1 || !this.memory.xyzBattled || !this.effectAllowed(c)) return BLOCK;
+        const stack = xyz.filter(x => (x.overlays?.length ?? 0) > 0);
+        if (stack.some(x => this.zeusHostScore(x) > 0)) return 388;
+        return stack.length && !this.enemyField.length && !this.board.some(x => this.retain(x) >= 115) ? 184 : BLOCK;
       }
       case C.typhon:
         return this.state.turn > 1 && !this.live(c.code) && this.foes.length &&
@@ -1265,11 +1271,18 @@ class Policy {
     }
   }
 
+  private zeusHostScore(c: Card) {
+    const liveQueen = c.code === C.tiarafraise && !disabled(c) && this.hasMaterialFuel;
+    const double = (c.overlays?.length ?? 0) >= 3;
+    const threshold = liveQueen ? (double ? 155 : 205) : 60;
+    return this.clearScore(c, 'send') >= threshold ? zeusMaterial(c) - Number(liveQueen) * 110 : BLOCK;
+  }
+
   private materialScore(c: Card, source: number): number {
     if (c.controller === 1) return source === C.goddess ? 170 + this.removal(c, 'send', false) : BLOCK;
     if (source === C.chocolat) return 100 + (this.chocoBase(c) ? 210 : 0) - this.retain(c);
     if (source === C.tiarafraise) return c.code === C.tiramisu ? 200 : 80 - this.retain(c);
-    if (source === C.zeus) return (c.overlays?.length ?? 0) * 55 + 135 - this.retain(c);
+    if (source === C.zeus) return this.enemyField.length ? this.zeusHostScore(c) : zeusMaterial(c);
     if (source === C.typhon) return 155 - this.retain(c);
     if (source === C.teacher || source === C.tiramisu) {
       const feedPudding = source === C.teacher || !this.has(this.extra, C.tiarafraise);
@@ -1563,6 +1576,8 @@ class Policy {
         this.memory.intent = { kind: 'activate', card: c, desc: effect };
         if (c.code === C.called) this.memory.calledTarget = this.calledTarget(c);
       }
+    } else if (desc === C.zeus * 16) {
+      yes = this.memory.intent?.kind === 'summon' && this.memory.intent.card.code === C.zeus;
     } else if (code === C.chateau && index === 0) {
       const targets = this.memory.source()?.targets ?? [];
       const recycling = this.grave.filter(c => targets.some(t => slot(t) === slot(c)));

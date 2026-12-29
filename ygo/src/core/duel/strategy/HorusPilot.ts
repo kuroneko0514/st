@@ -1,3 +1,4 @@
+import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import { HORUS_BODIES, horusActivation, horusSelection, horusSummon } from './SharedHorusEngine.ts';
 import {
@@ -924,6 +925,10 @@ class Policy {
 
   private canMill(count: number) { return this.grave && this.deckSize() > count; }
 
+  private zeusWorth(host: Card) {
+    return zeusGain(this.cards, host, x => boss(x) && !disabled(x) ? 100 : this.fodder(x) > 140 ? 28 : 57) >= 54;
+  }
+
   private wipeWorth(source: number, monstersOnly: boolean) {
     const enemy = monstersOnly ? this.foes : this.enemyCards();
     const ours = monstersOnly ? this.board : [...this.board, ...this.backrow];
@@ -1338,7 +1343,7 @@ class Policy {
       case C.omega:
         return i !== 0 || (opp || this.state.turn === 1) && (this.state.counts?.[1]?.[String(HAND)] ?? 1) > 0 ? 208 : BLOCK;
       case C.zeus:
-        return i === 2 ? 205 : this.wipeWorth(id, false) >= 54 ? 277 : BLOCK;
+        return zeusReload(desc) ? 205 : zeusWipe(c, this.frame.chains, this.zeusWorth(c)) ? 277 : BLOCK;
       case C.spLittleKnight:
         return i === 1 ? this.foes.some(x => face(x) && this.removal(x, 'banish', true) >= 35) &&
           this.board.some(x => face(x) && (x.code === id || !boss(x))) &&
@@ -1530,7 +1535,7 @@ class Policy {
       case C.hieraticSun: return level8 >= 2 && foe && this.board.length >= 3 ? 250 : BLOCK;
       case C.felgrand: return level8 >= 2 ? 240 : BLOCK;
       case C.garunix: return level8 >= 2 && this.foes.length >= 2 && this.wipeWorth(id, true) + 90 >= 65 ? 281 : BLOCK;
-      case C.zeus: return this.state.phase === MP2 && foe && this.wipeWorth(id, false) + 65 >= 44 ? 280 : BLOCK;
+      case C.zeus: return this.state.phase === MP2 && foe && this.board.some(x => zeusBase(x) && this.zeusWorth(x)) ? 280 : BLOCK;
       case C.typhon:
         return foe && !this.board.some(boss) && !this.delayedLightLine() && !this.orcustReady() ? 153 : BLOCK;
       case C.varudras: return this.board.filter(x => face(x) && level(x) === 10 && !(type(x) & XYZ)).length >= 2 ? 299 : BLOCK;
@@ -1803,6 +1808,8 @@ class Policy {
   }
 
   private effectYesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const p = this.p, source = this.source();
     if (p.opcode === 13 && p.description === 30 && this.ownTurn && this.battle) {
       const previous = this.history.lastAttacker;
@@ -2078,7 +2085,7 @@ class Policy {
       if (c.code === C.galateaI) return 239;
       return 220;
     }
-    if (source === C.zeus && type(c) & XYZ) return (c.overlays?.length ?? 0) * 55 + (boss(c) ? -70 : 0);
+    if (source === C.zeus && c.location === MZ) return this.zeusWorth(c) ? zeusMaterial(c) : BLOCK;
     if (source === C.typhon && type(c) & XYZ) return (c.overlays?.length ?? 0) * 28 + (boss(c) ? -100 : 0);
     if (source === C.lubellion && this.lubellionTribute(c)) {
       if (c.code === C.druiswurm && this.foes.some(x => face(x) && (x.specialSummoned ?? (this.history.specialSlots.has(slot(x)) || !!(type(x) & EXTRA_TYPES))))) return 270;

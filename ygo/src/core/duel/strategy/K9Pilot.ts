@@ -1,3 +1,4 @@
+import { zeusBase, zeusMaterial, zeusGain, zeusNativeWipe, zeusReload } from './SharedZeusPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkView } from './SharedArtwork.ts';
 import {
@@ -368,7 +369,7 @@ export class K9Pilot {
         case C.nash: return up.length && (!own || up.some(boss)) ? 295 : 205;
         case C.cxNash: return board.some(x => x.code === C.nash && (x.overlays?.length ?? 2) >= 2) ? -1 : 195;
         case C.barian: return 185;
-        case C.zeus: return foes.length > 1 || board.some(x => x.rank && !boss(x)) ? 230 : -1;
+        case C.zeus: return state.phase === 256 && board.some(x => zeusBase(x) && zeusGain(cards, x) >= 60) ? 230 : -1;
         case C.typhon: return monsters.length && !board.some(boss) ? 50 : -1;
         case C.megafleet: case C.fortress: case C.redEyes: return monsters.length ? 320 : -1;
         case C.sp: return foes.length || gy.length ? 135 : -1;
@@ -434,7 +435,7 @@ export class K9Pilot {
         case C.cxNash: return 305;
         case C.no104: return reactive && enemy ? 330 : -1;
         case C.c104: return enemy || foes.some(x => x.location === L.SZ) || op === 13 ? 380 : -1;
-        case C.zeus: return foes.length && (foes.length >= mine.filter(field).length || enemy && monsters.some(boss)) ? 340 : -1;
+        case C.zeus: return zeusReload(description) || zeusNativeWipe(c, h.chain, seat, zeusGain(cards, c) >= 60) ? 340 : -1;
         case C.sp: return n === 1 ? enemy && up.length ? 290 : -1 : foes.length || gy.length ? 310 : -1;
         case C.ip: return !own && up.length ? 235 : -1;
         case C.infinity:
@@ -501,7 +502,8 @@ export class K9Pilot {
     }
     if (op === 12 || op === 13) {
       const card = p.card ? detail(p.card) : mine.find(x => x.code === src) ?? {code:src,controller:0,location:0,sequence:0};
-      const yes = desc === 30 || desc === 31 ? !!this.attacker && attackScore(this.attacker,desc === 31)>0 :
+      const yes = op === 13 && desc === C.zeus * 16 ? state.phase === 256 && board.some(zeusBase) :
+        desc === 30 || desc === 31 ? !!this.attacker && attackScore(this.attacker,desc === 31)>0 :
         effect(card,desc)>0;
       if (yes && src) this.source = src;
       return done({value:Number(yes)},yes ? '接受效果或战斗确认' : '保留资源');
@@ -617,6 +619,7 @@ export class K9Pilot {
     const zone = (c: Card) => field(c) ? L.MZ : c.location;
     const score = (c: Card) => {
       const id = c.code;
+      if ((src === C.zeus || !src && dest === C.zeus) && c.location === L.MZ) return zeusMaterial(c);
       if (c.location & L.OVERLAY) return cost(c);
       if (material) return cost(c);
       if (c.controller) {

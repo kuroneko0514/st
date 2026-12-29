@@ -1,3 +1,4 @@
+import { zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_CODES, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -835,7 +836,7 @@ class Policy {
     const enemy = this.enemyChain(), threat = this.threat();
     const opponentSummon = this.m.pendingSummon?.controller === 1;
     const canSearch = !this.m.searchLocked;
-    if (this.frame.chains.some(link => link.owner === 0 && link.card === code && link.effect === Math.max(0, i)))
+    if (code !== C.zeus && this.frame.chains.some(link => link.owner === 0 && link.card === code && link.effect === Math.max(0, i)))
       return BLOCK;
     if (GENERIC_HANDTRAPS.has(code)) {
       if (code !== C.ash && code !== C.imperm && !guardHandTrapPhase(code, this.ownTurn, this.state.phase, this.state.phase === END))
@@ -1065,7 +1066,7 @@ class Policy {
       case C.darkRuler: return this.foes.filter(x => this.live(x) && type(x) & EFFECT).length >= 2 ? 410 : BLOCK;
       case C.evenly: return this.enemies().length >= this.board.length + this.backrow.length + 2 ? 347 : BLOCK;
       case C.zeus:
-        return i === 2 ? this.hand.length > 0 || this.library.length > 0 ? 260 : BLOCK : this.wipeWorth(true, 'send') ? 370 : BLOCK;
+        return zeusReload(desc) ? 260 : zeusWipe(c, this.frame.chains, this.wipeWorth(true, 'send', [c])) ? 370 : BLOCK;
       case C.phoenix: return this.hand.length && this.bestRemoval(this.foeBackrow) > 0 ? 307 : BLOCK;
       case C.unicorn: return this.hand.length && this.bestRemoval(this.enemies(), 'return') > 0 ? 308 : BLOCK;
       case C.dayBreaker: return i === 3 ? this.bestRemoval() > 0 ? 303 : BLOCK : 280;
@@ -1194,8 +1195,9 @@ class Policy {
         this.board.some(x => face(x) && !(type(x) & TUNER) && level(x) === 2) && this.foes.length > 0) ? 282 : BLOCK;
       case C.mindCastler: return surplus && this.bestRemoval(this.foes.filter(face), 'return') >= 70 ? 320 : BLOCK;
       case C.zeus: {
-        const clears = Math.max(0, ...this.zeusBases().map(x => Math.floor(this.xyzStack(x) / 2)));
-        return clears && this.wipeWorth(true, 'send') ? 310 + clears * 14 : BLOCK;
+        const clears = Math.max(0, ...this.zeusBases().filter(x => this.wipeWorth(true, 'send', [x]))
+          .map(x => Math.floor(this.xyzStack(x) / 2)));
+        return this.state.phase === MP2 && clears ? 310 + clears * 14 : BLOCK;
       }
       case C.phoenix: return surplus && this.hand.length && this.bestRemoval(this.foeBackrow) >= 45 ? 323 : BLOCK;
       case C.unicorn: return surplus && this.hand.length && this.bestRemoval(this.enemies(), 'return') >= 75 ? 308 : BLOCK;
@@ -1211,7 +1213,7 @@ class Policy {
       case C.trapeze: {
         const bases = this.zeusBases(true);
         if (this.state.phase === MP2 && bases.length && this.has(this.extra, C.zeus) &&
-          this.zeusBases().some(x => this.m.attacks.has(slot(x))) && this.wipeWorth(true, 'send')) {
+          this.zeusBases().some(x => this.m.attacks.has(slot(x))) && bases.some(x => this.wipeWorth(true, 'send', [x]))) {
           const clears = (via: boolean) => Math.max(0, ...(via ? bases : this.zeusBases())
             .map(x => Math.floor(this.xyzStack(x, via) / 2)));
           if (clears(true) > clears(false)) return 355;
@@ -1382,6 +1384,8 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
+      return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const source = this.source(), desc = this.p.description ?? source.desc;
     const described = desc >>> 4;
     const code = resolvePromptCardCode(this.p) || (names.has(described) ? described : source.code);
