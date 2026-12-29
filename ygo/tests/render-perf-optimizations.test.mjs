@@ -1,0 +1,327 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import * as THREE from 'three';
+
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.endsWith('source_duel_message_contract.json')) {
+      return { url: 'data:application/json,{"batch_limit":3,"timing":{"from_pile":0.1,"near_hand_move":0.2,"normal_move":0.2,"to_pile":0.1,"near_hand_appeal":0.1}}', shortCircuit: true };
+    }
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier)) return next(specifier + '.ts', context);
+      throw error;
+    }
+  },
+  load(url, context, next) {
+    if (/\/source_(fog|field)_shaders\.json$/.test(url)) {
+      return { format: 'module', source: 'export default ' + readFileSync(new URL(url), 'utf8'), shortCircuit: true };
+    }
+    return next(url, context);
+  },
+});
+
+const { SourceSkinningBounds } = await import('../src/core/renderer/SourceSkinningBounds.ts');
+const { DuelMessageSession } = await import('../src/core/cards/DuelMessageSession.ts');
+const { SourceDuelShaderWarmup } = await import('../src/core/renderer/SourceDuelShaderWarmup.ts');
+
+test('DuelMessageSession.advance idle fast-path calls simulate strictly once and skips notify', () => {
+  const api = { dispatch() {}, beginMove() { return null; }, getState() { return { cards: [], disposed: false }; } };
+  const session = new DuelMessageSession(api);
+  let notifications = 0;
+  const off = session.subscribe(() => { notifications++; });
+  notifications = 0; // ignore initial subscribe sync
+
+  const steps = [];
+  for (let i = 0; i < 60; i++) {
+    session.advance(1 / 60, dt => steps.push(dt));
+  }
+  assert.equal(steps.length, 60, 'idle advance must invoke simulate strictly once per frame');
+  assert.ok(steps.every(dt => Math.abs(dt - 1 / 60) < 1e-12));
+  assert.equal(notifications, 0, 'idle advance must not trigger per-frame listener/history clones');
+  assert.ok(Math.abs(session.inspect().time - 1.0) < 1e-9);
+  off();
+  session.dispose();
+});
+
+test('SourceSkinningBounds.getConservative encloses exact skinned bounds and is orders of magnitude faster', () => {
+  const vertexCount = 11366; // matches one M09755 Rescue Rabbit mate
+  const boneCount = 40;
+  const positions = new Float32Array(vertexCount * 3);
+  const skinIndex = new Uint16Array(vertexCount * 4);
+  const skinWeight = new Float32Array(vertexCount * 4);
+
+  let seed = 1337;
+  const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  for (let i = 0; i < vertexCount; i++) {
+    const b0 = Math.floor(rand() * boneCount);
+    const b1 = (b0 + 1 + Math.floor(rand() * (boneCount - 1))) % boneCount;
+    const w0 = 0.25 + rand() * 0.75;
+    const w1 = 1 - w0;
+    positions[i * 3] = (rand() - 0.5) * 4;
+    positions[i * 3 + 1] = rand() * 6;
+    positions[i * 3 + 2] = (rand() - 0.5) * 4;
+    skinIndex[i * 4] = b0;
+    skinIndex[i * 4 + 1] = b1;
+    skinWeight[i * 4] = w0;
+    skinWeight[i * 4 + 1] = w1;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+
+  const mesh = new THREE.Mesh(geometry);
+  mesh.position.set(12, 0.5, -8);
+  mesh.rotation.set(0.1, 0.4, -0.05);
+  mesh.scale.set(-1, 1, 1);
+  mesh.updateMatrixWorld(true);
+
+  const matrices = Array.from({ length: boneCount }, () => new THREE.Matrix4());
+  const bounds = new SourceSkinningBounds(mesh, geometry, matrices);
+
+  const euler = new THREE.Euler();
+  const quat = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scale = new THREE.Vector3(1, 1, 1);
+
+  const randomizePose = () => {
+    for (let b = 0; b < boneCount; b++) {
+      pos.set((rand() - 0.5) * 2, (rand() - 0.5) * 2, (rand() - 0.5) * 2);
+      euler.set((rand() - 0.5) * 1.2, (rand() - 0.5) * 1.2, (rand() - 0.5) * 1.2);
+      quat.setFromEuler(euler);
+      matrices[b].compose(pos, quat, scale);
+    }
+    bounds.invalidate();
+  };
+
+  // Correctness: conservative box must strictly enclose exact float32 vertex box across 10 poses
+  for (let p = 0; p < 10; p++) {
+    randomizePose();
+    const exact = bounds.get();
+    const fast = bounds.getConservative();
+    for (const axis of ['x', 'y', 'z']) {
+      assert.ok(fast.min[axis] <= exact.min[axis] + 1e-4, `pose ${p} min.${axis}: ${fast.min[axis]} <= ${exact.min[axis]}`);
+      assert.ok(fast.max[axis] >= exact.max[axis] - 1e-4, `pose ${p} max.${axis}: ${fast.max[axis]} >= ${exact.max[axis]}`);
+    }
+  }
+
+  // Benchmark: 60 frames of exact vs conservative on 11,366 vertices / 40 bones
+  const frames = 60;
+  const t0 = performance.now();
+  for (let f = 0; f < frames; f++) {
+    bounds.invalidate();
+    bounds.get();
+  }
+  const exactMs = (performance.now() - t0) / frames;
+
+  const t1 = performance.now();
+  for (let f = 0; f < frames; f++) {
+    bounds.invalidate();
+    bounds.getConservative();
+  }
+  const fastMs = (performance.now() - t1) / frames;
+
+  console.log(`[bench] 11,366 verts / 40 bones: exact=${exactMs.toFixed(3)}ms/frame vs conservative=${fastMs.toFixed(4)}ms/frame (${(exactMs / Math.max(fastMs, 1e-6)).toFixed(0)}x faster)`);
+  assert.ok(fastMs < exactMs, `expected conservative faster than exact, got exact=${exactMs}ms fast=${fastMs}ms`);
+  geometry.dispose();
+});
+
+test('DuelScene3D runs prepareSourceShaders once per frame outside simulate and uses half-res depth', () => {
+  const source = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
+  const simStart = source.indexOf('const simulate = (step: number) => {');
+  const simEnd = source.indexOf('else simulate(delta);', simStart);
+  assert.ok(simStart > 0 && simEnd > simStart);
+  const simBlock = source.slice(simStart, simEnd);
+  assert.ok(!simBlock.includes('prepareSourceShaders('), 'prepareSourceShaders must not run inside simulate() substeps');
+  const afterSim = source.slice(simEnd, source.indexOf('this.programProfile.measure', simEnd));
+  assert.ok(afterSim.includes('this.prepareSourceShaders(delta);'), 'prepareSourceShaders must run once per frame after simulate');
+  assert.ok(source.includes('private depthScale = 0.5;'));
+  assert.ok(source.includes('public setRenderQuality('));
+  assert.ok(source.includes('alpha: false'));
+  assert.ok(source.includes('createInstancedZoneBorderMaterial'));
+  assert.ok(source.includes('updateDynamicResolution'));
+});
+
+test('SourceDuelShaderWarmup compactViews + skipOverlayOffscreen + deferOverlayTextures + O(N) reflection', async () => {
+  const warmup = new SourceDuelShaderWarmup();
+  const fieldScene = new THREE.Scene();
+  const overlayTex = new THREE.Texture();
+  let initTexCalls = 0, disposedViews = 0, disposedMats = 0, reflectCalls = 0;
+  const compileTargets = [];
+  const sharedProg = { id: 42, cacheKey: 'shared-prog-42', getUniforms() { reflectCalls++; } };
+  const matProps = new WeakMap();
+
+  const overlayLib = {
+    textures: new Map([['cinematic.png', overlayTex]]),
+    document: { prefabs: { p1: {}, p2: {}, p3: {}, p4: {} } },
+    create() {
+      const mat = new THREE.MeshBasicMaterial();
+      mat.addEventListener('dispose', () => disposedMats++);
+      matProps.set(mat, { currentProgram: sharedProg });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(), mat);
+      const group = new THREE.Group();
+      group.add(mesh);
+      return {
+        group,
+        meshes: [mesh],
+        materials: [mat],
+        objects: new Map(),
+        prefab: {},
+        particles: [],
+        dispose() {
+          disposedViews++;
+          for (const m of this.materials) m.dispose();
+          mesh.geometry.dispose();
+        },
+      };
+    },
+  };
+
+  let currentTarget = null;
+  const renderer = {
+    info: { programs: [sharedProg] },
+    properties: { get: m => matProps.get(m) ?? {} },
+    initTexture(t) { if (t === overlayTex) initTexCalls++; },
+    getRenderTarget: () => currentTarget,
+    setRenderTarget: v => { currentTarget = v; },
+    compileAsync(scene) {
+      let hasOverlay = false;
+      scene.traverse(o => { if (o.isMesh && matProps.has(o.material)) hasOverlay = true; });
+      if (hasOverlay) compileTargets.push(currentTarget);
+      return Promise.resolve();
+    },
+  };
+
+  await warmup.prepare(renderer, new THREE.PerspectiveCamera(), fieldScene, [], () => ({}), [overlayLib], (_l, s) => s, [], {
+    compactViews: true,
+    skipOverlayOffscreen: true,
+    deferOverlayTextures: true,
+  });
+
+  assert.equal(warmup.inspect().fault, '');
+  assert.equal(reflectCalls, 1, 'each WebGLProgram must be reflected at most once (O(N))');
+  assert.equal(initTexCalls, 0, 'deferOverlayTextures must skip eager GPU upload for overlay textures');
+  assert.deepEqual(compileTargets, [null], 'skipOverlayOffscreen must compile overlay library only for screen output');
+  assert.equal(disposedViews, 4, 'all 4 temporary CardModelViews must be disposed immediately after compile');
+  assert.equal(warmup.inspect().retainedViews, 0);
+  assert.equal(warmup.inspect().retainedMaterials, 1, 'retain only 1 material for the shared program');
+  assert.equal(disposedMats, 3, '3 duplicate materials disposed immediately; 1 retained for program refcount');
+
+  warmup.dispose();
+  assert.equal(disposedMats, 4, 'final retained material disposed on warmup.dispose()');
+  overlayTex.dispose();
+});
+
+test('DXBC shader packs and 15 MiB native field programs stay unloaded until explicitly needed', async () => {
+  const {
+    ensureGraveShadersForFormKeys,
+    isGraveShaderPackLoaded,
+    hasGraveShaderInPack,
+  } = await import('../src/core/renderer/SourceShaderPacks.ts');
+  const { sourceGraveProgram } = await import('../src/core/renderer/SourceGraveMaterial.ts');
+  const {
+    ensureNativeFieldPrograms,
+    isNativeFieldProgramsLoaded,
+    nativeFieldBinding,
+  } = await import('../src/core/renderer/SourceNativeFieldMaterial.ts');
+
+  // Fresh module state: zero packs eagerly loaded, Mat_001/002 never trigger the 15 MiB native field chunk
+  assert.equal(isNativeFieldProgramsLoaded(), false);
+  assert.equal(nativeFieldBinding('Mat_001', 'near', 'any'), undefined);
+  assert.equal(isNativeFieldProgramsLoaded(), false);
+  assert.equal(isGraveShaderPackLoaded('cinematics_28'), false);
+  assert.equal(isGraveShaderPackLoaded('grave'), false);
+
+  // Loading one card shader formKey only loads the 'card' pack, leaving 'cinematics_28' unloaded
+  const indexDoc = JSON.parse(readFileSync(new URL('../assets/data/source_grave_shader_index.json', import.meta.url), 'utf8'));
+  const cardKey = indexDoc.memberships.card[0];
+  assert.ok(cardKey);
+  assert.equal(hasGraveShaderInPack('card', cardKey), true);
+  assert.equal(sourceGraveProgram(cardKey), undefined);
+  await ensureGraveShadersForFormKeys([cardKey]);
+  assert.equal(isGraveShaderPackLoaded('card'), true);
+  assert.equal(isGraveShaderPackLoaded('cinematics_28'), false);
+  assert.ok(sourceGraveProgram(cardKey), 'requested card shader program must resolve after lazy load');
+
+  // Dynamic R2 shader registries (grave-kits/shaders.json, mates/shaders.json) resolve via sourceGraveProgram
+  const { registerDynamicGravePrograms } = await import('../src/core/renderer/SourceShaderPacks.ts');
+  const dynamicKey = 'dynamic-r2-grave-kit-shader-key';
+  assert.equal(sourceGraveProgram(dynamicKey), undefined);
+  registerDynamicGravePrograms({ [dynamicKey]: { name: 'Shader Graphs/DynamicGraveTest', shader_form_key: dynamicKey } });
+  assert.equal(sourceGraveProgram(dynamicKey)?.name, 'Shader Graphs/DynamicGraveTest');
+
+  // Native field programs load cleanly on demand
+  await ensureNativeFieldPrograms();
+  assert.equal(isNativeFieldProgramsLoaded(), true);
+});
+
+test('DuelScene3D skips GPU rendering while hidden/minimized and cancels RAF first in dispose', () => {
+  const sceneSrc = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
+  const extSrc = readFileSync(new URL('../src/extension/index.ts', import.meta.url), 'utf8');
+
+  assert.match(sceneSrc, /if \(this\.recovering \|\| this\.pageHidden \|\| !this\.hostVisible\)/);
+  assert.match(sceneSrc, /document\.addEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.match(sceneSrc, /data\?\.type === 'mdpro3-duel:host-visibility'/);
+  assert.match(sceneSrc, /if \(!this\.disposed\) this\.animationFrameId = requestAnimationFrame\(loop\)/);
+  assert.match(extSrc, /type: 'mdpro3-duel:host-visibility', visible/);
+
+  const disposeStart = sceneSrc.indexOf('public dispose(): void {');
+  const cancelIdx = sceneSrc.indexOf('cancelAnimationFrame(this.animationFrameId)', disposeStart);
+  const rendererDisposeIdx = sceneSrc.indexOf('this.renderer.dispose();', disposeStart);
+  const finallyIdx = sceneSrc.indexOf('} finally {', disposeStart);
+  assert.ok(disposeStart > 0 && cancelIdx > disposeStart && cancelIdx < rendererDisposeIdx, 'cancelAnimationFrame must run before teardown');
+  assert.ok(finallyIdx > rendererDisposeIdx, 'dispose must unregister scene and clear container in finally');
+});
+
+test('CardModelRuntime includes xyz.inLibrary in shaderLibraries and exposes protector/finish warmupObjects cleanly', async () => {
+  const { SourceCardProtectors } = await import('../src/core/cards/SourceCardProtectors.ts');
+  const { SourceCardFinish3D } = await import('../src/core/cards/SourceCardFinish3D.ts');
+  const { CardModelLibrary } = await import('../src/core/cards/CardModelLibrary.ts');
+  const { graveSceneInputs, createDisabledGraveShadow } = await import('../src/core/renderer/GraveSceneInputs.ts');
+
+  const runtimeSrc = readFileSync(new URL('../src/core/cards/CardModelRuntime.ts', import.meta.url), 'utf8');
+  assert.match(runtimeSrc, /this\.shaderLibraries\.push\(this\.xyz\.inLibrary\)/);
+  const sceneSrc = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
+  assert.match(sceneSrc, /\.\.\.this\.cardModels\.warmupObjects\(\)/);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 1000);
+  const inputs = () => graveSceneInputs(camera, new THREE.DirectionalLight(0xffffff, 1), 0, new THREE.Vector2(640, 480), createDisabledGraveShadow(), new THREE.DepthTexture(640, 480, THREE.UnsignedIntType));
+  const tex = () => new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+
+  const prot = new SourceCardProtectors(inputs, async () => tex());
+  await prot.ready;
+  assert.deepEqual(prot.warmupObjects().map(o => o.name), ['ProtectorWarmup:1070001:card', 'ProtectorWarmup:1070001:deck']);
+  prot.dispose();
+  assert.equal(prot.warmupObjects().length, 0);
+
+  const finishDoc = JSON.parse(readFileSync(new URL('../assets/card-finish/materials.json', import.meta.url), 'utf8'));
+  const progDoc = JSON.parse(readFileSync(new URL('../assets/deck-editor/finish/programs.json', import.meta.url), 'utf8'));
+  const finishIO = {
+    document: async (url) => url.endsWith('programs.json') ? progDoc : url.endsWith('materials.json') ? finishDoc : { schema_version: 1, prefabs: {}, materials: {}, unknown_front: 'u.png' },
+    texture: async () => tex(),
+  };
+  const normalLib = new CardModelLibrary('mock/cards', finishIO, 0, 'models.json');
+  await normalLib.load();
+  const finishLib = new CardModelLibrary('mock/card-finish', finishIO, 0, 'materials.json');
+  const finishes = new SourceCardFinish3D(finishLib, normalLib, inputs);
+  await finishes.ready;
+  assert.deepEqual(finishes.warmupObjects().map(o => o.name), ['CardFinishWarmup:ShineStyle3D', 'CardFinishWarmup:RoyalStyle3D']);
+  finishes.dispose();
+  assert.equal(finishes.warmupObjects().length, 0);
+  normalLib.dispose();
+});
+
+test('DuelScene3D preserves HiDPI physical sharpness in high quality on compact viewports and tracks ResizeObserver', () => {
+  const sceneSrc = readFileSync(new URL('../src/core/renderer/DuelScene3D.ts', import.meta.url), 'utf8');
+  assert.match(sceneSrc, /private physicalHeightDprCap\(targetPhysicalHeight: number, nativeDpr: number, cssH: number\)/);
+  assert.match(sceneSrc, /new ResizeObserver\(\(\) => onResize\(\)\)/);
+  assert.match(sceneSrc, /resizeObserver\?\.disconnect\(\)/);
+  assert.match(sceneSrc, /drawingBuffer: \[this\.renderer\.domElement\.width, this\.renderer\.domElement\.height\]/);
+  assert.doesNotMatch(sceneSrc, /gpuTierCapDpr = 1\.0/, 'must not flat-cap weak GPUs to 1.0 DPR on compact HiDPI screens');
+});

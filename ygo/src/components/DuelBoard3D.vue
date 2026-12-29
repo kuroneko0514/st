@@ -1,5 +1,5 @@
 <template>
-  <div class="md-duel-wrapper" :class="{ 'native-duel': nativeMode, 'native-intro': introActive }">
+  <div class="md-duel-wrapper" :class="{ 'native-duel': nativeMode, 'native-intro': introActive, 'hosted-duel': hostedDuel }">
     <SourceConfirmDialog
       :key="confirmationEvent ? 'event:' + confirmationEvent.index : 'preview'"
       :cards="confirmationDialog"
@@ -649,6 +649,7 @@ const cardRuntime = shallowRef<DuelCardRuntime | null>(null);
 const messageSession = shallowRef<DuelMessageSession | null>(null);
 let unbindFieldListener: (() => void) | null = null;
 const nativeMode = ref(new URLSearchParams(window.location.search).get('duel') === '1');
+const hostedDuel = window.parent !== window && new URLSearchParams(window.location.search).get('hosted') === '1';
 const showDebug = ref(new URLSearchParams(window.location.search).get('debug') === '1');
 const closeupEnabled = ref(readDuelPreference('mdpro3-duel-closeup') !== false);
 const tossResults = shallowRef<NativeToss[]>([]), tossViewer = ref(0);
@@ -3237,6 +3238,12 @@ defineExpose({
   .md-phase-btn { flex: none; }
   .md-duel-wrapper:has(.source-modal:not([inert]), .source-card-info-detail, .confirmation-shadow) .debug-view-toggle {
     visibility: hidden;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px),
+  (orientation: landscape) and (pointer: coarse) and (max-height: 620px) {
+  .md-duel-wrapper.hosted-duel .debug-view-toggle {
+    left: 54px;
   }
 }
 </style>

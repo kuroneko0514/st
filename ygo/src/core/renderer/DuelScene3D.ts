@@ -89,7 +89,9 @@ export class DuelScene3D {
       render: this.completedRender,
       memory: { ...this.renderer.info.memory },
       pixelRatio: this.renderer.getPixelRatio(),
+      drawingBuffer: [this.renderer.domElement.width, this.renderer.domElement.height],
       quality: this.renderQuality,
+      autoReliefLevel: this.autoReliefLevel,
       drs: {
         enabled: this.drsEnabled,
         targetFps: this.drsTargetFps,
@@ -201,7 +203,8 @@ export class DuelScene3D {
   private autoReliefPoorSince = 0;
   private offscreenPassInterval = 1;
   private offscreenFrameCounter = 0;
-  private gpuTierCapDpr = 2;
+  private weakGpu = false;
+  private softwareGpu = false;
   private nearShadowCasters: THREE.Mesh[] = [];
   private farShadowCasters: THREE.Mesh[] = [];
   private readonly transparentCards: THREE.Object3D[] = [];
@@ -379,10 +382,11 @@ export class DuelScene3D {
     const rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? '') : '';
     if (!this.autoReliefDisabled) {
       if (/SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render/i.test(rendererName)) {
-        this.gpuTierCapDpr = 1.0;
+        this.weakGpu = true;
+        this.softwareGpu = true;
         this.autoReliefLevel = 1;
       } else if (/Intel\(R\)\s*(?:HD|UHD)\s*Graphics|Mesa Intel/i.test(rendererName)) {
-        this.gpuTierCapDpr = 1.0;
+        this.weakGpu = true;
       }
     }
     this.renderScale = initialRenderScale;
@@ -704,29 +708,54 @@ export class DuelScene3D {
   public setRenderQuality(preset: RenderQualityPreset): void {
     this.renderQuality = preset;
     this.applyPixelRatioBounds();
-    this.depthScale = preset === 'performance' || this.autoReliefLevel >= 1 ? 0.35 : 0.5;
-    this.offscreenPassInterval = preset === 'performance' || this.autoReliefLevel >= 2 ? 4 : preset === 'balanced' || this.autoReliefLevel >= 1 ? 2 : 1;
+    const relief = this.autoReliefLevel;
+    this.depthScale = preset === 'performance' || relief >= 1 ? 0.35 : 0.5;
+    this.offscreenPassInterval = preset === 'performance' || relief >= 2 ? 4 : preset === 'balanced' || relief >= 1 ? 2 : 1;
     this.drsEnabled = preset !== 'high';
     const defaultTarget = preset === 'performance' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 30 : 60;
     this.drsTargetFps = this.maxFps > 0 ? Math.min(defaultTarget, this.maxFps) : defaultTarget;
     this.drsEmaMs = 1000 / this.drsTargetFps;
-    setSourceFastTextureSampling(preset !== 'high' || this.autoReliefLevel >= 1);
+    setSourceFastTextureSampling(preset !== 'high' || relief >= 1);
     this.graveShadows.setRenderInterval(
-      preset === 'performance' || this.autoReliefLevel >= 2 ? 6 : preset === 'balanced' || this.autoReliefLevel >= 1 ? 3 : 1,
+      preset === 'performance' || relief >= 2 ? 6 : preset === 'balanced' || relief >= 1 ? 3 : 1,
     );
+  }
+
+  private physicalHeightDprCap(targetPhysicalHeight: number, nativeDpr: number, cssH: number): number {
+    // Cap by physical pixel height instead of a flat 1.0 DPR so compact HiDPI windows/phones
+    // (e.g. 714x327@2x or 850x390@3x) stay razor-sharp while 4K screens on weak iGPUs cap cleanly at 1080p.
+    return Math.min(nativeDpr, Math.max(1.0, targetPhysicalHeight / Math.max(cssH, 100)));
   }
 
   private applyPixelRatioBounds(): void {
     const nativeDpr = window.devicePixelRatio || 1;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const presetMaxDpr = this.renderQuality === 'performance' ? 1 : (this.renderQuality === 'balanced' && isMobile ? 1.5 : 2);
-    // Never auto-drop below 1.0 DPR (1:1 CSS pixels) so 3D cards & text stay crisp; only explicit renderScale < 1 sub-samples.
-    const reliefCap = this.autoReliefLevel >= 1 ? Math.min(1.0, this.gpuTierCapDpr) : this.gpuTierCapDpr;
+    const cssH = Math.max(this.container?.clientHeight || window.innerHeight || 1, 100);
+    const presetMaxDpr =
+      this.renderQuality === 'performance'
+        ? (cssH < 480 ? Math.min(nativeDpr, 1.5) : 1)
+        : this.renderQuality === 'balanced'
+          ? (isMobile ? Math.max(1.5, Math.min(nativeDpr, 2.25, 780 / cssH)) : 2)
+          : (cssH < 540 ? 2.5 : 2);
+    // Keep explicit High quality sharp up to full 1080p physical height even on weak/integrated GPUs or auto-relief;
+    // only downscale excess pixels above 1080p (e.g. 4K on Intel UHD) and rely on zero-blur offscreen/FPS relief first.
+    let reliefCap = nativeDpr;
+    if (!this.autoReliefDisabled && (this.weakGpu || this.autoReliefLevel >= 1)) {
+      const targetHeight =
+        this.renderQuality === 'high'
+          ? (this.autoReliefLevel >= 2 ? 900 : 1080)
+          : (this.autoReliefLevel >= 2 ? 720 : 900);
+      reliefCap = this.physicalHeightDprCap(targetHeight, nativeDpr, cssH);
+    }
     const scaledMax = Math.max(0.5, Math.min(nativeDpr, presetMaxDpr, reliefCap) * this.renderScale);
-    this.drsMaxDpr = Math.round(scaledMax * 20) / 20;
+    this.drsMaxDpr = Math.abs(scaledMax - nativeDpr) < 0.001 ? nativeDpr : Math.round(scaledMax * 100) / 100;
     const minFactor = this.renderQuality === 'performance' ? 0.75 : this.renderQuality === 'balanced' ? 0.85 : 1.0;
-    const sharpFloor = this.renderScale >= 1 ? Math.min(this.drsMaxDpr, 1.0) : 0.5;
-    this.drsMinDpr = Math.max(sharpFloor, Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * minFactor * 20) / 20));
+    const sharpFloor =
+      this.renderScale >= 1
+        ? Math.min(this.drsMaxDpr, this.physicalHeightDprCap(this.renderQuality === 'high' ? 900 : 720, nativeDpr, cssH))
+        : 0.5;
+    const rawMin = Math.min(this.drsMaxDpr, Math.round(this.drsMaxDpr * minFactor * 100) / 100);
+    this.drsMinDpr = Math.max(sharpFloor, rawMin);
     if (!this.contextLost) this.renderer.setPixelRatio(this.drsMaxDpr);
   }
 
@@ -764,6 +793,10 @@ export class DuelScene3D {
     this.renderScale = Math.max(0.5, Math.min(1.0, Math.round(settings.renderScale * 20) / 20));
     this.maxFps = settings.maxFps === 30 || settings.maxFps === 60 ? settings.maxFps : 0;
     this.lastRenderedAt = 0;
+    // Respect explicit user preset changes by clearing prior low-FPS auto-relief state.
+    this.autoReliefLevel = this.softwareGpu && !this.autoReliefDisabled ? 1 : 0;
+    this.autoReliefPoorSince = 0;
+    this.autoReliefEmaMs = 16.67;
     this.setRenderQuality(settings.quality);
     const texScale: 0.5 | 1 = settings.textureResolution === 'half' ? 0.5 : 1;
     setTextureResolutionScale(texScale);
@@ -1622,10 +1655,14 @@ export class DuelScene3D {
       if (!this.container) return;
       const w = this.container.clientWidth || window.innerWidth;
       const h = this.container.clientHeight || window.innerHeight;
+      if (!w || !h) return;
+      this.applyPixelRatioBounds();
       if (!this.contextLost) this.renderer.setSize(w, h);
       this.cameraManager.updateAspect(w, h);
       this.cardModels.hand.setViewport(h);
     };
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => onResize()) : undefined;
+    resizeObserver?.observe(el);
     const onOutsideMove = (event: MouseEvent) => {
       if (this.cardModels.hand.layout.pressing && !el.contains(event.target as Node)) {
         const dragging = this.cardModels.hand.layout.isDragging;
@@ -1689,6 +1726,7 @@ export class DuelScene3D {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('message', onHostMessage);
+      resizeObserver?.disconnect();
       this.cardModels.hand.cancel();
     };
   }
@@ -1937,7 +1975,7 @@ export class DuelScene3D {
       this.gpuProfile = new DuelGpuProfile(this.renderer.getContext());
       this.renderer.info.autoReset = false;
       this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
-      this.renderer.setPixelRatio(this.drsMaxDpr);
+      this.applyPixelRatioBounds();
       this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
       this.contextLost = false;
       this.unblockContext();
