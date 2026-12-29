@@ -3,6 +3,7 @@ import {isMaliss,bestFieldRemoval,LITTLE_KNIGHT,canLittleKnightBanish,pointsTo,t
 import {utilityStep} from './MalissHandtrapPolicy.ts';
 import {accessClearCosts,preferAccessBreakthrough,malissBattleLethal} from './MalissMixedPolicy.ts';
 import {hasLinkSummonZone,planLinkMaterials} from './SharedLinkMaterials.ts';
+const DISCIPLE=32995276,DOTSCAPER=18789533,LIZARDOSE=9763474;
 const dyn=(purpose:string)=>({op:'interaction' as const,purpose});
 /** Short modules re-evaluate the settled board after every action. Native
  * offers validate summon conditions; visible resources decide what to spend. */
@@ -26,15 +27,25 @@ export function malissGrindPrograms(f:InteractionFrame,normalUsed:boolean,allowS
   if(malissBattleLethal(f))return out;
   if(has(M.tb,8)&&free(M.tb)&&field.length<4)add('tb-body',R.a('tb','spell',0,[dyn('tb-dispatch')]));
   if(has(M.mtp,8)&&free(M.mtp)&&field.some(c=>isMaliss(c.code)))add('mtp-starter',R.a('mtp','spell',0,[dyn('mtp'),R.confirm(!!enemy),...(enemy?[dyn('enemy-remove')]:[])]));
-  if(has(M.dormouse,4)&&free(M.dormouse)&&own.some(c=>c.location===1&&pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)))add('sleep-second-wave',R.a('dormouse','monster',0,[dyn('deck-banish')]));
-  if(has(M.hare,2)&&free(M.hare)&&(floatable||allowSpentCost&&own.some(c=>isMaliss(c.code)&&[2,16].includes(c.location))&&(field.length>0||has(M.wizard,2)||has(M.backup,2)))&&field.length<4)add('hare-second-wave',R.a('hare','hand',0,[dyn('hare-cost')]));
-  if(has(M.cat,4)&&free(M.cat)&&own.some(c=>c.location===2&&isMaliss(c.code)&&c.code!==M.cat)&&own.filter(c=>c.location===1).length>2)add('cat-refill',R.a('cat','monster',0,[dyn('cat-cost'),R.confirm(true)]));
-  if(has(M.underground,2)&&free(M.underground)&&own.some(c=>c.location===1&&pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)))add('field-second-wave',R.a('underground','hand',0,[R.confirm(true),dyn('deck-banish')]));
-  if(has(M.gold,2)&&free(M.gold))add('gold-second-wave',R.a('gold','hand',0,[dyn('deck-banish')]));
+  if(!f.banishLocked&&has(M.dormouse,4)&&free(M.dormouse)&&own.some(c=>c.location===1&&pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)))add('sleep-second-wave',R.a('dormouse','monster',0,[dyn('deck-banish')]));
+  if(!f.banishLocked&&has(M.hare,2)&&free(M.hare)&&(floatable||allowSpentCost&&own.some(c=>isMaliss(c.code)&&[2,16].includes(c.location))&&(field.length>0||has(M.wizard,2)||has(M.backup,2)))&&field.length<4)add('hare-second-wave',R.a('hare','hand',0,[dyn('hare-cost')]));
+  if(!f.banishLocked&&has(M.cat,4)&&free(M.cat)&&own.some(c=>c.location===2&&isMaliss(c.code)&&c.code!==M.cat)&&own.filter(c=>c.location===1).length>2)add('cat-refill',R.a('cat','monster',0,[dyn('cat-cost'),R.confirm(true)]));
+  if(!f.banishLocked&&has(M.underground,2)&&free(M.underground)&&own.some(c=>c.location===1&&pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)))add('field-second-wave',R.a('underground','hand',0,[R.confirm(true),dyn('deck-banish')]));
+  if(!f.banishLocked&&has(M.gold,2)&&free(M.gold))add('gold-second-wave',R.a('gold','hand',0,[dyn('deck-banish')]));
   if(has(M.terraforming,2)&&free(M.terraforming)&&has(M.underground,1))add('field-search',R.a('terraforming','hand',0,[R.select(['underground','deck'])]));
-  if(!normalUsed)for(const k of ['dormouse','rabbit','cat','hare'] as const){
-    const bodyOpensRoute=!field.length&&(has(M.mtp,8)&&free(M.mtp)||has(M.gwc,8)&&free(M.gwc)||has(M.wizard,2)&&free(M.wizard)||has(M.backup,2)&&free(M.backup));
-    if(has(M[k],2)&&((k!=='hare'&&free(M[k]))||bodyOpensRoute))add('normal-'+k,R.normal(k));
+  if(!normalUsed){
+    for(const k of ['dormouse','rabbit','cat','hare'] as const){
+      const bodyOpensRoute=!field.length&&(has(M.mtp,8)&&free(M.mtp)||has(M.gwc,8)&&free(M.gwc)||has(M.wizard,2)&&free(M.wizard)||has(M.backup,2)&&free(M.backup));
+      if(has(M[k],2)&&((k==='rabbit'&&free(M.rabbit))||(!f.banishLocked&&k!=='hare'&&free(M[k]))||bodyOpensRoute))add('normal-'+k,R.normal(k));
+    }
+    const hasLink1=has(M.decoder,64)||has(DISCIPLE,64)||has(M.lingu,64)||has(M.almiraj,64);
+    if(has(DOTSCAPER,2)&&hasLink1&&(!field.length||field.length<4))add('normal-dotscaper',{...utilityStep(DOTSCAPER,'hand'),op:'summon'});
+    const darkCyberseInDeck=own.some(c=>c.location===1&&[M.wizard,M.dormouse,M.rabbit,M.cat,M.hare].includes(c.code as typeof M.wizard));
+    if(has(M.backup,2)&&free(M.backup,1)&&!field.some(c=>(c.link??0)>0)&&own.filter(c=>c.location===2).length>=2&&darkCyberseInDeck)add('normal-backup',R.normal('backup'));
+    if(!field.length&&has(M.backup,2)&&free(M.backup)&&has(M.almiraj,64)){
+      const low=own.find(c=>c.location===2&&((c.type??0)&1)&&(c.attack??9999)<=1000&&![M.dormouse,M.rabbit,M.cat,M.hare,M.backup,M.wizard,DOTSCAPER].includes(c.code as typeof M.dormouse));
+      if(low)add('normal-low-almiraj',{...utilityStep(low.code,'hand'),op:'summon'});
+    }
   }
   // Revived monsters from Splash have their effects negated. They can still
   // become material; do not count their on-field effects as fresh starters.
@@ -43,6 +54,11 @@ export function malissGrindPrograms(f:InteractionFrame,normalUsed:boolean,allowS
   if(has(M.wizard,2)&&free(M.wizard)&&field.length<=3)add('wizard-body',R.a('wizard','hand',0,[dyn('splash-revive')]));
   if(has(M.splash,4)&&free(M.splash)&&field.length<5)add('splash-body',R.a('splash','monster',0,[dyn('splash-revive')]));
   if(has(M.transcode,4)&&free(M.transcode)&&field.length<5)add('transcode-revive',R.a('transcode','monster',0,[dyn('splash-revive')]));
+  if(!f.banishLocked&&has(LIZARDOSE,4)&&free(LIZARDOSE)&&field.length<5){
+    const floatPawns=own.filter(c=>c.location===16&&pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)&&f.lp[0]>300&&(c.attack??0)<=2000);
+    if(floatPawns.some(p=>f.cards.some(c=>c.location===4&&((c.position??1)&5)&&(c.attack??-1)!==(p.attack??-1))))
+      add('lizardose-float',utilityStep(LIZARDOSE,'monster',0,[dyn('lizard-cost'),dyn('lizard-target')]));
+  }
   if(enemy&&has(86066372,4)&&accessClearCosts(f).length)add('access-clear',utilityStep(86066372,'monster',1,[dyn('access-cost'),dyn('enemy-remove')]));
   // Use utility bodies for new interaction; preserve established Accord and
   // an unused Hearts instead of converting them into nominal Link value.
@@ -120,12 +136,31 @@ export function malissGrindPrograms(f:InteractionFrame,normalUsed:boolean,allowS
       add('little-knight',step);
     }
   }
-  // Link-1 is useful only when it opens a real hand extender; don't consume a
-  // lone pawn merely because a Link monster is legal.
-  if(!field.some(c=>(c.link??0)>0)&&has(M.decoder,64)&&
-    (has(M.backup,2)&&free(M.backup)||has(M.wizard,2)&&free(M.wizard))){
-    const body=expendable.find(c=>(c.race??16777216)===16777216);
-    if(body)add('decoder-bridge',linkStep('decoder',[body]));
+  // Link-1 is useful only when it opens a real hand extender (or triggers
+  // Dotscaper); support Link Disciple / Linguriboh / Almiraj when Decoder is absent.
+  const needsLink1Bridge=(has(M.backup,2)&&free(M.backup))||(has(M.wizard,2)&&free(M.wizard))||field.some(c=>c.code===DOTSCAPER);
+  if(!field.some(c=>(c.link??0)>0)&&needsLink1Bridge){
+    const cyberseBodies=expendable
+      .filter(c=>(c.link??0)===0&&(c.race??16777216)===16777216)
+      .sort((a,b)=>Number(b.code===DOTSCAPER)-Number(a.code===DOTSCAPER)||Number(b.code===M.cat)-Number(a.code===M.cat));
+    const cyberseBody=cyberseBodies[0];
+    const link1Step=(code:number,body:InteractionCard)=>{
+      const step=utilityStep(code,'extra');
+      step.op='special_summon';
+      step.nodes=[{op:'select',groups:[[{card:body.code,zone:'monster',sequence:body.sequence}]]}];
+      return step;
+    };
+    if(cyberseBody){
+      if(has(M.decoder,64))add('decoder-bridge',linkStep('decoder',[cyberseBody]));
+      else{
+        if(has(DISCIPLE,64))add('disciple-bridge',link1Step(DISCIPLE,cyberseBody));
+        if(has(M.lingu,64))add('lingu-bridge',link1Step(M.lingu,cyberseBody));
+      }
+    }
+    if(!has(M.decoder,64)&&has(M.almiraj,64)){
+      const lowBody=expendable.find(c=>(c.link??0)===0&&(c.attack??9999)<=1000);
+      if(lowBody)add('almiraj-bridge',link1Step(M.almiraj,lowBody));
+    }
   }
   if(has(M.splash,64)&&free(M.splash)){
     const bodies=expendable.filter(c=>(c.link??0)===0&&(c.race??16777216)===16777216);
@@ -165,6 +200,21 @@ export function malissGrindPrograms(f:InteractionFrame,normalUsed:boolean,allowS
       group=xs;break;
     }
     if(group){const step=R.link(k,[]);step.nodes=[{op:'select',groups:[group.map(c=>({card:c.code,zone:'monster',sequence:c.sequence}))]}];delete step.places;add('link-'+k,step);}
+  }
+  if(!f.banishLocked&&has(LIZARDOSE,64)&&!has(LIZARDOSE,4)&&free(LIZARDOSE)&&!has(M.splash,64)){
+    const spare=expendable.filter(c=>c.code!==M.firewall&&c.code!==M.transcode&&
+      !(c.code===M.binder&&free(M.binder,1))&&!(c.code===M.ransom&&free(M.ransom)));
+    const pair=planLinkMaterials(spare,{rating:2,min:2,max:2,
+      group:xs=>xs[0].code!==xs[1].code&&hasLinkSummonZone(f.cards,xs)&&
+        (xs.some(c=>pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)&&f.lp[0]>300)||
+         own.some(c=>c.location===16&&pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)&&f.lp[0]>300))},
+      c=>pawn.includes(c.code as typeof M.dormouse)&&free(c.code,2)?120:c.code===DISCIPLE||c.code===M.decoder||c.code===M.lingu?90:50);
+    if(pair){
+      const step=utilityStep(LIZARDOSE,'extra');
+      step.op='special_summon';
+      step.nodes=[{op:'select',groups:[pair.map(c=>({card:c.code,zone:'monster',sequence:c.sequence}))]}];
+      add('lizardose-bridge',step);
+    }
   }
   // Set recyclable traps only after using the available resource actions.
   for(const k of ['gwc','mtp','tb'] as const)if(has(M[k],2)&&!has(M[k],8))add('set-'+k,R.ensureSet(k));

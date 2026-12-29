@@ -177,7 +177,13 @@ export function interactionSelection(p:any,purpose:string,f:InteractionFrame):{a
       return 15+unusedAttr-(info.link??1)*5;
     };
   }
-  else if(purpose==='backup-search')rank=c=>c.code===M.wizard&&!own(f).some(x=>x.code===M.wizard&&x.location===2)?100:c.code===M.hare?90:c.code===M.dormouse?80:50;
+  else if(purpose==='backup-search')rank=c=>c.code===M.wizard&&!own(f).some(x=>x.code===M.wizard&&x.location===2)?100:c.code===M.hare?90:c.code===M.dormouse?80:c.code===M.rabbit?75:50;
+  else if(purpose==='lizard-cost')rank=c=>{
+    const floatReady=pawns.has(c.code)&&c.code!==M.hare&&unused(f,c.code,2)&&f.lp[0]>300;
+    if(floatReady)return (c.location===16?120:90)+(c.code===M.dormouse?15:c.code===M.rabbit?10:5);
+    return c.location===16?30:-50;
+  };
+  else if(purpose==='lizard-target')rank=c=>c.controller===1?100+(c.attack??0)/100:c.code===9763474?60:10;
   else if(purpose==='gwc'||purpose==='mtp'){
     const cost=pool.every((x:any)=>x.c.controller===0&&x.c.location===4);
     if(cost){rank=c=>pawns.has(c.code)&&unused(f,c.code,2)?100:c.code===M.hare&&unused(f,M.hare,2)?95:c.code===M.binder&&unused(f,M.binder,2)?85:c.code===M.ransom&&unused(f,M.ransom,2)?80:10;advance=false;}
@@ -205,6 +211,8 @@ export function triggeredInteraction(f:InteractionFrame,card:InteractionCard,eff
     if(card.code===M.backup&&effect===1)return make(R.t('backup','monster',1,[node('backup-search'),R.discard()]),'备援检索并保留后续动点');
   }
   if(card.code===M.decoder&&card.location===16&&effect===0)return make(R.t('decoder','grave'),'解码员补回连接身体');
+  if(card.code===18789533&&(card.location===16||card.location===32&&face(card))&&effect===0)
+    return make({...R.t('decoder',card.location===16?'grave':'banished',0),'card':18789533},'点阵图跳离士补回电子界身体');
   if(card.location===32&&face(card)){
     if(card.code===M.mirror&&effect===1)return make(R.t('mirror','banished',1,[node('mirror-banish'),node('mirror-search')]),'镜中奇像除外后回收卡差和后续动点');
     if(card.code===M.hearts&&effect===1)return make(R.t('hearts','banished',1),'红心除外后复活，恢复场上阻抗');
