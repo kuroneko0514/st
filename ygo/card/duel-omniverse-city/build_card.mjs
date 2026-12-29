@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -819,6 +820,54 @@ function build() {
   };
   fs.writeFileSync(outPath, jsonText, writeOptions);
 
+  let pngManifestFields = {};
+  const coverPngPath = path.join(SRC_DIR, 'cover_rulkallos.png');
+  if (fs.existsSync(coverPngPath)) {
+    const coverBytes = fs.readFileSync(coverPngPath);
+    const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    if (!coverBytes.subarray(0, 8).equals(pngSig)) {
+      throw new Error('Invalid PNG signature for cover_rulkallos.png');
+    }
+    const makePngChunk = (typeStr, dataBuf) => {
+      const typeBuf = Buffer.from(typeStr, 'ascii');
+      const lenBuf = Buffer.alloc(4);
+      lenBuf.writeUInt32BE(dataBuf.length, 0);
+      const crcBuf = Buffer.alloc(4);
+      crcBuf.writeUInt32BE(zlib.crc32(Buffer.concat([typeBuf, dataBuf])) >>> 0, 0);
+      return Buffer.concat([lenBuf, typeBuf, dataBuf, crcBuf]);
+    };
+    const v2Card = { ...card, spec: 'chara_card_v2', spec_version: '2.0' };
+    const charaB64 = Buffer.from(JSON.stringify(v2Card), 'utf8').toString('base64');
+    const ccv3B64 = Buffer.from(JSON.stringify(card), 'utf8').toString('base64');
+    const chunks = [pngSig];
+    for (let pos = 8; pos < coverBytes.length; ) {
+      const len = coverBytes.readUInt32BE(pos);
+      const type = coverBytes.subarray(pos + 4, pos + 8).toString('ascii');
+      const data = coverBytes.subarray(pos + 8, pos + 8 + len);
+      pos += 12 + len;
+      if (type === 'tEXt') {
+        const nul = data.indexOf(0);
+        const key = nul >= 0 ? data.subarray(0, nul).toString('latin1') : '';
+        if (key === 'chara' || key === 'ccv3') continue;
+      }
+      if (type === 'IEND') {
+        chunks.push(makePngChunk('tEXt', Buffer.from(`chara\0${charaB64}`, 'latin1')));
+        chunks.push(makePngChunk('tEXt', Buffer.from(`ccv3\0${ccv3B64}`, 'latin1')));
+      }
+      chunks.push(makePngChunk(type, data));
+    }
+    const pngOutPath = outPath.replace(/\.json$/, '.png');
+    const pngBuf = Buffer.concat(chunks);
+    fs.writeFileSync(pngOutPath, pngBuf, {
+      flag: fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW,
+    });
+    pngManifestFields = {
+      pngOutput: path.relative(__dirname, pngOutPath),
+      pngBytes: pngBuf.length,
+      pngSha256: crypto.createHash('sha256').update(pngBuf).digest('hex'),
+    };
+  }
+
   const sha256 = crypto.createHash('sha256').update(jsonText).digest('hex');
   const manifest = {
     name: meta.name,
@@ -827,6 +876,7 @@ function build() {
     output: path.relative(__dirname, outPath),
     bytes: Buffer.byteLength(jsonText, 'utf8'),
     sha256,
+    ...pngManifestFields,
     counts: {
       greetings: 1 + cardData.alternate_greetings.length,
       lorebookEntries: entries.length,
