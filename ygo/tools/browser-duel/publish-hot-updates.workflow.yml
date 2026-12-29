@@ -14,6 +14,10 @@ on:
       - 'ygo/tools/browser-duel/build_hot_updates.cjs'
       - 'ygo/tools/browser-duel/publish_hot_updates_r2.py'
       - 'ygo/tools/browser-duel/worker-runtime/**'
+      - 'ygo/tests/hot-update-manager.test.mjs'
+      - 'ygo/tests/maliss-lancea-fallback.test.mjs'
+      - 'ygo/tests/all-pilots-runtime-fallback.test.mjs'
+      - 'ygo/tests/deck-library-coverage.test.mjs'
       - '.github/workflows/publish-hot-updates.yml'
 
 concurrency:
@@ -43,6 +47,15 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Run AI pilot fallback & deck coverage gate
+        run: |
+          cd ygo
+          node --experimental-transform-types --test \
+            tests/hot-update-manager.test.mjs \
+            tests/maliss-lancea-fallback.test.mjs \
+            tests/all-pilots-runtime-fallback.test.mjs \
+            tests/deck-library-coverage.test.mjs
 
       - name: Build hot-update bundle
         run: node ygo/tools/browser-duel/build_hot_updates.cjs

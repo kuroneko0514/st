@@ -1,4 +1,8 @@
 node_modules
+.tools/
+.mcp-trash/
+.aws/
+.codex/
 
 .DS_Store
 Thumbs.db
@@ -11,3 +15,7 @@ pnpm-debug.log*
 
 auto-imports.d.ts
 components.d.ts
+
+# Sub-projects
+/ygo/*
+!/ygo/.gitignore

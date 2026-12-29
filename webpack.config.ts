@@ -17,6 +17,7 @@ import unpluginVueComponents from 'unplugin-vue-components/webpack';
 import { VueLoaderPlugin } from 'vue-loader';
 import webpack from 'webpack';
 import WebpackObfuscator from 'webpack-obfuscator';
+import { RESOURCE_VERSION } from './ygo/src/extension/config.ts';
 const require = createRequire(import.meta.url);
 const HTMLInlineCSSWebpackPlugin = require('html-inline-css-webpack-plugin').default;
 
@@ -51,7 +52,7 @@ function common_path(lhs: string, rhs: string) {
 function glob_script_files() {
   const results: string[] = [];
 
-  fs.globSync(`{示例,src}/**/index.{ts,tsx,js,jsx}`)
+  fs.globSync(`{示例,src,ygo,ygo/src}/**/index.{ts,tsx,js,jsx}`)
     .filter(
       file => process.env.CI !== 'true' || !fs.readFileSync(path.join(import.meta.dirname, file)).includes('@no-ci'),
     )
@@ -76,7 +77,7 @@ function glob_script_files() {
 
 const config: Config = {
   port: 6621,
-  entries: glob_script_files().map(parse_entry),
+  get entries() { return glob_script_files().map(parse_entry); },
 };
 
 let io: Server;
@@ -214,7 +215,9 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
       path: path.join(
         import.meta.dirname,
         'dist',
-        path.relative(import.meta.dirname, script_filepath.dir).replace(/^[^\\/]+[\\/]/, ''),
+        path.relative(import.meta.dirname, script_filepath.dir).startsWith('ygo')
+          ? path.relative(import.meta.dirname, script_filepath.dir)
+          : path.relative(import.meta.dirname, script_filepath.dir).replace(/^[^\\/]+[\\/]/, ''),
       ),
       chunkFilename: `${script_filepath.name}.[contenthash].chunk.js`,
       asyncChunks: true,
@@ -577,4 +580,182 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
   });
 }
 
-export default config.entries.map(parse_configuration);
+function extensionConfigurations(mode: 'production' | 'development', output?: string): webpack.Configuration[] {
+  const root = path.join(import.meta.dirname, 'ygo');
+  const extension = path.join(root, 'src/extension');
+  const resources = path.join(root, 'src/core/resources');
+  const live = path.join(root, 'experiments/browser-duel/live');
+  const baseline = path.join(root, 'work/browser-duel/20261029-W04/site');
+  const outputRoot = path.resolve(output ?? path.join(import.meta.dirname, 'dist/mdpro3-duel'));
+  const gameOutput = path.join(outputRoot, 'game');
+  const coreHost = path.join(baseline, 'core-host.mjs');
+  const session = path.join(live, 'session.ts');
+  const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8'));
+  const resourceImports =
+    "import { resourceFetch, resourceModuleURL } from '@mdpro3/ResourceLoader';\n" +
+    "import { runtimeURL } from '@mdpro3/ResourceConfig';\n";
+  let workerFile = '', gameHash = '';
+  const compilationResult = (name: string, receive: (stats: webpack.Stats) => void) => ({
+    apply(compiler: webpack.Compiler) {
+      compiler.hooks.done.tap(name, stats => { if (!stats.hasErrors()) receive(stats); });
+    },
+  });
+  const transpile = {
+    test: /\.[cm]?ts$/,
+    loader: require.resolve('ts-loader'),
+    options: {
+      configFile: path.join(import.meta.dirname, 'tsconfig.json'),
+      transpileOnly: true,
+      onlyCompileBundledFiles: true,
+    },
+  };
+  const minimizer = [new TerserPlugin({ parallel: false, extractComments: false })];
+  const worker: webpack.Configuration = {
+    name: 'extension-worker', mode, devtool: false, target: 'webworker',
+    entry: path.join(root, 'src/core/duel/browser/duel-worker.ts'),
+    experiments: { outputModule: true },
+    output: {
+      path: gameOutput, filename: 'duel-worker.[contenthash:16].mjs',
+      chunkFilename: 'pilot.[name].[contenthash:12].mjs', publicPath: '', library: { type: 'module' },
+    },
+    resolve: {
+      extensions: ['.ts', '.mts', '.mjs', '.js', '.json'],
+      alias: {
+        '@mdpro3': resources,
+        './core-host.mjs$': coreHost,
+        './session.mjs$': session,
+        './protocol.mjs$': path.join(live, 'protocol.ts'),
+        './random.mjs$': path.join(live, 'random.ts'),
+      },
+      fallback: { module: false, fs: false, path: false, crypto: false },
+    },
+    module: { rules: [transpile] },
+    plugins: [
+      {
+        apply(compiler) {
+          compiler.hooks.compilation.tap('ExtensionWorkerResources', compilation => {
+            // Adapt the same pinned core and LiveDuel sources as the standalone author build.
+            webpack.NormalModule.getCompilationHooks(compilation).readResource.for(undefined).tap(
+              { name: 'ExtensionWorkerResources', stage: -100 },
+              ({ resourcePath }) => {
+                if (resourcePath === session) {
+                  return resourceImports + fs.readFileSync(session, 'utf8')
+                    .replace(/import\s*\{\s*createWindbot\s*\}\s*from\s*['"]\.\/windbot\/client\.mjs['"];?/, '')
+                    .replace('fetch(path)', 'resourceFetch(runtimeURL(path))')
+                    .replace('await createWindbot(', 'await unsupportedWindbot(') +
+                    "\nfunction unsupportedWindbot(_: unknown): never { throw Error('This worker uses TypeScript pilots'); }";
+                }
+                if (resourcePath === coreHost) {
+                  return resourceImports + fs.readFileSync(coreHost, 'utf8')
+                    .replace("import createOcgcore from './ocgcore.mjs';", '')
+                    .replace('fetch(path)', 'resourceFetch(runtimeURL(path))')
+                    .replace(
+                      'const module=await createOcgcore();',
+                      `const { default: createOcgcore } = await import(/* webpackIgnore: true */ await resourceModuleURL(runtimeURL('ocgcore.mjs')));
+    const wasm = await resourceFetch(runtimeURL('ocgcore.wasm'));
+    const module = await createOcgcore({ locateFile: name => runtimeURL(name), wasmBinary: new Uint8Array(await wasm.arrayBuffer()) });`,
+                    );
+                }
+                return undefined;
+              },
+            );
+          });
+        },
+      },
+      compilationResult('FindPackagedWorker', stats => {
+        const file = stats.compilation.entrypoints.get('main')?.getFiles().find(name => name.endsWith('.mjs'));
+        if (!file) throw Error('找不到打包后的决斗 Worker');
+        workerFile = file;
+      }),
+    ],
+    optimization: { minimizer },
+  };
+  const gameBase: webpack.Configuration = require('./ygo/tools/native-field-preview.config.cjs');
+  const game: webpack.Configuration = {
+    ...gameBase,
+    name: 'extension-game', dependencies: ['extension-worker'], mode, devtool: false,
+    entry: path.join(extension, 'game-entry.ts'),
+    output: {
+      path: gameOutput, filename: 'game.[contenthash:16].js',
+      chunkFilename: '[name].[contenthash:16].js', publicPath: 'auto',
+    },
+    plugins: [
+      ...gameBase.plugins!.filter(plugin => !(plugin instanceof HtmlWebpackPlugin)),
+      new HtmlWebpackPlugin({
+        title: manifest.display_name,
+        scriptLoading: 'defer',
+        templateContent: '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MDPro3 决斗</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030712;color:#eee}</style></head><body><div id="ygo-app" role="main">正在加载游戏程序…</div></body></html>',
+      }),
+      new webpack.DefinePlugin({
+        __MDPRO3_RESOURCE_VERSION__: JSON.stringify(RESOURCE_VERSION),
+        __MDPRO3_LOCAL_WORKER__: webpack.DefinePlugin.runtimeValue(() => JSON.stringify('./' + workerFile), true),
+      }),
+      {
+        apply(compiler: webpack.Compiler) {
+          compiler.hooks.thisCompilation.tap('CopyBasisTranscoder', compilation => {
+            compilation.hooks.processAssets.tap({
+              name: 'CopyBasisTranscoder', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE,
+            }, () => {
+              const basisDir = path.join(import.meta.dirname, 'node_modules/three/examples/jsm/libs/basis');
+              for (const file of ['basis_transcoder.js', 'basis_transcoder.wasm']) {
+                const source = path.join(basisDir, file);
+                if (!fs.existsSync(source)) continue;
+                compilation.fileDependencies.add(source);
+                compilation.emitAsset(`basis/${file}`, new webpack.sources.RawSource(fs.readFileSync(source)));
+              }
+            });
+          });
+        },
+      },
+      compilationResult('FindGameBuildId', stats => { gameHash = stats.hash ?? ''; }),
+    ],
+    optimization: { minimizer },
+  };
+  const host: webpack.Configuration = {
+    name: 'extension-host', dependencies: ['extension-game'], mode, devtool: false, target: 'web',
+    entry: path.join(extension, 'index.ts'),
+    experiments: { outputModule: true },
+    output: { path: outputRoot, filename: 'index.[contenthash:16].js', library: { type: 'module' } },
+    resolve: { extensions: ['.ts', '.js'], extensionAlias: { '.js': ['.ts', '.js'] } },
+    module: { rules: [transpile], parser: { javascript: { importMeta: false, url: false } } },
+    plugins: [
+      new webpack.DefinePlugin({
+        __MDPRO3_EXTENSION_BUILD__: webpack.DefinePlugin.runtimeValue(() => JSON.stringify(gameHash), true),
+      }),
+      {
+        apply(compiler) {
+          compiler.hooks.thisCompilation.tap('ExtensionLayout', compilation => {
+            const files = ['style.css', 'ygo-duel-card.regex.json', 'capability-contract.json', 'README.md'];
+            compilation.hooks.processAssets.tap({
+              name: 'ExtensionLayout', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE,
+            }, () => {
+              for (const file of files) {
+                const source = path.join(extension, file);
+                compilation.fileDependencies.add(source);
+                compilation.emitAsset(file, new webpack.sources.RawSource(fs.readFileSync(source)));
+              }
+            });
+            compilation.hooks.processAssets.tap({
+              name: 'ExtensionLayoutManifest', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT,
+            }, () => {
+              const js = compilation.entrypoints.get('main')?.getFiles().find(name => name.endsWith('.js'));
+              if (!js) throw Error('找不到打包后的宿主入口');
+              const source = path.join(extension, 'manifest.json');
+              compilation.fileDependencies.add(source);
+              const content = JSON.parse(fs.readFileSync(source, 'utf8'));
+              compilation.emitAsset('manifest.json', new webpack.sources.RawSource(JSON.stringify({ ...content, js }, null, 2) + '\n'));
+            });
+          });
+        },
+      },
+    ],
+    optimization: { minimizer },
+  };
+  return [worker, game, host];
+}
+
+export default function configurations(env: { extension?: boolean; output?: string } | undefined, argv: { mode?: string }) {
+  return env?.extension
+    ? extensionConfigurations(argv.mode === 'development' ? 'development' : 'production', env.output)
+    : config.entries.map(entry => parse_configuration(entry)(env, argv));
+}

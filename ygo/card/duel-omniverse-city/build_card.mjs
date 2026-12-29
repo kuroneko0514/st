@@ -412,14 +412,18 @@ function build() {
     }
     return { main, extra, side };
   }
-  function resolveDeckCards(matchKw) {
+  function resolveDeckCards(matchKw, deckId) {
     if (!matchKw) return { main: [], extra: [], side: [] };
     const found = deckLibrary.find(item =>
       item.id === matchKw ||
       String(item.name || '').includes(matchKw) ||
       String(item.archetype || '').includes(matchKw)
     );
-    return found && found.ydk ? parseYdkText(found.ydk) : { main: [], extra: [], side: [] };
+    const parsed = found && found.ydk ? parseYdkText(found.ydk) : { main: [], extra: [], side: [] };
+    if (!found || parsed.main.length === 0) {
+      throw new Error(`Featured deck "${deckId}" failed to resolve match ${JSON.stringify(matchKw)} in DeckLibrary.json`);
+    }
+    return parsed;
   }
 
   const FEATURED_DECKS = [
@@ -430,18 +434,18 @@ function build() {
     { id: 'blueeyes', name: '青眼白龙', jp: 'ブルーアイズ', color: '#2563eb', match: '青眼 · 经典原版轴' },
     { id: 'darkmagician', name: '黑魔术师', jp: 'ブラック・マジシャン', color: '#7c3aed', match: '黑魔术师 · 经典原版轴' },
     { id: 'redeyes', name: '真红眼黑龙', jp: 'レッドアイズ', color: '#dc2626', match: '真红眼龙骑士 · 经典原版轴' },
-    { id: 'hero', name: '英雄 HERO', jp: 'Ｅ・ＨＥＲＯ', color: '#ea580c', match: '英雄 · 基准主力轴' },
+    { id: 'hero', name: '英雄 HERO', jp: 'Ｅ・ＨＥＲＯ', color: '#ea580c', match: 'hero/hero_vision_handtrap' },
     { id: 'stardust', name: '星尘同调', jp: 'スターダスト', color: '#0284c7', match: 'speedroid/speedroid_quasar' },
     { id: 'utopia', name: '希望皇霍普', jp: 'ホープ', color: '#d97706', match: '希望皇 霍普 · 上位竞技轴' },
     { id: 'oddeyes', name: '异色眼灵摆', jp: 'オッドアイズ', color: '#059669', match: '异色眼 · 纯本家轴' },
     { id: 'code_talker', name: '码语者', jp: 'コード・トーカー', color: '#2563eb', match: '码语者 · 纯本家轴' },
-    { id: 'tenpai', name: '天杯龙', jp: '天盃龍', color: '#ea580c', match: '天杯龙 · 天杯龙轴' },
+    { id: 'tenpai', name: '天杯龙', jp: '天盃龍', color: '#ea580c', match: 'tenpai/tenpai_pure_sangen' },
     { id: 'snakeeye', name: '蛇眼', jp: 'スネークアイ', color: '#0284c7', match: '蛇眼 · 纯本家轴' },
     { id: 'yubel', name: '尤贝尔', jp: 'ユベル', color: '#9333ea', match: '尤贝尔 · 经典原版轴' },
     { id: 'branded', name: '烙印', jp: '烙印', color: '#b91c1c', match: '烙印／阿不思 · 经典原版轴' },
-    { id: 'whiteforest', name: '白森林', jp: '白き森', color: '#38bdf8', match: '白森林 · wf toy' },
+    { id: 'whiteforest', name: '白森林', jp: '白き森', color: '#38bdf8', match: 'whiteforest/wf_toy' },
     { id: 'voiceless', name: '肃声', jp: '粛声', color: '#60a5fa', match: '肃声 · 纯本家轴' },
-    { id: 'kashtira', name: '俱舍怒威族', jp: 'クシャトリラ', color: '#be123c', match: '俱舍怒威族 · 经典原版轴' },
+    { id: 'kashtira', name: '俱舍怒威族', jp: 'クシャトリラ', color: '#be123c', match: 'kashtira/AI_Kashtira' },
     { id: 'dragonmaid', name: '半龙女仆', jp: 'ドラゴンメイド', color: '#0d9488', match: '半龙女仆 · 纯本家轴' },
     { id: 'eviltwin', name: '邪恶★双子', jp: 'Evil★Twin', color: '#db2777', match: '直播双子 · 纯本家轴' },
     { id: 'exosister', name: '驱魔姐妹', jp: 'エクソシスター', color: '#c026d3', match: '驱魔姐妹 · 经典原版轴' },
@@ -455,7 +459,7 @@ function build() {
     { id: 'crusadia', name: '圣像 / 机界骑士', jp: '星遺物・ジャックナイツ', color: '#4f46e5', match: '' },
   ];
   const featuredDecks = FEATURED_DECKS.map(d => {
-    const cards = resolveDeckCards(d.match);
+    const cards = resolveDeckCards(d.match, d.id);
     return {
       id: d.id,
       name: d.name,
