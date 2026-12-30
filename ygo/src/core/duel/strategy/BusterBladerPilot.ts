@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { calledRevivalTargetInstance, DRAW_HAND_TRAPS, expandFieldFirstSelection, isDrawTax } from './SharedUtilityPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -717,7 +718,7 @@ class Policy {
     const spare = bodies.filter(x => !BOSSES.has(x.code));
     const sevens = bodies.filter(x => level(x) === 7 && !typed(x, XYZ));
     const expendableSevens = spare.filter(x => level(x) === 7 && !typed(x, XYZ));
-    if (typed(c, XYZ) && sevens.length >= 2 && expendableSevens.length < 2 && c.code !== C.hope && c.code !== C.eclipse) return BLOCK;
+    if (c.code !== C.typhon && typed(c, XYZ) && sevens.length >= 2 && expendableSevens.length < 2 && c.code !== C.hope && c.code !== C.eclipse) return BLOCK;
     if (this.battlePlan && this.s.phase === MP1 && [C.bident, C.transcendent].some(code => c.code === code) &&
         this.board.some(x => x.code === C.chundra && !this.usedEffect(C.chundra, 1))) return BLOCK;
     switch (c.code) {
@@ -781,7 +782,7 @@ class Policy {
       }
       case C.typhon: {
         const highest = Math.max(...this.board.filter(face).map(atk));
-        const materials = spare.filter(x => !typed(x, TOKEN));
+        const materials = this.board.filter(x => face(x) && !typed(x, TOKEN) && (disabled(x) || !BOSSES.has(x.code)));
         const alternate = materials.some(x => atk(x) === highest);
         const pair = materials.filter(x => level(x) === 12 && !typed(x, XYZ | LINK)).length >= 2;
         return this.s.turn > 1 && this.foeFace && (alternate || pair) ? 257 : BLOCK;
@@ -1964,7 +1965,8 @@ class Policy {
         (FUSION_SOURCES.has(source.code) || m.intent?.kind === 'summon'));
     const knownHint = integer(hint, 500, 534) || integer(hint, 549, 556) || integer(hint, 560, 575);
     if (!source.code && !material && !knownHint) this.fail(`selection has no recognized source or hint ${hint}`);
-    const protectedBoss = (c: Card) => c.controller === 0 && c.location === MZ && LOCK_BOSSES.has(c.code);
+    const protectedBoss = (c: Card) => c.controller === 0 && c.location === MZ && LOCK_BOSSES.has(c.code) &&
+      !(source.code === C.typhon && m.intent?.kind === 'summon' && m.intent.card.code === C.typhon && disabled(c));
     if (linkOrXyz && selected.some(protectedBoss)) this.fail('a protected boss is already selected as material');
     const strict = linkOrXyz || source.code === C.ip && extra;
     const order = rank(pool, c => {
@@ -2050,6 +2052,8 @@ class Policy {
       if (!yes) this.m.declinedAttacks.add(slot(attacker));
     }
     else if (this.p.opcode === 12 && c) yes = this.activate(c, source.description) > 0;
+    else if (this.p.opcode === 13 && this.p.description === C.typhon * 16)
+      yes = this.m.intent?.kind === 'summon' && this.m.intent.card.code === C.typhon;
     else if (this.p.opcode === 13 && code === C.drillbeam && i === 0) {
       // Lua asks during cost payment. Declining the reveal is legal when the field satisfies the cost.
       yes = !this.board.some(card => {
@@ -2279,6 +2283,7 @@ class Policy {
 }
 
 export class BusterBladerPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: BusterBladerDeck;
   private readonly physicalMain: readonly number[];
   private readonly memory = new Observation();
@@ -2307,7 +2312,8 @@ export class BusterBladerPilot {
     const view = artworkView({ ...state, prompt });
     this.memory.observe(view, history);
     if (prompt.opcode !== 26) this.memory.pendingMaterial = undefined;
-    const decision = new Policy(view, view.prompt, this.memory, this.deck, this.physicalMain,
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt, this.memory, this.deck, this.physicalMain,
       { ...prompt, announceCards }).answer();
     const active = (code: number, location: number) => view.cards.some(c => c.controller === 0 &&
       c.code === code && c.location === location && live(c));

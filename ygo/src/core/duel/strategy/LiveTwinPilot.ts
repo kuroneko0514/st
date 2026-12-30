@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusBase, zeusMaterial, zeusReload, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -2224,6 +2225,7 @@ class Policy {
 }
 
 export class LiveTwinPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: LiveTwinDeck;
   private readonly memory = new Memory();
   private readonly trace: Array<{ turn: number; opcode: number; code?: number; reason: string }> = [];
@@ -2245,7 +2247,8 @@ export class LiveTwinPilot {
     const { announceCards, ...prompt } = state.prompt;
     const view = artworkView({ ...state, prompt });
     this.memory.observe(view, history);
-    const decision = new Policy(view, { ...view.prompt, announceCards }, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, { ...view.prompt, announceCards }, this.memory, this.deck).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: view.prompt.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -2231,6 +2232,7 @@ class Policy {
 }
 
 export class MarincessPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: MarincessDeck;
   private readonly physicalMain: readonly number[];
   private readonly memory = new Memory();
@@ -2255,7 +2257,7 @@ export class MarincessPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Policy(view, view.prompt!, state, this.memory, this.deck, this.physicalMain).answer();
+    return this.cardPolicy.answer(view, history) ?? new Policy(view, view.prompt!, state, this.memory, this.deck, this.physicalMain).answer();
   }
 
   status() {

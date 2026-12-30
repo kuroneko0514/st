@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import type { NativePrompt } from '../NativeDuelClient.ts';
 // @ts-ignore The Node test runner requires .ts, which the root tsconfig does not enable.
 import { sourceFieldSendable } from '../SourceSelection.ts';
@@ -719,7 +720,7 @@ class Policy {
   }
 
   private myMzBossCount(): number {
-    return this.myMz.filter(c => face(c) && BOSS_MONSTERS.has(c.code)).length;
+    return this.myMz.filter(c => face(c) && !disabled(c) && BOSS_MONSTERS.has(c.code)).length;
   }
 
   private oppFaceMonsters(): RdaCard[] {
@@ -1765,6 +1766,8 @@ class Policy {
       const attacker = this.obs.lastAttacker;
       yes = !!attacker && !this.obs.declinedAttacks.has(slot(attacker)) &&
         (this.oppMz.length ? this.oppMz.some(target => this.attackTargetValue(attacker, target) > 0) : !this.obs.directLock);
+    } else if (opcode === 13 && this.p.description === C.tyPhon * 16) {
+      yes = this.obs.lastIntentCode === C.tyPhon;
     } else if (this.p.forced || c?.forced) {
       yes = true;
     } else if (opcode === 12) {
@@ -2444,6 +2447,7 @@ class Policy {
 }
 
 export class RedDragonArchfiendPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: RdaDeck;
   private readonly observation = new Observation();
   private readonly trace: Trace[] = [];
@@ -2472,7 +2476,8 @@ export class RedDragonArchfiendPilot {
       }
     }
     this.observation.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

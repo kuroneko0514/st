@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { calledEffectTarget, calledRevivalTargetInstance, drawHandTrapScore, isDrawTax, type UtilityFrame } from './SharedUtilityPolicy.ts';
@@ -2635,6 +2636,7 @@ class Engine {
 }
 
 export class YummyPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2654,7 +2656,7 @@ export class YummyPilot {
       this.memory.mapTarget = 0;
     }
     const engine = new Engine(view, prompt, this.deck, this.memory);
-    const decision = engine.answer();
+    const decision = this.cardPolicy.answer(view, history) ?? engine.answer();
     this.memory.record(state.turn, prompt.opcode, decision);
     return decision;
   }

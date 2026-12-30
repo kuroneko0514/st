@@ -1,3 +1,5 @@
+import { CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import type { NativePrompt } from '../NativeDuelClient';
@@ -1023,7 +1025,7 @@ class Engine {
     // 18. Generic Extra Deck effects on our turn
     if (c.code === MK.sheridan && c.location === MZ) return this.foes.length + this.foeSz.length ? 223 : -100;
     if (c.code === MK.albaLenatus && c.location === GY) return 210;
-    if (c.code === MK.typhon && c.location === MZ && this.foes.length > 0) return 195;
+    if (c.code === MK.typhon && c.location === MZ) return !effectDisabled(c) && this.foes.length ? 195 : -100;
     if (c.code === MK.zeus && c.location === MZ) return this.scoreChainActivate(c, desc);
     if (c.code === MK.breakSword && c.location === MZ && (this.foes.length > 0 || this.foeSz.length > 0)) return 188;
     if (c.code === MK.accesscode && c.location === MZ && (this.foes.length > 0 || this.foeSz.length > 0)) return 204;
@@ -1074,6 +1076,8 @@ class Engine {
     // 2. Dogmatika Maximus / Kristya from Hand
     if (c.code === MK.maximus && c.location === HAND) return 204;
     if (c.location === EXTRA) {
+      if (c.code === MK.underworldGoddess)
+        return goddessMaterials(this.cards)?.some(x => x.controller === 1 && (x.attack ?? 0) >= 3000) ? 218 : -50;
       if (c.code === MK.sheridan) return this.foes.length + this.foeSz.length >= 2 ? 210 : -35;
       if (c.code === MK.armoredLancer) return this.s.turn > 1 && this.s.phase === 4 &&
         this.foes.some(m => isFaceUp(m) && !isDefense(m) && !m.disabled) && !this.hasReflectUnitOnBoard() ? 216 : -45;
@@ -1311,6 +1315,8 @@ class Engine {
     if (c.code === MK.zeus && c.location === MZ)
       return zeusReload(desc) ? 220 : zeusWipe(c, this.buildUtilityFrame().chains, zeusGain(this.cards, c) >= 60) ? 255 : -100;
     if (c.code === MK.spLittleKnight) return this.scoreLittleKnight(c, desc);
+    if (c.code === MK.unicorn && c.location === MZ)
+      return this.hand.length && (this.foes.length || this.foeSz.length) ? 235 : -100;
     // 1. Free triggers!
     if (c.code === MK.huLi && c.location === MZ) return 265; // Equipped -> search Mikanko Trap!
     if (c.code === MK.armoredLancer && c.location === MZ) {
@@ -1728,7 +1734,7 @@ class Engine {
     }
     if (pool.some(x => x.controller === 1) && (
       src === MK.ntss || src === MK.albazEcclesia || src === MK.mayowashidori || src === MK.kagura ||
-      src === MK.spLittleKnight || src === MK.breakSword || src === MK.accesscode || src === MK.typhon ||
+      src === MK.spLittleKnight || src === MK.breakSword || src === MK.unicorn || src === MK.accesscode || src === MK.typhon ||
       src === MK.imperm || src === MK.called || src === MK.droplet || src === MK.libroDoombroker ||
       src === MK.libroOrigin || src === MK.charles || src === MK.superPoly
     )) {
@@ -2083,6 +2089,7 @@ class Engine {
 }
 
 export class MikankoPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2094,7 +2101,8 @@ export class MikankoPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

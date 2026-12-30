@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
@@ -458,6 +459,7 @@ class Memory {
 }
 
 export class BlackwingPilot {
+  private readonly cardPolicy = new CardPolicy();
   readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -479,7 +481,7 @@ export class BlackwingPilot {
     const state = artworkView(printed);
     this.memory.observe(state, messages);
     if (!state.prompt || state.prompt.player === 1) return;
-    return new Window(state, state.prompt, this.memory, this.deck, printed).answer();
+    return this.cardPolicy.answer(state, messages) ?? new Window(state, state.prompt, this.memory, this.deck, printed).answer();
   }
 }
 

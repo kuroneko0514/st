@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
 import { planLinkMaterials, hasLinkSummonZone, type LinkMaterialRule } from './SharedLinkMaterials.ts';
@@ -126,7 +127,7 @@ export const TEARLAMENTS = {
   instantFusion: 1845204,
 } as const;
 
-const M = TEARLAMENTS;
+const M = { ...TEARLAMENTS, bagooska: 90590303 } as const;
 const fusers = new Set<number>([M.merrli, M.havnis, M.scheiren]);
 const tearMonsters = new Set<number>([M.merrli, M.havnis, M.scheiren, M.reinoheart, M.tearKashtira, M.kitkallos, M.rulkallos, M.kaleido]);
 const tearCards = new Set<number>([...tearMonsters, M.perlereino, M.scream, M.sulliek, M.cryme, M.metanoise, M.heartbeat, M.grief]);
@@ -138,7 +139,7 @@ const horusMonsters = new Set<number>([M.imsety, M.hapi, M.duamutef, M.qebehsenu
 const bystials = new Set<number>([M.magnamhut, M.druiswurm, M.saronir]);
 const bosses = new Set<number>([
   M.rulkallos, M.kaleido, M.stapelia, M.baronne, M.dragster, M.dweller, M.winda, M.avramax, M.goddess,
-  M.grapha, M.hopeHarbinger, M.zeus, M.sp, M.redoer,
+  M.grapha, M.hopeHarbinger, M.zeus, M.sp, M.redoer, M.bagooska,
 ]);
 const starters = new Set<number>([
   M.perlereino, M.reinoheart, M.scheiren, M.diviner, M.merrli,
@@ -209,6 +210,7 @@ const effect = (c: Card) =>
     : 0;
 
 export class TearlamentsPilot {
+  private readonly cardPolicy = new CardPolicy();
   private materialPlan: Card[] = [];
   private attackedBodies = new Set<string>();
   private cursor = 0;
@@ -454,6 +456,8 @@ export class TearlamentsPilot {
     this.observe(messages, state.turn);
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
 
     for (const c of state.cards) {
       if (c.code && c.type && (c.controller===0 || c.location===16 || c.location===32&&face(c) || [4,8].includes(c.location)&&face(c)))
@@ -762,6 +766,11 @@ export class TearlamentsPilot {
         const lv4 = spare.filter(x => x.level === 4 && x.code !== M.kitkallos);
         return !has(id, 4) && lv4.length >= 2 ? (state.turn === 1 ? 352 : 342) : -1;
       }
+      if (id === M.bagooska) {
+        // A fallback for the sidecar build. Do not blank an established interruption.
+        return !hasLiveTerminal && (state.turn === 1 || state.phase === 256) &&
+          spare.filter(x => face(x) && x.level === 4).length >= 2 ? 215 : -1;
+      }
       if (id === M.redoer) {
         const lv4 = spare.filter(x => x.level === 4 && x.code !== M.kitkallos);
         const hasTearLv4 = lv4.some(x => tearMonsters.has(x.code));
@@ -973,6 +982,8 @@ export class TearlamentsPilot {
         return counter(c, 'spell_trap_chain', 0, 75);
       }
       if (id === M.ntss) return enemy.some(x => [4, 8].includes(x.location) && remove(x) > 0) ? 350 : -1;
+      if (id === M.garura && c.location === 16)
+        return !this.drawLocked && !this.enemyDwellerActive && ownDeckCount > 1 ? 335 : -1;
       if (id === M.winda) return 320;
 
       // Shufflers (Mudora / Keldo)
@@ -1204,7 +1215,7 @@ export class TearlamentsPilot {
 
     const enemyHasChaosMax = enemies.some(x => face(x) && x.code === 55410871);
     const position = (c: Card) => {
-      if (state.turn === 1 && ours) return 4;
+      if (c.code === M.bagooska || state.turn === 1 && ours) return 4;
       if (enemyHasChaosMax) {
         const atk = c.attack ?? 0,
           def = c.defense ?? 0;

@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
@@ -2147,6 +2148,7 @@ function validCard(value: unknown): value is Card {
 }
 
 export class DddPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: DddDeck;
   private readonly variant: Variant;
   private readonly obs = new Observation();
@@ -2180,7 +2182,8 @@ export class DddPilot {
     const view = artworkView({ ...state, prompt });
     this.obs.observe(view.turn, messages);
     this.obs.seeSetSpells(view.cards);
-    const decision = new Policy(view, { ...view.prompt, announceCards }, this.obs, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, { ...view.prompt, announceCards }, this.obs, this.deck).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: p.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

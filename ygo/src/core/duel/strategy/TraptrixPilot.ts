@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain, typhonReturn } from './SharedBreakerPolicy.ts';
 import { zeusReload, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -1381,11 +1383,11 @@ class Policy {
       this.foes.some(x => atk(x) >= ((ally.position ?? ATTACK) & ATTACK ? atk(ally) : ally.defense ?? 0));
   }
   private wipe(source: Card, destroy: boolean) {
-    const mode = destroy ? 'destroy' : 'send';
-    const benefits = this.foesOnField.reduce((n, c) => n + (destroy ? this.removal(c, mode, false) :
-      zeusThreat(c, this.removal(c, mode, false))), 0);
-    const losses = this.own.filter(x => field(x) && !sameCard(x, source) &&
-      !(destroy && this.live(C.rafflesia) && x.code !== C.rafflesia && TRAPTRIX.has(x.code)))
+    if (destroy) return excitonGain(this.state, source, c =>
+      this.threatened(c) || this.live(C.rafflesia) && c.code !== C.rafflesia && TRAPTRIX.has(c.code) ?
+        0 : this.retain(c) * 0.72, c => this.removal(c, 'destroy', false));
+    const benefits = this.foesOnField.reduce((n, c) => n + zeusThreat(c, this.removal(c, 'send', false)), 0);
+    const losses = this.own.filter(x => field(x) && !sameCard(x, source))
       .reduce((n, x) => n + (this.threatened(x) ? 0 : this.retain(x) * 0.72), 0);
     return benefits - losses;
   }
@@ -1565,7 +1567,7 @@ class Policy {
       case C.sargas: return this.board.some(x => x.code === C.merrymaker && this.therionRoute() ||
         x.level === 8 && !boss(x)) ? 276 : BLOCK;
       case C.exciton:
-        return this.state.turn > 1 && this.foesOnField.length >= 3 && this.wipe(c, true) >= 100 ? 245 : BLOCK;
+        return this.state.turn > 1 && !this.lethal() && this.wipe(c, true) >= 100 ? 245 : BLOCK;
       case C.dugares:
         return this.state.phase === MP1 && this.state.turn > 1 && !this.lethal() &&
           this.dugaresDamage(c) >= this.state.lp[1] ? 237 : BLOCK;
@@ -2123,6 +2125,7 @@ class Policy {
     if (material || code === C.zeus && this.m.intent?.kind === 'summon' && c.location === MZ)
       return this.materialScore(c, code);
     if (c.location === OVERLAY || hint === H.detach) return this.materialScore({ ...c, location: OVERLAY }, code);
+    if (code === C.typhon && !source.hostile && c.location === MZ) return typhonReturn(c);
     const rikkaRelease = hint === H.release || code === C.hellebore && index === 1 && c.location === MZ && !hint;
     if (c.controller === 1) {
       if (rikkaRelease && c.location === MZ && RIKKA_COSTS.has(code)) {
@@ -2465,6 +2468,7 @@ class Policy {
 
 
 export class TraptrixPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: TraptrixDeck;
   private readonly observation = new Observation();
   private readonly trace: (Omit<Decision, 'answer'> & { turn: number; opcode: number })[] = [];
@@ -2490,7 +2494,8 @@ export class TraptrixPilot {
     const view = artworkView({ ...state, prompt: state.prompt });
     try {
       this.observation.observe(view, history);
-      const decision = new Policy(view, view.prompt, this.observation, this.deck).answer();
+      const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt, this.observation, this.deck).answer();
       this.decisions++;
       this.trace.push({ turn: state.turn, opcode: view.prompt.opcode, reason: decision.reason, code: decision.code });
       if (this.trace.length > 32) this.trace.shift();

@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { guardNormalSummon, isBattleAttackTargetPrompt, solveSelectSum, solveWeightedTribute } from './SharedPilotGuardrails.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import { publicFieldRemovalValue, publicGraveRemovalValue, publicMonsterEffectTax, publicXyzMaterialRemovalValue, publicBattleAttackValue, REFLECT_DAMAGE_MONSTERS } from './SharedOpponentEvaluation.ts';
@@ -95,6 +97,7 @@ const choiceDescription = (choice: { descriptionId?: number; card?: Card }) =>
 const optionDescription = (choice: { descriptionId?: number; label: string }) => choice.descriptionId ?? Number(choice.label);
 const sameSlot = (a: Card, b: Card) => a.location === b.location && a.sequence === b.sequence && a.code === b.code;
 export class LabrynthPilot {
+  private readonly cardPolicy = new CardPolicy();
   private cursor = 0;
   private eventTurn = 0;
   private namedNegation = new PublicNamedNegation();
@@ -329,6 +332,8 @@ export class LabrynthPilot {
     }
     this.cursor = messages.length;
     if (!p || p.player !== undefined && p.player !== 0) return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     if (typeof p.hint === 'number') this.hint = p.hint;
     const deckCount = state.counts?.[0]?.[1];
     if (this.backJackTopTrap && this.backJackTopTrap.deckCount !== deckCount)
@@ -892,7 +897,7 @@ export class LabrynthPilot {
     const score = (c: Card): number => {
       c = { ...cards.find(x => x.controller === 0 && x.location === c.location && x.sequence === c.sequence), ...c };
       // A hand activation can still draw a response and open an Arias chain.
-      if ((c.status ?? 0) & 1 || (c.location === 16 && this.namedNegation.active(c.code, this.eventTurn))) return -1;
+      if (effectDisabled(c) || (c.location === 16 && this.namedNegation.active(c.code, this.eventTurn))) return -1;
       if (c.location === 8 && this.blockedColumns.has(c.sequence)) return -1;
       if (c.code === C.big && (c.location === 16 ? bigGraveRescue : rescue)) return 240;
       const id = c.code,
@@ -1812,23 +1817,6 @@ export class LabrynthPilot {
         .map((c: Card, i: number) => ({ c, i, v: rank(c) }))
         .sort((a, b) => b.v - a.v);
       if (p.opcode === 23) {
-        if (p.mode === 0) {
-          // Native Synchro prompts separate their mandatory tuner and optional materials.
-          // Search by target total before emitting optional indices.
-          const indices: number[] = [];
-          const find = (start: number, left: number): boolean => {
-            if (!left) return sourceFieldSendable(p, indices);
-            for (let i = start; i <= ranked.length - left; i++) {
-              indices.push(ranked[i].i);
-              if (find(i + 1, left - 1)) return true;
-              indices.pop();
-            }
-            return false;
-          };
-          if(p.min===0&&sourceFieldSendable(p, indices)) return emit({ indices }, 'use exact mandatory Synchro materials');
-          for (let n = Math.max(1, p.min ?? 1); n <= Math.min(p.max || ranked.length, ranked.length); n++)
-            if (find(0, n)) return emit({ indices }, 'select exact native Synchro material total');
-        }
         const indices = solveSelectSum(p, c => rank(c as Card));
         if (indices) return emit({ indices }, 'select legal native SELECT_SUM materials');
         throw new Error('Labrynth: no native material group satisfies SELECT_SUM');

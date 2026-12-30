@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 // @ts-ignore Native Node execution requires .ts extensions and the root tsconfig omits allowImportingTsExtensions.
 import { sourceFieldSendable } from '../SourceSelection.ts';
@@ -1358,7 +1360,8 @@ class Engine {
     }
     if (code === C.typhon) {
       // TY-PHON locks all summons for rest of turn! ONLY summon when opponent has >=3000 boss we can't out & we have no other plays!
-      if (this.oppMaxBattleStat() >= 3000 && !this.hasOwnAuxilaOrLegatia() && !this.hasCenturionSZMonster() && this.ownMZ.length <= 1) {
+      if (this.oppMaxBattleStat() >= 3000 && (!this.hasOwnAuxilaOrLegatia() || this.ownMZ.every(effectDisabled)) &&
+          !this.hasCenturionSZMonster() && this.ownMZ.length <= 1) {
         return { score: 260, reason: 'xyz-typhon-emergency' };
       }
       return { score: -120, reason: 'skip-typhon-lock' };
@@ -1844,6 +1847,8 @@ class Engine {
     const code = this.prompt.code ?? this.prompt.card?.code ??
       (desc >= 160000 && Object.values(C).some(code => code === described) ? described : this.memory.lastActionCode);
 
+    if (desc === C.typhon * 16)
+      return this.decide('typhon-overlay', { value: Number(this.memory.usedTyphonTurn === this.state.turn && this.memory.lastActionCode === C.typhon) });
     if (desc === C.zeus * 16)
       return this.decide('zeus-overlay', { value: Number(this.state.phase === MAIN2 && this.ownMZ.some(zeusBase)) });
 
@@ -2799,6 +2804,7 @@ function ingestMessages(memory: Memory, messages: readonly Message[]) {
 }
 
 export class CenturIonPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: { main: number[]; extra: number[] };
   private readonly memory = new Memory();
 
@@ -2825,6 +2831,8 @@ export class CenturIonPilot {
         this.memory.attackingCard.attack = effectiveAtk(atkCard);
       }
     }
+    const quick = this.cardPolicy.answer(view, history);
+    if (quick) return { ...quick, program: 'centurion' };
     return new Engine(view, this.memory, this.deck).answer();
   }
 

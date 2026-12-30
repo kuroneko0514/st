@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { SalamangreatPilot, superfactorialRoutes, superfactorialScore, superfactorialMaterialValue } from './SalamangreatPilot.ts';
 import { isBattleAttackTargetPrompt, solveSelectSum } from './SharedPilotGuardrails.ts';
 import {
@@ -147,6 +148,7 @@ const effect = (c: Card) =>
     : 0;
 
 export class MathmechPilot {
+  private readonly cardPolicy = new CardPolicy();
   private smallWorld?: number[];
   private secondary?: SalamangreatPilot;
   private attackedBodies = new Set<string>();
@@ -650,7 +652,7 @@ export class MathmechPilot {
         return !ours && state.phase >= 8 && state.phase <= 128 && enemies.some(x => face(x) && (x.position ?? 0) & 1)
           ? 260
           : -1;
-      if (id === 25311006)
+      if (id === 25311006 || id === 24299458)
         return utilityPlans(frame, utilityContext).some(x => x.card === id && x.location === c.location) ? 310 : -1;
       if (id === M.mining && !canExtend) return -1;
       if (id === M.upstart) return this.drawLocked ? -1 : 320;
@@ -801,6 +803,8 @@ export class MathmechPilot {
         return emit(d.answer, 'shared utility selection');
       }
     }
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     if (expandFieldFirstSelection(p, this.hint)) return emit({ cancel: true }, 'expand native field-first selection');
     if (p.opcode === 11 && ours && state.turn > 1) {
       const attackers = field.filter(c=>attackPosition(c)&&attackerAllowed(c));

@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_CODES, GENERIC_HANDTRAPS, SHARED_LOC as L, SHARED_POS as P,
@@ -2640,6 +2641,7 @@ class Policy {
 }
 
 export class CodeTalkerPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: CodeTalkerDeck;
   private readonly variant: Variant;
   private readonly observation = new Observation();
@@ -2676,7 +2678,8 @@ export class CodeTalkerPilot {
       return fail('invalid native prompt or RETRY for opcode ' + p.opcode);
     const view = artworkView(state);
     this.observation.observe(view.turn, view.turnPlayer, messages);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck, this.variant).answer();
+    const decision = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, view.prompt!, this.observation, this.deck, this.variant).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: p.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

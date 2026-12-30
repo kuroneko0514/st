@@ -1,3 +1,6 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
+import { allocateCounters, offeredFlags } from './SharedNativePolicy.ts';
 import { zeusReload, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
@@ -104,7 +107,7 @@ type Trace = Decision & { turn: number; phase: number; opcode: number; hint: num
 
 const face = (c: Card) => Boolean((c.position ?? 1) & 5);
 const attacks = (c: Card) => Boolean((c.position ?? 1) & 1);
-const disabled = (c: Card) => Boolean((c.status ?? 0) & 1);
+const disabled = effectDisabled;
 const isSheep = (c: Card) => c.code === C.sheep;
 const isToken = (c: Card) => isSheep(c) || Boolean((c.type ?? 0) & TOKEN);
 const isLevelOne = (c: Card) => c.code !== C.eater && c.code !== C.linkuriboh &&
@@ -138,6 +141,7 @@ const linkRules: Readonly<Record<number, LinkMaterialRule>> = {
 };
 
 export class GrenMajuPilot {
+  private readonly cardPolicy = new CardPolicy();
   readonly deck: { main: readonly number[]; extra: readonly number[] };
   private readonly trace: Trace[] = [];
   private readonly confirmed = new PublicConfirmedSelection();
@@ -504,6 +508,8 @@ export class GrenMajuPilot {
     const p = state.prompt;
     if (!p || p.retry || p.player !== undefined && p.player !== 0)
       throw new Error(`Gren Maju turn ${state.turn} phase ${state.phase}: expected a current non-retry player-zero prompt`);
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
 
     const { cards, turn, phase, lp: [lp, enemyLp] } = state;
     const own = cards.filter(c => c.controller === 0);
@@ -1873,17 +1879,8 @@ export class GrenMajuPilot {
         if (!best) return fail('No legal SELECT_SUM group');
         return emit({ indices: best.indices }, 'select legal SELECT_SUM materials');
       }
-      case 22: {
-        if (source !== C.gameciel && source !== C.jizukiru || !p.cards?.length || p.count === undefined || p.count <= 0)
-          return fail('Uncovered counter allocation');
-        let remaining = p.count;
-        const allocation = p.cards.map(c => {
-          const count = Math.min(remaining, c.available ?? 0);
-          remaining -= count;
-          return count;
-        });
-        return remaining === 0 ? emit({ counts: allocation }, 'pay the native Kaiju counter cost') : fail('Insufficient Kaiju counters');
-      }
+      case 22: return emit(allocateCounters(p), 'pay the offered native counter cost');
+      case 140: case 141: return emit(offeredFlags(p), 'declare the requested native flags');
       case 18: case 24: {
         const count = p.count === undefined ? 0 : Math.max(1, p.count);
         if (!count || !Number.isInteger(count) || !p.places || p.places.length < count) return fail('Malformed place selection');

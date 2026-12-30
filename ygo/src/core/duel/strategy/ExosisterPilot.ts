@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain, effectDisabled } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusBattleReady, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { isBattleAttackTargetPrompt, guardNormalSummon, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
@@ -42,6 +44,7 @@ const eff=(c:Card)=>c.description!==undefined&&c.description>=c.code*16&&c.descr
 /** Independent Exosister driver. Native offers determine legality; decisions use
  * our cards and public opposing effects only. Hand traps stay in shared policy. */
 export class ExosisterPilot {
+  private readonly cardPolicy = new CardPolicy();
   private cursor=0;private used=new Set<string>();private enemyUsed=new Set<string>();
   private chains=new Map<number,Link>();private resolving?:number;private active?:Card;
   private normalUsed=false;private enemyNormal=false;private drawLocked=false;
@@ -139,6 +142,8 @@ export class ExosisterPilot {
   answer(state:State,messages:Message[]):{answer:Answer;reason:string}|undefined{
     state=artworkView(state);messages=artworkMessages(messages);this.observe(messages,state.turn);
     const p=state.prompt;if(!p||p.player!==undefined&&p.player!==0||p.retry)return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     const own=state.cards.filter(c=>c.controller===0),enemy=state.cards.filter(c=>c.controller===1);
     const hand=own.filter(c=>c.location===2),field=own.filter(c=>c.location===4&&face(c));
     const enemies=enemy.filter(c=>c.location===4),extra=own.filter(c=>c.location===64);
@@ -160,7 +165,7 @@ export class ExosisterPilot {
       return (normalSummon ? 0 : this.taxes.get(HAND_TRAPS.maxx) ?? 0) + (this.taxes.get(tax) ?? 0);
     };
     const taxed = (location: number) => drawCost(location) > 0;
-    const terminal=field.some(c=>c.code===E.magnifica&&!((c.status??0)&1)&&(c.overlays?.length??0)>0);
+    const terminal=field.some(c=>c.code===E.magnifica&&!effectDisabled(c)&&(c.overlays?.length??0)>0);
     const preserveColosseum=ours&&terminal&&!enemies.length&&(has(E.kaiser,2)||has(E.kaiser,8));
     const liveRank=field.some(c=>ranks.has(c.code)&&!((c.status??0)&1));
     const liveTrap=[E.returnia,E.arm,E.vadis].some(id=>own.some(c=>c.code===id&&c.location===8&&!((c.status??0)&1))&&!used(id));
@@ -215,8 +220,7 @@ export class ExosisterPilot {
       return handValue(c)-(has(c.code,2)?40:0);
     };
     const boardValue=(c:Card)=>c.code===E.magnifica?180:ranks.has(c.code)?95:c.location===8?liveTrap&&[E.returnia,E.arm,E.vadis].includes(c.code as never)?95:55:45+(c.attack??0)/100;
-    const wipe=(id:number)=>enemy.filter(c=>[4,8].includes(c.location)).reduce((n,c)=>n+Math.max(0,remove(c,false,'destroy')),0)-
-      own.filter(c=>[4,8].includes(c.location)&&c.code!==id).reduce((n,c)=>n+boardValue(c),0);
+    const wipe=(c:Card)=>excitonGain(state, c, boardValue, x => remove(x, false, 'destroy'));
     const battleCards = state.cards.map(c => ({
       ...c,
       equippedTo: this.equips.get(`${c.controller}:${c.location}:${c.sequence}`),
@@ -295,12 +299,12 @@ export class ExosisterPilot {
       }
       if(id===E.zeus)return ours && state.phase===256 && zeusBattleReady(messages) && !this.marthaLock && field.some(x=>zeusBase(x) &&
         zeusGain(state.cards,x,boardValue) >= ((x.code===E.magnifica || ranks.has(x.code)) && !((x.status??0)&1) ? 120 : 55)) ? 205 : -1;
-      if(id===E.exciton)return (state.counts?.[1]?.[2]??enemy.filter(c=>c.location===2).length)+enemy.filter(c=>[4,8].includes(c.location)).length>
-        own.filter(c=>[2,4,8].includes(c.location)).length&&wipe(id)>50&&!lethal?188:-1;
+      if(id===E.exciton)return !this.marthaLock&&!lethal&&wipe(c)>55?188:-1;
       if(id===E.caduceus)return state.phase===256&&extra.some(x=>x.code===E.diamond)&&!terminal?120:-1;
       if(id===E.diamond)return 170;
       if(id===E.donner)return !this.marthaLock&&enemies.some(c=>remove(c)>=95)&&!field.some(c=>ranks.has(c.code)||c.code===E.magnifica)?130:-1;
-      if(id===E.typhon)return !terminal&&enemies.some(c=>remove(c,true,'return')>=90)&&!hand.some(c=>starters.has(c.code)&&!used(c.code))?120:-1;
+      if(id===E.typhon)return !this.marthaLock&&!terminal&&!lethal&&enemies.some(c=>
+        remove(c,false,'return')>=((c.attack??0)>=3000?65:90))&&!hand.some(c=>starters.has(c.code)&&!used(c.code))?120:-1;
       if(id===E.bagooska)return !terminal&&!field.some(c=>ranks.has(c.code))&&!hand.some(c=>starters.has(c.code)&&!used(c.code))&&enemies.length>0?115:-1;
       if(id===E.sp)return !lethal&&!terminal&&enemies.some(c=>remove(c)>=90)&&field.some(c=>((c.type??0)&0x4802040)!==0)?190:-1;
       if(id===E.azalea)return !terminal&&enemies.some(c=>remove(c)>=95)&&!field.some(c=>ranks.has(c.code))?120:-1;
@@ -311,7 +315,7 @@ export class ExosisterPilot {
       return -1;
     };
     const activation=(raw:Card):number=>{
-      const c=detail(raw),id=c.code,n=eff(c);if((c.status??0)&1||this.named.active(id,state.turn))return -1;
+      const c=detail(raw),id=c.code,n=eff(c);if(effectDisabled(c)||this.named.active(id,state.turn))return -1;
       if(c.location===8&&c.sequence<5&&id!==HAND_TRAPS.imperm&&this.impermColumns.has(c.sequence))return -1;
       if(c.location===2&&id!==HAND_TRAPS.imperm&&((c.type??0)&6)&&!((c.type??0)&0x80000)&&this.impermColumns.size>0&&
         ![0,1,2,3,4].some(seq=>!this.impermColumns.has(seq)&&!own.some(x=>x.location===8&&x.sequence===seq)))return -1;
@@ -393,7 +397,7 @@ export class ExosisterPilot {
         return !pendingTarget&&used(E.magnifica,0)&&(mikaReady||gibrineReady)?198:-1;}
       if(id===E.zeus&&n===2)return (c.overlays?.length??0)<2?240:195;
       if(id===E.zeus)return zeusWipe(c,chain,!lethal && zeusGain(state.cards,c,boardValue)>=55)?210:-1;
-      if(id===E.exciton)return !lethal&&wipe(id)>55?210:-1;
+      if(id===E.exciton)return !lethal&&wipe(c)>55?210:-1;
       if(id===E.diamond)return opposing&&threat>=70?205:-1;
       if(id===E.donner)return enemies.length?170:-1;
       if(id===E.caduceus)return -1;
@@ -524,11 +528,12 @@ export class ExosisterPilot {
         if(loc===4 && (this.summonTarget===E.zeus || p.code===E.zeus) && (p.opcode===26 || this.hint===513 || p.code===E.zeus))
           return zeusMaterial(c);
         if(source===E.zeus&&[1,2,64].includes(loc))return boardValue(c)*-1-(loc===2?30:0);
+        if(source===E.typhon&&loc===4&&c.controller===0)return -500;
         if(source===E.sp&&loc===4&&c.controller===0)return (threatened(c)?1000:0)+(id===E.sp?250:0)-boardValue(c);
         if(source===DD_CROW||source!==undefined&&BYSTIALS.includes(source))return graveInterruptionTargetValue(c,frame);
         if([HAND_TRAPS.imperm,97268402,52038441,E.gibrine].includes(source as never)&&c.controller===1)return Math.max(publicNegationTargetValue(c,frame),publicFieldFollowupValue(c,this.enemyUsed))+(targetEffect?.location===4&&targetEffect.card===id&&targetEffect.sequence===c.sequence?300:0);
         if(c.controller===1){
-          const nonTargeting=source===E.magnifica||source===E.returnia&&(resolving?.owner===0&&resolving.card===E.returnia||this.returniaSecondBanish);
+          const nonTargeting=source===E.typhon||source===E.magnifica||source===E.returnia&&(resolving?.owner===0&&resolving.card===E.returnia||this.returniaSecondBanish);
           return remove(c,!nonTargeting,source===E.asophiel||source===E.typhon?'return':source===E.azalea||source===E.donner?'destroy':'banish')+
             (opposing?.location===c.location&&opposing.sequence===c.sequence&&opposing.card===id?20:0);
         }

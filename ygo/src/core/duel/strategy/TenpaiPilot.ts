@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { isBattleAttackTargetPrompt, REFLECT_DAMAGE_MONSTERS } from './SharedPilotGuardrails.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -2400,6 +2401,7 @@ function ingestMessages(memory: Memory, messages: readonly Message[]) {
 }
 
 export class TenpaiPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: { main: number[]; extra: number[] };
   private readonly memory = new Memory();
 
@@ -2429,6 +2431,8 @@ export class TenpaiPilot {
         }
       }
     }
+    const quick = this.cardPolicy.answer(view, history);
+    if (quick) return { ...quick, program: 'tenpai' };
     return new Engine(view, state, this.memory, this.deck).answer();
   }
 

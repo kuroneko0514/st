@@ -1,3 +1,5 @@
+import { accesscodePower, CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
+import { spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { calledRevivalTargetInstance, expandFieldFirstSelection, isDrawTax } from './SharedUtilityPolicy.ts';
@@ -1259,7 +1261,8 @@ class Policy {
       case C.giantTrainer: return ranks.length >= 3 && this.canSearch() && this.library.length > 6 ? 216 : BLOCK;
       case C.zeus: return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
         zeusGain(this.cards, x) >= 60) ? 268 : BLOCK;
-      case C.typhon: return turn > 1 && this.foes.length && spare.length ? 213 : BLOCK;
+      case C.typhon: return turn > 1 && this.foes.length && this.board.some(x => face(x) &&
+        (spare.includes(x) || spentInterruption(x)) && atk(x) === Math.max(...this.board.filter(face).map(atk))) ? 213 : BLOCK;
       case C.destruction: {
         if (this.live(code) || this.m.specialEffectsLock) return BLOCK;
         const material = this.board.some(x => face(x) && x.race === SPELLCASTER && x.attribute === DARK && level(x) >= 6 &&
@@ -1277,8 +1280,17 @@ class Policy {
         return spare.length >= 2 && (this.access(C.gaze) || this.inExtra(C.baronne) || this.inExtra(C.disPater)) ? 175 : BLOCK;
       case C.crimsonDragon: return spare.length >= 2 && this.board.some(x => typed(x, 0x2000) && level(x) === 10) &&
         this.inExtra(C.baronne) ? 180 : BLOCK;
-      case C.accesscode: return spare.length >= 2 && (this.opponents.length || this.state.lp[1] <= 4300) ? 238 : BLOCK;
-      case C.unicorn: case C.phoenix: case C.underworld: case C.chaosSoldier:
+      case C.accesscode: {
+        const power = accesscodePower([...this.board, ...this.foes], x => this.keep(x) <= 120 || HANDTRAPS.has(x.code));
+        return power && (this.opponents.length || !this.m.noDirectAttacks && this.state.phase === 4 &&
+          this.state.lp[1] <= power) ? 238 : BLOCK;
+      }
+      case C.underworld: {
+        const group = goddessMaterials([...this.board, ...this.foes]);
+        return group?.some(x => x.controller === 1 && (atk(x) >= 3000 || this.removal(x, 'send', false) >= 90)) &&
+          group.every(x => x.controller === 1 || this.keep(x) <= 120 || HANDTRAPS.has(x.code)) ? 243 : BLOCK;
+      }
+      case C.unicorn: case C.phoenix: case C.chaosSoldier:
         return spare.length >= 2 && this.opponents.some(x => code !== C.phoenix || x.location === SZ) &&
           (code !== C.phoenix && code !== C.unicorn || this.hand.length > 0) ? 200 : BLOCK;
       case C.selene: return turn > 1 && spare.length >= 2 && this.inExtra(C.accesscode) && this.opponents.length ? 180 : BLOCK;
@@ -1710,7 +1722,7 @@ class Policy {
       const mode = hint === H.destroy || code === C.dragun || code === C.phoenix ? 'destroy' :
         hint === H.bounce || code === C.unicorn || code === C.typhon ? 'return' :
         hint === H.send || code === C.dingirsu || code === C.imsety || code === C.sarcophagus ? 'send' : 'banish';
-      const targeted = ![C.dingirsu, C.imsety, C.dragun].some(x => x === code);
+      const targeted = ![C.dingirsu, C.imsety, C.dragun, C.typhon, C.accesscode].some(x => x === code);
       const value = this.removal(c, mode, targeted);
       return value > 0 ? value + (targeted && this.enemyLink?.card === c.code ? this.removalWindow(c, mode) : 0) +
         (code === C.archfiend || hint === H.control ? atk(c) / 25 : 0) : value;
@@ -1869,6 +1881,9 @@ class Policy {
   }
 
   private yesNo() {
+    if (this.p.opcode === 13 && this.p.description === C.typhon * 16)
+      return this.emit({ value: Number(this.m.intent?.kind === 'summon' && this.m.intent.card.code === C.typhon) },
+        'Confirm chosen TY-PHON overlay', C.typhon);
     if (this.p.opcode === 13 && this.p.description === C.zeus * 16)
       return this.emit({ value: Number(this.state.phase === MP2) }, 'Confirm Zeus overlay', C.zeus);
     const p = this.p;
@@ -2172,6 +2187,7 @@ class Policy {
 }
 
 export class ShiningSarcophagusPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: ShiningSarcophagusDeck;
   private readonly mainPasscodes: readonly number[];
   private readonly memory = new Observation();
@@ -2196,7 +2212,8 @@ export class ShiningSarcophagusPilot {
     const view = artworkView({ ...state, prompt });
     this.memory.observe(view, history);
     if (view.prompt.opcode !== 26) this.memory.materialSelection = undefined;
-    const decision = new Policy(view, view.prompt, this.memory, this.deck, { ...prompt, announceCards }, this.mainPasscodes).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt, this.memory, this.deck, { ...prompt, announceCards }, this.mainPasscodes).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

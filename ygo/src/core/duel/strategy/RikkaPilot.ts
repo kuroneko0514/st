@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -1013,7 +1015,7 @@ class Policy {
         return this.foes.length || this.foeBackrow.length ? 198 : this.state.turn === 1 ? -70 : 25;
       case R.typhon:
         return (this.foes.length >= 2 || this.foes.some(x => attack(x) >= 3000)) &&
-          this.board.filter(x => bosses.has(x.code)).length === 0 ? 136 : -40;
+          !this.board.some(x => bosses.has(x.code) && !spentInterruption(x)) ? 136 : -40;
       default: return -45;
     }
   }
@@ -1087,7 +1089,7 @@ class Policy {
     if (c.code === R.fortress && bodies.some(x => [3, 4].includes(rankOf(x)) && !bosses.has(x.code)))
       return this.stock(R.fullArmor) ? 232 : 175;
     if (levelBodies.filter(plant).length >= 2 && c.code === R.teardrop) return 300;
-    if (c.code === R.typhon && this.foes.length && this.board.every(x => this.keep(x) < 135) &&
+    if (c.code === R.typhon && this.foes.length && this.board.every(x => spentInterruption(x) || this.keep(x) < 135) &&
         this.foes.some(x => this.removalWindow(x, 'return', false) >= 95)) return 179;
     if (levelBodies.length < 2 || levelBodies.filter(x => this.keep(x) < 132).length < 2) return -100;
     if (c.code === R.strenna) return levelBodies.filter(plant).length >= 2 && this.strennaTarget &&
@@ -1346,7 +1348,7 @@ class Policy {
       case R.princessprite: return effect === 1 ? this.grave.some(x => x.code === R.orea) ? 155 : -44 : 216;
       case R.typhon: return anyFoe ? 268 : -81;
       case R.littleKnight:
-        if (effect !== 1) return !this.lethal && generic && ([...this.foes, ...this.foeBackrow].some(x =>
+        if (effect !== 1) return !this.lethal && ([...this.foes, ...this.foeBackrow].some(x =>
           this.removal(x, 'banish') > 0) || this.foeGrave.some(x => this.removal(x, 'banish') >= 60)) ? 228 : -67;
         return reply && (foeface.length > 0 || this.enemy?.targets?.some(x => x.controller === 0 && x.location === MZ) ||
           this.board.length >= 2 && this.enemy && publicEffectClearsBoard(this.enemy)) ? 246 : -68;
@@ -1549,6 +1551,8 @@ class Policy {
       const painForced = this.battleTargets() !== this.foes;
       yes = !!live && this.ownTurn && this.fighting && !this.obs.directLocked && !painForced && attack(live) > 0 &&
         (!this.foes.length || attack(live) >= this.state.lp[1] || !this.foes.some(f => this.battleTarget(live, f) > 0));
+    } else if (desc === R.typhon * 16 && this.p.opcode === 13) {
+      yes = this.obs.pending?.kind === 'summon' && this.obs.pending.code === R.typhon;
     } else if (desc === ZEUS * 16 && this.p.opcode === 13) {
       yes = !!card && this.baseSpecialScore(card) > 0;
     } else if (desc === 98) {
@@ -1892,7 +1896,7 @@ class Policy {
       if (code === R.imperm || hint === H.negate || code === R.seraphyRosemary) {
         return 56 + publicNegationTargetValue(c, this.frame) + (this.foeSource(c) ? 150 : 0);
       }
-      return 100 + this.removalWindow(c, mode) + (hint === H.control ? attack(c) / 50 : 0);
+      return 100 + this.removalWindow(c, mode, code !== R.typhon) + (hint === H.control ? attack(c) / 50 : 0);
     }
     if (code === R.littleKnight && effect === 1 && c.location === MZ && face(c) && this.enemy &&
         (this.enemy.targets?.some(x => sameSlot(x, c)) || publicEffectClearsBoard(this.enemy)))
@@ -2201,6 +2205,7 @@ class Policy {
 }
 
 export class RikkaPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: RikkaDeck;
   private readonly observations = new Observations();
   private readonly trace: Trace[] = [];
@@ -2228,7 +2233,8 @@ export class RikkaPilot {
       }
     }
     this.observations.observe(view, history);
-    const decision = new Policy(view, p, state.prompt, this.deck, this.observations).run();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, p, state.prompt, this.deck, this.observations).run();
     const code = resolvePromptCardCode(p) || this.observations.pending?.code;
     this.trace.push({ turn: state.turn, opcode: p.opcode, reason: decision.reason, code });
     return decision;

@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   assessPublicEffect, publicActivationNegationProtected, publicEffectClearsBackrow, publicEffectClearsBoard, publicEffectThreatensFieldTarget,
@@ -415,7 +417,6 @@ class Memory {
   lastActionDesc = 0;
   usedThisTurn = new Set<string>();
   negatedChains = new Set<number>();
-  oppSpecialSummons = 0;
   ownSpecialSummons = 0;
   darkExtraLocked = false;
   runickSkipFrom = 0;
@@ -441,7 +442,6 @@ class Memory {
     this.turn = turn;
     this.usedThisTurn.clear();
     this.negatedChains.clear();
-    this.oppSpecialSummons = 0;
     this.ownSpecialSummons = 0;
     this.darkExtraLocked = false;
     this.directAttackLocked = this.damageHalved = this.drawLocked = this.ownTax = this.utopiaRevivedAttack = false;
@@ -593,6 +593,7 @@ class Memory {
 }
 
 export class WhiteForestPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: { main: number[]; extra: number[] };
   private readonly mem = new Memory();
   private readonly hasAzamina: boolean;
@@ -631,6 +632,8 @@ export class WhiteForestPilot {
     if (!prompt) return null;
     if (prompt.retry) throw new Error('WhiteForestPilot received a native RETRY');
 
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     switch (prompt.opcode) {
       case MSG_SELECT_IDLECMD:
         return this.decideIdle(state, prompt);
@@ -1497,7 +1500,7 @@ export class WhiteForestPilot {
           return oppBoard > 0 && (this.countGoodStFodder(state) > 0 || ownHand.length >= 2) ? 882 : -180;
         }
         if (code === WF.utopiaDouble && loc === MZ) return 958;
-        if (code === WF.tyPhon && loc === MZ) return oppMz.length > 0 ? 916 : -200;
+        if (code === WF.tyPhon && loc === MZ) return !effectDisabled(card) && oppMz.length > 0 ? 916 : -200;
         if (code === WF.emeral && loc === MZ) return 865;
         if (code === WF.accesscode && loc === MZ) return oppBoard > 0 ? 932 : -220;
         if (code === WF.selene && loc === MZ) return 880;
@@ -1753,11 +1756,12 @@ export class WhiteForestPilot {
         return -180;
       }
       if (code === WF.nibiru) {
-        if (this.mem.oppSpecialSummons >= 5 && oppMz.length >= 2) {
-          const ownBosses = ownMz.filter(c => BOSS_NEGATES.has(c.code)).length;
-          return ownBosses === 0 || oppMz.length >= 3 ? 915 : -100;
-        }
-        return -300;
+        // The native offer already includes Normal Summons and simultaneous summons.
+        if (state.phase !== PHASE_MAIN1 && state.phase !== PHASE_MAIN2) return -300;
+        const score = standardHandTrapScore(uc, frame, {
+          stopDraw: () => false, protectBoard: true, preserveLightRoute: false, priorityFieldTargets: BOSS_NEGATES,
+        });
+        return score !== undefined && score > 0 ? 915 : -300;
       }
       if (code === WF.called) return !alreadyNegated && this.calledTarget(state, card) ? 925 : -200;
       if (code === WF.crossout) {
@@ -2403,7 +2407,7 @@ export class WhiteForestPilot {
       const card = prompt.card ?? this.ownGy(state).find(c => c.code === code);
       return { answer: { value: Number(!!card && this.astellarReviveScore(state, this.detail(state, card)) > 0) }, reason: 'effectyn:astellar-revive' };
     }
-    if (code === WF.baronne && effect === 2) {
+    if (code === WF.baronne && (effect === 2 || state.phase === 2 && (desc === 221 || desc === 0))) {
       const card = prompt.card ?? this.ownMz(state).find(c => c.code === code);
       const yes = !!card && this.baronneTagOut(state, card);
       if (yes) {

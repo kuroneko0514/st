@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { DRAW_HAND_TRAPS, HAND_TRAPS, calledRevivalTargetInstance, isDrawTax } from './SharedUtilityPolicy.ts';
 import { guardNormalSummon, isBattleAttackTargetPrompt, solveWeightedTribute } from './SharedPilotGuardrails.ts';
 import { artworkCode, artworkView, artworkMessages } from './SharedArtwork.ts';
@@ -74,6 +75,7 @@ const redRecoverable = (c: Card) =>
 
 /** Development policy. Native legal offers bound every selected action. */
 export class AlbazPilot {
+  private readonly cardPolicy = new CardPolicy();
   private cursor = 0;
   private counterPolicy = new InterruptionPolicy(sharedCounterRegistry);
   private namedNegation = new PublicNamedNegation();
@@ -244,6 +246,8 @@ export class AlbazPilot {
     this.cursor = messages.length;
     const prompt = state.prompt;
     if (!prompt || prompt.player !== 0 || prompt.retry) return;
+    const cardDecision = this.cardPolicy.answer(state, messages);
+    if (cardDecision) return cardDecision;
     const cards: Card[] = state.cards;
     const own = cards.filter(c => c.controller === 0);
     const enemy = cards.filter(c => c.controller === 1 && [4, 8].includes(c.location));

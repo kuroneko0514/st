@@ -1,3 +1,4 @@
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -841,12 +842,10 @@ class Policy {
     return gain - loss;
   }
 
-  private canUseExciton() {
-    if (this.board.some(c => EXCITON_PROTECTED.has(c.code)) || this.foes.length < 2 ||
-        this.directLethal() || this.obs.damageLocked || this.wipeValue(C.exciton, 'destroy') < 105) return false;
-    const enemyHand = this.state.counts?.[1]?.[LOC.HAND];
-    const ownHand = this.state.counts?.[0]?.[LOC.HAND] ?? this.hand.length;
-    return enemyHand === undefined || this.foes.length + enemyHand > this.board.length + this.backrow.length + ownHand;
+  private canUseExciton(source: Card) {
+    if (this.board.some(c => EXCITON_PROTECTED.has(c.code) && !disabled(c)) ||
+        this.directLethal() || this.obs.damageLocked) return false;
+    return excitonGain(this.state, source, c => 26 + this.interaction(c) + Number(face(c)) * attack(c) / 100) >= 105;
   }
 
   private removalTargets(source: number, index: number) {
@@ -1010,7 +1009,7 @@ class Policy {
           this.canBattle && this.foeMonsters.filter(x => !this.reflect(x) && attack(x) < 2500).length >= 2 ? 111 : 60;
       case C.castel: return this.ownTurn && enemyBody && this.foeMonsters.some(x => this.reflect(x) || attack(x) >= 2500) ? 179 : enemyBody ? 114 : 37;
       case C.tornado: return haveBackrowTarget ? 167 : this.has(this.board, C.tornado) ? 55 : 91;
-      case C.exciton: return this.canUseExciton() ? 177 : -40;
+      case C.exciton: return this.canUseExciton(c) ? 177 : -40;
       case C.zeus: {
         if (this.state.phase !== MAIN2 || this.directLethal()) return -50;
         const fuel = this.board.filter(x => face(x) && xyz(x) && x.code !== C.lightning && materialCount(x) >= 1);
@@ -1586,7 +1585,7 @@ class Policy {
         const minimum = enemyClearing ? 60 : otherBoss ? 240 : otherInteraction >= 140 ? 190 : 95;
         return zeusWipe(c, this.chains, wipe >= minimum) ? (otherBoss ? 195 : 210) + wipe / 14 : -80;
       }
-      case C.exciton: return this.canUseExciton() ? 219 + this.wipeValue(code, 'destroy') / 16 : -80;
+      case C.exciton: return this.canUseExciton(c) ? 219 + this.wipeValue(code, 'destroy') / 16 : -80;
       case C.masquerade:
         if (i === 0 || i < 0 && this.battle) return top && this.isMonsterEffect(top) && this.battle ? 221 : -70;
         return this.ownTurn && this.main && this.state.counts?.[1]?.[LOC.DECK] === 1 ? 210 : -70;

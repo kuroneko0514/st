@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_CODES, GENERIC_HANDTRAPS, SHARED_LOC, SHARED_POS,
@@ -3056,6 +3057,7 @@ class Policy {
 }
 
 export class CyberdarkPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: CyberdarkDeck;
   private readonly observation = new Observation();
   private readonly trace: Trace[] = [];
@@ -3084,7 +3086,8 @@ export class CyberdarkPilot {
       }
     }
     this.observation.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

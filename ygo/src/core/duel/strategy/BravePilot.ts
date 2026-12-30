@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusBase, zeusThreat, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import { HORUS_BODIES, horusActivation, horusSelection } from './SharedHorusEngine.ts';
@@ -154,7 +155,7 @@ export const BRAVE_CARDS = {
   spider: 98978921, // 连接蜘蛛
 } as const;
 
-const C = BRAVE_CARDS;
+const C = { ...BRAVE_CARDS, savage: 27548199 } as const;
 const PRINTED: Readonly<Record<number, readonly [type: number, levelOrRank: number, attribute: number, race: number, attack: number, defense: number]>> = {
   [C.lavaGolem]: [0x2000021, 8, 4, 8, 3000, 2500],
   [C.nightmare]: [0x800021, 4, 32, 8, 950, 1950],
@@ -263,6 +264,7 @@ const PRINTED: Readonly<Record<number, readonly [type: number, levelOrRank: numb
   [C.skillDrain]: [0x20004, 0, 0, 0, 0, 0],
   [C.barrier]: [0x4, 0, 0, 0, 0, 0],
   [C.baronne]: [0x2021, 10, 8, 1, 3000, 2400],
+  [C.savage]: [0x2021, 8, 32, 8192, 3000, 2500],
   [C.imsety]: [0x21, 8, 32, 2, 3000, 1800],
   [C.jord]: [0x1002021, 8, 1, 8, 1500, 3000],
   [C.plunderToken]: [0x4011, 4, 0, 8, 0, 0],
@@ -289,7 +291,7 @@ export type BraveDeck = { main: readonly number[]; extra: readonly number[]; sid
 type Card = GuardrailCard & {
   alias?: number; description?: number; direct?: boolean; forced?: boolean; attribute?: number;
   race?: number; status?: number; tribute?: number; available?: number; parameter?: number;
-  overlays?: number[]; specialSummoned?: boolean; setcode?: number | string;
+  overlays?: number[]; specialSummoned?: boolean; setcode?: number | string; counters?: Record<number, number>;
 };
 type Choice = { label: string; value: number; card?: Card | null; descriptionId?: number };
 type Prompt = GuardrailPrompt & {
@@ -332,7 +334,7 @@ const SAILORS = codes(C.whitebeard, C.redbeard, C.bluebeard, C.goldenhair, C.bla
 const SHIPS = codes(C.moerk, C.brann, C.lys, C.jord);
 const PLUNDER = codes(...SAILORS, ...SHIPS, C.blackbeard, C.shipyarrrd, C.plunderToken);
 const GOLD_LAND = codes(C.conquistador, C.huaquero);
-const BOSSES = codes(C.gryphon, C.photonLord, C.bardiche, C.baronne, C.eldlich, C.butler, C.dpe, C.blackbeard,
+const BOSSES = codes(C.gryphon, C.photonLord, C.bardiche, C.baronne, C.savage, C.eldlich, C.butler, C.dpe, C.blackbeard,
   ...SHIPS, C.mirrorjade, C.sp, C.zeus, C.typhon, C.bagooska, C.dingirsu, C.nightmare, C.fenrir, C.arcRebellion);
 const FUSION_SOURCES = codes(C.superPoly, C.pandemonium, C.albaz, C.brandedFusion, C.albion, C.lubellion, C.fusionDestiny);
 const NON_MATERIAL = codes(C.sp, C.droplet, C.dpe, C.bardiche, C.sarcophagus, C.imsety, C.hapi, C.eldlich, C.evenly,
@@ -1218,6 +1220,9 @@ class Policy {
       case C.arcRebellion: return this.arcCanFinish(c) ? 425 :
         this.foes.some(face) || this.ours && this.state.turn > 1 && this.board.length >= 2 ? 262 : BLOCK;
       case C.photonLord: return i === 1 ? this.canSearch() ? 158 : BLOCK : this.protectionScore(code, true);
+      case C.savage:
+        if (i === 1) return c.counters?.[0x4b] === 0 ? BLOCK : this.protectionScore(code);
+        return this.gy.some(x => linkRating(x) > 0) && this.spellRoom() ? 330 : BLOCK;
       case C.vampire:
         return !this.taxed(DECK) && this.room() && (this.state.counts?.[0]?.[String(DECK)] ?? this.library.length) > 4 ? 254 : BLOCK;
       case C.zeus:
@@ -1687,6 +1692,8 @@ class Policy {
       case C.nightmare: return !this.live(code) && spare.length >= 2 && (turnOne || this.foes.length) ? 247 : BLOCK;
       case C.bagooska: return !this.board.some(boss) && spare.length >= 2 && (turnOne || this.foes.length >= 2) ? 245 : BLOCK;
       case C.baronne: return spare.length >= 2 && !this.live(code) ? 296 : BLOCK;
+      case C.savage: return spare.length >= 2 && !this.live(code) && this.spellRoom() &&
+        this.gy.some(x => linkRating(x) > 0) ? 294 : BLOCK;
       case C.chaosAngel: return spare.length >= 2 && enemy ? 286 : BLOCK;
       case C.scarlight: return spare.length >= 2 && this.foes.length >= 2 && !this.captainUp() ? 299 : BLOCK;
       case C.sp:
@@ -1907,6 +1914,9 @@ class Policy {
   private effectYesNo() {
     const { code, desc, opponent } = this.source();
     const p = this.p;
+    if (p.opcode === 13 && p.description === C.typhon * 16)
+      return this.emit({ value: Number(this.m.intent?.kind === 'extra' && this.m.intent.card.code === C.typhon) },
+        'Confirm chosen TY-PHON overlay', C.typhon);
     if (p.opcode === 13 && p.description === C.zeus * 16)
       return this.emit({ value: Number(this.state.phase === MP2 && this.board.some(zeusBase)) }, 'Confirm Zeus overlay', C.zeus);
     if (p.opcode === 13 && (desc === 30 || desc === 31)) {
@@ -2277,6 +2287,7 @@ class Policy {
         (c.code === C.bowWow || c.code === C.meow)) return c.code === C.bowWow ? 470 : 90;
     if (source === C.meow && own && loc === GY || c.code === C.meow && own && (loc === GY || loc === MZ && face(c)) &&
       [C.butler, C.dodo, C.bowWow, C.rocket, C.weather].some(x => x === source)) return 425;
+    if (source === C.savage && own && loc === GY) return linkRating(c) * 100 + attack(c) / 100;
     if (source === C.accesscode && own && (loc === GY || loc === MZ)) {
       if (hint === H.target || i === 0) return linkRating(c) * 100;
       if (c.code === C.accesscode || !linkRating(c)) return BLOCK;
@@ -2749,6 +2760,7 @@ class Policy {
 }
 
 export class BravePilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: BraveDeck;
   private readonly memory = new Memory();
 
@@ -2761,7 +2773,8 @@ export class BravePilot {
     const view = artworkView(state);
     view.prompt!.announceCards = state.prompt.announceCards;
     this.memory.observe(view, history);
-    const planned = new Policy(view, view.prompt!, this.memory, this.deck).answer();
+    const planned = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.memory, this.deck).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: state.turn, opcode: state.prompt.opcode, reason: planned.reason, code: planned.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -1568,7 +1569,7 @@ class Policy {
       case C.unicorn: return positiveRemoval('return') && this.hand.length ? 799 : -150;
       case C.apollousa: case C.decode: return this.counter(code);
       case C.accesscode: return opcode === 12 && mode <= 0 || mode === 0 && opcode === 16 ? 932 :
-        positiveRemoval('destroy') ? 835 : -170;
+        this.foes.some(x => this.removal(x, 'destroy', false) >= 15) ? 835 : -170;
       case C.gryphon: return this.backrowSlots > 0 && this.gy.some(x => (x.type ?? 0) & 6) && this.hand.length ? 809 : -150;
       case C.tornado: return positiveRemoval('destroy', x => x.location === L.SZ) && (this.own || enemy || this.s.phase === END) ? 726 : -110;
       case C.chidori: return positiveRemoval('return') ? 841 : -130;
@@ -2305,6 +2306,7 @@ class Policy {
 }
 
 export class CrystalBeastPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: CrystalBeastDeck;
   private observation = new Observation();
   private session?: string;
@@ -2334,7 +2336,8 @@ export class CrystalBeastPilot {
     const view = artworkView(state);
     this.observation.observe(view, history);
     if (!view.prompt) return null;
-    const result = new Policy(view, view.prompt, this.observation, this.deck).answer();
+    const result = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: view.prompt.opcode, code: result.code, reason: result.reason });
     if (this.trace.length > 32) this.trace.shift();

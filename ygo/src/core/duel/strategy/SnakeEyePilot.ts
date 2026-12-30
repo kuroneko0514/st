@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   assessPublicEffect, publicActivationNegationProtected, publicEffectClearsBackrow, publicEffectClearsBoard,
@@ -15,9 +16,9 @@ import { guardNormalSummon, isBattleAttackTargetPrompt, resolvePromptCardCode } 
 import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { pointsTo } from './MalissInteractionPolicy.ts';
 // @ts-ignore Native Node execution requires .ts extensions and the root tsconfig omits allowImportingTsExtensions.
-import { sourceFieldSendable, sourceSelectionSum } from '../SourceSelection.ts';
+import { sourceFieldSendable } from '../SourceSelection.ts';
 import type { NativePrompt } from '../NativeDuelClient';
-import { solveSelectSum as selectNativeSum } from './SharedPilotGuardrails.ts';
+import { alignedSum } from './SharedSumPolicy.ts';
 
 export const SE = {
   // Core Snake-Eye & Sinful Spoils
@@ -526,6 +527,7 @@ class Memory {
 }
 
 export class SnakeEyePilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: { main: number[]; extra: number[] };
   private readonly mem = new Memory();
   private readonly hasFireKing: boolean;
@@ -566,6 +568,8 @@ export class SnakeEyePilot {
     if (prompt.retry) throw new Error('SnakeEyePilot received a native RETRY');
     if (state.turnPlayer !== 0 || !(state.phase & BATTLE_PHASES)) this.mem.lastAttacker = null;
 
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     switch (prompt.opcode) {
       case MSG_SELECT_IDLECMD:
         return this.decideIdle(state, prompt);
@@ -1134,7 +1138,7 @@ export class SnakeEyePilot {
           if (code === SE.apollousa) {
             if (hasAppo || fireLocked) return -300;
             const mats = ownMz.filter(c => !isBossNegate(c.code) && c.code !== SE.ipMasq);
-            const totalLink = mats.reduce((s, c) => s + Math.max(1, (typeOf(c) & TYPE_LINK) ? lvOf(c) : 1), 0);
+            const totalLink = mats.reduce((s, c) => s + Math.max(1, (typeOf(c) & TYPE_LINK) ? c.link ?? 1 : 1), 0);
             if (mats.length >= 3 || (mats.length >= 2 && totalLink >= 4)) {
               return state.turn === 1 || inMain2 ? 920 : 720;
             }
@@ -1177,8 +1181,9 @@ export class SnakeEyePilot {
           }
           if (code === SE.accesscode) {
             if (this.hasOnField(state, SE.accesscode) || fireLocked || !this.canAttackThisTurn(state)) return -300;
-            const hasLinkAmmo = this.ownGy(state).some(c => (typeOf(c) & TYPE_LINK) !== 0 && lvOf(c) >= 2) ||
-                                ownMz.some(c => (typeOf(c) & TYPE_LINK) !== 0 && lvOf(c) >= 2 && !isBossNegate(c.code));
+            // A Link monster has no Level. The material used here can pay the first removal cost.
+            const hasLinkAmmo = [...this.ownGy(state), ...ownMz].some(c =>
+              (typeOf(c) & TYPE_LINK) !== 0 && (c.link ?? 0) >= 2 && (c.location === GY || !isBossNegate(c.code)));
             if (hasLinkAmmo && (oppMz.length > 0 || oppSz.length > 0 || (state.lp[1] ?? 8000) <= 5300)) {
               const nonBoss = ownMz.filter(c => !isBossNegate(c.code));
               if (nonBoss.length >= 2) return 855;
@@ -2173,25 +2178,8 @@ export class SnakeEyePilot {
 
   private decideSelectSum(state: State, selection: Prompt): Decision {
     const prompt = selection;
-    const native = prompt as unknown as NativePrompt;
-    const score = (c: Card) => this.materialScore(state, this.detail(state, c));
-    let indices = selectNativeSum(prompt, score);
-    if (indices && !sourceFieldSendable(native, indices)) {
-      // The browser validates whole columns. Try both using the source parameter decoder.
-      const alternatives = [0, 1].flatMap(column => {
-        const project = (card: Card) => {
-          const pair = sourceSelectionSum({ cards: [card] } as unknown as NativePrompt, [0]);
-          return { ...card, parameter: (pair[column] | 0x80000000) >>> 0 };
-        };
-        const group = selectNativeSum({
-          ...prompt, cards: prompt.cards?.map(project), mandatory: prompt.mandatory?.map(project),
-        }, score);
-        return group && sourceFieldSendable(native, group) ? [group] : [];
-      });
-      const value = (group: number[]) => group.reduce((sum, index) => sum + score(prompt.cards![index]), 0);
-      indices = alternatives.sort((a, b) => a.length - b.length || value(b) - value(a))[0];
-    }
-    if (!indices || !sourceFieldSendable(native, indices)) {
+    const indices = alignedSum(prompt, c => this.materialScore(state, this.detail(state, c)));
+    if (!indices) {
       if (prompt.cancelable) return { answer: { cancel: true }, reason: 'sum:no-legal-group' };
       throw new Error(`No legal SELECT_SUM group for target ${prompt.target}`);
     }

@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
 import { PHOENIX, KAIJU, kaijuSummonValue, phoenixActivation, phoenixSelection } from './SharedSecondaryEngines.ts';
@@ -185,6 +187,7 @@ function pointsToMainZone(card: Card, zone: number): boolean {
 /** Independent public-information control policy. Native offers own legality;
  * generic hand traps and counter capabilities remain in the shared modules. */
 export class SkyStrikerPilot {
+  private readonly cardPolicy = new CardPolicy();
   private cursor = 0;
   private used = new Set<string>();
   private enemyUsed = new Set<string>();
@@ -727,7 +730,7 @@ export class SkyStrikerPilot {
       const c = detail(raw),
         id = c.code,
         n = effect(c);
-      if ((c.status ?? 0) & 1 || this.named.active(id, state.turn) ||
+      if (effectDisabled(c) || this.named.active(id, state.turn) ||
           c.location===8&&blockedColumn(c.sequence)) return -1;
       if (isDrawTax(id) && (this.drawLocked||this.ownTax||chain.some(x=>x.owner===0&&!x.disabled&&isDrawTax(x.card)))) return -1;
       if (id === DRAW_HAND_TRAPS.droll && state.phase === 512) return -1;
@@ -1054,6 +1057,9 @@ export class SkyStrikerPilot {
         return emit(decision.answer, 'shared utility selector');
       }
     }
+
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     if (p.opcode===11&&ours&&(directDamage>=state.lp[1]||
         ownAttackers.some(a=>a.code===S.bomber&&enemies.some(b=>battle(a,b)>=10000)))) {
       const phase=p.choices?.find(o=>o.label==='进入战斗阶段');

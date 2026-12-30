@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_CODES, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn, guardHandTrapPhase,
@@ -62,6 +64,7 @@ export const LIGHTSWORN_CARDS = {
   regained: 34090915, // 复烙印
   lars: 35103106, // 进化帝·胁空鸟龙
   havnis: 37961969, // 珠泪哀歌族·小美人鱼
+  exciton: 46772449,
   judgmentSynchro: 41659072, // 炽天龙 裁决
   fuwalos: 42141493, // 欢聚友伴·茸茸长尾山雀
   shaddollFusion: 44394295, // 影依融合
@@ -212,7 +215,7 @@ const extraSynchro = new Map<number, number>([
   [C.chaosAngel, 10], [C.disPater, 10], [C.chengying, 10], [C.coralDragon, 6], [C.tsurugi, 6],
 ]);
 const extraXyz = new Map<number, number>([
-  [C.maiden, 4], [C.lars, 6], [C.bahamut, 4], [C.emeral, 4], [C.toad, 2],
+  [C.exciton, 4], [C.maiden, 4], [C.lars, 6], [C.bahamut, 4], [C.emeral, 4], [C.toad, 2],
   [C.reaper, 6], [C.caesar, 6], [C.vampire, 8], [C.hopeHarbinger, 8], [C.photonLord, 8], [C.dingirsu, 8],
 ]);
 const linkRating = new Map<number, number>([
@@ -747,6 +750,8 @@ class Position {
     const hasFoe = this.foeField.length > 0;
     const spare = this.board.filter(c => !this.protected(c));
     switch (code) {
+      case C.exciton:
+        return !this.lethal() && excitonGain(this.state, { code, controller: 0, location: EXTRA }) >= 90 ? 225 : -180;
       case C.athena: return 178 + 10 * Math.min(2, spare.filter(c => lightsworn.has(c.code)).length);
       case C.maiden: return !this.uses(code, 1) && this.canMill(6) ? 170 : -60;
       case C.michael: return hasFoe && this.state.lp[0] > 1000 ? 186 : this.scheduledMills() >= this.deckCount - 4 ? -60 : 58;
@@ -1009,6 +1014,8 @@ class Position {
       case C.michael:
         return n === 2 || this.state.phase === END ? 75 : gy ? this.deckCount < 15 ? 220 : 82 :
           this.state.lp[0] > 1000 && this.liveFoe(x => this.removal(x, 'banish')) >= 20 ? 211 : -175;
+      case C.exciton:
+        return !this.lethal() && excitonGain(this.state, c) >= 80 ? 245 : -180;
       case C.judgment:
         if (n === 2 || this.state.phase === END) return 50;
         return this.state.lp[0] > 1000 ? this.wipe(code) : -230;
@@ -2036,6 +2043,7 @@ class Position {
 }
 
 export class LightswornPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: LightswornDeck;
   private readonly memory = new Memory();
 
@@ -2047,7 +2055,8 @@ export class LightswornPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    const answer = new Position(view, this.deck, this.memory).answer();
+    const answer = this.cardPolicy.answer(view, history) ??
+      new Position(view, this.deck, this.memory).answer();
     this.memory.decisions++;
     this.memory.trace.push({ ...answer, turn: state.turn, opcode: state.prompt.opcode });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

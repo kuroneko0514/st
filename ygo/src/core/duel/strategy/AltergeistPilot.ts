@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { guardNormalSummon, isBattleAttackTargetPrompt, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { spellcasterLinkRank, spellcasterLinkActivation, spellcasterLinkSelection } from './SharedSpellcasterLinks.ts';
 import { DOGMATIKA as D, dogmatikaActivation, dogmatikaSelection } from './SharedDogmatikaEngine.ts';
@@ -166,6 +167,7 @@ const effect = (c: Card) =>
     : c.code === M.adminia && c.location === 4 && (c.description ?? 0) === 0 ? 1 : 0;
 
 export class AltergeistPilot {
+  private readonly cardPolicy = new CardPolicy();
   private equips = new Map<string, PublicTarget>();
   private attackedBodies = new Set<string>();
   private nonAltSpecial = false;
@@ -353,6 +355,8 @@ export class AltergeistPilot {
     this.observe(messages, state.turn);
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
+    const cardDecision = this.cardPolicy.answer(state, messages);
+    if (cardDecision) return cardDecision;
     const own = state.cards.filter(c => c.controller === 0),
       enemy = state.cards.filter(c => c.controller === 1);
     const field = own.filter(c => c.location === 4 && face(c)),

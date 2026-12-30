@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { planLinkMaterials, hasLinkSummonZone, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
@@ -162,6 +163,7 @@ const effectNumber = (code: number, description?: number) =>
 const effect = (c: Card) => effectNumber(c.code, c.description) ?? 0;
 
 export class YubelPilot {
+  private readonly cardPolicy = new CardPolicy();
   private materialPlan: Card[] = [];
   private attackedBodies = new Set<string>();
   private cursor = 0;
@@ -380,6 +382,8 @@ export class YubelPilot {
     this.observe(messages, state.turn);
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
 
     const own = state.cards.filter(c => c.controller === 0),
       enemy = state.cards.filter(c => c.controller === 1);

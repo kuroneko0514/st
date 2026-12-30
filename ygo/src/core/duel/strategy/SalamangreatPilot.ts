@@ -1,7 +1,8 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import type { NativePrompt } from '../NativeDuelClient.ts';
 // @ts-ignore The Node test runner requires .ts, which the root tsconfig does not enable.
 import { sourceFieldSendable, sourceSelectionMax } from '../SourceSelection.ts';
-import {GENERIC_HANDTRAPS, isBattleAttackTargetPrompt} from './SharedPilotGuardrails.ts';
+import {GENERIC_HANDTRAPS, isBattleAttackTargetPrompt, solveSelectSum} from './SharedPilotGuardrails.ts';
 import {CYBERSE as C,MATHMECH_BODIES,cyberseActivation,cyberseExtra,cyberseSelection} from './SharedCyberseEngine.ts';
 import { spellProtectionScore, spellProtectionTarget, barrierDeclaration } from './SharedSpellTactics.ts';
 import { artworkCode, artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
@@ -160,6 +161,7 @@ export function superfactorialMaterialValue(c: Card, synchro: boolean, selected:
 }
 
 export class SalamangreatPilot {
+  private readonly cardPolicy = new CardPolicy();
   private barrierChoice?: number;
   private calledInstance?: ReturnType<typeof calledRevivalTargetInstance>;
   private protectedInstance?: Card;
@@ -384,6 +386,8 @@ export class SalamangreatPilot {
   answer(state:State,messages:Message[]):{answer:Answer;reason:string}|undefined {
     state=artworkView(state);messages=artworkMessages(messages);this.observe(messages,state.turn,Array.isArray(state.events));
     const p=state.prompt;if(!p||(p.player!==undefined&&p.player!==0)||p.retry)return;
+    const cardDecision = this.cardPolicy.answer(state, messages);
+    if (cardDecision) return cardDecision;
     const own=state.cards.filter(c=>c.controller===0),enemy=state.cards.filter(c=>c.controller===1);
     const field=own.filter(c=>c.location===4&&face(c)),hand=own.filter(c=>c.location===2),grave=own.filter(c=>c.location===16),enemies=enemy.filter(c=>c.location===4);
     const has=(id:number,loc:number)=>own.some(c=>c.code===id&&c.location===loc),used=(id:number,n=0)=>this.used.has(`${id}:${n}`);
@@ -711,7 +715,8 @@ export class SalamangreatPilot {
           else if (roarLine && ours && state.turn === 1 && (c.level ?? 0) > 0 &&
             !hand.some(x => starters.has(x.code) && (x.code !== S.circle || !this.drawLocked)) &&
             hand.some(x => !slot(x, c) && GENERIC_HANDTRAPS.has(x.code) && x.code !== HAND_TRAPS.imperm) &&
-            ![HAND_TRAPS.ash, HAND_TRAPS.maxx].includes(id as never)) score=170;
+            (![HAND_TRAPS.ash, HAND_TRAPS.maxx].includes(id as never) ||
+              hand.some(x => !slot(x, c) && x.code === id))) score = 170;
         }
         if(o.label==='覆盖魔法／陷阱'&&!sealed(c)&&((c.type??0)&4||(c.type??0)&65536))score=35;
         if(o.label==='改变表示形式'&&(!face(c)||((c.position??0)&4)&&(c.attack??0)>0&&state.turn>1))score=45;
@@ -798,7 +803,12 @@ export class SalamangreatPilot {
       if (p.cancelable) return emit({ cancel: true }, 'no legal native material group');
       throw Error(`Salamangreat found no legal group for opcode ${p.opcode}`);
     };
-    if (p.opcode === 23) return selectGroup((p.cards ?? []).map((_, i) => i));
+    if (p.opcode === 23) {
+      const indices = solveSelectSum(p);
+      if (indices) return emit({ indices }, 'select legal native material group');
+      if (p.cancelable) return emit({ cancel: true }, 'no legal native material group');
+      throw Error('Salamangreat found no legal group for opcode 23');
+    }
     if(p.opcode===142&&this.announced)return emit({value:this.announced},'declare observed name');
     if([18,24].includes(p.opcode)){
       const wolf=field.find(c=>c.code===S.wolf),under=wolf?.sequence===5?1:wolf?.sequence===6?3:-1;

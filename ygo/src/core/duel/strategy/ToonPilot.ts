@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -829,6 +831,10 @@ class Policy {
     return 40 + atk(c) / 75;
   }
 
+  private excitonWorth(c: Card) {
+    return excitonGain(this.state, c, x => Math.min(115, this.keep(x) / 2)) >= 70;
+  }
+
   private wipeWorth(zeus?: Card) {
     const own = [...this.board, ...this.backrow].filter(c => !zeus || slot(c) !== slot(zeus))
       .reduce((sum, c) => sum + Math.min(115, this.keep(c) / 2), 0);
@@ -907,7 +913,7 @@ class Policy {
       case C.ophion: return !this.onBoard(code) ? this.ophionValue() - 100 : SKIP;
       case C.karmel: return !this.onBoard(code) ? 329 : SKIP;
       case C.valon: return spareLevels(5) >= 2 ? 291 : SKIP;
-      case C.exciton: return !turnOne && this.wipeWorth() && spareLevels(4) >= 2 ? 424 : SKIP;
+      case C.exciton: return !turnOne && !this.damageLethal() && this.excitonWorth(c) && spareLevels(4) >= 2 ? 424 : SKIP;
       case C.zeus: return this.state.phase === MP2 && !this.onBoard(code) &&
         this.board.some(x => zeusBase(x) && this.wipeWorth(x)) ? 430 : SKIP;
       case C.aggregator: return !turnOne && this.foeField.some(x => this.remove(x) >= 70) ? 245 : SKIP;
@@ -1291,7 +1297,7 @@ class Policy {
       case C.zeus:
         if (zeusReload(desc)) return materials(c) % 2 === 1 ? 289 : SKIP;
         return zeusWipe(c, this.chains, this.wipeWorth(c)) ? 493 : SKIP;
-      case C.exciton: return this.wipeWorth() && !this.damageLethal() ? 478 : SKIP;
+      case C.exciton: return this.excitonWorth(c) && !this.damageLethal() ? 478 : SKIP;
       case C.utopia:
         if (index === 1) return this.board.some(x => this.threatened(x)) || this.ownBodyUnderAttack() ? 297 : SKIP;
         return this.ownTurn || this.m.battle?.attacker.controller === 1 ? 259 : SKIP;
@@ -2290,6 +2296,7 @@ class Policy {
 }
 
 export class ToonPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: ToonDeck;
   private readonly observation = new Observation();
   private readonly trace: Trace[] = [];
@@ -2318,7 +2325,8 @@ export class ToonPilot {
       }
     }
     this.observation.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

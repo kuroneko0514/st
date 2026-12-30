@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain, spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkView } from './SharedArtwork.ts';
 import {
@@ -717,6 +719,11 @@ class Turn {
     return enemies - own;
   }
 
+  private excitonValue(c: Card) {
+    return excitonGain(this.state, c, x => this.boss(x) ? 115 : this.usefulPopForWipe(x) ? 0 : 35,
+      x => this.removal(x, 'destroy', false));
+  }
+
   private usefulPopForWipe(c: Card) {
     return unchainedMain.has(c.code) && c.code !== F.shachihoko || unchainedBackrow.has(c.code) && !faceUp(c);
   }
@@ -744,6 +751,7 @@ class Turn {
 
   private canSpendMaterial(c: Card, destination: number) {
     if (destination === F.zeus) return zeusBase(c) && zeusGain(this.state.cards, c, x => this.boss(x) ? 115 : 35) >= 75;
+    if (destination === F.typhon && spentInterruption(c)) return true;
     if (!this.boss(c)) return true;
     if (destination === F.troubleSunny) return matchesCode(c.code, F.evilKisikil, F.evilLilla);
     if (destination === F.lubellion && c.code === F.baldrake) {
@@ -971,8 +979,9 @@ class Turn {
     if (c.code === F.lyna) return this.foeGy.some(x => (x.attribute ?? 0) & LIGHT) ? 147 : -70;
     if (c.code === F.zeus) return this.state.phase === MAIN2 && this.extraMaterialReady(F.zeus) ? 218 : -85;
     if (c.code === F.typhon) return this.state.turn > 1 && this.foes.length &&
-      !this.board.some(x => this.boss(x)) ? 75 : -150;
-    if (c.code === F.exciton) return this.wipeValue(c.code, 'destroy') >= 85 ? 205 : -90;
+      !this.board.some(x => this.boss(x) && !spentInterruption(x)) ? 75 : -150;
+    if (c.code === F.exciton) return !(this.state.phase === MAIN1 && this.battleLethal()) &&
+      this.excitonValue(c) >= 85 ? 205 : -90;
     if (c.code === F.trapEater) return this.foeField.some(x => x.location === SZ && faceUp(x)) ? 195 : -70;
     return mapped.has(c.code) ? 85 : -150;
   }
@@ -1219,10 +1228,10 @@ class Turn {
     if (c.code === F.lars) return top && this.foeField.some(x => this.liveNegate(x) >= 52) && threat >= 55 ? 252 : -105;
     if (c.code === F.exciton)
       return !(this.ownTurn && this.state.phase === MAIN1 && this.battleLethal()) &&
-        this.wipeValue(c.code, 'destroy') >= 80 ? 240 : -100;
+        this.excitonValue(c) >= 80 ? 240 : -100;
     if (c.code === F.zeus) return zeusReload(description) ? 218 : zeusWipe(c, this.chains,
       zeusGain(this.state.cards, c, x => this.boss(x) ? 115 : 35) >= 75) ? 246 : -100;
-    if (c.code === F.typhon) return this.foes.some(x => this.removal(x, 'return') >= 55) ? 215 : -100;
+    if (c.code === F.typhon) return this.foes.some(x => this.removal(x, 'return', false) >= 55) ? 215 : -100;
     return -160;
   }
 
@@ -1487,6 +1496,8 @@ class Turn {
       accept = true;
     } else if (code === F.necroquip && n === 0) {
       accept = this.state.lp[0] > 1000;
+    } else if (description === F.typhon * 16) {
+      accept = this.mem.intent?.code === F.typhon && this.extraMaterialReady(code);
     } else if (code === F.zeus && n === 0 || code === F.m7 && n === 1) {
       accept = code === F.zeus && this.extraMaterialReady(code);
     } else if (code === F.shyama && n === 1 || code === F.shachihoko && n === 4) {
@@ -1751,7 +1762,7 @@ class Turn {
         return (value > 0 && responds ? 260 : 0) + value;
       }
       const mode = this.removalMode();
-      const value = this.removal(c, mode, src !== F.troubleSunny && src !== F.droplet);
+      const value = this.removal(c, mode, src !== F.troubleSunny && src !== F.droplet && src !== F.typhon);
       return value > 0 ? 100 + value + (this.reflectBlocker(c) && mode !== 'destroy' ? 125 : 0) : value * 10;
     }
     if (c.location === HAND && src === F.talent) return c.code === 0 ? 89 : 110 + (GENERIC_HANDTRAPS.has(c.code) ? 30 : 0);
@@ -2139,6 +2150,7 @@ class Turn {
 }
 
 export class FiendsmithPilePilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2150,7 +2162,8 @@ export class FiendsmithPilePilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    const decision = new Turn(view, this.deck, this.memory).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Turn(view, this.deck, this.memory).answer();
     this.memory.decisions++;
     this.memory.trace.push({ ...decision, turn: state.turn, opcode: state.prompt.opcode });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

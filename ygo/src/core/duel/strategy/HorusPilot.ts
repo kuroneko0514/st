@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import { HORUS_BODIES, horusActivation, horusSelection, horusSummon } from './SharedHorusEngine.ts';
@@ -1537,7 +1539,7 @@ class Policy {
       case C.garunix: return level8 >= 2 && this.foes.length >= 2 && this.wipeWorth(id, true) + 90 >= 65 ? 281 : BLOCK;
       case C.zeus: return this.state.phase === MP2 && foe && this.board.some(x => zeusBase(x) && this.zeusWorth(x)) ? 280 : BLOCK;
       case C.typhon:
-        return foe && !this.board.some(boss) && !this.delayedLightLine() && !this.orcustReady() ? 153 : BLOCK;
+        return foe && !this.board.some(x => boss(x) && !spentInterruption(x)) && !this.delayedLightLine() && !this.orcustReady() ? 153 : BLOCK;
       case C.varudras: return this.board.filter(x => face(x) && level(x) === 10 && !(type(x) & XYZ)).length >= 2 ? 299 : BLOCK;
       case C.galateaI:
         return this.board.some(x => ORCUST.has(x.code) || x.code === C.worldWand || x.code === C.worldCrown) &&
@@ -2542,6 +2544,7 @@ class Policy {
 }
 
 export class HorusPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: HorusDeck;
   private readonly memory = new Memory();
 
@@ -2555,7 +2558,8 @@ export class HorusPilot {
     // Card declaration filters and answers use physical IDs, like native choice indices.
     view.prompt!.announceCards = state.prompt.announceCards;
     this.memory.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.memory, this.deck).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: view.turn, opcode: view.prompt!.opcode, reason: decision.reason, code: decision.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

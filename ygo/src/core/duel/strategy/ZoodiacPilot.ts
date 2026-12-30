@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { allocateCounters } from './SharedNativePolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
 import {
@@ -115,6 +117,7 @@ const passiveEvents = new Set([
 
 /** Independent Kaiju Invoked Zoodiac policy for the original MDPro3 core. */
 export class ZoodiacPilot {
+  private readonly cardPolicy = new CardPolicy();
   readonly deck: { main: readonly number[]; extra: readonly number[] };
   private readonly trace: Trace[] = [];
   private readonly confirmed = new PublicConfirmedSelection();
@@ -373,6 +376,8 @@ export class ZoodiacPilot {
     this.observe(messages, state);
     const p = state.prompt;
     if (!p || p.player !== undefined && p.player !== 0) return;
+    const cardDecision = this.cardPolicy.answer(state, messages);
+    if (cardDecision) return cardDecision;
     const { turn, turnPlayer, phase, lp } = state;
     const cards = this.equipTargets.size ? state.cards.map(c => {
       if (c.location === SPELL) {
@@ -1476,17 +1481,7 @@ export class ZoodiacPilot {
         const priority = (c: Card) => c.code === C.aleister ? 10 : c.code === C.thoroughblade ? 20 : 15;
         return emit({ indices: order(p.cards, priority).map(x => x.index) }, 'order known simultaneous triggers');
       }
-      case 22: {
-        if (!source || !kaijus.has(source) || p.counterType !== 0x37 || !p.cards?.length || p.count === undefined || p.count <= 0)
-          return fail('Uncovered counter allocation');
-        let remaining = p.count;
-        const counts = p.cards.map(c => {
-          const used = Math.min(c.available ?? 0, remaining);
-          remaining -= used;
-          return used;
-        });
-        return remaining === 0 ? emit({ counts }, 'pay the offered Kaiju counter cost') : fail('Insufficient Kaiju counters');
-      }
+      case 22: return emit(allocateCounters(p), 'pay the offered native counter cost');
       case 23: {
         const cards = p.cards ?? [], mandatory = p.mandatory ?? [], target = p.target ?? 0;
         const min = p.min ?? 0, max = p.max ?? 0, mode = p.mode ?? 0;

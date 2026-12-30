@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusBase, zeusBattleReady, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { isBattleAttackTargetPrompt, guardNormalSummon, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { HORUS, horusActivation, horusSummon, horusSelection } from './SharedHorusEngine.ts';
@@ -149,6 +150,7 @@ const effect = (c: Pick<Card, 'code' | 'description'>, descriptionId?: number) =
 };
 
 export class KashtiraPilot {
+  private readonly cardPolicy = new CardPolicy();
   private barrierChoice?: number;
   private cursor = 0;
   private confirmed = new PublicConfirmedSelection();
@@ -762,6 +764,9 @@ export class KashtiraPilot {
         return emit(d.answer, 'shared utility selection');
       }
     }
+
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     if ([10, 11, 16].includes(p.opcode)) {
       const ranked = (p.choices ?? [])
         .filter(o => o.card)

@@ -1,3 +1,6 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
+import { contributionPair } from './SharedSumPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { hasLinkSummonZone, planLinkMaterials, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import cardCatalog from '../../../../assets/deck-editor/cards.json' with { type: 'json' };
@@ -18,7 +21,7 @@ import {
   expandFieldFirstSelection, graveInterruptionTargetValue, isDrawTax, standardHandTrapScore, type UtilityFrame,
 } from './SharedUtilityPolicy.ts';
 import { GENERIC_HANDTRAPS, guardNormalSummon, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
-import { sourceFieldSendable, sourceSelectionMax, sourceSelectionSum } from '../SourceSelection.ts';
+import { sourceFieldSendable, sourceSelectionMax } from '../SourceSelection.ts';
 import type { NativePrompt } from '../NativeDuelClient';
 
 export const TIMETHIEF = {
@@ -349,7 +352,7 @@ export function selectNativeSum<T extends { parameter?: number }>(
 
   const weights = (card: T) => {
     if (!Number.isInteger(card.parameter)) throw new Error('Missing SELECT_SUM parameter');
-    return sourceSelectionSum({ cards: [card] } as unknown as NativePrompt, [0]);
+    return contributionPair(card);
   };
   const candidates = cards.map((card, index) => ({ index, weights: weights(card), score: score(card) }));
   const min = mode ? 0 : prompt.min ?? 0;
@@ -760,19 +763,16 @@ class Engine {
 
   private wipeWorthwhile(source: Card): boolean {
     const destroy = source.code === C.exciton;
-    if (destroy && this.oppHandCount() + this.oppMZ.length + this.oppSZ.length <=
-      this.ownHand.length + this.ownMZ.length + this.ownSZ.length) return false;
     if (this.canLethalThisTurn()) return false;
     const pressure = this.state.turnPlayer === 1 && this.oppMZ.reduce((sum, c) => sum +
       ((c.position ?? 1) & 1 ? effectiveAtk(c) : 0), 0) >= this.state.lp[0];
     const cost = (c: Card) => this.ownFieldValue(c) * (this.threatened(c) ? 0.45 : 1);
     if (!destroy) return zeusGain(this.cards, source, cost) >= (pressure ? 20 : 85);
-    const value = [...this.oppMZ, ...this.oppSZ].reduce((sum, c) => sum + Math.max(0, publicFieldRemovalValue(c,
-      undefined, { cards: this.cards, chains: this.memory.chain, mode: 'destroy', targeted: false })), 0);
-    const loss = [...this.ownMZ, ...this.ownSZ].filter(c => !sameSlot(c, source)).reduce((sum, c) => sum + cost(c), 0);
+    const value = excitonGain(this.state, source, cost, c => publicFieldRemovalValue(c,
+      undefined, { cards: this.cards, chains: this.memory.chain, mode: 'destroy', targeted: false }));
     const sameTurnDamage = !this.memory.opponentDamageLocked &&
       this.state.turnPlayer === 0 && this.state.phase === MAIN1 ? this.ownTotalAttack() / 120 : 0;
-    return value - loss - sameTurnDamage >= (pressure ? 20 : 85);
+    return value - sameTurnDamage >= (pressure ? 20 : 85);
   }
 
   private calledTarget(c: Card) {
@@ -1201,9 +1201,7 @@ class Engine {
       }
       // Exciton Knight nuke!
       if (code === C.exciton && loc === MZ) {
-        const ownTotal = this.ownHand.length + this.ownMZ.length + this.ownSZ.length;
-        const oppTotal = this.oppHandCount() + this.oppMZ.length + this.oppSZ.length;
-        if (oppTotal > ownTotal && this.wipeWorthwhile(c)) {
+        if (this.wipeWorthwhile(c)) {
           return { score: 935, reason: 'exciton-nuke' };
         }
         return { score: -100, reason: 'exciton-hold' };
@@ -1422,8 +1420,6 @@ class Engine {
 
   private scoreExtraSummon(code: number): { score: number; reason: string } {
     const oppBest = this.oppBestAttack();
-    const ownTotal = this.ownHand.length + this.ownMZ.length + this.ownSZ.length;
-    const oppTotal = this.oppHandCount() + this.oppMZ.length + this.oppSZ.length;
 
     // 1. Gagaga Cowboy lethal burn!
     if (code === C.cowboy) {
@@ -1452,7 +1448,7 @@ class Engine {
     }
     // 3. Exciton Knight board wipe when behind
     if (code === C.exciton) {
-      if (this.state.turn >= 2 && oppTotal > ownTotal && this.wipeWorthwhile({ code, controller: 0, location: EXTRA })) {
+      if (this.state.turn >= 2 && this.wipeWorthwhile({ code, controller: 0, location: EXTRA })) {
         return { score: 875, reason: 'xyz-exciton-wipe' };
       }
       return { score: -130, reason: 'xyz-exciton-skip' };
@@ -1687,7 +1683,7 @@ class Engine {
           (allies.some(x => this.threatened(x)) || this.state.turnPlayer === 1 && rivals.length >= 2)))
         return { score: 860, reason: 'sp-temporary-banish' };
     }
-    if (code === C.ipMasquerena && loc === MZ && this.state.turnPlayer === 1 && this.state.phase === MAIN1) {
+    if (code === C.ipMasquerena && loc === MZ && this.state.turnPlayer === 1 && [MAIN1, MAIN2].includes(this.state.phase)) {
       if (this.ownExtra.some(x => x.code === C.spLittleKnight) && this.linkPlan(C.spLittleKnight, c) &&
           (this.threatened(c) || this.oppMZ.some(x => isFaceUp(x) && publicFieldRemovalValue(x, undefined,
             { cards: this.cards, mode: 'banish' }) >= 80))) return { score: 850, reason: 'ip-into-sp' };
@@ -2628,6 +2624,7 @@ function ingestMessages(memory: Memory, messages: readonly Message[], extra: rea
 }
 
 export class TimeThiefPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly memory = new Memory();
   private readonly deck: { main: number[]; extra: number[] };
 
@@ -2651,6 +2648,8 @@ export class TimeThiefPilot {
         this.memory.attackingCard.attack = effectiveAtk(atkCard);
       }
     }
+    const quick = this.cardPolicy.answer(view, history);
+    if (quick) return { ...quick, program: 'timethief' };
     return new Engine(view, this.memory, this.deck).answer();
   }
 

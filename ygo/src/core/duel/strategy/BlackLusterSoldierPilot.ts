@@ -1,3 +1,4 @@
+import { CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { DRAW_HAND_TRAPS, isDrawTax } from './SharedUtilityPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -978,7 +979,11 @@ class Policy {
         case C.secureGardna: return BLOCK;
         case C.phoenix: return this.zone(SZ, 1).length && this.hand.length ? 267 : BLOCK;
         case C.unicorn: return this.bestRemoval('return') >= 62 && this.hand.length ? 288 : BLOCK;
-        case C.underworld: return this.bestRemoval('send', this.foes, false) >= 90 ? 333 : BLOCK;
+        case C.underworld: {
+          const group = goddessMaterials([...this.board, ...this.foes]);
+          return group?.some(x => x.controller === 1 && (atk(x) >= 3000 || this.removal(x, 'send', false) >= 90)) &&
+            group.every(x => x.controller === 1 || !isBoss(x) || disabled(x)) ? 333 : BLOCK;
+        }
         case C.typhon: return this.foes.some(x => atk(x) >= 3000) && !loseBoss ? 320 : BLOCK;
         case C.zeus: return this.state.phase === MAIN2 && this.board.some(x => zeusBase(x) &&
           zeusGain(this.cards, x, y => this.keep(y)) >= 60) ? 385 : BLOCK;
@@ -1375,8 +1380,9 @@ class Policy {
       case C.dweller: return !this.ownTurn && (phase <= MAIN1 && (this.foeGrave.length > 0 || !!enemy)) ? 421 : BLOCK;
       case C.zeus: return zeusReload(description) ? 410 : zeusWipe(c, this.chain, this.wipeWorth(c, false)) ? 487 : BLOCK;
       case C.typhon: return this.bestRemoval('return', this.foes, false) > 0 ? 433 : BLOCK;
-      case C.accesscode: return i === 0 || destroy > 0 && [...this.grave, ...this.board].some(x => typed(x, LINK) &&
-        x.code !== code && !this.used(code, i, MZ) || x.location === GY && x.code === code) ? 473 : BLOCK;
+      // Accesscode restricts each paid Attribute, not the number of activations.
+      case C.accesscode: return i === 0 || this.bestRemoval('destroy', this.opponents, false) > 0 &&
+        [...this.grave, ...this.board].some(x => typed(x, LINK) && slot(x) !== slot(c)) ? 473 : BLOCK;
       case C.avramax: return this.battlePhase || trigger && this.bestRemoval('return', this.opponents, false) > 0 ? 468 : BLOCK;
       case C.lancelot: return this.battlePhase && destroy > 0 ? 443 : BLOCK;
       case C.vampire: return this.ownTurn && this.space && (this.board.length < 3 || this.access(C.synthesis)) ? 338 : BLOCK;
@@ -2392,6 +2398,7 @@ class Policy {
 }
 
 export class BlackLusterSoldierPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: BlackLusterSoldierDeck;
   private readonly physicalDeck: BlackLusterSoldierDeck;
   private readonly memory = new Observation();
@@ -2421,7 +2428,8 @@ export class BlackLusterSoldierPilot {
         if (!physical.has(code)) physical.set(code, { code, controller: 0, location: DECK, sequence: 0 });
       }
     }
-    const decision = new Policy(view, view.prompt, this.memory, this.deck, [...physical.values()]).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt, this.memory, this.deck, [...physical.values()]).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

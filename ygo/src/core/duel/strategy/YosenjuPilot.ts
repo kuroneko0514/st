@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
@@ -135,7 +137,8 @@ const SIDE_CARDS = {
   solflare: 97345699, // 宵星之闪光
 } as const;
 
-const C = { ...SIDE_CARDS, ...YOSENJU_CARDS, harpie: artworkCode(YOSENJU_CARDS.harpie) };
+// The additional AI_Yosenju build uses Dweller beyond the original four-list manifest.
+const C = { ...SIDE_CARDS, ...YOSENJU_CARDS, harpie: artworkCode(YOSENJU_CARDS.harpie), dweller: 21044178 };
 type Printed = readonly [type: number, levelOrRank: number, attribute: number, race: number, atk: number, def: number];
 const PRINTED: Readonly<Partial<Record<number, Printed>>> = {
   [C.emerald]: [0x800021, 4, 8, 256, 1800, 800],
@@ -223,6 +226,7 @@ const PRINTED: Readonly<Partial<Record<number, Printed>>> = {
   [C.izna]: [0x21, 4, 8, 32768, 800, 1200],
   [C.accesscode]: [0x4000021, 4, 32, 16777216, 2300, 170],
   [C.zeus]: [0x800021, 12, 16, 32, 3000, 3000],
+  [C.dweller]: [0x800021, 4, 2, 262144, 1700, 1400],
   [C.bagooska]: [0x800021, 4, 1, 8, 2100, 2000],
   [C.rightPillar]: [0x1000021, 4, 8, 256, 0, 2100],
   [C.kama2]: [0x21, 4, 8, 32768, 1800, 200],
@@ -304,7 +308,7 @@ const TACHYON_REVEALS = new Map<number, readonly [number, number, number]>([
   [C.giantHand, [4, 1, 256]], [88177324, [8, 16, 8192]],
 ]);
 const HAND_ONLY = codes(...GENERIC_HANDTRAPS, C.crow, C.skullMeister, C.retaliatingC);
-const BOSSES = codes(C.detonator, C.duo, C.zeus, C.apollousa, C.bagooska, C.heraldryRage);
+const BOSSES = codes(C.detonator, C.duo, C.zeus, C.apollousa, C.dweller, C.bagooska, C.heraldryRage);
 const NON_MATERIAL = codes(C.alpha, C.sleep, C.daibakaze, C.redoer, C.duo, C.detonator, C.plugin, C.hole);
 const FUSION_EFFECTS = new Set<number>();
 const MATERIAL_HINTS = codes(H.tribute, H.fusion, H.synchro, H.link);
@@ -1464,6 +1468,11 @@ class Policy {
         const value = Math.max(this.chidoriTarget(false), this.chidoriTarget(true));
         return recover || value >= (battleFirst && !this.foes.length ? 95 : 60) ? 271 : BLOCK;
       }
+      case C.dweller: {
+        const engine = this.foeGrave.some(x => graveInterruptionTargetValue(x, this.frame) >= 80);
+        return !battleFirst && !this.onBoard(id) && this.levelFours().length >= 2 &&
+          (engine || this.state.turn === 1 && !this.inExtra(C.bagooska)) ? 248 : BLOCK;
+      }
       case C.bagooska: {
         const largeBlocker = this.foes.some(x => face(x) && x.position === ATTACK && !disabled(x) &&
           atk(x) >= 2800 && !(type(x) & LINK) && !this.levelFours().some(own => this.safeBattle(own)));
@@ -1487,7 +1496,7 @@ class Policy {
       }
       case C.tornado: return this.bestRemoval(this.foeBackrow, 'destroy') >= 54 ? 248 : BLOCK;
       case C.firewall: return this.bestRemoval(this.foes.filter(face), 'destroy', false) >= 64 ? 249 : BLOCK;
-      case C.exciton: return this.wipeWorth(this.enemies(), 'destroy', id) >= 75 ? 257 : BLOCK;
+      case C.exciton: return this.forecastBattle() < this.state.lp[1] && excitonGain(this.state, c, x => this.retain(x) * 0.6) >= 75 ? 257 : BLOCK;
       case C.sharkDrake: return this.inExtra(C.drake) && this.hand.some(x => type(x) & SPELL && this.retain(x) < 110) &&
         this.foes.length > 0 ? 240 : BLOCK;
       case C.drake: return this.onBoard(C.sharkDrake) ? 283 : BLOCK;
@@ -1875,6 +1884,10 @@ class Policy {
         return this.needsRecovery(c) || c.overlays?.some(code => {
           return this.redoerDetach(candidate(code, OVERLAY), c, []) > 0;
         }) ? 189 : BLOCK;
+      case C.dweller:
+        // Prevent future Graveyard activations before the starter resolves.
+        return !this.ownTurn && (this.state.phase <= MP1 || this.state.phase === MP2) &&
+          (c.overlays?.length ?? 1) > 0 && !disabled(c) && (!enemy || enemy.location !== GY) ? 239 : BLOCK;
       case C.bagooska: return this.state.phase === 0x02 ? 225 : BLOCK;
       case C.zeus:
         if (zeusReload(desc)) return 184;
@@ -1892,7 +1905,7 @@ class Policy {
       }
       case C.heraldryCrush: return this.inExtra(C.heraldryRage) && (enemy || !this.ownTurn && this.battlePhase) ? 244 : BLOCK;
       case C.heraldry: return index === 0 || this.foes.some(x => face(x) && type(x) & XYZ) ? 190 : BLOCK;
-      case C.exciton: return this.forecastBattle() < this.state.lp[1] && this.wipeWorth(this.enemies(), 'destroy', id) >= 70 ? 259 : BLOCK;
+      case C.exciton: return this.forecastBattle() < this.state.lp[1] && excitonGain(this.state, c, x => this.retain(x) * 0.6) >= 70 ? 259 : BLOCK;
       case C.heartland: return this.canEnterBattle() && this.foes.length > 0 &&
         (this.expectedDamage(atk(c)) >= this.state.lp[1] || this.forecastBattle() < this.expectedDamage(atk(c))) ? 286 : BLOCK;
       case C.emerald: return !this.m.drawLocked && this.grave.filter(x => type(x) & 1).length >= 3 ? 194 : BLOCK;
@@ -2731,6 +2744,7 @@ class Policy {
 }
 
 export class YosenjuPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: YosenjuDeck;
   private readonly memory = new Memory();
 
@@ -2750,7 +2764,8 @@ export class YosenjuPilot {
     const prompt = view.prompt!;
     prompt.announceCards = state.prompt.announceCards;
     this.memory.observe(view, history);
-    const decision = new Policy(view, prompt, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, prompt, this.memory, this.deck).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: state.turn, opcode: prompt.opcode, reason: decision.reason, code: decision.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

@@ -1,8 +1,9 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { planLinkMaterials, hasLinkSummonZone, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import type { NativePrompt } from '../NativeDuelClient';
-import { sourceFieldSendable, sourceSelectionMax, sourceSelectionSum } from '../SourceSelection.ts';
-import { guardNormalSummon, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
+import { sourceFieldSendable } from '../SourceSelection.ts';
+import { guardNormalSummon, isBattleAttackTargetPrompt, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { HORUS, HORUS_BODIES, horusActivation, horusSelection, horusSummon } from './SharedHorusEngine.ts';
 import {
   publicEffectSpecialSummons,
@@ -185,6 +186,7 @@ const effect = (c: Card) =>
     : 0;
 
 export class OrcustPilot {
+  private readonly cardPolicy = new CardPolicy();
   private materialPlan: Card[] = [];
   private attackedBodies = new Set<string>();
   private cursor = 0;
@@ -419,6 +421,8 @@ export class OrcustPilot {
     this.observe(messages, state.turn);
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
 
     const own = state.cards.filter(c => c.controller === 0),
       enemy = state.cards.filter(c => c.controller === 1);
@@ -617,6 +621,8 @@ export class OrcustPilot {
     const cymbalEndPhaseTarget = (c: Card) => c.controller === 0 && c.location === 16 && c.code !== M.cymbal &&
       orcustMonsters.has(c.code) && allowedSummon(c) && (c.code === M.galatea || (c.link ?? 0) > 0) &&
       (has(M.crescendo, 8) && !field.some(x => orcustMonsters.has(x.code) && (x.link ?? 0) > 0) || !field.length);
+    const accesscodeTarget = (c: Card) => publicFieldRemovalValue(c, this.enemyUsed,
+      { ...frame, mode: 'destroy', targeted: false }) > 0;
     const accesscodeLethalPlan = () => {
       if (this.directAttackLock || enemies.length || !canBattle || directDamage >= state.lp[1]) return;
       return linkPlan(M.accesscode, field, state.cards, undefined, materials => {
@@ -730,9 +736,9 @@ export class OrcustPilot {
       if (id === M.borrelsword) return ours && state.turn > 1 && state.phase === 4 && !has(M.borrelsword, 4) ? 360 : -1;
       if (id === M.accesscode) {
         if (!ours || state.turn <= 1 || state.phase !== 4 || has(M.accesscode, 4)) return -1;
-        const hasPopTarget = enemy.some(x => [4, 8].includes(x.location) && remove(x) > 0);
-        const gyLinks = grave.filter(x => ((x.type ?? 0) & 0x4000000) !== 0).length;
-        return accesscodeLethalPlan() ? 390 : hasPopTarget && gyLinks >= 1 ? 362 : -1;
+        const hasPopTarget = enemyBoard.some(accesscodeTarget);
+        const fuel = [...grave, ...(linkPlan(id) ?? [])].some(x => !!((x.type ?? 0) & 0x4000000));
+        return accesscodeLethalPlan() ? 390 : hasPopTarget && fuel ? 362 : -1;
       }
       if (id === M.ip) return !has(M.ip, 4) && (state.turn === 1 || state.phase === 256) ? 336 : -1;
       if (id === M.sp) {
@@ -1049,7 +1055,7 @@ export class OrcustPilot {
       }
       if (id === M.accesscode) {
         if (p.opcode === 12) return 372; // Gain ATK from GY Link monster!
-        return enemy.some(x => [4, 8].includes(x.location) && remove(x) > 0) ? 368 : -1;
+        return enemyBoard.some(accesscodeTarget) ? 368 : -1;
       }
       if (id === M.imsety && c.location === 2 && (hand.length < 2 || !deckCards.some(x => x.code === M.sarcophagus))) return -1;
       if (id === M.hapi && ([...grave, ...banished].filter(x => !slot(x, c)).length +
@@ -1401,56 +1407,22 @@ export class OrcustPilot {
       const { cards = [], mandatory = [], target, mode = 0 } = p;
       if (!integer(target) || (mode !== 0 && mode !== 1) ||
           !integer(p.min ?? 0) || !integer(p.max ?? 0)) return fail('malformed native sum request');
-      const native = p as unknown as NativePrompt;
-      const weights = (card: Card) => {
-        const parameter = card.parameter;
-        if (parameter === undefined || !Number.isInteger(parameter) || parameter < -0x80000000 || parameter > 0xffffffff) {
+      for (const { parameter } of [...mandatory, ...cards]) {
+        if (parameter === undefined || !Number.isInteger(parameter) || parameter < -0x80000000 || parameter > 0xffffffff)
           fail('invalid native sum contribution');
-        }
-        return sourceSelectionSum({ cards: [card] } as unknown as NativePrompt, [0]);
-      };
-      const min = mode ? 0 : p.min ?? 0;
-      const max = Math.min(cards.length, mode ? cards.length : sourceSelectionMax(native) ?? cards.length);
-      const fixed = mandatory.map(weights);
-      const candidates = cards.map((card, index) => ({
-        index, weights: weights(card), score: expend(detail(card)),
-      }));
-      type Totals = { first: number; second: number; minimum: number; smallest: number };
-      const add = (sum: Totals, [first, second]: [number, number]): Totals => {
-        const low = Math.min(first, second);
-        return {
-          first: sum.first + first, second: sum.second + second,
-          minimum: sum.minimum + low, smallest: Math.min(sum.smallest, low),
-        };
-      };
-      const initial = fixed.reduce(add, { first: 0, second: 0, minimum: 0, smallest: Infinity });
-
-      // Both source sum columns must stay aligned with the native candidate order.
-      const visited = new Map<string, number>();
-      let best: { indices: number[]; score: number } | undefined;
-      const walk = (start: number, sum: Totals, indices: number[], score: number) => {
-        if (mode ? sum.minimum - sum.smallest >= target : Math.min(sum.first, sum.second) > target) return;
-        const enough = mode ? Math.max(sum.first, sum.second) >= target : sum.first === target || sum.second === target;
-        if (enough && (indices.length >= Math.max(1, min) || (!indices.length && mandatory.length))) {
-          if (!best || (mode === 0 ? score > best.score :
-            indices.length < best.indices.length || (indices.length === best.indices.length && score > best.score))) {
-            best = { indices, score };
-          }
-          return;
-        }
-        if (indices.length >= (mode && best ? best.indices.length : max) || indices.length + cards.length - start < min) return;
-        const key = `${start}:${indices.length}:${sum.first}:${sum.second}${mode ? `:${sum.minimum}:${sum.smallest}` : ''}`;
-        if ((visited.get(key) ?? -Infinity) >= score) return;
-        visited.set(key, score);
-        for (let i = start; i < candidates.length; i++) {
-          const candidate = candidates[i];
-          walk(i + 1, add(sum, candidate.weights), [...indices, candidate.index], score + candidate.score);
-        }
-      };
-      walk(0, initial, [], 0);
-      if (best && sourceFieldSendable(native, best.indices)) {
-        return emit({ indices: best.indices }, 'select a legal native sum group');
       }
+      // In exact mode, sending an additional Orcust to the grave can be the better route.
+      const scores = cards.map(card => expend(detail(card)));
+      const score = (_: Card, i: number) => scores[i];
+      let indices = solveSelectSum(p, score);
+      if (!mode && indices?.length) {
+        const value = (group: number[]) => group.reduce((sum, i) => sum + scores[i], 0);
+        for (let n = indices.length + 1; n <= Math.min(cards.length, p.max || cards.length); n++) {
+          const alternative = solveSelectSum({ ...p, min: n, max: n }, score);
+          if (alternative && value(alternative) > value(indices)) indices = alternative;
+        }
+      }
+      if (indices) return emit({ indices }, 'select a legal native sum group');
       if (p.cancelable) return emit({ cancel: true }, 'no legal sum group');
       return fail('no native material group satisfies selectSum');
     }
@@ -1643,7 +1615,8 @@ export class OrcustPilot {
         }
         if (source === M.cloak) return has(M.almiraj, 4) && id === M.brigandine ? 4200 : id === M.boots ? 4100 : 3000;
         if (source === M.boots) return has(M.almiraj, 4) && id === M.brigandine ? 4200 : id === M.fogBlade ? 4100 : 3000;
-        if (source === M.savage) return loc === 16 ? (id === M.phoenix || id === M.halq ? 4000 : (c.link ?? 1) * 1000) : 2000;
+        if (source === M.unicorn && this.hint === 507) return c.controller === 1 ? remove(c) : -Infinity;
+        if (source === M.savage) return loc === 16 ? (c.link ?? 1) * 1000 + (c.attack ?? 0) / 10 : 2000;
         if (source === M.fogBlade) {
           if (c.controller === 1) {
             const isChaining = opposing && opposing.location === 4 && c.code === opposing.card && c.sequence === opposing.sequence;

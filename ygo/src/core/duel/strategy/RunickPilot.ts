@@ -1,7 +1,5 @@
-// @ts-ignore Native Node execution requires .ts extensions and the root tsconfig omits allowImportingTsExtensions.
-import { sourceFieldSendable, sourceSelectionSum } from '../SourceSelection.ts';
-import type { NativePrompt } from '../NativeDuelClient';
-// @ts-ignore Native Node execution requires .ts extensions and the root tsconfig omits allowImportingTsExtensions.
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 // @ts-ignore Native Node execution requires .ts extensions and the root tsconfig omits allowImportingTsExtensions.
 import { solveSelectSum as selectNativeSum } from './SharedPilotGuardrails.ts';
@@ -194,7 +192,7 @@ const ALWAYS_SET_TRAPS = new Set<number>([
 type Card = PublicCard & {
   sequence: number;
   alias?: number; renamed?: boolean; defense?: number; baseAttack?: number; description?: number;
-  link?: number; linkMarker?: number; tribute?: number; parameter?: number; available?: number;
+  link?: number; linkMarker?: number; rank?: number; tribute?: number; parameter?: number; available?: number;
   direct?: boolean; forced?: boolean; disabled?: boolean; setcode?: number | string; counters?: Record<string, number>;
   overlaySequence?: number; overlays?: number[];
 };
@@ -248,7 +246,8 @@ class Memory {
   usedGiganticLockTurn = 0;
   usedSprightStarterTurn = 0;
   usedTyphonTurn = 0;
-  usedOneDayTurn = 0;
+  peaceUntil = 0;
+  readonly spentBaronne = new Set<number>();
   usedFountainDrawTurn = 0;
   usedRegainedDrawTurn = 0;
   usedHuginSearchTurn = 0;
@@ -633,7 +632,7 @@ class Engine {
 
   private hasDirectLethal(): boolean {
     if (this.battleSkipped()) return false;
-    if (this.memory.usedOneDayTurn === this.state.turn || this.memory.usedDemiseTurn === this.state.turn) return false;
+    if (this.state.turn <= this.memory.peaceUntil || this.memory.usedDemiseTurn === this.state.turn) return false;
     if (this.oppMZ.length > 0 || this.memory.directAttackLocked) return false;
     const totalAtk = this.ownMZ
       .filter(m => isFaceUp(m) && isAttackPos(m) && !this.memory.attackedKeys.has(cardKey(m)))
@@ -657,7 +656,7 @@ class Engine {
 
   private directDamage(attacker: Card): number {
     return attacker.code === C.freki && !attacker.disabled && !((attacker.status ?? 0) & 1) && !this.hasFaceUpSkillDrain() ||
-      this.memory.usedOneDayTurn === this.state.turn || this.memory.usedDemiseTurn === this.state.turn ? 0 : effectiveAtk(attacker);
+      this.state.turn <= this.memory.peaceUntil || this.memory.usedDemiseTurn === this.state.turn ? 0 : effectiveAtk(attacker);
   }
 
   private battleValue(attacker: Card, target: Card): number {
@@ -679,9 +678,6 @@ class Engine {
   private trackMainActivation(card: Card) {
     const code = card.code;
     if (code === C.potOfDuality) this.memory.usedDualityTurn = this.state.turn;
-    if (code === C.giganticSpright) this.memory.usedGiganticLockTurn = this.state.turn;
-    if (code === C.sprightStarter) this.memory.usedSprightStarterTurn = this.state.turn;
-    if (code === C.oneDayOfPeace) this.memory.usedOneDayTurn = this.state.turn;
   }
 
   private hasActiveMysticMine(): boolean {
@@ -1104,7 +1100,7 @@ class Engine {
       return { score: 0, reason: 'hold-sp' };
     }
     if (code === C.typhon && loc === MZ) {
-      if (this.oppMZ.length > 0) return { score: 785, reason: 'typhon-bounce' };
+      if (!effectDisabled(card) && this.oppMZ.length > 0) return { score: 785, reason: 'typhon-bounce' };
       return { score: 0, reason: 'skip-typhon-eff' };
     }
     if (code === C.accesscode && loc === MZ) {
@@ -1346,6 +1342,10 @@ class Engine {
   }
 
   private scoreMainSpecialSummon(card: Card): { score: number; reason: string } {
+    const rank = card.rank;
+    if (this.isLockedTo2() && (card.level || card.link || rank) &&
+        ![card.level, card.link, rank].includes(2))
+      return { score: 0, reason: 'spright-level-rank-link-lock' };
     const result = this.scoreMainSpecialSummonBase(card);
     if (card.code === C.sphereMode || card.code === C.lavaGolem) return result;
     const payoff = card.code === C.naturiaBeast && this.oppSZ.length || card.code === C.baronne && this.oppMZ.length ? 155 :
@@ -1439,7 +1439,7 @@ class Engine {
       return { score: 0, reason: 'protect-spright-negates-from-onibimaru' };
     }
     if (code === C.typhon && this.state.turn > 1 && this.oppMZ.some(m => isFaceUp(m) && effectiveAtk(m) >= 3000)) {
-      if (!this.ownMZ.some(m => BOSS_MONSTERS.has(m.code))) return { score: 775, reason: 'xyz-typhon' };
+      if (!this.ownMZ.some(m => BOSS_MONSTERS.has(m.code) && !effectDisabled(m))) return { score: 775, reason: 'xyz-typhon' };
     }
 
     // Extra Deck Links
@@ -1873,7 +1873,7 @@ class Engine {
         consider(ch, 890, 'chain-droplet', card, desc);
         continue;
       }
-      if (code === C.ipMasq && loc === MZ && isOppTurn && this.state.phase === MAIN1 && this.ownMZ.length >= 2) {
+      if (code === C.ipMasq && loc === MZ && isOppTurn && [MAIN1, MAIN2].includes(this.state.phase) && this.ownMZ.length >= 2) {
         if (this.hasExtraCard(C.spLittleKnight) || this.hasExtraCard(C.knightmareUnicorn)) {
           consider(ch, 855, 'chain-ip-link', card, desc);
         }
@@ -2048,6 +2048,13 @@ class Engine {
       return this.decide(reason, { value: 1 });
     };
 
+    if (code === C.baronne && (descIndex(code, desc) === 2 || this.state.phase === 2 && (desc === 0 || desc === 221))) {
+      const slot = this.prompt.card?.sequence ?? 0;
+      return this.memory.spentBaronne.has(slot) && this.ownGY.some(c =>
+        isMonster(c) && (c.level ?? 0) >= 1 && (c.level ?? 0) <= 9) ?
+        accept('baronne-revive') : this.decide('keep-baronne-negate', { value: 0 });
+    }
+
     // Hugin destruction replacement (desc 96): ALWAYS protect Fountain / Floodgates!
     if (code === C.hugin) {
       if (desc === 96) {
@@ -2101,9 +2108,13 @@ class Engine {
       return accept('spright-destroy-yes');
     }
 
-    // Knightmare Unicorn / Cerberus draw? -> YES!
+    // The summon trigger pays a discard before targeting. The optional draw is a separate question.
     if (code === C.knightmareUnicorn || code === C.knightmareCerberus) {
-      return accept('knightmare-draw-yes');
+      if (this.prompt.opcode === 13 && desc === code * 16 + 1) return accept('knightmare-draw-yes');
+      const target = this.oppMZ.length > 0 ||
+        code === C.knightmareUnicorn && this.oppSZ.length > 0;
+      return this.ownHand.length && target ? accept('knightmare-removal') :
+        this.decide('knightmare-no-target-or-cost', { value: 0 });
     }
 
     // Legatia pop highest ATK opp monster -> YES if opponent has monsters!
@@ -2304,25 +2315,8 @@ class Engine {
 
   private selectSum(): Decision {
     const prompt = this.prompt;
-    const native = prompt as unknown as NativePrompt;
-    const score = (c: Card) => this.scoreMaterial(this.resolveCard(c) ?? c);
-    let indices = selectNativeSum(prompt, score);
-    if (indices && !sourceFieldSendable(native, indices)) {
-      // The browser validates whole columns. Try both using the source parameter decoder.
-      const alternatives = [0, 1].flatMap(column => {
-        const project = (card: Card) => {
-          const pair = sourceSelectionSum({ cards: [card] } as unknown as NativePrompt, [0]);
-          return { ...card, parameter: (pair[column] | 0x80000000) >>> 0 };
-        };
-        const group = selectNativeSum({
-          ...prompt, cards: prompt.cards?.map(project), mandatory: prompt.mandatory?.map(project),
-        }, score);
-        return group && sourceFieldSendable(native, group) ? [group] : [];
-      });
-      const value = (group: number[]) => group.reduce((sum, index) => sum + score(prompt.cards![index]), 0);
-      indices = alternatives.sort((a, b) => a.length - b.length || value(b) - value(a))[0];
-    }
-    if (!indices || !sourceFieldSendable(native, indices)) {
+    const indices = selectNativeSum(prompt, c => this.scoreMaterial(this.resolveCard(c) ?? c));
+    if (!indices) {
       if (prompt.cancelable) return this.decide('sum-no-legal-group', { cancel: true });
       throw new Error(`RunickPilot: no legal SELECT_SUM group for target ${prompt.target}`);
     }
@@ -2792,6 +2786,8 @@ function ingestMessages(memory: Memory, messages: readonly Message[], state: Sta
       if (link?.code === C.imperm && link.owner === 1 && link.location === SZ && !link.disabled &&
           col >= 0 && col < 5 && readU32(b, 3) === 1 << (8 + col)) memory.impermColumns.add(4 - col);
     }
+    if (op === 50 && b.length >= 13 && !b[5] && b[6] === MZ) memory.spentBaronne.delete(b[7]);
+    if (op === 53 && b.length >= 10 && !b[5] && b[6] === MZ && b[9] & 10) memory.spentBaronne.delete(b[7]);
     if (op === 70 && b.length >= 17) {
       const code = artworkCode(readU32(b, 1) & 0x7fffffff);
       const location = b[6] ?? 0;
@@ -2799,6 +2795,7 @@ function ingestMessages(memory: Memory, messages: readonly Message[], state: Sta
       const owner = b[9] ?? 0;
       const desc = artworkDescription(readU32(b, 12));
       const index = b[16] ?? (memory.chain.length + 1);
+      if (owner === 0 && code === C.baronne && descIndex(code, desc) === 1) memory.spentBaronne.add(sequence);
       if (owner === 0 && code === C.fountain && location === SZ && desc === C.fountain * 16) {
         memory.usedFountainDrawTurn = memory.turn;
       }
@@ -2830,6 +2827,10 @@ function ingestMessages(memory: Memory, messages: readonly Message[], state: Sta
       const link = memory.chain.find(e => e.index === idx);
       if (link && !link.negated) {
         if (link.code === C.dimensionShifter) memory.shifterUntil = turn + 1;
+        // Gigantic applies to both players. Starter only binds its controller.
+        if (link.code === C.giganticSpright) memory.usedGiganticLockTurn = turn;
+        if (link.owner === 0 && link.code === C.sprightStarter) memory.usedSprightStarterTurn = turn;
+        if (link.code === C.oneDayOfPeace) memory.peaceUntil = turn + 1;
         if (link.player === 1 && isDrawTax(link.code))
           memory.drawTaxes.set(link.code, (memory.drawTaxes.get(link.code) ?? 0) + 1);
         if (link.code === C.droll) memory.drawLocked = true;
@@ -2886,6 +2887,7 @@ function ingestMessages(memory: Memory, messages: readonly Message[], state: Sta
 }
 
 export class RunickPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: { main: number[]; extra: number[] };
   private readonly memory = new Memory();
 
@@ -2911,6 +2913,8 @@ export class RunickPilot {
         this.memory.attackingCard.attack = effectiveAtk(atkCard);
       }
     }
+    const quick = this.cardPolicy.answer(view, history);
+    if (quick) return { ...quick, program: 'runick' };
     return new Engine(view, this.memory, this.deck).answer();
   }
 

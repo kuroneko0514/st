@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_CODES, GENERIC_HANDTRAPS, guardBossCostScore,
@@ -2115,6 +2116,7 @@ class Policy {
 }
 
 export class DragonmaidPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: DragonmaidDeck;
   private readonly memory = new Memory();
 
@@ -2139,7 +2141,8 @@ export class DragonmaidPilot {
       }
     }
     this.memory.observe(view, history);
-    return new Policy(view, state.prompt, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Policy(view, state.prompt, this.memory, this.deck).answer();
   }
 
   status() {

@@ -1,5 +1,5 @@
-import type { NativePrompt } from '../NativeDuelClient.ts';
-import { sourceFieldSendable, sourceSelectionSum } from '../SourceSelection.ts';
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { alignedSum } from './SharedSumPolicy.ts';
 import { solveSelectSum as selectNativeSum } from './SharedPilotGuardrails.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -2392,28 +2392,8 @@ class Engine {
 
   private selectSum(): Decision {
     const prompt = this.p;
-    const native = prompt as unknown as NativePrompt;
-    const score = () => 0;
-    const indices = selectNativeSum(prompt, score);
-    if (indices && sourceFieldSendable(native, indices))
-      return this.emit({ indices }, `select sum target=${prompt.target}`);
-
-    // The client accepts either whole column. The core solver can also mix columns.
-    if (!prompt.mode && indices) {
-      const columnCandidates = [0, 1].map(column => {
-        const project = (card: Card) => {
-          const oneCard = { cards: [card] } as unknown as NativePrompt;
-          return { parameter: (sourceSelectionSum(oneCard, [0])[column] | 0x80000000) >>> 0 };
-        };
-        return selectNativeSum({
-          ...prompt,
-          cards: prompt.cards?.map(project),
-          mandatory: prompt.mandatory?.map(project),
-        }, score);
-      }).filter((candidate): candidate is number[] => candidate !== undefined && sourceFieldSendable(native, candidate));
-      const best = columnCandidates.sort((a, b) => a.length - b.length)[0];
-      if (best) return this.emit({ indices: best }, `select sum target=${prompt.target}`);
-    }
+    const indices = alignedSum(prompt) ?? selectNativeSum(prompt);
+    if (indices) return this.emit({ indices }, `select sum target=${prompt.target}`);
     this.fail(`no legal SELECT_SUM group for target ${prompt.target}`);
   }
 
@@ -2503,6 +2483,7 @@ class Engine {
 }
 
 export class MementoPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2514,7 +2495,8 @@ export class MementoPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

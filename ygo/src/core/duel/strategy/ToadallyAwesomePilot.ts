@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import type { NativePrompt } from '../NativeDuelClient';
 import { sourceSelectionSum } from '../SourceSelection.ts';
@@ -2970,6 +2971,7 @@ function validCard(card: unknown): card is Card {
 }
 
 export class ToadallyAwesomePilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: ToadallyAwesomeDeck;
   private readonly variant: Variant;
   private readonly memory = new Memory();
@@ -2997,7 +2999,8 @@ export class ToadallyAwesomePilot {
     // Keep physical passcodes for native declarations and normalize the strategy view.
     prompt.announceCards = state.prompt.announceCards;
     this.memory.observe(view, history);
-    const decision = new Policy(view, prompt, this.memory, this.deck, this.variant).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, prompt, this.memory, this.deck, this.variant).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: state.turn, opcode: prompt.opcode, reason: decision.reason, code: decision.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

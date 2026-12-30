@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -991,14 +992,16 @@ class Policy {
       case C.unicorn: return materials.length >= 2 && this.discardRoom(c) &&
         (resolvingIp || this.bestRemoval(this.enemies(), 'return', true) >= 75) ? 345 : BLOCK;
       case C.underworld: return modeled.length >= 3 && this.foes.some(x => faceup(x) && this.removal(x, 'send') >= 65) ? 439 : BLOCK;
-      case C.typhon: return this.state.turn > 1 && !this.ankhAccess() && !this.onBoard(C.exodia) && materials.length &&
+      case C.typhon: return this.state.turn > 1 && !this.ankhAccess() && !this.onBoard(C.exodia) &&
+        (materials.length || this.board.some(x => faceup(x) && disabled(x))) &&
         this.bestRemoval(this.foes, 'return') >= 65 ? 200 : BLOCK;
       case C.punisher: return this.state.turn > 1 && !this.ankhAccess() && materials.length >= 2 &&
         (remove >= 65 || this.state.lp[0] < this.state.lp[1]) ? 280 : BLOCK;
       case C.omega: return materials.length >= 2 && !this.ankhAccess() && (!this.ownTurn || this.state.turn === 1) ? 171 : BLOCK;
       case C.blackLuster: return materials.length >= 3 && !this.ankhAccess() && materials.some(x => level(x) >= 7) ? 211 : BLOCK;
       case C.accesscode: return this.state.turn > 1 && modeled.some(x => (x.link ?? 0) >= 2) && modeled.length >= 2 &&
-        (remove >= 65 || !this.foes.length && this.openDamage() < this.state.lp[1]) ? 371 : BLOCK;
+        (this.bestRemoval(this.enemies(), 'destroy', false) >= 65 ||
+          !this.foes.length && this.openDamage() < this.state.lp[1]) ? 371 : BLOCK;
       case C.anima: return this.state.turn > 1 && !this.ankhAccess() && materials.some(x => level(x) === 1 && !(type(x) & TOKEN)) &&
         this.foes.some(x => x.sequence === 5 || x.sequence === 6) ? 205 : BLOCK;
       default: {
@@ -1722,6 +1725,7 @@ class Policy {
 }
 
 export class MillenniumExodiaPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: MillenniumExodiaDeck;
   private readonly memory = new Memory();
 
@@ -1738,7 +1742,8 @@ export class MillenniumExodiaPilot {
     if (typeof prompt.hint === 'number' && prompt.hint >= 10000) prompt.hint = artworkDescription(prompt.hint);
     prompt.announceCards = state.prompt.announceCards; // Announcements respond with the physical passcode.
     this.memory.observe(view, history);
-    const decision = new Policy(view, prompt, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, prompt, this.memory, this.deck).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: view.turn, opcode: prompt.opcode, reason: decision.reason, code: decision.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

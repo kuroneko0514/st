@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { guardNormalSummon, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -2289,6 +2290,7 @@ class Engine {
 }
 
 export class DragunityPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2300,7 +2302,8 @@ export class DragunityPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

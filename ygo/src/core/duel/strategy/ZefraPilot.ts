@@ -1,7 +1,8 @@
-import { sourceFieldSendable, sourceSelectionMax, sourceSelectionSum } from '../SourceSelection.ts';
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { sourceFieldSendable } from '../SourceSelection.ts';
 import type { NativePrompt } from '../NativeDuelClient.ts';
 import { planLinkMaterials, hasLinkSummonZone, type LinkMaterialRule } from './SharedLinkMaterials.ts';
-import { guardNormalSummon, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
+import { guardNormalSummon, isBattleAttackTargetPrompt, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import {
   publicSelectionDetails,
@@ -217,6 +218,7 @@ const isTuner = (c: Card) => ((c.type ?? 0) & 0x1000) !== 0;
 const cardScale = (c: Card) => c.lscale ?? c.rscale ?? SCALE_MAP[c.code] ?? -1;
 
 export class ZefraPilot {
+  private readonly cardPolicy = new CardPolicy();
   private materialPlan: Card[] = [];
   private attackedBodies = new Set<string>();
   private cursor = 0;
@@ -435,6 +437,8 @@ export class ZefraPilot {
     this.observe(messages, state.turn);
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
 
     const own = state.cards.filter(c => c.controller === 0),
       enemy = state.cards.filter(c => c.controller === 1);
@@ -1277,29 +1281,8 @@ export class ZefraPilot {
     }
 
     if(p.opcode===23){
-      const native=p as unknown as NativePrompt;
-      if(sourceFieldSendable(native,[]))return emit({indices:[]},'mandatory materials satisfy the native sum');
-      const cards=p.cards??[],scores=cards.map(c=>expend(detail(c)));
-      const min=p.mode?1:Math.max(1,p.min??0);
-      const max=Math.min(cards.length,p.mode?cards.length:sourceSelectionMax(native)??cards.length);
-      const picked:number[]=[];
-      for(let count=min;count<=max;count++){
-        let best:{indices:number[];score:number}|undefined;
-        const find=(start:number,left:number,score:number)=>{
-          if(!left){
-            if((!best||score>best.score)&&sourceFieldSendable(native,picked))best={indices:[...picked],score};
-            return;
-          }
-          if(!p.mode&&sourceSelectionSum(native,picked).every(sum=>sum>(p.target??0)))return;
-          for(let i=start;i<=cards.length-left;i++){
-            picked.push(i);
-            find(i+1,left-1,score+scores[i]);
-            picked.pop();
-          }
-        };
-        find(0,count,0);
-        if(best)return emit({indices:best.indices},'select materials satisfying the native sum');
-      }
+      const indices = solveSelectSum(p, c => expend(detail(c)));
+      if (indices) return emit({ indices }, 'select materials satisfying the native sum');
       this.trace.push({opcode:p.opcode,source,reason:'no legal native sum'});
       return;
     }

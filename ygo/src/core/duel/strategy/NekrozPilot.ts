@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { GENERIC_HANDTRAPS, guardNormalSummon, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
@@ -522,7 +524,7 @@ class Engine {
     this.foes = this.cards.filter(c => c.controller === 1 && c.location === MZ);
     this.enemyBackrow = this.cards.filter(c => c.controller === 1 && c.location === SZ);
     this.enemyGy = this.cards.filter(c => c.controller === 1 && c.location === GY);
-    this.enemyHandCount = this.s.counts?.[1]?.hand ?? this.cards.filter(c => c.controller === 1 && c.location === HAND).length;
+    this.enemyHandCount = this.s.counts?.[1]?.[HAND] ?? this.s.counts?.[1]?.hand ?? this.cards.filter(c => c.controller === 1 && c.location === HAND).length;
     this.chains = [...this.m.chains.entries()].sort((a, b) => a[0] - b[0]).map(([, c]) => c);
   }
 
@@ -1296,15 +1298,11 @@ class Engine {
       return -100;
     }
     if (c.code === C.exciton && c.location === MZ) {
-      const enemyPower = [...this.foes, ...this.enemyBackrow].reduce((sum, x) =>
-        sum + Math.max(0, this.threat(x, 'destroy', false)), 0);
-      const ownPower = this.board.filter(x => !same(x, c) && x.destructible !== false)
-        .reduce((sum, x) => sum + this.keepValue(x) / 2, 0) +
-        this.backrow.reduce((sum, x) => sum + (x.code === C.divineMirror || x.code === C.punishment ? 135 : 60), 0);
+      const gain = this.excitonValue(c);
       const imminentLethal = !this.myTurn && inBattlePhase(this.s.phase) &&
         this.attacker?.controller === 1 && atk(this.attacker) >= this.s.lp[0] &&
         !this.m.battle?.defender && this.threat(this.attacker, 'destroy', false) > 0;
-      return imminentLethal || enemyPower >= ownPower + 110 ? 300 + Number(!this.myTurn) * 50 : -150;
+      return gain >= 110 || imminentLethal && Number.isFinite(gain) ? 300 + Number(!this.myTurn) * 50 : -150;
     }
     if (c.code === C.abyssDweller && c.location === MZ) {
       if (!this.myTurn && (this.s.phase === MAIN1 || enemyChaining)) return 310;
@@ -1424,14 +1422,13 @@ class Engine {
     return draws && this.unicoreActive ? -100 : score - 85 * draws;
   }
 
+  private excitonValue(c: Card) {
+    return excitonGain(this.s, c, x => x.location === MZ ? this.keepValue(x) / 2 :
+      x.code === C.divineMirror || x.code === C.punishment ? 135 : 60, x => this.threat(x, 'destroy', false));
+  }
+
   private specialSummonBase(c: Card): number {
-    if (c.code === C.exciton) {
-      const enemyCount = this.enemyHandCount + this.foes.length + this.enemyBackrow.length;
-      const ownCount = this.hand.length + this.board.length + this.backrow.length;
-      const enemyPower = this.foes.reduce((s, x) => s + this.threat(x), 0) + this.enemyBackrow.length * 50;
-      if (enemyCount > ownCount - 1 && enemyPower >= 150) return 310;
-      return -150;
-    }
+    if (c.code === C.exciton) return this.excitonValue(c) >= 110 ? 310 : -150;
     if (c.code === C.abyssDweller) {
       const lv4NonRitual = this.board.filter(x => level(x) === 4 && !isRitualMonster(x));
       return lv4NonRitual.length >= 2 && this.s.turn === 1 ? 260 : -80;
@@ -2099,6 +2096,7 @@ class Engine {
 }
 
 export class NekrozPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2110,7 +2108,8 @@ export class NekrozPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

@@ -1,7 +1,9 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import type { NativePrompt } from '../NativeDuelClient';
-import { sourceFieldSendable, sourceSelectionMax, sourceSelectionSum } from '../SourceSelection.ts';
-import { guardNormalSummon, isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
+import { sourceFieldSendable } from '../SourceSelection.ts';
+import { guardNormalSummon, isBattleAttackTargetPrompt, solveSelectSum, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
 import {
   assessPublicEffect, publicEffectClearsBackrow, publicEffectClearsBoard,
   publicEffectSpecialSummons, publicMonsterTargetable, publicNegationTargetValue,
@@ -1005,12 +1007,7 @@ class Engine {
     if (code === DT.threeHeroes) return 205;
     if (code === DT.ecclesiaBlack) return 200;
 
-    // Exciton Knight (going second board wipe!)
-    if (code === DT.exciton) {
-      const oppTotal = this.foes.length + this.foeBackrow.length;
-      const ownTotal = this.board.length + this.backrow.length;
-      return oppTotal > ownTotal + 1 ? 230 : -80;
-    }
+    if (code === DT.exciton) return excitonGain(this.state, c) >= 90 ? 230 : -80;
 
     // Hieratic Seal of the Heavenly Spheres (great bounce disruption if we have 2 non-boss Dragons)
     if (code === DT.hieraticSeal && !this.hasIn(this.board, DT.hieraticSeal)) {
@@ -1054,6 +1051,9 @@ class Engine {
     if (c.code === DT.spLittleKnight) return this.scoreLittleKnight(c, desc);
     if (this.taxedSummon(c, false, desc)) return -300;
     const code = c.code;
+
+    if (code === DT.typhon && loc === MZ) return !disabled(c) && this.foes.length ? 220 : -80;
+    if (code === DT.exciton && loc === MZ) return excitonGain(this.state, c) >= 80 ? 235 : -80;
 
     // ---- 1. Non-Fusion-Lock Starters FIRST ----
     if (code === DT.fenrir && loc === MZ) return 275; // Free search Fenrir!
@@ -1469,9 +1469,7 @@ class Engine {
     if (code === DT.granguignol && loc === GY && !this.isOwnTurn()) return 185;
     if (code === DT.ecclesiaBlack && loc === MZ && !this.isOwnTurn()) return 165;
     if (code === DT.threeHeroes && loc === MZ && !this.isOwnTurn() && this.hasFoeFaceUpMonster()) return 180;
-    if (code === DT.exciton && loc === MZ && !this.isOwnTurn()) {
-      return (this.foes.length + this.foeBackrow.length) > (this.board.length + this.backrow.length) ? 210 : -80;
-    }
+    if (code === DT.exciton && loc === MZ) return excitonGain(this.state, c) >= 80 ? 210 : -80;
 
     return -10;
   }
@@ -1512,6 +1510,8 @@ class Engine {
       const yes = !!attacker && (desc === 31 ? !this.mem.directAttackLocked && atkOf(attacker) > 0 : this.canProfitablyAttack(attacker));
       return this.emit({ value: yes ? 1 : 0 }, 'reassess battle replay');
     }
+    if (desc === DT.typhon * 16)
+      return this.emit({ value: Number(this.mem.lastActionCode === DT.typhon) }, 'Confirm chosen TY-PHON overlay', DT.typhon);
     if (desc === id(DT.rindbrumm, 2)) {
       const yes = [...this.foes, ...this.board].some(x => this.bounceValue(x, DT.rindbrumm) > 0);
       return this.emit({ value: Number(yes) }, 'Rindbrumm optional profitable bounce', DT.rindbrumm);
@@ -2177,54 +2177,12 @@ class Engine {
     const { cards = [], mandatory = [], target, mode = 0 } = p;
     if (!integer(target) || (mode !== 0 && mode !== 1) ||
         !integer(p.min ?? 0) || !integer(p.max ?? 0)) this.fail('malformed native sum request');
-    const native = p as unknown as NativePrompt;
-    const weights = (card: Card) => {
-      const parameter = card.parameter;
-      if (parameter === undefined || !Number.isInteger(parameter) || parameter < -0x80000000 || parameter > 0xffffffff) {
+    for (const { parameter } of [...mandatory, ...cards]) {
+      if (parameter === undefined || !Number.isInteger(parameter) || parameter < -0x80000000 || parameter > 0xffffffff)
         this.fail('invalid native sum contribution');
-      }
-      return sourceSelectionSum({ cards: [card] } as unknown as NativePrompt, [0]);
-    };
-    const min = mode ? 0 : p.min ?? 0;
-    const max = Math.min(cards.length, mode ? cards.length : sourceSelectionMax(native) ?? cards.length);
-    const fixed = mandatory.map(weights);
-    const candidates = cards.map((card, index) => ({
-      index, weights: weights(card), score: this.scoreFusionMaterial(this.detail(card), this.activeSourceCode(), []),
-    }));
-    type Totals = { first: number; second: number; minimum: number; smallest: number };
-    const add = (sum: Totals, [first, second]: [number, number]): Totals => {
-      const low = Math.min(first, second);
-      return {
-        first: sum.first + first, second: sum.second + second,
-        minimum: sum.minimum + low, smallest: Math.min(sum.smallest, low),
-      };
-    };
-    const initial = fixed.reduce(add, { first: 0, second: 0, minimum: 0, smallest: Infinity });
-
-    // Both source sum columns must stay aligned with the native candidate order.
-    const visited = new Map<string, number>();
-    let best: { indices: number[]; score: number } | undefined;
-    const walk = (start: number, sum: Totals, indices: number[], score: number) => {
-      if (mode ? sum.minimum - sum.smallest >= target : Math.min(sum.first, sum.second) > target) return;
-      const enough = mode ? Math.max(sum.first, sum.second) >= target : sum.first === target || sum.second === target;
-      if (enough && (indices.length >= Math.max(1, min) || (!indices.length && mandatory.length))) {
-        if (!best || indices.length < best.indices.length ||
-            (indices.length === best.indices.length && score > best.score)) best = { indices, score };
-        return;
-      }
-      if (indices.length >= (best?.indices.length ?? max) || indices.length + cards.length - start < min) return;
-      const key = `${start}:${indices.length}:${sum.first}:${sum.second}${mode ? `:${sum.minimum}:${sum.smallest}` : ''}`;
-      if ((visited.get(key) ?? -Infinity) >= score) return;
-      visited.set(key, score);
-      for (let i = start; i < candidates.length; i++) {
-        const candidate = candidates[i];
-        walk(i + 1, add(sum, candidate.weights), [...indices, candidate.index], score + candidate.score);
-      }
-    };
-    walk(0, initial, [], 0);
-    if (best && sourceFieldSendable(native, best.indices)) {
-      return this.emit({ indices: best.indices }, 'select a legal native sum group');
     }
+    const indices = solveSelectSum(p, card => this.scoreFusionMaterial(this.detail(card), this.activeSourceCode(), []));
+    if (indices) return this.emit({ indices }, 'select a legal native sum group');
     if (p.cancelable) return this.emit({ cancel: true }, 'no legal sum group');
     return this.fail('no native material group satisfies selectSum');
   }
@@ -2342,6 +2300,7 @@ class Engine {
 }
 
 export class DracotailPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2353,7 +2312,8 @@ export class DracotailPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

@@ -1,6 +1,6 @@
-import { sourceFieldSendable, sourceSelectionMax, sourceSelectionSum } from '../SourceSelection.ts';
-import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
-import type { NativePrompt } from '../NativeDuelClient.ts';
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
+import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt, solveSelectSum } from './SharedPilotGuardrails.ts';
 import { planLinkMaterials, hasLinkSummonZone, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import { spellcasterLinkRank, spellcasterLinkActivation, spellcasterLinkSelection } from './SharedSpellcasterLinks.ts';
 import { CHAOS as C, chaosActivation, chaosSelection } from './SharedChaosEngine.ts';
@@ -116,6 +116,7 @@ const effect = (c: Card) =>
     : 0;
 
 export class ThunderDragonPilot {
+  private readonly cardPolicy = new CardPolicy();
   private materialPlan: Card[] = [];
   private equips = new Map<string, PublicTarget>();
   private attackedBodies = new Set<string>();
@@ -320,6 +321,8 @@ export class ThunderDragonPilot {
     this.observe(messages, state.turn);
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
     const own = state.cards.filter(c => c.controller === 0),
       enemy = state.cards.filter(c => c.controller === 1);
     const field = own.filter(c => c.location === 4 && face(c)),
@@ -338,7 +341,7 @@ export class ThunderDragonPilot {
     const plannedSpecialSummons = true;
     const frame: UtilityFrame = {...state,used:this.used,enemyUsed:this.enemyUsed,chains:chain,plannedSpecialSummons};
     const ours=state.turnPlayer===0, normalSpent=this.normalSummons>=1;
-    const terminal=field.some(c=>bosses.has(c.code));
+    const terminal=field.some(c=>bosses.has(c.code)&&!effectDisabled(c));
     const drawsFor = (location: number) => {
       const tax = location === 2 ? DRAW_HAND_TRAPS.purulia :
         location === 16 || location === 32 ? DRAW_HAND_TRAPS.nyalus : DRAW_HAND_TRAPS.fuwalos;
@@ -570,7 +573,7 @@ export class ThunderDragonPilot {
       const c = detail(raw),
         id = c.code,
         n = effect(raw);
-      if ((c.status ?? 0) & 1 || this.named.active(id, state.turn) || publicSpellSuppressed(c, frame)) return -1;
+      if (effectDisabled(c) || this.named.active(id, state.turn) || publicSpellSuppressed(c, frame)) return -1;
       const identity = {card:id,effect:n,description:raw.description,location:c.location===2&&((c.type??0)&6)?8:c.location,owner:0,key:'offered'};
       const tags = sharedCounterRegistry.effects.find(e=>e.card===id&&e.effect===n&&(!e.locations||e.locations.includes(identity.location)))?.tags ?? [];
       const knownSources = tags.flatMap(tag=>tag==='hand_special'?[2]:tag==='grave_special'?[16]:tag==='banished_special'?[32]:
@@ -905,24 +908,8 @@ export class ThunderDragonPilot {
       return;
     }
     if (p.opcode === 23) {
-      const native=p as unknown as NativePrompt;
-      if(sourceFieldSendable(native,[]))return emit({indices:[]},'mandatory materials satisfy the native sum');
-      const cards=p.cards??[];
-      const min=p.mode?1:Math.max(1,p.min??0);
-      const max=Math.min(cards.length,p.mode?cards.length:sourceSelectionMax(native)??cards.length);
-      const indices:number[]=[];
-      const find=(start:number,count:number):boolean=>{
-        if(!count)return sourceFieldSendable(native,indices);
-        if(!p.mode&&sourceSelectionSum(native,indices).every(sum=>sum>(p.target??0)))return false;
-        for(let i=start;i<=cards.length-count;i++){
-          indices.push(i);
-          if(find(i+1,count-1))return true;
-          indices.pop();
-        }
-        return false;
-      };
-      for(let count=min;count<=max;count++)
-        if(find(0,count))return emit({indices},'native synchro level sum');
+      const indices = solveSelectSum(p);
+      if (indices) return emit({ indices }, 'native synchro level sum');
       this.trace.push({opcode:p.opcode,reason:'no legal native sum'});
       return;
     }

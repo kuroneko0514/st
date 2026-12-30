@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { summonDrawCost } from './MalissDrawPressurePolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -1533,7 +1534,7 @@ class Policy {
         return zeusWipe(c, this.activeChains, zeusGain(this.cards, c, x => this.preserve(x)) >=
           (this.threatened ? 35 : 85)) ? 286 : BLOCK;
       }
-      case C.typhon: return worthwhile(this.foes, 'return') ? 245 : BLOCK;
+      case C.typhon: return this.foes.some(x => this.removal(x, 'return', false) >= 65) ? 245 : BLOCK;
       case ARISE_HEART:
         if (effect === 1) return 300;
         return worthwhile(this.enemyField, 'banish', 78) ? 259 : BLOCK;
@@ -2092,7 +2093,7 @@ class Policy {
       }
       const mode = hint === H.destroy || code === C.accesscode ? 'destroy' :
         hint === H.banish ? 'banish' : hint === H.bounce || code === C.typhon ? 'return' : 'send';
-      return this.removal(c, mode, true);
+      return this.removal(c, mode, code !== C.typhon);
     }
     if (hint === H.discard || hint === H.release || hint === H.send || hint === H.detach || hint === H.banish)
       return guardBossCostScore(c, code, x => BOSSES.has(x.code)) ?? 170 - this.preserve(c);
@@ -2569,6 +2570,7 @@ function enemyWouldBeCountered(enemy: PublicEffect | undefined, context: Paramet
 }
 
 export class RedEyesPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: RedEyesDeck;
   private readonly memory = new Memory();
   private readonly trace: Array<Omit<Decision, 'answer'> & { turn: number; opcode: number }> = [];
@@ -2591,7 +2593,8 @@ export class RedEyesPilot {
     const view = artworkView({ ...state, prompt: nativePrompt });
     // The core validates declarations using the physical offered passcode.
     this.memory.observe(view, history);
-    const decision = new Policy(view, { ...view.prompt, announceCards }, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, { ...view.prompt, announceCards }, this.memory, this.deck).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: view.prompt.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

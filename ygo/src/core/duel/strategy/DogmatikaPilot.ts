@@ -1,3 +1,4 @@
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
 import {
@@ -1309,7 +1310,7 @@ export class DogmatikaPilot {
             (opposing.location === SPELL || opposing.location === GRAVE || opposing.location === BANISHED) &&
             cards.some(x => currentThreat(x, opposing) && (type(x) & 4)) && !publicProtocolProtection(opposing, frame) ? 1550 : -1;
         case C.typhon:
-          return unusedCopy(c, 1) && enemies.some(x => removal(x, 'return', false) > 0 && (x.code !== C.iblee || canAttack && atk(c) >= lp[1])) ? 1200 : -1;
+          return !effectDisabled(c) && unusedCopy(c, 1) && enemies.some(x => removal(x, 'return', false) > 0 && (x.code !== C.iblee || canAttack && atk(c) >= lp[1])) ? 1200 : -1;
         case C.called: case C.crossout: {
           const target = namedAnswer(c, chain);
           if (!target || c.code === C.crossout && !unused(c.code)) return -1;

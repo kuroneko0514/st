@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import { hasLinkSummonZone, planLinkMaterials, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import { guardNormalSummon, isBattleAttackTargetPrompt, resolvePromptCardCode, solveSelectSum } from './SharedPilotGuardrails.ts';
@@ -178,6 +179,7 @@ const linkRules: Readonly<Record<number, LinkMaterialRule>> = {
 };
 
 export class TrickstarPilot {
+  private readonly cardPolicy = new CardPolicy();
   readonly deck: { main: readonly number[]; extra: readonly number[] };
   private readonly trace: Trace[] = [];
   private readonly confirmed = new PublicConfirmedSelection();
@@ -473,6 +475,8 @@ export class TrickstarPilot {
     const p = state.prompt;
     if (!p || p.retry || (p.player !== undefined && p.player !== 0))
       throw new Error('Expected a current, non-retry prompt for the pilot');
+    const quick = this.cardPolicy.answer(state, messages);
+    if (quick) return quick;
 
     const own = state.cards.filter(c => c.controller === 0);
     const enemy = state.cards.filter(c => c.controller === 1);

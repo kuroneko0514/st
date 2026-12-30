@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain, spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
@@ -130,12 +132,16 @@ export const APOPHIS_CARDS = {
   shadowMirror: 99735427, // 吸入暗阴的魔镜
   imperial: 81418467, // 原石龙 帝王黄玉龙
 } as const;
-const C = APOPHIS_CARDS;
+// Additional cards in the AI_Apophis build.
+const C = { ...APOPHIS_CARDS, baronne: 84815190, chengying: 96633955, impulse: 40366667 };
 
 type Printed = readonly [type: number, levelOrRank: number, attribute: number, race: number, attack: number, defense: number];
 const PRINTED: Readonly<Partial<Record<number, Printed>>> = {
   [C.rabbit]: [0x4000021, 2, 16, 33554432, 1500, 0],
   [C.requiem]: [0x4000021, 1, 16, 8, 600, 0],
+  [C.baronne]: [0x2021, 10, 8, 1, 3000, 2400],
+  [C.chengying]: [0x2021, 10, 2, 8388608, 3000, 3000],
+  [C.impulse]: [0x4, 0, 0, 0, 0, 0],
   [C.dracoBerserker]: [0x2021, 8, 32, 8388608, 3000, 0],
   [C.heavenlyPrison]: [0x21, 10, 32, 256, 3000, 3000],
   [C.imperm]: [0x4, 0, 0, 0, 0, 0],
@@ -248,6 +254,7 @@ const SYNCHRO = 0x2000, TOKEN = 0x4000, XYZ = 0x800000, LINK = 0x4000000;
 const EXTRA_TYPES = FUSION | SYNCHRO | XYZ | LINK;
 const EARTH = 1, WATER = 2, FIRE = 4, LIGHT = 16, DARK = 32;
 const DOMINUS_ATTRIBUTES = DARK | FIRE | WATER;
+const IMPULSE_ATTRIBUTES = LIGHT | EARTH | 8;
 const SPELLCASTER = 2, FIEND = 8, ZOMBIE = 16;
 const MP1 = 0x04, MP2 = 0x100, END = 0x200;
 const BLOCK = -1000;
@@ -274,10 +281,10 @@ const FIENDSMITH_LINKS = codes(C.requiem, C.sequence, C.agnumday);
 const FIENDSMITH_SEND = codes(C.engraver, C.tract, C.sanct);
 const TRAP_BODIES = codes(...APOPHIS, C.statue, C.shadowHat, C.azurune, C.glorious,
   C.conquistador, C.huaquero, C.guardian);
-const REACTORS = codes(C.imperm, C.dominus, C.ash, C.belle, C.ogre, C.disclosure, C.anubisJudgment,
+const REACTORS = codes(C.imperm, C.dominus, C.impulse, C.ash, C.belle, C.ogre, C.disclosure, C.anubisJudgment,
   C.daruma, C.timeSurge, C.called, C.goldenForever, C.drill, C.superPoly, C.solemnJudgment, C.solemnWarning);
 const BOSSES = codes(C.divine, C.eldlich, C.varudras, C.caesar, C.desirae, C.evolzar, C.zeus, C.typhon,
-  C.bagooska, C.redoer, C.azurune, C.blackLuster, C.accesscode, C.dracoBerserker, C.aeon);
+  C.bagooska, C.redoer, C.azurune, C.blackLuster, C.accesscode, C.dracoBerserker, C.aeon, C.baronne, C.chengying);
 const FUSION_SOURCES = codes(C.superPoly, C.sequence, C.tract, C.albion, C.micron, C.flameWingman);
 const MATERIAL_HINTS = codes(H.release, H.tribute, H.fusion, H.synchro, H.xyz, H.link);
 const NON_MATERIAL = codes(C.anubis, C.serket, C.divine, C.eldlich, C.spLittleKnight, C.redoer, C.desirae);
@@ -538,6 +545,7 @@ class Memory {
       return;
     }
     if (entry.code === C.spLittleKnight && effectIndex(entry.code, entry.desc) !== 1) this.noDirectAttack = true;
+    if (entry.code === C.impulse && entry.fromHand) this.effectAttributes |= IMPULSE_ATTRIBUTES;
     if (entry.code === C.dominus && entry.fromHand) this.effectAttributes |= DOMINUS_ATTRIBUTES;
     if (ELIXIRS.has(entry.code) && entry.location !== GY) this.zombieOnly = true;
     if (entry.code === C.lode && !entry.initialActivation) this.primiteLock = true;
@@ -979,11 +987,14 @@ class Policy {
       case C.heavenlyPrison:
         if (i === 1 || nativeTrigger) return this.room() && this.canSummon(c) && (this.backroom() > 0 || opp || this.foes.length > 0) ? 225 : BLOCK;
         return this.main && this.ownTurn && (this.backrow.some(x => !face(x)) || this.hand.some(x => !!(type(x) & TRAP))) ? 201 : BLOCK;
-      case C.dominus: {
+      case C.impulse: case C.dominus: {
+        const mask = id === C.impulse ? IMPULSE_ATTRIBUTES : DOMINUS_ATTRIBUTES;
+        if (id === C.impulse && (!enemy || !publicEffectSpecialSummons(enemy) &&
+            assessPublicEffect(enemy, this.frame).origin === 'shared-table')) return BLOCK;
         const conflict = loc === HAND && [...this.hand, ...this.board, ...this.grave, ...this.extra]
-          .some(x => (attribute(x) & DOMINUS_ATTRIBUTES) && (!GENERIC_HANDTRAPS.has(x.code)) &&
+          .some(x => (attribute(x) & mask) && (!GENERIC_HANDTRAPS.has(x.code)) &&
             (x.location !== EXTRA || this.board.length >= 2 && BOSSES.has(x.code)));
-        return disruption && threat >= (conflict ? 105 : 60) ? (loc === HAND ? 221 : 253) : BLOCK;
+        return disruption && threat >= (conflict ? id === C.impulse ? 95 : 105 : 60) ? (loc === HAND ? 221 : 253) : BLOCK;
       }
       case C.superPoly: {
         const best = this.polyScore();
@@ -1158,13 +1169,13 @@ class Policy {
       case C.zeus: return i === 2 || zeusReload(this.p.description) ? 199 : zeusWipe(c, this.frame.chains,
         zeusGain(this.cards, c, x => this.retain(x) * 0.6) >= (enemy && threat >= 85 ? 30 : 75)) ? 278 : BLOCK;
       case C.typhon: return this.bestRemoval('return', this.foes, false) >= 45 ? 249 : BLOCK;
-      case C.exciton: return wipe > 80 && (theirTurn || this.main) ? 276 : BLOCK;
+      case C.exciton: return !this.battleLethal() && excitonGain(this.state, c, x => this.retain(x) * 0.6) > 80 && (theirTurn || this.main) ? 276 : BLOCK;
       case C.blackLuster: return 248;
       case C.spider: return this.room() && this.hand.some(x => !!(type(x) & NORMAL) && level(x) <= 4 && this.canSummon(x)) ? 223 : BLOCK;
       case C.aussa: return loc === GY ? !this.history.searchLocked && this.library.some(x => attribute(x) === EARTH) ? 235 : BLOCK :
         this.room() && this.foeGrave.some(x => attribute(x) === EARTH && this.canSummon(x)) ? 210 : BLOCK;
       case C.selene: return i === 0 || this.room() && [...this.grave, ...this.hand].some(x => race(x) === SPELLCASTER && this.canSummon(x)) ? 195 : BLOCK;
-      case C.accesscode: return i === 0 || removal > 0 ? 260 : BLOCK;
+      case C.accesscode: return i === 0 || this.bestRemoval('destroy', this.enemies(), false) > 0 ? 260 : BLOCK;
       case C.garura: return !this.history.drawLocked && this.library.length > 0 ? 230 : BLOCK;
       case C.mudragon: return enemy?.targets?.some(t => this.board.some(x => slot(x) === slot(t))) ? 220 : BLOCK;
       case C.micron: return i === 1 && theirTurn && this.extra.some(x => x.code === C.aeon && this.canSummon(x)) ? 228 : BLOCK;
@@ -1177,6 +1188,13 @@ class Policy {
         this.extra.some(x => level(x) <= 8 && !!(type(x) & FUSION) && x.code !== id && this.canSummon(x)) ? 240 : BLOCK;
       case C.ecclesia: return loc === GY ? this.bestRemoval('return', this.enemies(), false) >= 70 ? 260 : BLOCK :
         this.canSummon(c) && this.library.some(x => x.code === C.mark) ? 198 : BLOCK;
+      case C.baronne:
+        if (i === 1) return disrupt && threat >= 60 ? 280 + threat / 10 : BLOCK;
+        if (i === 2 || this.state.phase === 2) return BLOCK;
+        return removal > 0 ? 263 : BLOCK;
+      case C.chengying:
+        if (this.p.description === 96) return this.grave.length ? 280 : BLOCK;
+        return this.foeGrave.length && this.bestRemoval('banish', this.enemies(), false) > 0 ? 286 : BLOCK;
       case C.dracoBerserker: return i === 1 || disrupt && enemy.location === MZ && this.bestRemoval('banish', this.foes, false) > 0 ? 248 : BLOCK;
       case C.eldlichFusion: return this.room() && (this.inDeck(C.eldlich) || this.grave.some(x => x.code === C.eldlich)) ? 254 : BLOCK;
       case C.talent: return !this.history.drawLocked && this.library.length > 2 || this.foes.length > 0 ? 256 : BLOCK;
@@ -1311,11 +1329,12 @@ class Policy {
         spare.some(x => level(x) === 4 && TRAP_BODIES.has(x.code)) && !this.history.primiteLock ? 252 : BLOCK;
       case C.gallant: return numberAt(4) >= 2 && spare.filter(x => level(x) === 4).length >= 2 &&
         this.inDeck(C.heavenlyPrison) && !this.inHand(C.heavenlyPrison) && !this.history.primiteLock ? 223 : BLOCK;
-      case C.exciton: return numberAt(4) >= 2 && this.wipeWorth('destroy') > 85 && !this.history.primiteLock ? 263 : BLOCK;
+      case C.exciton: return numberAt(4) >= 2 && !this.battleLethal() && excitonGain(this.state, c, x => this.retain(x) * 0.6) > 85 && !this.history.primiteLock ? 263 : BLOCK;
       case C.zeus: return this.state.phase === MP2 && this.board.some(x => zeusBase(x) &&
         zeusGain(this.cards, x, y => this.retain(y) * 0.6) >= 75) ? 272 : BLOCK;
       case C.typhon: return this.ownTurn && this.history.ownSummons === 0 && this.bestRemoval('return', this.foes, false) >= 65 &&
-        spare.some(x => attack(x) >= Math.max(...bodies.map(attack))) ? 214 : BLOCK;
+        bodies.some(x => (spare.includes(x) || spentInterruption(x)) &&
+          attack(x) >= Math.max(...bodies.map(attack))) ? 214 : BLOCK;
       case C.rabbit: return this.backroom() > 0 && this.library.some(x => TRAP_BODIES.has(x.code)) &&
         spare.filter(x => !!(type(x) & 0x20) && !this.holdFenrir(x)).length >= 2 &&
         !this.history.primiteLock ? 237 : BLOCK;
@@ -1335,6 +1354,12 @@ class Policy {
       case C.accesscode:
         return spare.some(x => (x.link ?? PRINTED[x.code]?.[1] ?? 0) >= 2 && type(x) & LINK) &&
           (this.foes.length > 0 || this.state.lp[1] <= 5300) ? 267 : BLOCK;
+      case C.baronne: case C.chengying: {
+        const synchro = spare.some(x => type(x) & TUNER && spare.some(y =>
+          !(type(y) & TUNER) && level(x) + level(y) === 10));
+        if (!synchro || this.history.primiteLock || !this.canUse(c) || this.onBoard(id)) return BLOCK;
+        return id === C.baronne ? 270 : 251;
+      }
       case C.dracoBerserker:
       case C.ecclesia:
         return spare.some(x => type(x) & TUNER && spare.some(y => !(type(y) & TUNER) && level(x) + level(y) === 8)) &&
@@ -1817,6 +1842,10 @@ class Policy {
     if (material || code === C.eldlichFusion && hint === H.release) return this.material(c, code, selected);
     if (code === C.spLittleKnight && effectIndex(code, desc) !== 1)
       return c.controller === 1 ? this.removal(c, 'banish', true) : BLOCK;
+    if (code === C.chengying && hint === H.banish) {
+      if (c.controller === 1) return this.removal(c, 'banish', false);
+      return c.location === GY ? 170 - this.retain(c) : BLOCK;
+    }
     if (code === C.fallen && hint === H.destroy)
       return c.controller === 1 ? this.removal(c, 'destroy', true) : this.fallenSelfDestruction(c);
     if (c.location === EXTRA && c.controller === 0) {
@@ -2239,6 +2268,7 @@ class Policy {
 }
 
 export class ApophisPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: ApophisDeck;
   private readonly memory = new Memory();
 
@@ -2252,7 +2282,8 @@ export class ApophisPilot {
     // Declarations return a physical passcode. Strategy views normalize all other identities.
     prompt.announceCards = state.prompt.announceCards;
     this.memory.observe(view, history);
-    const decision = new Policy(view, prompt, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, prompt, this.memory, this.deck).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: state.turn, opcode: prompt.opcode, reason: decision.reason, code: decision.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

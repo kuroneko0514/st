@@ -1,3 +1,4 @@
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import { GENERIC_HANDTRAPS, isBattleAttackTargetPrompt, resolvePromptCardCode } from './SharedPilotGuardrails.ts';
 import { ryzealVariantPolicy, RYZEAL_VARIANTS as V } from './RyzealVariantPolicy.ts';
@@ -644,19 +645,15 @@ export class RyzealPilot {
       materials.length + spareBodiesInHand < 2);
     const canCompleteRankFour = materials.length === 1 && !extraDrawTax && !defenseLock && !fundedDetonator &&
       extra.some(c => c.rank === 4 && xyz(c) && (!crossLive || !has(c.code, 4)));
-    const wipeSwing = (source?: Card) => {
-      const opposing = enemy.filter(c => c.location === 4 || c.location === 8)
-        .reduce((sum, c) => sum + Math.max(0, remove(c, 'destroy', false) - 15), 0);
-      const ownAtRisk = own.filter(c => (!source || !sameSlot(c, source)) && (c.location === 4 || c.location === 8));
+    const wipeSwing = (source: Card) => {
       const protectedByReplacement = (c: Card) => ownReplacementAvailable && c.location === 4 && face(c) && xyz(c);
-      const cost = ownAtRisk.reduce((sum, c) => {
-        if (protectedByReplacement(c)) return sum;
-        return sum + (payoffs.has(c.code) ? c.overlays?.length ? 100 : 48 : c.code === R.cross ? 76 : 32);
-      }, 0);
-      // A single detach can protect every eligible Xyz hit by the same wipe.
+      const gain = excitonGain(state, source, c => protectedByReplacement(c) ? 0 :
+        payoffs.has(c.code) ? c.overlays?.length ? 100 : 48 : c.code === R.cross ? 76 : 32,
+        c => remove(c, 'destroy', false) - 15);
+      // One detach covers the entire Xyz group. A Knight's materials are no longer on the field.
       const opposingDetach = enemyReplacement && enemyFace.some(xyz) ? 18 : 0;
-      const ownDetach = ownAtRisk.some(protectedByReplacement) ? 18 : 0;
-      return opposing + opposingDetach - cost - ownDetach;
+      const ownDetach = own.some(c => !sameSlot(c, source) && protectedByReplacement(c)) ? 18 : 0;
+      return gain + opposingDetach - ownDetach;
     };
     const grip = (c: Card) => {
       if (c.code === R.ice && !this.normalUsed) return 120;
@@ -1059,7 +1056,7 @@ export class RyzealPilot {
           enemyFace.some(c => remove(c, 'destroy') >= 95)) return 144;
       }
       if (c.code === R.exciton && ourTurn && !immediateLethal && enemies.length > 0 &&
-        wipeSwing() + Math.min(materials.length, 2) * 32 >= 118)
+        wipeSwing(c) >= 118)
         return 171;
       if (c.code === R.tornado && enemyCrossReady && !defenseLock &&
         (projectedBodies >= 3 || enemyShotCount === 0)) return 177;

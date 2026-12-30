@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -1517,6 +1519,11 @@ class Policy {
     const paleoAnswer = this.paleoExtraAnswer(c);
     if (paleoAnswer > 0) return paleoAnswer;
     if (preserve) return BLOCK;
+    if (id === C.bagooska) {
+      const spare = this.board.filter(x => face(x) && level(x) === 4 && !(type(x) & (XYZ | LINK)) && !BOSSES.has(x.code));
+      return spare.length >= 2 && !this.board.some(x => BOSSES.has(x.code) && !disabled(x)) &&
+        (this.state.turn === 1 || this.state.phase === MP2 || this.foes.some(x => face(x) && !(type(x) & LINK))) ? 215 : BLOCK;
+    }
     if (id === C.catShark) {
       const pair = this.board.filter(x => level(x) === 2 && !(type(x) & XYZ));
       const boost = this.board.find(x => this.catBoost(x) >= 110);
@@ -1604,19 +1611,15 @@ class Policy {
   }
 
   private excitonTrade(c: Card) {
-    const enemyHand = this.state.counts?.[1]?.[String(HAND)];
+    if (this.pacifis || this.hasLethal()) return false;
     const beforeSummon = c.location === EXTRA;
-    const materialCount = beforeSummon ? 2 : 0;
-    const ownFieldAfter = this.board.length + this.backrow.length - materialCount + Number(beforeSummon);
-    if (enemyHand !== undefined && this.enemies.length + enemyHand <= ownFieldAfter + this.hand.length) return false;
     if (this.ownTurn && this.state.phase === MP1 && this.foes.length <= this.board.length && this.foes.every(f =>
       this.board.some(x => this.canAttackInBattle(x, [f], false)))) return false;
     if (beforeSummon && this.p.choices?.some(o => o.label === L.activate && o.card?.code === C.raigeki &&
       this.wipeScore(this.foes, 55) > 0)) return false;
-    const gain = this.enemies.reduce((n, x) => n + Math.max(0, this.removal(x, 'destroy', false)), 0);
-    const cost = [...this.board, ...this.backrow].filter(x => beforeSummon || slot(x) !== slot(c))
-      .reduce((n, x) => n + (x.code === C.pacifis && face(x) ? 210 : this.retain(x)), 0);
-    return gain >= cost * 1.45 + 60 && this.foes.some(x => face(x) && this.removal(x, 'destroy', false) > 0);
+    const gain = excitonGain(this.state, c, x => 1.45 * (x.code === C.pacifis && face(x) ? 210 : this.retain(x)),
+      x => this.removal(x, 'destroy', false));
+    return gain >= 60 && this.foes.some(x => face(x) && this.removal(x, 'destroy', false) > 0);
   }
 
   private extraAnswer(c: Card) {
@@ -1819,6 +1822,7 @@ class Policy {
     return 0;
   }
   private bestPosition(c: Card) {
+    if (c.code === C.bagooska) return DEFENSE;
     if (type(c) & LINK || PALEO.has(c.code) || attack(c) >= (c.defense ?? 0)) return ATTACK;
     if (this.state.turn === 1 && this.ownTurn) return DEFENSE;
     if (this.ownTurn && this.state.phase !== MP2 && this.safeBattle({ ...c, position: ATTACK })) return ATTACK;
@@ -2450,6 +2454,7 @@ class Policy {
 }
 
 export class PhantasmPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: PhantasmDeck;
   private readonly memory = new Memory();
 
@@ -2468,7 +2473,8 @@ export class PhantasmPilot {
     // Declarations require an original physical passcode. All other comparisons use the strategy projection.
     prompt.announceCards = state.prompt.announceCards;
     this.memory.observe(view, history);
-    const decision = new Policy(view, prompt, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, prompt, this.memory, this.deck).answer();
     this.memory.decisions++;
     this.memory.trace.push({ turn: state.turn, opcode: prompt.opcode, reason: decision.reason, code: decision.code });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

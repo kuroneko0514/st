@@ -1,3 +1,5 @@
+import { accesscodePower, CardPolicy } from './SharedCardPolicy.ts';
+import { typhonReturn } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   canSafelyAttackTarget, GENERIC_HANDTRAPS, guardBossCostScore, guardGenericEffectYn,
@@ -1394,6 +1396,12 @@ class Policy {
       case C.typhon: return foeMonster && this.foes.some(x => this.removal(x, 'return') >= 86) && !interruptions ? 214 : BLOCK;
       case C.underworld: return foeMonster && this.foes.some(x => this.removal(x, 'banish') >= 85 || reflects(x)) &&
         this.board.filter(x => !boss(x)).length >= 3 ? 250 : BLOCK;
+      case C.accesscode: {
+        if (!this.ownTurn || this.state.turn <= 1 || this.hasLethal()) return BLOCK;
+        const attack = accesscodePower([...this.board, ...this.foes], x => !boss(x) || disabled(x));
+        return attack && (this.extraLethal({ ...c, attack }) ||
+          this.foesOnField.some(x => this.removal(x, 'destroy', false) > 0)) ? 266 : BLOCK;
+      }
       case C.sp: return this.board.filter(x => !boss(x)).length >= 2 &&
         (foeMonster || this.foeBackrow.length || !interruptions && this.battlePhase) ? 205 : BLOCK;
       case C.ip: return this.inExtra(C.sp) && this.board.filter(x => !boss(x)).length >= 3 && !this.live(C.ip) ? 162 : BLOCK;
@@ -2020,6 +2028,7 @@ class Policy {
       }
     }
     if (id === C.sp && effect !== 1 && c.controller === 0) return BLOCK;
+    if (id === C.typhon && c.location === MZ) return typhonReturn(c);
     if (id === C.sp && effect === 1 && c.controller === 0 && field(c)) return guardBossCostScore(c, id, boss) ?? BLOCK;
     if (c.controller === 1 && field(c)) {
       if (id === C.slumber) return c.location === MZ && face(c) && !hasType(c, LINK) ?
@@ -2031,7 +2040,7 @@ class Policy {
       if ([C.sp, C.cosmic, C.subversion, C.primiteTrap, C.soldier, C.punisher, C.flash].some(x => x === id) || hint === H.banish)
         return this.removal(c, 'banish', id !== C.primiteTrap);
       if (id === C.dingirsu || id === C.imsety || id === C.goldSarc) return this.removal(c, 'send', id === C.goldSarc);
-      if (id === C.typhon || id === C.mistWurm || hint === H.bounce) return this.removal(c, 'return');
+      if (id === C.mistWurm || hint === H.bounce) return this.removal(c, 'return');
       return this.removal(c, 'destroy', id !== C.dragun);
     }
     if (c.controller === 1 && c.location === GY)
@@ -2435,6 +2444,7 @@ class Policy {
 }
 
 export class DragunPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: DragunDeck;
   private readonly memory = new Memory();
   private readonly trace: Trace[] = [];
@@ -2457,9 +2467,10 @@ export class DragunPilot {
     const view = artworkView({ ...state, prompt: nativePrompt });
     // The core validates the declaration against printed passcodes before
     // normalizing its identity. Return the original offered print.
-    const prompt = { ...view.prompt, announceCards };
+    const prompt = Object.assign(view.prompt, { announceCards });
     this.memory.observe(view, history);
-    const decision = new Policy(view, prompt, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, prompt, this.memory, this.deck).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: prompt.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { excitonGain, spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
@@ -1569,7 +1571,7 @@ class Policy {
         return zeusReload(desc) ? 250 : zeusWipe(c, this.frame.chains, this.zeusWipeValue(c) >= 80 &&
           (this.state.phase === MP2 || !this.hasTimelordRoute() || !this.ownTurn)) ? 455 : -1;
       case C.exciton:
-        return this.foes.length + this.foeBackrow.length >= 3 + this.board.length - 1 + this.backrow.length ? 345 : -1;
+        return !this.directLethal() && excitonGain(this.state, c) >= 100 ? 345 : -1;
       case C.ark:
         if (desc === 96 || i === 1) return !disabled(c) && (c.overlays === undefined || c.overlays.length > 0) ? 350 : -1;
         return this.foes.some(x => this.removal(x, 'return') >= 55) ? 302 : -1;
@@ -1640,14 +1642,14 @@ class Policy {
         const blocker = this.board.some(c => TIMELORDS.has(c.code) && face(c) && !disabled(c));
         const strongLock = this.foes.some(c => face(c) && !disabled(c) && attack(c) >= 3000 &&
           publicNegationTargetValue(c, this.frame) >= 95);
-        return this.foes.length && !this.board.some(boss) && (!blocker || strongLock) ? 228 : -1;
+        return this.foes.length && !this.board.some(c => boss(c) && !spentInterruption(c)) && (!blocker || strongLock) ? 228 : -1;
       }
       case C.bagooska: return 185;
       case C.flareMetal: return 220;
       case C.painGainer: return this.foes.length >= 2 ? 211 : 105;
       case C.tornadoDragon: return this.foeBackrow.length ? 214 : 145;
       case C.cowboy: return this.state.lp[1] <= 800 && !this.damageLocked ? 1040 : 123;
-      case C.exciton: return this.foes.length + this.foeBackrow.length >= 3 + this.backrow.length ? 250 : -1;
+      case C.exciton: return !this.directLethal() && excitonGain(this.state, { code, controller: 0, location: EXTRA }) >= 105 ? 250 : -1;
       case C.ark: case C.castel: return this.foes.length ? 215 : 100;
       case C.utopia: return this.availableExtras().some(c => c.code === C.utopiaLightning) ? 208 : 145;
       case C.utopiaLightning: return this.foes.some(c => attack(c) >= 2400 && !this.reflect(c)) ? 245 : -1;
@@ -1679,7 +1681,7 @@ class Policy {
         const boardBreaker = score >= 250 && (c.code === C.zeus || c.code === C.exciton || c.code === C.albaLenatus);
         if (established && !boardBreaker) return -1;
       }
-      if (this.board.some(boss) && !XYZ_UPGRADES.has(c.code) && c.code !== C.albaLenatus)
+      if (c.code !== C.typhon && this.board.some(boss) && !XYZ_UPGRADES.has(c.code) && c.code !== C.albaLenatus)
         return score >= 1000 ? score : -1;
       return this.hasTimelordRoute() && score < 1000 ? -1 : score;
     }
@@ -2043,6 +2045,7 @@ class Policy {
     if (!materials && source === C.sp && c.location === MZ && selected.length) {
       if (selected.some(x => x.controller === c.controller)) return TOKEN_BLOCK;
     }
+    if (materials && source === C.typhon && !opponent && spentInterruption(c)) return 170;
     const costSource = materials && source === C.sp ? 0 : source;
     const guarded = guardBossCostScore(c, costSource, boss);
     if (guarded !== undefined && !opponent && (materials || c.location === MZ)) return guarded;
@@ -2339,6 +2342,7 @@ class Policy {
 
 /** Standalone strategy. States are seat-relative and history is cumulative. */
 export class ChainBurnPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: ChainBurnDeck;
   private readonly memory = new Memory();
 
@@ -2348,7 +2352,11 @@ export class ChainBurnPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.memory, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.memory, this.deck).answer();
+    // A shared material decision also completes the deferred I:P selection.
+    if (view.prompt!.opcode === 26 && 'cancel' in decision.answer && decision.answer.cancel)
+      this.memory.ipLink = undefined;
     this.memory.decisions++;
     this.memory.trace.push({ turn: view.turn, opcode: view.prompt!.opcode, code: decision.code, reason: decision.reason });
     if (this.memory.trace.length > 32) this.memory.trace.shift();

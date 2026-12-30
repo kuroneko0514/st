@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -2885,6 +2886,7 @@ class Policy {
 }
 
 export class GalaxyEyesPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly observation = new Observation();
   private readonly deck: GalaxyEyesDeck;
   private readonly trace: { turn: number; opcode: number; reason: string; code?: number }[] = [];
@@ -2905,7 +2907,8 @@ export class GalaxyEyesPilot {
     view.cards = view.cards.map(facts);
     this.observation.read(view, messages);
     if (!view.prompt || !state.prompt) return null;
-    const decision = new Policy(view, this.observation, this.deck, state.prompt).answer();
+    const decision = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, this.observation, this.deck, state.prompt).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: view.prompt.opcode, reason: decision.reason, code: decision.code });
     if (this.trace.length > 32) this.trace.shift();

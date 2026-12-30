@@ -1,3 +1,6 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { typhonReturn } from './SharedBreakerPolicy.ts';
+import { allocateCounters } from './SharedNativePolicy.ts';
 import { zeusMaterial, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -1243,7 +1246,8 @@ class Policy {
         return rankFour.length >= 2 && this.effectAllowed(c) && this.bestFoe('destroy') >= 88 ? 266 : BLOCK;
       case C.goddess: {
         const plan = this.linkPlan(c);
-        return this.effectAllowed(c) && plan?.some(x => x.controller === 1 && this.removal(x, 'send', false) >= 97) &&
+        return this.effectAllowed(c) && plan?.some(x => x.controller === 1 &&
+          (atk(x) >= 3000 || this.removal(x, 'send', false) >= 97)) &&
           plan.filter(x => x.controller === 0).every(x => this.retain(x) < 120) ? 395 : BLOCK;
       }
       case C.aussa:
@@ -1576,8 +1580,8 @@ class Policy {
         this.memory.intent = { kind: 'activate', card: c, desc: effect };
         if (c.code === C.called) this.memory.calledTarget = this.calledTarget(c);
       }
-    } else if (desc === C.zeus * 16) {
-      yes = this.memory.intent?.kind === 'summon' && this.memory.intent.card.code === C.zeus;
+    } else if (desc === C.zeus * 16 || desc === C.typhon * 16) {
+      yes = this.memory.intent?.kind === 'summon' && this.memory.intent.card.code * 16 === desc;
     } else if (code === C.chateau && index === 0) {
       const targets = this.memory.source()?.targets ?? [];
       const recycling = this.grave.filter(c => targets.some(t => slot(t) === slot(c)));
@@ -1690,6 +1694,7 @@ class Policy {
     const ownField = !opposing && field(c);
     if (source.hostile) return opposing ? this.removal(c, 'send', false) : 130 - this.retain(c);
     if (material) return this.materialScore(c, code);
+    if (code === C.typhon && c.location === MZ) return typhonReturn(c);
     if (hint === H.detach || c.location & OVERLAY) return this.detach(c, code);
     if (code === C.prosperity && c.location === EXTRA) return this.extraCost(c);
     if (code === C.zeus && source.index === 2 || code === C.promenade && hint === H.xyz && !field(c)) {
@@ -1740,7 +1745,7 @@ class Policy {
       return (protect ?? 100 - this.retain(c)) + (this.preservePeting && monster(c) ? -210 : 0) +
         Number(this.threatened(c)) * 45;
     }
-    if ((([C.tiramisu, C.tiarafraise, C.typhon].includes(code) || hint === H.recycle || hint === H.bounce) && opposing)) {
+    if ((([C.tiramisu, C.tiarafraise].includes(code) || hint === H.recycle || hint === H.bounce) && opposing)) {
       return this.removal(c, 'return', false) + Number(this.reflect(c)) * 110 +
         Number(this.memory.battleActor && slot(this.memory.battleActor) === slot(c)) * 52;
     }
@@ -1951,7 +1956,8 @@ class Policy {
 
   private counters() {
     const { p } = this;
-    if (this.source().code !== C.selene || !p.cards || !int(p.count, 1, 65535) ||
+    if (this.source().code !== C.selene) return this.emit(allocateCounters(p), 'Pay the offered counter cost');
+    if (!p.cards || !int(p.count, 1, 65535) ||
         p.cards.some(c => !int(c.available, 0, 65535))) this.fail('invalid counter allocation for Selene');
     const ordered = rank(p.cards, c => (c.available ?? 0) + Number(c.controller === 1) * 65536);
     const counts = p.cards.map(() => 0);
@@ -2045,6 +2051,7 @@ class Policy {
 }
 
 export class MadolchePilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly physical: MadolcheDeck;
   private readonly deck: MadolcheDeck;
   private readonly memory = new Observation();
@@ -2070,7 +2077,8 @@ export class MadolchePilot {
       const view = artworkView({ ...state, prompt: raw ? { ...raw, announceCards: undefined, filters: undefined } : raw });
       this.memory.observe(view, history);
       if (!raw || !view.prompt) return null;
-      const decision = new Policy(view, view.prompt, this.memory, this.deck, raw, this.physical).answer();
+      const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt, this.memory, this.deck, raw, this.physical).answer();
       this.decisions++;
       this.trace.push({ turn: view.turn, opcode: view.prompt.opcode, code: decision.code, reason: decision.reason });
       if (this.trace.length > 32) this.trace.shift();

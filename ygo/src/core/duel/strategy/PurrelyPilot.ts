@@ -1,3 +1,5 @@
+import { CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
+import { spentInterruption, typhonReturn } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusBattleReady, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -1475,7 +1477,7 @@ class Engine {
       return { score: -20, reason: 'skip-sp-little-knight' };
     }
     if (code === C.underworldGoddess) {
-      if (this.oppMZ.some(m => isFaceUp(m) && effectiveAtk(m) >= 2800) && this.ownMZ.length >= 4) {
+      if (goddessMaterials([...this.ownMZ, ...this.oppMZ])?.some(x => x.controller === 1 && (x.attack ?? 0) >= 2800)) {
         return { score: 830, reason: 'ss-underworld-goddess' };
       }
       return { score: -30, reason: 'skip-underworld-goddess' };
@@ -1483,7 +1485,7 @@ class Engine {
     if (code === C.typhon) {
       // Emergency going-second breaker ONLY when we have no Expurrely Noir / boss plays left!
       const oppHasBig = this.oppMZ.some(m => isFaceUp(m) && effectiveAtk(m) >= 2800);
-      const hasOwnBoss = this.ownMZ.some(m => isFaceUp(m) && (m.code === C.exNoir || m.code === C.utopicDraco || m.code === C.dddCaesar || m.code === C.zeus));
+      const hasOwnBoss = this.ownMZ.some(m => isFaceUp(m) && !spentInterruption(m) && (m.code === C.exNoir || m.code === C.utopicDraco || m.code === C.dddCaesar || m.code === C.zeus));
       if (this.state.turn > 1 && oppHasBig && !hasOwnBoss && this.ownMZ.length <= 2) {
         return { score: 360, reason: 'ss-typhon-emergency' };
       }
@@ -2349,6 +2351,7 @@ class Engine {
     const ctrl = c.controller ?? 0;
     const loc = c.location ?? 0;
 
+    if (act === C.typhon && loc === MZ && hint === 505) return typhonReturn(c);
     if (act === C.spLittleKnight && (hint === H.banish || hint === 575 ||
         effect === 1 && loc === MZ && this.prompt.cancelable !== true) && (loc === MZ || loc === SZ || loc === GY)) {
       if (ctrl === 1) {
@@ -2855,10 +2858,10 @@ function ingestMessages(memory: Memory, messages: readonly Message[], currentTur
           if (link.player === 0) memory.ownTax = true;
           else memory.enemyTaxes.set(link.code, (memory.enemyTaxes.get(link.code) ?? 0) + 1);
         }
+        if (link.code === C.giganticSpright && link.effect === 0) memory.usedGiganticLockTurn = memory.turn;
         if (link.player === 0) {
           if (link.code === C.drnm) memory.usedDrnmTurn = memory.turn;
           if (link.code === C.prosperity) memory.damageHalved = true;
-          if (link.code === C.giganticSpright && link.effect === 0) memory.usedGiganticLockTurn = memory.turn;
           if (link.code === C.sprightStarter) memory.usedSprightStarterTurn = memory.turn;
           if (link.code === C.spLittleKnight && (link.effect === 0 || link.effect === 221)) memory.directAttackLocked = true;
         }
@@ -2916,6 +2919,7 @@ function ingestMessages(memory: Memory, messages: readonly Message[], currentTur
 }
 
 export class PurrelyPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: { main: number[]; extra: number[] };
   private readonly memory = new Memory();
 
@@ -2940,6 +2944,8 @@ export class PurrelyPilot {
         this.memory.attackingCard.attack = effectiveAtk(atkCard);
       }
     }
+    const quick = this.cardPolicy.answer(view, history);
+    if (quick) return { ...quick, program: 'purrely' };
     return new Engine(view, this.memory, this.deck).answer();
   }
 

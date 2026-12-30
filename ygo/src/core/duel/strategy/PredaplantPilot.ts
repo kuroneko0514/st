@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -1978,7 +1979,7 @@ class Policy {
       if (mode === 0 && count > 0 && count < min) continue;
       groups(cards, count, candidates => {
         const all = [...required, ...candidates.map(c => c.card)];
-        if (all.length < 1 || (all.length < 2 && required.length === 0) || all.some(c => c.controller !== 0)) return;
+        if (all.length < 1 || all.some(c => c.controller !== 0)) return;
         const values = all.map(weights);
         const possible = values.reduce((s, w) => new Set([...s].flatMap(n => w.map(v => v + n))), new Set([0]));
         const minimums = values.map(w => Math.min(...w));
@@ -2245,6 +2246,7 @@ class Policy {
 }
 
 export class PredaplantPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: PredaplantDeck;
   private readonly variant: Variant;
   private readonly observation = new Observation();
@@ -2280,7 +2282,8 @@ export class PredaplantPilot {
     this.observation.observe(state.turn, messages);
     if (!p) return null;
     const view = artworkView(state);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, view.prompt!, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ turn: state.turn, opcode: p.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

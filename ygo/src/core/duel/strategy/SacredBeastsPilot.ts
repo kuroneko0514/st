@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC, SHARED_POS,
@@ -2247,6 +2248,7 @@ class Policy {
 }
 
 export class SacredBeastsPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: SacredBeastsDeck;
   private readonly observation = new Observation();
   private readonly trace: Trace[] = [];
@@ -2275,7 +2277,8 @@ export class SacredBeastsPilot {
       }
     }
     this.observation.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

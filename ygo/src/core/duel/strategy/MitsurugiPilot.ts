@@ -1,3 +1,5 @@
+import { CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
+import { excitonGain, effectDisabled, typhonReturn } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusMaterial, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import type { NativePrompt } from '../NativeDuelClient';
@@ -488,7 +490,6 @@ class Memory {
         this.chain.push({ index: idx, code, controller, location, sequence, description });
         if (controller === 0) {
           this.activatedOnTurn.add(`${code}:${location}:${description}`);
-          if (code === MITSU.dominusPurge && location === HAND) this.dominusPurgeLocked = true;
           if (code === MITSU.habakiri && location === HAND) this.usedHabakiriDuel = true;
           if (code === MITSU.habakiri && (location === GY || location === BANISHED)) this.usedHabakiriTributeTurn = true;
           if (code === MITSU.murakumo && (location === GY || location === BANISHED)) this.usedMurakumoTributeTurn = true;
@@ -536,6 +537,8 @@ class Memory {
               link.code === MITSU.echidna && link.description === id(MITSU.echidna, 1)) this.usedReptileLockTurn = true;
           }
           if (link.code === MITSU.droll) this.drawLocked = true;
+          if (link.controller === 0 && link.code === MITSU.dominusPurge && link.location === HAND)
+            this.dominusPurgeLocked = true;
           if (link.controller === 0 && link.code === MITSU.spLittleKnight && link.description === id(link.code, 0)) {
             this.directAttackLocked = true;
           }
@@ -547,7 +550,6 @@ class Memory {
         if (entry) {
           entry.negated = true;
           if (msg.opcode === 75 && entry.controller === 0) {
-            if (entry.code === MITSU.dominusPurge && entry.location === HAND) this.dominusPurgeLocked = false;
             if (entry.code === MITSU.habakiri && entry.location === HAND) this.usedHabakiriDuel = false;
             if (entry.code === MITSU.habakiri && (entry.location === GY || entry.location === BANISHED)) this.usedHabakiriTributeTurn = false;
             if (entry.code === MITSU.murakumo && (entry.location === GY || entry.location === BANISHED)) this.usedMurakumoTributeTurn = false;
@@ -1124,11 +1126,7 @@ class Engine {
     if (code === MITSU.ragnaraikaStag && loc === MZ) return this.foeSz.length > 0 ? 735 : -20;
     if ((code === MITSU.ragnaraikaChain || code === MITSU.ragnaraikaStag) && loc === GY) return 725;
     if (code === MITSU.tornadoDragon && loc === MZ) return this.foeSz.length > 0 ? 720 : -30;
-    if (code === MITSU.exciton && loc === MZ) {
-      const ownTotal = this.board.length + this.sz.length + this.hand.length;
-      const foeTotal = this.foes.length + this.foeSz.length + this.handCount(1, 0);
-      return foeTotal > ownTotal && this.foes.length + this.foeSz.length >= 2 ? 730 : -80;
-    }
+    if (code === MITSU.exciton && loc === MZ) return !this.canKillOpponent() && excitonGain(this.s, c) >= 80 ? 730 : -80;
     if (code === MITSU.abao && loc === MZ) {
       return this.foes.length + this.foeSz.length > 0 || this.gy.some(m => isMitsuRitual(m.code)) ? 735 : -25;
     }
@@ -1153,7 +1151,7 @@ class Engine {
       return tgt ? 690 : -90;
     }
     if (code === MITSU.zeus && loc === MZ) return this.scoreChainActivate(c, desc);
-    if (code === MITSU.typhon && loc === MZ) return this.foes.length > 0 ? 740 : -30;
+    if (code === MITSU.typhon && loc === MZ) return !effectDisabled(c) && this.foes.length > 0 ? 740 : -30;
     if (code === MITSU.tract && loc === GY) return 760;
 
     return 520;
@@ -1286,15 +1284,13 @@ class Engine {
         return this.s.turn === 1 && !this.hasMitsuRitualOnBoard() && !this.hasOnBoard(MITSU.ryzealDetonator) ? 745 : -60;
       }
       if (code === MITSU.tornadoDragon) return this.foeSz.length > 0 ? 735 : -50;
-      if (code === MITSU.exciton) {
-        const ownTotal = this.board.length + this.sz.length + this.hand.length;
-        const foeTotal = this.foes.length + this.foeSz.length + this.handCount(1, 0);
-        return foeTotal > ownTotal && this.foes.length + this.foeSz.length >= 2 ? 750 : -100;
-      }
+      if (code === MITSU.exciton) return !this.canKillOpponent() && excitonGain(this.s, c) >= 90 ? 750 : -100;
       if (code === MITSU.zeus) return this.s.phase === 0x100 &&
         this.board.some(x => zeusBase(x) && zeusGain(this.cards, x) >= 60) ? 810 : -80;
       if (code === MITSU.typhon) return this.foes.some(m => atkOf(m) >= 3000) && !this.hasMitsuRitualOnBoard() ? 740 : -120;
-      if (code === MITSU.underworldGoddess) return this.foes.some(m => this.foeThreatScore(m) >= 95) && this.board.length >= 4 ? 760 : -100;
+      if (code === MITSU.underworldGoddess)
+        return goddessMaterials([...this.board, ...this.foes])?.some(x => x.controller === 1 &&
+          ((x.attack ?? 0) >= 3000 || this.foeThreatScore(x) >= 95)) ? 760 : -100;
       if (code === MITSU.linkSpider) return this.board.some(m => (typeOf(m) & TYPE_TOKEN) !== 0) ? 710 : -80;
       if (code === MITSU.dharc) return this.foeGy.some(m => isMonster(m) && (attrOf(m) & ATTR_DARK) !== 0) ? 720 : -60;
       return 300;
@@ -1417,6 +1413,7 @@ class Engine {
     const frame = this.utilityFrame();
     const foeAssess = topFoe ? assessPublicEffect(this.toPublicEffect(topFoe)) : undefined;
 
+    if (code === MITSU.exciton && loc === MZ) return excitonGain(this.s, c) >= 80 ? 730 : -80;
     if (code === MITSU.zeus && loc === MZ)
       return zeusReload(desc) ? 825 : zeusWipe(c, frame.chains, zeusGain(this.cards, c) >= 60) ? 925 : -120;
 
@@ -1953,6 +1950,7 @@ class Engine {
 
   private scoreCardChoice(c: Card, pool: readonly Card[]): number {
     const src = this.activeSourceCode();
+    if (src === MITSU.typhon && c.location === MZ && this.p.hint === 505) return typhonReturn(c);
     if (src === MITSU.zeus && c.location === MZ) return zeusMaterial(c);
     if (src === MITSU.zeus && (c.location === DECK || c.location === EXTRA || c.location === HAND))
       return (c.location === HAND ? 0 : 220) - this.ownFieldMonsterValue(c);
@@ -2494,6 +2492,7 @@ class Engine {
 }
 
 export class MitsurugiPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2505,7 +2504,8 @@ export class MitsurugiPilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

@@ -1,3 +1,4 @@
+import { nativeEffectCode, offeredFlags } from './SharedNativePolicy.ts';
 import { artworkCode, artworkDeck } from './SharedArtwork.ts';
 import {
   bossRng,
@@ -227,6 +228,9 @@ interface ChoiceItem {
 
 interface BossPrompt {
   opcode: number;
+  card?: ChoiceItem['card'];
+  description?: number;
+  count?: number;
   player?: number;
   code?: number;
   min?: number;
@@ -351,9 +355,9 @@ export class SkyStrikerBossPilot {
       baseDecision = this.base.answer(state as never, history as never);
     } catch (err) {
       if ((p.opcode === 12 || p.opcode === 13) && String(err).includes('unrecognized')) {
-        const pCode = p.code ? artworkCode(p.code) : 0;
+        const pCode = nativeEffectCode(p);
         const isOwn = Object.values(SKYSTRIKER_BOSS_CARDS).includes(pCode as never);
-        return { answer: { yes: isOwn }, reason: `skystrikerboss_safe_yn_${pCode}` };
+        return { answer: { value: Number(isOwn) }, reason: `skystrikerboss_safe_yn_${pCode}` };
       }
       throw err;
     }
@@ -367,6 +371,8 @@ export class SkyStrikerBossPilot {
       }
     }
 
+    if (!baseDecision && (p.opcode === 140 || p.opcode === 141))
+      return { answer: offeredFlags(p), reason: 'declare the requested native flags' };
     return baseDecision ?? null;
   }
 
@@ -583,8 +589,8 @@ export class SkyStrikerBossPilot {
     return null;
   }
 
-  private decideYesNo(p: BossPrompt): { answer: { yes: boolean }; reason: string } | null {
-    const code = p.code ? artworkCode(p.code) : 0;
+  private decideYesNo(p: BossPrompt): { answer: { value: number }; reason: string } | null {
+    const code = nativeEffectCode(p);
     if (
       code === SKYSTRIKER_BOSS_CARDS.zero ||
       code === SKYSTRIKER_BOSS_CARDS.lemnisgate ||
@@ -594,7 +600,7 @@ export class SkyStrikerBossPilot {
       code === SKYSTRIKER_BOSS_CARDS.engageZero ||
       code === SKYSTRIKER_BOSS_CARDS.accesscode
     ) {
-      return { answer: { yes: true }, reason: `skystrikerboss_duad_yes_${code}` };
+      return { answer: { value: 1 }, reason: `skystrikerboss_duad_yes_${code}` };
     }
     return null;
   }

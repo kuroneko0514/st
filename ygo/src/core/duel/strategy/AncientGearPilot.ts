@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, SHARED_LOC, SHARED_POS,
@@ -1318,7 +1320,7 @@ class Policy {
     }
 
     if (code === C.tyPhon && c.location === LOC.MZ) {
-      return this.foes.length > 0 ? 260 : -200;
+      return !effectDisabled(c) && this.foes.length > 0 ? 260 : -200;
     }
 
     if (code === C.qliphortGenius && c.location === LOC.MZ) {
@@ -1553,7 +1555,10 @@ class Policy {
       return canPay && nonBossBodies.length >= 2 && (wantFusion || wantSuperPoly) ? 164 : -220;
     }
     if (code === C.tyPhon) {
-      if (this.isMain2 && this.foes.some(f => this.cardAtk(f) >= 3000) && this.myMonsters.every(m => !this.isBoss(m))) {
+      const recovery = this.myMonsters.length === 1 && effectDisabled(this.myMonsters[0]) &&
+        this.battleDamage() < this.s.lp[this.opp] && this.foes.some(f => this.cardAtk(f) >= this.cardAtk(this.myMonsters[0]));
+      if ((this.isMain2 || this.isMain1 && recovery) && this.foes.some(f => this.cardAtk(f) >= 3000) &&
+          this.myMonsters.every(m => !this.isBoss(m) || effectDisabled(m))) {
         return 176;
       }
       return -250;
@@ -2266,6 +2271,7 @@ class Policy {
   }
 
   private scoreMaterialCard(c: Card, src: number, selected: readonly GuardrailCard[]): number {
+    if (src === C.tyPhon && effectDisabled(c)) return 280;
     if (src === C.superPoly && c.location === LOC.HAND) {
       const redundant = this.hand.filter(x => x.code === c.code).length > 1;
       return c.code === C.superPoly ? -300 : 130 + Number(redundant) * 50 -
@@ -2429,7 +2435,7 @@ class Policy {
         return 140 + Math.max(0, this.removalScore(c, 'destroy', true), this.removalScore(c, 'return', true));
       }
       const mode = src === C.spLittleKnight ? 'banish' : src === C.tyPhon ? 'return' : 'destroy';
-      return 140 + Math.max(0, this.removalScore(c, mode, src !== C.droplet));
+      return 140 + Math.max(0, this.removalScore(c, mode, src !== C.droplet && src !== C.tyPhon));
     }
 
     // Own Xyz overlay detach (prefer Derricrane to trigger free pop!)
@@ -2860,6 +2866,7 @@ class Policy {
 }
 
 export class AncientGearPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: AncientGearDeck;
   private readonly observation = new Observation();
   private readonly trace: Trace[] = [];
@@ -2888,7 +2895,8 @@ export class AncientGearPilot {
       }
     }
     this.observation.observe(view, history);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, view.prompt!, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, reason: decision.reason, turn: view.turn, opcode: prompt.opcode });
     if (this.trace.length > 32) this.trace.shift();

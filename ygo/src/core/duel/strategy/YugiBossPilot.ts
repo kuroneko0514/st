@@ -1,3 +1,4 @@
+import { nativeEffectCode } from './SharedNativePolicy.ts';
 import { artworkCode, artworkDeck } from './SharedArtwork.ts';
 import type { NativeMessage } from './SharedPilotGuardrails.ts';
 import {
@@ -263,6 +264,8 @@ interface ChoiceItem {
 
 interface BossPrompt {
   opcode: number;
+  card?: ChoiceItem['card'];
+  description?: number;
   player?: number;
   code?: number;
   min?: number;
@@ -380,9 +383,9 @@ export class YugiBossPilot {
       baseDecision = this.base.answer(state as never, history);
     } catch (err) {
       if ((p.opcode === 12 || p.opcode === 13) && String(err).includes('unrecognized yes/no')) {
-        const pCode = p.code ? artworkCode(p.code) : 0;
+        const pCode = nativeEffectCode(p);
         const isOwnBossCard = Object.values(YUGI_BOSS_CARDS).includes(pCode as never);
-        return { answer: { yes: isOwnBossCard }, reason: `yugiboss_safe_yn_${pCode}` };
+        return { answer: { value: Number(isOwnBossCard) }, reason: `yugiboss_safe_yn_${pCode}` };
       }
       throw err;
     }
@@ -581,8 +584,8 @@ export class YugiBossPilot {
     return null;
   }
 
-  private decideYesNo(p: BossPrompt): { answer: { yes: boolean }; reason: string } | null {
-    const code = p.code ? artworkCode(p.code) : 0;
+  private decideYesNo(p: BossPrompt): { answer: { value: number }; reason: string } | null {
+    const code = nativeEffectCode(p);
     if (
       code === YUGI_BOSS_CARDS.gandoraX ||
       code === YUGI_BOSS_CARDS.stronghold ||
@@ -591,7 +594,7 @@ export class YugiBossPilot {
       code === YUGI_BOSS_CARDS.dimensionalBarrier ||
       code === YUGI_BOSS_CARDS.soulRelease
     ) {
-      return { answer: { yes: true }, reason: `yugiboss_signature_yes_${code}` };
+      return { answer: { value: 1 }, reason: `yugiboss_signature_yes_${code}` };
     }
     return null;
   }

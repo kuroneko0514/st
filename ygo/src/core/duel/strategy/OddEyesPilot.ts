@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -1055,6 +1056,7 @@ class Policy {
 
   private materialValue(c: Card, destination: number): number {
     if (c.controller === 1) return destination === C.goddess ? 220 + this.removal(c, 'send', false) : -Infinity;
+    if (destination === C.typhon && disabled(c)) return 150;
     if (c.location === L.MZ && protectedFromPop(c)) return -Infinity;
     if (c.code === C.absolute && hasType(printed(destination), T.link) && this.deckHas(C.vortex, true)) return 280;
     if (c.code === C.bacha && this.grave.some(melodious) && !this.used(C.bacha, -1, L.GY)) return 200;
@@ -1892,9 +1894,9 @@ class Policy {
         if (index === 3) return yes(this.emptyPZones().length, 348);
         return unknown();
       case C.bagooska: return 210;
-      case C.access: return index === 0 ? 579 : yes(this.liveRemoval('destroy') &&
+      case C.access: return index === 0 ? 579 : yes(this.foes.some(x => this.removal(x, 'destroy', false) > 0) &&
         [...this.grave, ...this.board].some(x => Number.isFinite(this.accessCost(x))), 557);
-      case C.typhon: return yes(index === 1 && this.liveRemoval('return'), 532);
+      case C.typhon: return yes(index === 1 && this.foeMonsters.some(x => this.removal(x, 'return', false) > 0), 532);
       case C.goddess: return index === 0 ? yes(this.foeMonsters.some(face), 516) : negate();
       case C.princess:
         if (index === 0) return yes(this.grave.some(x => x.attribute === FIRE), summons(414, L.GY));
@@ -2127,6 +2129,8 @@ class Policy {
       const attacker = this.attacker();
       if (!attacker) return fail('战斗确认缺少攻击怪兽');
       yes = this.attackScore(attacker, description === 31) > 0;
+    } else if (this.p.opcode === 13 && description === C.typhon * 16) {
+      yes = this.obs.intent?.action === 'special' && this.obs.intent.code === C.typhon;
     } else if (this.p.opcode === 13 || this.obs.resolving?.code === a.code) {
       const optional = this.followup(a, description);
       yes = optional ?? (this.activationScore(c, index, description, true) > 0);
@@ -2378,7 +2382,7 @@ class Policy {
     }
     if (c.controller === 1 && (REMOVAL.has(id) || id === C.talent || id === C.starvingVenom || id === C.venom))
       return 330 + this.removal(c, id === C.vortex || id === C.typhon || id === C.kirin || id === C.talent ? 'return' :
-        hint === H.grave ? 'send' : 'destroy');
+        hint === H.grave ? 'send' : 'destroy', id !== C.typhon);
     if ([C.timegraph, C.beyond, C.spiral, C.rebellionXyz, C.advance, C.typhon, C.gravity].some(x => x === id) && isField(c))
       return id === C.timegraph && magician(c) && !boss(c) && hint !== H.grave ?
         80 + this.pop(c, id) : -Infinity;
@@ -2782,6 +2786,7 @@ class Policy {
 }
 
 export class OddEyesPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: OddEyesDeck;
   private readonly variant: Variant;
   private readonly obs = new Observation();
@@ -2803,7 +2808,7 @@ export class OddEyesPilot {
       return fail('收到 RETRY 或非本驾驶位的原核请求');
     const view = artworkView(state);
     const policy = new Policy(view, view.prompt!, this.obs, this.deck, this.variant);
-    const decision = policy.answer();
+    const decision = this.cardPolicy.answer(view, messages) ?? policy.answer();
     this.scales = policy.currentScales();
     this.decisions++;
     this.trace.push({ opcode: state.prompt.opcode, turn: state.turn, reason: decision.reason });

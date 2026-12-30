@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import {variantEffect,variantSummon,variantRank,talentsModeValue,type VariantContext} from './SwordsoulVariantPolicy.ts';
 import {publicBattleAttackValue,publicFieldRemovalValue,publicGraveRemovalValue,publicMonsterEffectTax,publicRequiredAttack} from './SharedOpponentEvaluation.ts';
@@ -14,6 +15,7 @@ type Card=any;type Act={code:number;location:number;description?:number;label:st
 const reborn=artworkCode(83764718);
 const tenyi=[S.ashuna,S.vishuda,S.adhara];const soul=[S.moye,S.taia,S.long,S.emergence,S.summit,S.blackout,S.chixiao,S.cheng,S.qixing,62849088,82489470,5141117,83308376];
 export class SwordsoulPilot {
+  private readonly cardPolicy = new CardPolicy();
  private searchToBanish=false;private variantSelected:Card|undefined;private baronneSpent=false;private revealedEffects=new Set<number>();private eventTurn=0;private suppressed=new Map<number,number>();private enemyTaxes=new Set<number>();private drawsGiven=0;private establishedUnderTax=false;private ownTax=false;private drawLocked=false;
  private wyrmOnly=false;private onlyNumeronAttacks=false;private impermCols=new Set<number>();private equipMap=new Map<string,string>();
  private attacker?:Card;private awaitingAttackTarget=false;private attacked=new Set<string>();private talentsHand=new Map<number,number>();private negated=new Set<number>();private cursor=0;private turn=-1;private normal=false;private active:Act|undefined;private counterIntent:{card:number;target:string}|undefined;private chains=new Map<number,Act&{owner:number;sequence:number;key:string;counterTarget?:string;targets?:PublicTarget[];resolved?:boolean}>();private resolving:number|undefined;private selected=0;
@@ -60,6 +62,8 @@ export class SwordsoulPilot {
  answer(state:any,messages:any[]):{answer:any;reason:string}|undefined{
     state=artworkView(state);messages=artworkMessages(messages);
  this.observe(messages);const original=state.prompt;if(!original||original.player!==0||original.retry)return;
+    const cardDecision = this.cardPolicy.answer(state, messages);
+    if (cardDecision) return cardDecision;
  const p=[11,16].includes(original.opcode)?{...original,choices:(original.choices??[]).map((o:any)=>
    ['发动','连锁发动'].includes(o.label)?{...o,card:swordsoulEffectCard(o,state.cards)}:o)}:original;
  const equippedTargets=new Set(this.equipMap.values());

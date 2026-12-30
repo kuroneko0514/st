@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, REFLECT_DAMAGE_MONSTERS, SHARED_LOC as LOC, SHARED_POS as POS,
@@ -2410,6 +2411,7 @@ class Policy {
 }
 
 export class TgPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly observation = new Observation();
   private readonly deck: TgDeck;
   private readonly trace: { code?: number; turn: number; opcode: number; reason: string }[] = [];
@@ -2447,7 +2449,8 @@ export class TgPilot {
     this.observation.observe(view, history);
     this.terminals = view.cards.filter(c => c.controller === 0 && c.location === LOC.MZ && boss(c)).map(c => c.code);
     if (!p) return null;
-    const decision = new Policy(view, p, this.observation, this.deck).answer();
+    const decision = this.cardPolicy.answer(view, history) ??
+      new Policy(view, p, this.observation, this.deck).answer();
     this.decisions++;
     this.trace.push({ code: decision.code, turn: view.turn, opcode: p.opcode, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

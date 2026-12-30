@@ -1,3 +1,5 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
+import { offeredFlags } from './SharedNativePolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -2944,7 +2946,7 @@ class Policy {
       });
       return { answer: { indices: [rows[0].index] }, reason: '按对方场面选择友情的属性效果', code: C.friendship };
     }
-    if (a.code !== C.infant) fail('unattributed native attribute declaration');
+    if (a.code !== C.infant) return { answer: offeredFlags(this.p), reason: '宣言原核提供的属性' };
     const infant = a.card ?? this.board.find(x => x.code === C.infant);
     if (!infant) fail('attribute declaration has no Dark Infant');
     const ranking = rank(this.choices, c => this.attributeGain(infant, c.value) * 10 +
@@ -3019,6 +3021,7 @@ function validCard(c: unknown): c is Card {
 }
 
 export class IgnisterPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: IgnisterDeck;
   private readonly variant: Variant;
   private readonly obs = new Observation();
@@ -3051,7 +3054,8 @@ export class IgnisterPilot {
     const { announceCards, ...prompt } = p;
     const view = artworkView({ ...state, prompt });
     this.obs.observe(view.turn, messages);
-    const decision = new Policy(view, { ...view.prompt, announceCards }, this.obs, this.deck, this.variant).answer();
+    const decision = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, { ...view.prompt, announceCards }, this.obs, this.deck, this.variant).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: p.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

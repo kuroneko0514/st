@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   GENERIC_HANDTRAPS, SHARED_LOC as L, SHARED_POS as P,
@@ -1617,7 +1618,7 @@ class Policy {
         return index === 1 ? cleanChain && this.quickLinkReady(c) ? 243 : -1 :
           foe && (foe.location === L.GY || foeSource?.location === L.MZ) && threat >= 66 ? 204 + threat : -1;
       case C.ip:
-        return cleanChain && this.enemies.length > 0 && this.quickLinkReady(c) ? 163 : -1;
+        return (cleanChain || foe) && this.enemies.length > 0 && this.quickLinkReady(c) ? 163 : -1;
       case C.sp:
         if (index === 1) {
           const removing = foeSource && this.remove(foeSource, 'banish') > 0 &&
@@ -2603,6 +2604,7 @@ class Policy {
 }
 
 export class BorrelPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: BorrelDeck;
   private readonly variant: Variant;
   private readonly observation = new Observation();
@@ -2636,7 +2638,8 @@ export class BorrelPilot {
       fail('invalid native prompt or RETRY for opcode ' + p.opcode);
     const view = artworkView(state);
     this.observation.observe(view.turn, messages);
-    const decision = new Policy(view, view.prompt!, this.observation, this.deck, this.variant).answer();
+    const decision = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, view.prompt!, this.observation, this.deck, this.variant).answer();
     this.decisions++;
     this.trace.push({ turn: view.turn, opcode: p.opcode, code: decision.code, reason: decision.reason });
     if (this.trace.length > 32) this.trace.shift();

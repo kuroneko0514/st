@@ -1645,7 +1645,8 @@ class Policy {
       case C.accelStardust:
         if (index === 0) return this.free && this.bestRevival(this.grave.filter(x => tuner(x) && level(x) <= 2)) ? 244 : NO_SCORE;
         return this.quickGain(c, true) >= 28 ? 179 + this.quickGain(c, true) / 3 : NO_SCORE;
-      case C.stardust: return index === 1 ? 239 : this.negation(c.code, index);
+      case C.stardust: return index === 1 || desc === 221 && c.location === L.GY && this.s.phase === 512 ?
+        239 : this.negation(c.code, index);
       case C.winterBell:
         if (index === 0) return this.winterBurnValue();
         return this.free && this.hand.some(x => (speedroid(x) || WITCHES.has(x.code)) && this.bodyGain(x) >= 35) ? 143 : NO_SCORE;

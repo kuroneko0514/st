@@ -857,6 +857,7 @@ class Policy {
     }
     switch (code) {
       case C.extravagance: return this.state.phase === MP1 && this.extravaganceDraw() ? 435 : BLOCK;
+      case C.garura: return loc === GY && this.drawAvailable(1) ? 235 : BLOCK;
       case C.duality:
         return canSearch && !this.m.ownSpecialSummons && !this.m.fusionOnly && !this.has(this.board, C.spiritualist) &&
           !(this.valleyAccess() && this.has(this.hand, C.spiritualist) && this.fusionPartner(candidate(C.spiritualist, EXTRA))) &&

@@ -1,3 +1,5 @@
+import { CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
+import { effectDisabled } from './SharedBreakerPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
   assessPublicEffect, publicActivationNegationProtected, publicEffectClearsBackrow, publicEffectClearsBoard,
@@ -451,9 +453,6 @@ class Memory {
         const found = this.chain.find(c => c.index === idx);
         if (found) {
           found.negated = true;
-          if (msg.opcode === 76 && found.controller === 0 && found.location === HAND && found.code === VV.dominusPurge) {
-            this.dominusPurgeLocked = true;
-          }
           if (msg.opcode === 75 && found.controller === 0 && found.code === VV.prosperity) {
             this.usedProsperityTurn = false;
           }
@@ -1066,7 +1065,7 @@ class Engine {
     }
 
     // TY-PHON bounce on our turn
-    if (c.code === VV.typhon && c.location === MZ && this.foes.length > 0) return 175;
+    if (c.code === VV.typhon && c.location === MZ) return !effectDisabled(c) && this.foes.length ? 175 : -100;
 
     // M7 bounce foe monster or recover key monster from GY
     if (c.code === VV.m7 && c.location === MZ) {
@@ -1284,9 +1283,10 @@ class Engine {
       return -30;
     }
 
-    // 11. Underworld Goddess: only if opponent has a huge unaffected boss (ATK >= 3000) and we have 4+ bodies
+    // 11. Underworld Goddess: use the opposing boss as one of the four or five materials
     if (c.code === VV.underworldGoddess && c.location === EXTRA) {
-      return this.foes.some(f => atkOf(f) >= 3000) && this.board.length >= 4 ? 162 : -30;
+      return goddessMaterials([...this.board, ...this.foes])?.some(x => x.controller === 1 &&
+        (x.attack ?? 0) >= 3000) ? 162 : -30;
     }
 
     return -20;
@@ -2463,6 +2463,7 @@ class Engine {
 }
 
 export class VoicelessVoicePilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: Deck;
   private readonly memory = new Memory();
 
@@ -2474,7 +2475,8 @@ export class VoicelessVoicePilot {
     if (!state.prompt) return null;
     const view = artworkView(state);
     this.memory.observe(view, history);
-    return new Engine(view, state, this.memory, this.deck).answer();
+    return this.cardPolicy.answer(view, history) ??
+      new Engine(view, state, this.memory, this.deck).answer();
   }
 
   status() {

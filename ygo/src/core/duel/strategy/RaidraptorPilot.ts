@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
 import {
@@ -2054,7 +2055,9 @@ class Policy {
     }
     const c = this.p.card ? this.detail(this.p.card) : this.cards.find(x => x.controller === 0 && x.code === code &&
       (location === undefined || x.location === location)) ?? cardOf(code, location ?? L.MZ);
-    const yes = code === C.airRaid && index === 0 ? this.extraScore(cardOf(code, L.EXTRA)) > 80 :
+    const yes = this.p.opcode === 13 && this.p.description === C.typhon * 16 ?
+      this.obs.intent?.action === 'special' && this.obs.intent.card.code === C.typhon :
+      code === C.airRaid && index === 0 ? this.extraScore(cardOf(code, L.EXTRA)) > 80 :
       this.respond(c, this.p.description ?? (index >= 0 ? code * 16 + index : 0)) > 0;
     return this.emit({ value: Number(yes) }, yes ? '采用当前窗口有收益的效果' : '保留当前窗口的效果资源', code);
   }
@@ -2242,6 +2245,7 @@ function validPlace(c: Place) {
 }
 
 export class RaidraptorPilot {
+  private readonly cardPolicy = new CardPolicy();
   private readonly deck: RaidraptorDeck;
   private readonly variant: Variant;
   private readonly observation = new Observation();
@@ -2274,7 +2278,8 @@ export class RaidraptorPilot {
     }
     this.observation.observe(view.turn, messages);
     if (!p) return null;
-    const d = new Policy(view, p, this.observation, this.deck, this.variant).answer();
+    const d = this.cardPolicy.answer(view, messages) ??
+      new Policy(view, p, this.observation, this.deck, this.variant).answer();
     this.decisions++;
     this.recent.push({ turn: view.turn, opcode: p.opcode, code: d.code, reason: d.reason });
     if (this.recent.length > 32) this.recent.shift();

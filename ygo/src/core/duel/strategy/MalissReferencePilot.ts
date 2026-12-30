@@ -1,3 +1,4 @@
+import { CardPolicy } from './SharedCardPolicy.ts';
 import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
 import {malissCounterPlan,isMalissSharedCounter} from './MalissCounterAdapter.ts';
 import {malissReferenceModules} from './MalissReferenceModules.ts';
@@ -36,9 +37,10 @@ function effectCard(offer:EffectOffer,cards:Card[]):EffectCard|undefined {
   if(source)return {...known,...source,code,description};
 }
 
-type Contract={step:MalissStep;cursor:number;placement:number;cancelled?:boolean;auxiliary?:boolean};
+type Contract={step:MalissStep;cursor:number;placement:number;cancelled?:boolean;auxiliary?:boolean;accessAttribute?:number};
 /** Bounded browser-safe execution of explicitly reviewed Maliss routes. */
 export class MalissReferencePilot {
+  private readonly cardPolicy = new CardPolicy();
   readonly deck:{main:number[];extra:number[]};readonly programId?:string;
   program:MalissProgram|null=null;remaining:number[]=[];stopped=false;normalUsed=false;
   trace:any[]=[];decisions:any[]=[];private messageCursor=0;private resolving:number|null=null;private active:Contract|null=null;
@@ -199,6 +201,7 @@ export class MalissReferencePilot {
         }
         if(solved?.card===94145021&&!solved.negated){this.drollResolved=true;this.trace.push({event:'droll_resolved',owner:solved.owner});}
         if(solved?.owner===0&&!solved.negated){
+          if(solved.contract?.accessAttribute)this.used.add(`access-attribute:${solved.contract.accessAttribute}`);
           if(solved.card===M.wizard&&solved.description===M.wizard*16&&solved.fromHand)this.cyberseOnly=true;
           if(solved.card===40366667&&solved.description===40366667*16&&solved.fromHand)this.earthLightWindLocked=true;
         }this.resolving=null;
@@ -260,7 +263,7 @@ export class MalissReferencePilot {
       if(node.purpose==='utility-bystial')for(const i of pick.answer.indices??[])this.banishTargets.push(p.cards[i]);
       if(node.purpose==='access-cost')for(const i of pick.answer.indices??[]){
         const c=p.cards[i],known=frame.cards.find(x=>x.controller===c.controller&&x.location===c.location&&x.sequence===c.sequence&&x.code===c.code);
-        if(known?.attribute)this.used.add(`access-attribute:${known.attribute}`);
+        contract.accessAttribute=known?.attribute;
       }
       this.trace.push({event:'interaction_selection',purpose:node.purpose,cards:(pick.answer.indices??[]).map((i:number)=>p.cards[i]),turn:frame.turn});
       return pick.answer;
@@ -401,6 +404,19 @@ export class MalissReferencePilot {
     }
     const p=state.prompt;
     const record=(answer:any,reason:string)=>{this.handled=p.id;this.decisions.push({prompt:p.id,opcode:p.opcode,answer,reason});return {answer,reason};};
+    // An unowned upper link must not borrow a lower contract for its cost or target.
+    let contract=this.resolving!==null?this.chains.get(this.resolving)?.contract:
+      this.chains.size?[...this.chains.values()].at(-1)?.contract:
+      (this.openingTurn===null||state.turn===this.openingTurn||this.active?.auxiliary?this.active:null);
+    const quick = this.cardPolicy.answer(state, messages);
+    const planned = p.opcode === 15 && !contract?.cancelled ? contract?.step.nodes[contract.cursor]?.purpose : undefined;
+    // The route selector records the paid attribute and advances from cost to destruction.
+    if (quick && planned !== 'access-cost') {
+      if (contract && planned && 'indices' in quick.answer &&
+          (contract.step.card === 86066372 && ['access-boost', 'enemy-remove'].includes(planned) ||
+           contract.step.card === LITTLE_KNIGHT && planned.startsWith('little-knight-'))) contract.cursor++;
+      return record(quick.answer, quick.reason);
+    }
     const cards=state.cards.filter((c:Card)=>c.controller===0);
     const publicCards=state.cards.map((c:Card)=>({...c,equippedTo:this.equips.get(`${c.controller}:${c.location}:${c.sequence}`)}));
     const frame:InteractionFrame={cards:publicCards,used:this.used,enemyUsed:this.enemyUsed,chains:[...this.chains.values()].filter(c=>!c.negated),
@@ -460,11 +476,6 @@ export class MalissReferencePilot {
       return record({indices:[ranked[0].i]},'battle: choose among legal native targets');
     }
     if(cards.some((c:Card)=>c.location===4&&c.sequence===6)&&!cards.some((c:Card)=>c.location===4&&c.sequence===5))this.mirrored=true;
-    // An unowned upper link (for example the host's Called by the Grave)
-    // must not borrow the lower Backup contract for its cost/target prompt.
-    let contract=this.resolving!==null?this.chains.get(this.resolving)?.contract:
-      this.chains.size?[...this.chains.values()].at(-1)?.contract:
-      (this.openingTurn===null||state.turn===this.openingTurn||this.active?.auxiliary?this.active:null);
     if(contract&&!contract.cancelled&&contract.cursor<contract.step.nodes.length&&[13,14,15,20,23,26,142].includes(p.opcode)){
       // Other chained activations can ask their own target before Mirror's
       // banish resolves. Let the owning host effect handle that foreign pool.
