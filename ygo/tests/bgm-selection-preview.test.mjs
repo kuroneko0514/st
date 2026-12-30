@@ -155,3 +155,25 @@ test('FieldBgmPlayer reserves 50/50 choice, previews & restores updated duel sta
   win.dispatchEvent(storageEvt);
   assert.deepEqual(player.getBgmSettings(), { mode: 'opponent', fixedSetId: 'f_03' });
 });
+
+test('previewing before initial duel BGM finishes loading never silences music on stopPreview', async t => {
+  const { win } = setupBrowserEnv(t);
+  const player = new FieldBgmPlayer();
+  t.after(() => player.dispose());
+  win.dispatchEvent(new Event('click'));
+
+  const switched = [];
+  const origSwitch = player.switchBgm.bind(player);
+  player.switchBgm = name => {
+    switched.push(name);
+    // Deliberately leave currentBgmName empty to simulate in-flight slow download
+    return origSwitch(name);
+  };
+
+  player.playBgmNormal('Mat_001', 'Mat_001');
+  assert.equal(player.getCurrentBgmName(), '');
+  player.previewTrack('BGM_DUEL_F08_PHASE_A');
+  player.setBgmSettings({ mode: 'fixed', fixedSetId: 'f_03' }, { applyNow: true });
+  player.stopPreview(true);
+  assert.equal(switched.at(-1), 'BGM_DUEL_F03_PHASE_A');
+});

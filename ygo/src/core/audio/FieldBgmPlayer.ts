@@ -20,6 +20,9 @@ export interface ResolvedDuelBgm {
 const BGM_SETTINGS_STORAGE_KEY = 'mdpro3-bgm-settings';
 const BGM_SETTINGS_EVENT = 'mdpro3-duel:bgm-settings-changed';
 const VALID_BGM_MODES = new Set<BgmSelectionMode>(['balanced', 'player', 'opponent', 'fixed']);
+const SILENT_UNLOCK_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+export type BgmPreviewStatus = 'idle' | 'loading' | 'playing' | 'error';
 
 function defaultFixedSetId(): string {
   return typeof DEFAULT_FIXED_BGM_SET_ID === 'string' && DEFAULT_FIXED_BGM_SET_ID ? DEFAULT_FIXED_BGM_SET_ID : 'std_03';
@@ -101,9 +104,11 @@ export class FieldBgmPlayer {
   private currentSourceSide: 'player' | 'opponent' | 'fixed' = 'player';
   private bgmSettings: DuelBgmSettings = normalizeDuelBgmSettings(undefined);
   private currentBgmName: string = '';
+  private desiredBgmName = '';
   private activeBgmName = '';
   private previewTrackName = '';
   private previewSavedBgm = '';
+  private previewStatus: BgmPreviewStatus = 'idle';
   private pendingBgm?: { name: string; url: string; release?: () => void };
   private releaseActive?: () => void;
   private deferredBgm = '';
@@ -111,6 +116,7 @@ export class FieldBgmPlayer {
   private disposed = false;
   private bgmState: 0 | 1 | 2 = 0; // 0: Normal, 1: KeyCard, 2: Climax
   private isUnlocked: boolean = false;
+  private hasBlessedAudio: boolean = false;
   private isMuted: boolean = false;
 
   // 原厂 SettingServant.cs: BgmVol 默认 0.7f
@@ -144,6 +150,8 @@ export class FieldBgmPlayer {
   private visibilityHandler: (() => void) | null = null;
   private storageHandler: ((event: StorageEvent) => void) | null = null;
   private onPlayHandler: (() => void) | null = null;
+  private onPlayingHandler: (() => void) | null = null;
+  private onErrorHandler: (() => void) | null = null;
   private onTimeUpdateHandler: (() => void) | null = null;
 
   private constructor() {
@@ -202,12 +210,30 @@ export class FieldBgmPlayer {
     };
     this.onPlayHandler = () => {
       if (!this.audio || this.audio.paused || this.suspended) return;
+      if (this.fadeAnimationId === null && this.audio.volume === 0 && this.masterVolume > 0 && this.activeBgmName) {
+        this.audio.volume = this.masterVolume;
+      }
       if (this.loopFrame === null && typeof window.requestAnimationFrame === 'function') {
         this.loopFrame = window.requestAnimationFrame(loop);
       }
     };
+    this.onPlayingHandler = () => {
+      if (this.activeBgmName) this.hasBlessedAudio = true;
+      if (this.previewTrackName && this.activeBgmName === this.previewTrackName && this.previewStatus !== 'playing') {
+        this.previewStatus = 'playing';
+        this.notify();
+      }
+    };
+    this.onErrorHandler = () => {
+      if (this.previewTrackName && this.activeBgmName === this.previewTrackName && this.previewStatus !== 'error') {
+        this.previewStatus = 'error';
+        this.notify();
+      }
+    };
     this.onTimeUpdateHandler = () => this.updateLoop();
     this.audio.addEventListener('play', this.onPlayHandler);
+    this.audio.addEventListener('playing', this.onPlayingHandler);
+    this.audio.addEventListener('error', this.onErrorHandler);
     this.audio.addEventListener('timeupdate', this.onTimeUpdateHandler);
     this.audio.preload = 'none';
     this.audio.volume = 0;
@@ -280,10 +306,38 @@ export class FieldBgmPlayer {
 
   private removeUnlockListeners(): void {
     if (!this.unlockHandler || typeof window === 'undefined' || typeof window.removeEventListener !== 'function') return;
-    window.removeEventListener('pointerdown', this.unlockHandler);
-    window.removeEventListener('keydown', this.unlockHandler);
-    window.removeEventListener('click', this.unlockHandler);
+    window.removeEventListener('pointerdown', this.unlockHandler, true);
+    window.removeEventListener('keydown', this.unlockHandler, true);
+    window.removeEventListener('click', this.unlockHandler, true);
     this.unlockHandler = null;
+  }
+
+  private blessAudioElement(): void {
+    if (!this.audio || this.hasBlessedAudio || this.activeBgmName || this.audio.src) return;
+    if (typeof HTMLAudioElement === 'undefined' || !(this.audio instanceof HTMLAudioElement)) return;
+    const audio = this.audio;
+    try {
+      audio.volume = 0;
+      audio.src = SILENT_UNLOCK_WAV;
+      const playRes = audio.play();
+      if (playRes && typeof playRes.then === 'function') {
+        void playRes.then(() => {
+          this.hasBlessedAudio = true;
+          if (audio === this.audio && !this.activeBgmName) {
+            audio.pause();
+            audio.removeAttribute?.('src');
+            audio.load?.();
+          }
+        }, () => {
+          if (audio === this.audio && !this.activeBgmName) {
+            audio.removeAttribute?.('src');
+            audio.load?.();
+          }
+        });
+      }
+    } catch {
+      // Ignore environments with stub Audio elements
+    }
   }
 
   private setupGestureUnlock(): void {
@@ -292,12 +346,16 @@ export class FieldBgmPlayer {
     const unlock = () => {
       this.isUnlocked = true;
       this.removeUnlockListeners();
-      if (this.audio?.paused) this.playAudio();
+      if (this.audio && this.activeBgmName) {
+        if (this.audio.paused) this.playAudio();
+      } else {
+        this.blessAudioElement();
+      }
     };
     this.unlockHandler = unlock;
-    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-    window.addEventListener('keydown', unlock, { once: true, passive: true });
-    window.addEventListener('click', unlock, { once: true, passive: true });
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true, capture: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true, capture: true });
+    window.addEventListener('click', unlock, { once: true, passive: true, capture: true });
   }
 
   private setupVisibilityLifecycle(): void {
@@ -357,6 +415,7 @@ export class FieldBgmPlayer {
   public playBgmNormal(matName: string, farMatName?: string): void {
     this.previewTrackName = '';
     this.previewSavedBgm = '';
+    this.previewStatus = 'idle';
     this.currentMatId = matName;
     if (farMatName) this.currentFarMatId = farMatName;
     const effectiveFar = farMatName ?? (this.currentFarMatId || undefined);
@@ -423,7 +482,11 @@ export class FieldBgmPlayer {
     }
 
     if (options?.applyNow) {
-      const hasDuelPlayback = Boolean(this.previewTrackName ? this.previewSavedBgm : (this.currentBgmName || this.deferredBgm));
+      const hasDuelPlayback = Boolean(
+        this.previewTrackName
+          ? (this.previewSavedBgm || this.currentBgms.length > 0)
+          : (this.desiredBgmName || this.currentBgmName || this.deferredBgm || this.currentBgms.length > 0),
+      );
       if (hasDuelPlayback) {
         const resolved = resolveDuelBgms(
           this.currentMatId,
@@ -454,9 +517,14 @@ export class FieldBgmPlayer {
   public previewTrack(trackName: string): void {
     if (this.disposed || !trackName) return;
     if (!this.previewTrackName) {
-      this.previewSavedBgm = this.currentBgmName || this.deferredBgm;
+      this.previewSavedBgm =
+        this.desiredBgmName ||
+        this.currentBgmName ||
+        this.deferredBgm ||
+        this.trackForStage(this.currentBgms, this.bgmState);
     }
     this.previewTrackName = trackName;
+    this.previewStatus = 'loading';
     this.isUnlocked = true;
     this.removeUnlockListeners();
     if (this.isMuted) {
@@ -471,7 +539,16 @@ export class FieldBgmPlayer {
         try { localStorage.setItem('mdpro3_bgm_volume', this.masterVolume.toFixed(2)); } catch {}
       }
     }
-    this.switchBgm(trackName);
+    const directUrl = assetURL(`audio/bgm/${trackName}.ogg`);
+    if (typeof window !== 'undefined' && /^https?:\/\//i.test(directUrl)) {
+      // Stream directly inside the user click gesture so preview starts immediately via HTTP Range without waiting for a full 6MB Blob download.
+      this.loadToken++;
+      this.deferredBgm = '';
+      this.desiredBgmName = trackName;
+      this.switchReadyBgm(trackName, directUrl);
+    } else {
+      this.switchBgm(trackName);
+    }
     this.notify();
   }
 
@@ -483,6 +560,7 @@ export class FieldBgmPlayer {
     const restore = this.previewSavedBgm;
     this.previewTrackName = '';
     this.previewSavedBgm = '';
+    this.previewStatus = 'idle';
     if (restoreDuelBgm && restore && !this.disposed) {
       this.switchBgm(restore);
     } else {
@@ -493,6 +571,10 @@ export class FieldBgmPlayer {
 
   public getPreviewTrackName(): string {
     return this.previewTrackName;
+  }
+
+  public getPreviewStatus(): BgmPreviewStatus {
+    return this.previewStatus;
   }
 
   public getCurrentSourceSide(): 'player' | 'opponent' | 'fixed' {
@@ -526,8 +608,10 @@ export class FieldBgmPlayer {
     this.loadToken++;
     this.playToken++;
     this.deferredBgm = '';
+    this.desiredBgmName = '';
     this.previewTrackName = '';
     this.previewSavedBgm = '';
+    this.previewStatus = 'idle';
     this.pendingBgm?.release?.();
     this.currentBgmName = '';
     this.pendingBgm = undefined;
@@ -576,6 +660,7 @@ export class FieldBgmPlayer {
   private switchBgm(bgmName: string): void {
     if (this.disposed) return;
     const req = ++this.loadToken;
+    this.desiredBgmName = bgmName;
     this.deferredBgm = '';
     if (this.pendingBgm) {
       this.pendingBgm.release?.();
@@ -589,11 +674,16 @@ export class FieldBgmPlayer {
       this.deferredBgm = bgmName;
       return;
     }
-    void acquireResourceObjectURL(assetURL(`audio/bgm/${bgmName}.ogg`)).then(({ url, release }) => {
+    const targetUrl = assetURL(`audio/bgm/${bgmName}.ogg`);
+    void acquireResourceObjectURL(targetUrl).then(({ url, release }) => {
       if (this.loadToken !== req) release();
       else this.switchReadyBgm(bgmName, url, release);
     }, error => {
-      if (this.loadToken === req) console.warn('[MDPro3 resources] BGM load failed', error);
+      if (this.loadToken !== req) return;
+      console.warn('[MDPro3 resources] BGM load failed', error);
+      if (/^https?:\/\//i.test(targetUrl)) {
+        this.switchReadyBgm(bgmName, targetUrl);
+      }
     });
   }
 
@@ -603,19 +693,40 @@ export class FieldBgmPlayer {
     const audio = this.audio;
     void audio.play().then(() => {
       // A late start must never pause a newer track on the same element.
-      if (this.suspended || this.audio !== audio) audio.pause();
+      if (this.suspended || this.audio !== audio) {
+        audio.pause();
+        return;
+      }
+      this.hasBlessedAudio = true;
+      if (this.fadeAnimationId === null && audio.volume === 0 && this.masterVolume > 0) {
+        audio.volume = this.masterVolume;
+      }
+      if (this.previewTrackName && this.activeBgmName === this.previewTrackName && this.previewStatus !== 'playing') {
+        this.previewStatus = 'playing';
+        this.notify();
+      }
     }, error => {
       if (token !== this.playToken) return;
       if (error?.name === 'NotAllowedError') {
         this.isUnlocked = false;
+        this.hasBlessedAudio = false;
         this.setupGestureUnlock();
-      } else console.warn('[FieldBgmPlayer] Playback failed', error);
+      } else {
+        console.warn('[FieldBgmPlayer] Playback failed', error);
+        if (this.previewTrackName && this.activeBgmName === this.previewTrackName) {
+          this.previewStatus = 'error';
+          this.notify();
+        }
+      }
     });
   }
 
   private switchReadyBgm(bgmName: string, targetUrl: string, release?: () => void): void {
     if (!this.audio && !this.disposed) this.initSingleAudio();
     if (!this.audio || (this.activeBgmName === bgmName && this.currentBgmName === bgmName && !this.audio.paused && !this.pendingBgm)) {
+      if (this.audio && !this.suspended && this.fadeAnimationId === null && this.audio.volume === 0 && this.masterVolume > 0) {
+        this.audio.volume = this.masterVolume;
+      }
       release?.();
       return;
     }
@@ -737,8 +848,10 @@ export class FieldBgmPlayer {
     }
     this.playToken++;
     this.deferredBgm = '';
+    this.desiredBgmName = '';
     this.previewTrackName = '';
     this.previewSavedBgm = '';
+    this.previewStatus = 'idle';
     this.pendingBgm?.release?.();
     this.currentBgmName = '';
     this.pendingBgm = undefined;
@@ -749,8 +862,12 @@ export class FieldBgmPlayer {
     }
     if (this.audio) {
       if (this.onPlayHandler) this.audio.removeEventListener('play', this.onPlayHandler);
+      if (this.onPlayingHandler) this.audio.removeEventListener('playing', this.onPlayingHandler);
+      if (this.onErrorHandler) this.audio.removeEventListener('error', this.onErrorHandler);
       if (this.onTimeUpdateHandler) this.audio.removeEventListener('timeupdate', this.onTimeUpdateHandler);
       this.onPlayHandler = null;
+      this.onPlayingHandler = null;
+      this.onErrorHandler = null;
       this.onTimeUpdateHandler = null;
       this.audio.pause();
       this.clearSource();

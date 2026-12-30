@@ -18,7 +18,10 @@
     <div class="bgm-status-bar">
       <span class="bgm-status-text">
         <template v-if="previewTrack">
-          🎧 试听中：<strong>{{ formatBgmTrackLabel(previewTrack) }}</strong>
+          <template v-if="previewStatus === 'loading'">⏳ 正在加载试听：</template>
+          <template v-else-if="previewStatus === 'error'">⚠️ 试听加载失败：</template>
+          <template v-else>🎧 试听中：</template>
+          <strong>{{ formatBgmTrackLabel(previewTrack) }}</strong>
         </template>
         <template v-else-if="currentTrack">
           🎵 当前：<strong>{{ formatBgmTrackLabel(currentTrack) }}</strong>
@@ -139,7 +142,12 @@ import {
   type BgmCategory,
   type BgmSetEntry,
 } from '../core/audio/BgmCatalog';
-import { fieldBgmPlayer, type BgmSelectionMode, type DuelBgmSettings } from '../core/audio/FieldBgmPlayer';
+import {
+  fieldBgmPlayer,
+  type BgmPreviewStatus,
+  type BgmSelectionMode,
+  type DuelBgmSettings,
+} from '../core/audio/FieldBgmPlayer';
 
 const MODE_OPTIONS: ReadonlyArray<{ value: BgmSelectionMode; label: string; hint: string }> = [
   { value: 'balanced', label: '双方随机', hint: '每局 50% 由对方场地决定，50% 由我方场地决定' },
@@ -160,6 +168,7 @@ const muted = ref(fieldBgmPlayer.getIsMuted());
 const volumePercent = ref(Math.round(fieldBgmPlayer.getVolume() * 100));
 const currentTrack = ref(fieldBgmPlayer.getCurrentBgmName());
 const previewTrack = ref(fieldBgmPlayer.getPreviewTrackName());
+const previewStatus = ref<BgmPreviewStatus>(fieldBgmPlayer.getPreviewStatus());
 const sourceSide = ref(fieldBgmPlayer.getCurrentSourceSide());
 const activeCategory = ref<'all' | BgmCategory>('all');
 const searchQuery = ref('');
@@ -170,6 +179,7 @@ function syncFromPlayer() {
   volumePercent.value = Math.round(fieldBgmPlayer.getVolume() * 100);
   currentTrack.value = fieldBgmPlayer.getCurrentBgmName();
   previewTrack.value = fieldBgmPlayer.getPreviewTrackName();
+  previewStatus.value = fieldBgmPlayer.getPreviewStatus();
   sourceSide.value = fieldBgmPlayer.getCurrentSourceSide();
 }
 
