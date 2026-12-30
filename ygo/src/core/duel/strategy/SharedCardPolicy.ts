@@ -4,13 +4,14 @@ import {
   accesscodeAttributes, activatingSpell, detail, DominusLocks, face, nativeWindow, same, type Card, type Choice, type Decision,
   type NativeCard, type NativeRecord, type Position, type Prompt,
 } from './SharedNativePolicy.ts';
-import { publicFieldRemovalValue } from './SharedOpponentEvaluation.ts';
+import { canClearByBattle, publicFieldRemovalValue, readyToAttack } from './SharedOpponentEvaluation.ts';
 import { GENERIC_CODES, GENERIC_HANDTRAPS } from './SharedPilotGuardrails.ts';
 import {
   assessPublicEffect, publicActivationNegationProtected, publicEffectClearsBoard,
   publicNegationTargetValue, publicProtocolProtection, publicSelectionDetails, type PublicEffect,
 } from './SharedPublicEffects.ts';
-import { QuickLinkPolicy } from './SharedQuickLinkPolicy.ts';
+import { dropletMonsterCost } from './SharedUtilityPolicy.ts';
+import { effectsThisTurn, QuickLinkPolicy, type SharedDecisionOptions } from './SharedQuickLinkPolicy.ts';
 
 const { accesscode, droplet } = GENERIC_CODES;
 const goddess = 98127546, angel = 22850702, avramax = 21887175, baronne = 84815190;
@@ -91,6 +92,20 @@ function costValue(c: Card) {
   return 500 + (c.attack ?? 0);
 }
 
+type Board = Position & { lp?: readonly number[]; directAttackLocked?: boolean };
+
+function accesscodeLethal(state: Board, cards: Card[], access: Card, chain: PublicEffect[],
+  options: SharedDecisionOptions, history: readonly NativeRecord[]) {
+  if (state.turnPlayer !== 0 || state.turn <= 1 || state.phase !== 4 || !state.lp?.[1] ||
+      state.directAttackLocked || options.directAttackLocked || options.protectedCards?.has(accesscode) ||
+      effectsThisTurn(history).directAttackLocked) return false;
+  const blockers = cards.filter(c => c.controller === 1 && c.location === 4);
+  if (blockers.length !== 1 || !face(blockers[0]) || !blockers[0].code || canClearByBattle(access, blockers[0], cards) ||
+      targetValue(accesscode, blockers[0], cards, chain) <= 0) return false;
+  return cards.filter(c => readyToAttack(c) && !same(c, access))
+    .reduce((sum, c) => sum + c.attack!, 0) >= state.lp[1];
+}
+
 type Pending = { code: number; turn: number; start: number };
 
 /** Only intervene on identified native effects. Leave competing plays, summon
@@ -100,7 +115,7 @@ export class CardPolicy {
   private readonly quick = new QuickLinkPolicy();
   private pending?: Pending;
 
-  answer(state: Position, history: readonly NativeRecord[] = []): Decision | undefined {
+  answer(state: Board, history: readonly NativeRecord[] = [], options: SharedDecisionOptions = {}): Decision | undefined {
     const p = state.prompt, prior = this.pending;
     this.pending = undefined;
     if (!p || p.retry || p.forced || p.player !== undefined && p.player !== 0) return;
@@ -108,18 +123,18 @@ export class CardPolicy {
       this.dominus.observe(history);
       const locked = this.dominus.filter(state, p);
       if (locked) return locked;
-      const result = this.offer(state, p, history);
+      const result = this.offer(state, p, history, options);
       if (result) return result;
     } else if (p.opcode === 15 || p.opcode === 26) {
       const previous = prior?.turn === state.turn && prior.start <= history.length &&
         !history.slice(prior.start).some(m => [40, 70, 72, 74].includes(m.opcode ?? 0)) ? prior.code : undefined;
-      const result = this.selection(state, p, history, previous);
+      const result = this.selection(state, p, history, options, previous);
       if (result) return result;
     }
-    return this.quick.answer(state, history);
+    return this.quick.answer(state, history, options);
   }
 
-  private offer(state: Position, p: Prompt, history: readonly NativeRecord[]): Decision | undefined {
+  private offer(state: Board, p: Prompt, history: readonly NativeRecord[], options: SharedDecisionOptions): Decision | undefined {
     const yn = p.opcode === 12, idle = p.opcode === 11;
     if (yn && p.card?.controller === 0) {
       // Only the Special Summon after a Set card was activated can prompt in hand.
@@ -137,7 +152,7 @@ export class CardPolicy {
       if (extra.length === 1 && extra[0].card!.code === goddess)
         this.pending = { code: goddess, turn: state.turn, start: history.length };
     }
-    const offers = choices.filter(o => o.card?.controller === 0 && effects.has(o.card.code) &&
+    const offers = choices.filter(o => o.card?.controller === 0 && effects.has(o.card.code) && !options.reservedEffects?.has(o.card.code) &&
       (!idle || o.label === '发动'));
     if (!offers.length || choices.some(o => o.card?.forced)) return;
     const cards = state.cards.map(detail);
@@ -168,8 +183,16 @@ export class CardPolicy {
         }
         else {
           const paid = accesscodeAttributes(history, cards);
-          if (!viable() || !cards.some(x => !x.controller && !same(x, c) && (face(x) || x.location === 16) &&
-              (x.link || !x.type || x.type & 0x4000000) && !((x.attribute ?? 0) & paid))) use = false;
+          const otherLink = cards.some(x => !x.controller && !same(x, c) && (face(x) || x.location === 16) &&
+            (x.link || x.type && x.type & 0x4000000) && !((x.attribute ?? 0) & paid));
+          if (!viable()) use = false;
+          else if (!otherLink) {
+            use = !((c.attribute ?? 32) & paid) && accesscodeLethal(state, cards, c, chain, options, history);
+            if (use) {
+              this.pending = { code, turn: state.turn, start: history.length };
+              return { code, answer: { value: o.value }, reason: 'Accesscode self-banish opens direct lethal' };
+            }
+          }
         }
       } else if (code === goddess) {
         if (effect === 1) {
@@ -199,14 +222,14 @@ export class CardPolicy {
     if (remaining.length) p.choices = remaining;
   }
 
-  private selection(state: Position, p: Prompt, history: readonly NativeRecord[], previous?: number): Decision | undefined {
+  private selection(state: Board, p: Prompt, history: readonly NativeRecord[], options: SharedDecisionOptions, previous?: number): Decision | undefined {
     if (!p.cards?.length && !p.finishable) return;
     const { chain, source, hint } = nativeWindow(history);
     const h = Number(p.hint || hint);
     const entering = h === 504 ? activatingSpell(history) : undefined;
     const code = p.code || entering || (source?.owner === 0 ? source.card : previous);
     const forcedLoss = h === 503 && source?.owner === 1 && source.card === evenly;
-    if (!forcedLoss && (!code || !effects.has(code))) return;
+    if (!forcedLoss && (!code || !effects.has(code) || options.reservedEffects?.has(code))) return;
     const cards = state.cards.map(detail), pool = (p.cards ?? []).map(c => publicSelectionDetails(detail(c), cards));
     const ranked = (score: (c: Card) => number) => pool.map((c, i) => ({ c, i, score: score(c) }))
       .sort((a, b) => b.score - a.score);
@@ -214,14 +237,17 @@ export class CardPolicy {
       ({ code: pool[indices[0]].code, answer: { indices }, reason });
     const n = p.min ?? 1;
     if ((forcedLoss || code === droplet && h === 504) && p.opcode === 15 && n >= 1 && n < pool.length &&
-        pool.every(c => c.controller === 0 && [2, 4, 8].includes(c.location)) && pool.some(protectedMonster)) {
+        pool.every(c => c.controller === 0 && [2, 4, 8].includes(c.location)) && (!forcedLoss || pool.some(protectedMonster))) {
       const order = ranked(c => -costValue(c));
       if (forcedLoss && pool.every(c => c.location === 4) && order[n].score < order[n - 1].score)
         return answer(order.slice(0, n).map(x => x.i), 'Preserve live monsters when paying a cost');
       if (!forcedLoss) {
         // Droplet's maximum is the opposing effect monster count. It is not
         // a request to pay for every body, or to spend an active interruption.
-        const safe = order.filter(x => !protectedMonster(x.c));
+        const safe = order.filter(x => !protectedMonster(x.c) && !options.protectedCards?.has(x.c.code));
+        const monster = dropletMonsterCost(safe, cards, effectsThisTurn(history).enemyUsed);
+        if (monster) safe.unshift(...safe.splice(safe.indexOf(monster), 1));
+        if (!monster && !pool.some(protectedMonster)) return;
         if (safe.length >= n) {
           const useful = cards.filter(c => !effectDisabled(c) && !unaffected(c, false) &&
             publicNegationTargetValue(c, { cards, chains: chain, targeted: false }) >= 60).length;
@@ -252,9 +278,17 @@ export class CardPolicy {
     if (code === accesscode) {
       if (h === 551 && pool.every(c => [16, 32].includes(c.location)) && pool.every(c => c.link))
         return answer([ranked(c => c.link!)[0].i], 'Accesscode highest Link material');
-      if (h === 503 && pool.some(c => c.location === 4) && pool.some(c => c.location === 16) &&
-          pool.every(c => !c.controller && [4, 16].includes(c.location)) && (source?.card === code || previous === code))
-        return answer([ranked(c => c.location === 16 ? 100 - (c.link ?? 0) : 0)[0].i], 'Accesscode grave Link cost');
+      if (h === 503 && pool.every(c => !c.controller && [4, 16].includes(c.location))) {
+        const spare = ranked(c => options.protectedCards?.has(c.code) ? -Infinity :
+          c.location === 16 ? 100 - (c.link ?? 0) : c.code === accesscode ? -1 : 0)[0];
+        if (spare.score >= 0) return answer([spare.i], 'Accesscode spare Link cost');
+        if (spare.c.code === accesscode && accesscodeLethal(state, cards, spare.c, chain, options, history))
+          return answer([spare.i], 'Accesscode self-banish for lethal');
+      }
+      if (h === 502 && !cards.some(c => !c.controller && face(c) && c.code === code)) {
+        const blocker = pool.findIndex(c => c.location === 4 && targetValue(code, c, cards, chain) > 0);
+        if (blocker >= 0) return answer([blocker], 'Clear the blocker after Accesscode cost');
+      }
     }
     if (!(h === 503 && code === angel || h === 507 && code === avramax ||
         h === 502 && (code === baronne || code === accesscode)) ||

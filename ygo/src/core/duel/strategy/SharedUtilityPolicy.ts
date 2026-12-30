@@ -1,8 +1,12 @@
 import {publicEffectClearsBackrow,publicProtocolProtection,publicActivationNegationProtected,assessPublicEffect,publicEffectDrawsAfterCost,publicEffectFusionSummons,publicEffectHasNormalSummonAlternative,publicEffectNegatesFaceupBoard,publicEffectOnlyNegatesFieldTargets,publicEffectRevivesFromGrave,publicEffectSendsToGrave,publicEffectSpecialSummons,publicEffectSummonsSource,publicMonsterTargetable,publicNegationTargetValue,publicRankFourMaterial,sharedCounterRegistry,type PublicEffect,type PublicTarget} from './SharedPublicEffects.ts';
-import {publicBanishEngine,publicBanishTriggerValue,publicFieldFollowupValue,publicFieldRemovalValue,publicGraveRemovalValue,publicSynchroMaterialRemovalValue} from './SharedOpponentEvaluation.ts';
+import {hasUsedEffect,interruptsGraveLink,publicBanishEngine,publicBanishTriggerValue,publicFieldFollowupValue,publicFieldRemovalValue,publicGraveRemovalValue,publicSynchroMaterialRemovalValue} from './SharedOpponentEvaluation.ts';
+import { GENERIC_HANDTRAPS } from './SharedPilotGuardrails.ts';
 import { artworkCode } from './SharedArtwork.ts';
 /** Public information only; deck adapters may reserve route resources. Native
  * offers, never these scores, establish whether an effect is legal. */
+export type MoveKind = 'cost-send' | 'cost-discard' | 'effect-send' | 'effect-discard' |
+  'xyz-detach-cost' | 'xyz-detach-effect' | 'fusion-return' | 'link-material';
+
 export interface UtilityCard {code:number;alias?:number;controller:number;location:number;sequence?:number;position?:number;type?:number;attribute?:number;attack?:number;defense?:number;race?:number;status?:number}
 export interface UtilityFrame {trapActivationExtends?:boolean;plannedSpecialSummons?:boolean;cards:UtilityCard[];chains:(PublicEffect & {resolved?:boolean})[];used:ReadonlySet<string>;enemyUsed?:ReadonlySet<string>;turnPlayer:number;phase:number;turn:number;lp:number[]}
 export interface UtilityContext {drawLocked?:boolean;protectedCards?:ReadonlySet<number>;banishValue?:(c:UtilityCard)=>number;allowExtenders?:boolean;allowProactiveNegation?:boolean;graveDependent?:boolean;resolvedEnemy?:ReadonlySet<number>;reservedBanishTargets?:readonly UtilityCard[]}
@@ -24,11 +28,20 @@ export function expandFieldFirstSelection(prompt:{opcode:number;cancelable?:bool
 }
 
 /** Generic native-offered staples; callers supply only their resource costs. */
-export function boardSpellScore(c:UtilityCard,f:UtilityFrame,ctx:{drawLocked:boolean;drawProhibited:boolean;ownValue:(c:UtilityCard)=>number}):number|undefined {
+export function boardSpellScore(c:UtilityCard,f:UtilityFrame,ctx:{
+  drawLocked:boolean;
+  drawProhibited:boolean;
+  /** Nonnegative loss of the body on the field. Never pass a negated discard score. */
+  ownFieldLoss?:(c:UtilityCard)=>number;
+  /** @deprecated Same nonnegative loss convention as ownFieldLoss. */
+  ownValue?:(c:UtilityCard)=>number;
+}):number|undefined {
+  const loss = (x:UtilityCard) => Math.max(0, (ctx.ownFieldLoss ?? ctx.ownValue)?.(x) ?? 50);
   const own=f.cards.filter(x=>x.controller===0),enemy=f.cards.filter(x=>x.controller===1),top=f.chains.at(-1);
   if(c.code===35261759)return ctx.drawLocked||ctx.drawProhibited||own.filter(x=>x.location===1).length<15?-1:125;
-  if(c.code===53129443){const gain=enemy.filter(x=>x.location===4).reduce((s,x)=>s+Math.max(0,publicFieldRemovalValue(x,undefined,{mode:'destroy',targeted:false,cards:f.cards})),0);
-    const cost=own.filter(x=>x.location===4).reduce((s,x)=>s+ctx.ownValue(x),0);return gain-cost>=85?225:-1;}
+  if(c.code===53129443){const gain=enemy.filter(x=>x.location===4).reduce((s,x)=>s+Math.max(0,publicFieldRemovalValue(x,f.enemyUsed,{mode:'destroy',targeted:false,cards:f.cards,chains:f.chains})),0);
+    if (gain <= 0) return -1;
+    const cost=own.filter(x=>x.location===4).reduce((s,x)=>s+loss(x),0);return gain-cost>=85?225:-1;}
   if(c.code===54693926)return enemy.some(x=>publicNegationTargetValue(x,{cards:f.cards,targeted:false})>=90)||enemy.filter(x=>x.location===4&&face(x)&&!((x.status??0)&1)&&((x.type??0)&32)).length>=2?226:-1;
   if(c.code===8267140)return enemy.some(x=>x.location===8&&publicFieldRemovalValue(x,undefined,{mode:'banish',targeted:true,cards:f.cards})>0)&&(f.turnPlayer===0||top?.owner===1)?205:-1;
   if([12580477,18144506,14532163,43898403,35480699].includes(c.code)){
@@ -42,8 +55,10 @@ export function boardSpellScore(c:UtilityCard,f:UtilityFrame,ctx:{drawLocked:boo
       return backrow.length>=2||backrow.some(x=>value(x)>=90)||top?.owner===1&&backrow.some(x=>x.code===top.card&&x.sequence===top.sequence)&&assessPublicEffect(top,f).removalStops?226:-1;
     }
     const targets=monsters.filter(x=>face(x)&&!((x.type??0)&0x4000000));
-    const cost=own.filter(x=>x.location===4&&face(x)&&!((x.type??0)&0x4000000)).reduce((s,x)=>s+ctx.ownValue(x),0);
-    return targets.reduce((s,x)=>s+publicNegationTargetValue(x,{cards:f.cards,targeted:false}),0)-cost>=90&&(f.turnPlayer===0||top?.owner===1)?227:-1;
+    const gain=targets.reduce((s,x)=>s+publicNegationTargetValue(x,{...f,targeted:false}),0);
+    if (gain <= 0) return -1;
+    const cost=own.filter(x=>x.location===4&&face(x)&&!((x.type??0)&0x4000000)).reduce((s,x)=>s+loss(x),0);
+    return gain-cost>=90&&(f.turnPlayer===0||top?.owner===1)?227:-1;
   }
   if(c.code===35269904)return ctx.drawLocked?-1:205;
   if(c.code===84211599)return ctx.drawLocked||ctx.drawProhibited?-1:200;
@@ -512,11 +527,12 @@ export const DD_CROW=24508238;
  * not donate a banish trigger to a publicly known banish engine. */
 export function graveInterruptionTargetValue(c:UtilityCard,f:UtilityFrame):number {
   if(c.controller!==1||c.location!==16)return -1000;
-  if(publicBanishTriggerValue(c,f.enemyUsed)>=60)return -100;
-  if(f.chains.some(e=>e.owner===0&&!e.disabled&&(e.card===DD_CROW||BYSTIALS.includes(e.card))&&
+  if(f.chains.some(e=>e.owner===0&&!e.disabled&&!e.resolved&&(e.card===DD_CROW||BYSTIALS.includes(e.card))&&
     e.targets?.some(t=>t.controller===c.controller&&t.location===c.location&&t.sequence===c.sequence)))return -500;
+  if(interruptsGraveLink(c,f.chains))return 120;
+  if(publicBanishTriggerValue(c,f.enemyUsed)>=60)return -100;
   const value=publicGraveRemovalValue(c,{cards:f.cards,chains:f.chains});
-  const pending=f.chains.findLast(e=>e.owner===1&&!e.disabled&&e.location===16&&e.card===c.code&&e.sequence===c.sequence);
+  const pending=f.chains.findLast(e=>e.owner===1&&!e.disabled&&!e.resolved&&e.location===16&&e.card===c.code&&e.sequence===c.sequence);
   // A draw/search already on the chain survives removal of its source. A
   // genuine self-revival or another link's grave target remains interruptible.
   return pending&&!publicEffectSummonsSource(pending)&&value<115?Math.min(value,45):value;
@@ -532,6 +548,31 @@ export function graveInterruptionScore(c:UtilityCard,f:UtilityFrame,allowBody=fa
   return c.code!==DD_CROW&&allowBody&&value>=45?135:-1;
 }
 const face=(c:UtilityCard)=>!!((c.position??1)&5);
+/** Only the original card type seals responses. Protect an unused hand
+ * interruption when the alternative is a recoverable engine spell. */
+const monsterCounters = new Set([84815190, 4280258, 39552584, 50954680, 27548199, 37818794,
+  79606837, 44665365, 53262004, 84330567, 63767246, 9753964]);
+export function dropletMonsterCost<T extends { c: UtilityCard }>(spare: T[], cards: readonly UtilityCard[],
+  used?: ReadonlySet<string>) {
+  const counter = cards.some((c: UtilityCard & { disabled?: boolean }) => {
+    if (c.controller !== 1 || c.location !== 4 || !face(c) || c.disabled || (c.status ?? 0) & 1) return false;
+    if (c.code === 4280258) return (c.attack ?? 800) >= 800;
+    if (c.code === 84815190) return !hasUsedEffect(used, c.code, 1, 4);
+    return monsterCounters.has(c.code);
+  });
+  if (!counter) return;
+  // WANTED is reusable from the grave. Keep the last hand trap in this
+  // situation, but still seal monster responses if another body is spare.
+  const preserveLastTrap = spare.some(x => x.c.code === 80845034) &&
+    spare.filter(({ c }) => c.location === 2 && GENERIC_HANDTRAPS.has(c.code)).length === 1;
+  return spare.find(({ c }) => {
+    if (!((c.type ?? 0) & 1) && (c.type || c.location !== 4)) return false;
+    if (c.location === 4 && face(c) && !((c.status ?? 0) & 1) &&
+        ((c.attack ?? 0) >= 2500 || monsterCounters.has(c.code))) return false;
+    return !(preserveLastTrap && c.location === 2 && GENERIC_HANDTRAPS.has(c.code));
+  });
+}
+
 function dropletThreatValue(c:UtilityCard,f:UtilityFrame):number {
   if(c.controller!==1||c.location!==4||!face(c)||((c.status??0)&1))return 0;
   const pending=f.chains.filter(e=>e.owner===1&&!e.disabled&&!e.resolved&&e.location===4&&e.card===c.code&&e.sequence===c.sequence);
@@ -540,7 +581,7 @@ function dropletThreatValue(c:UtilityCard,f:UtilityFrame):number {
 export function utilityPlans(f:UtilityFrame,ctx:UtilityContext={}):UtilityPlan[]{
   const out:UtilityPlan[]=[],enemy=f.chains.at(-1),own=f.cards.filter(c=>c.controller===0),field=own.filter(c=>c.location===4);
   const add=(card:number,location:number,effect:number,selectors:string[],reason:string)=>{
-    if(!f.used.has(`${card}:${effect}`)&&own.some(c=>c.code===card&&c.location===location))out.push({card,location,effect,selectors,reason});
+    if(!hasUsedEffect(f.used,card,effect,location)&&own.some(c=>c.code===card&&c.location===location))out.push({card,location,effect,selectors,reason});
   };
   // Shifter must precede a discarded hand trap filling our Graveyard.
   if(!own.some(c=>c.location===16)&&!field.length&&!ctx.graveDependent)
@@ -564,9 +605,9 @@ export function utilityPlans(f:UtilityFrame,ctx:UtilityContext={}):UtilityPlan[]
   if(f.turnPlayer===0&&!f.chains.length)add(25311006,2,0,['utility-talents-option','utility-talents-target'],'三战根据场面选择夺控、补牌或削手');
   if(ctx.allowExtenders!==false&&own.some(c=>c.location===2&&(c.attribute??0)&32)&&own.filter(c=>c.location===1).length>=2&&!ctx.drawLocked&&f.turnPlayer===0&&!f.chains.length)
     add(1475311,2,0,['utility-allure'],'暗之诱惑补手牌并选择可获益的除外对象');
-  const graves=f.cards.filter(c=>c.location===16&&((c.attribute??0)&48)&&
+  const graves=f.cards.filter(c=>c.location===16&&(!c.type||c.type&1)&&((c.attribute??0)&48)&&
     !ctx.reservedBanishTargets?.some(x=>x.code===c.code&&x.controller===c.controller&&x.sequence===c.sequence));
-  const worthwhile=graves.some(c=>c.controller===1||!ctx.protectedCards?.has(c.code)&&(ctx.banishValue?.(c)??0)>0);
+  const worthwhile=graves.some(c=>c.controller===1?graveInterruptionTargetValue(c,f)>0:!ctx.protectedCards?.has(c.code)&&(ctx.banishValue?.(c)??0)>0);
   if(field.length<5&&worthwhile&&(f.turnPlayer===1||ctx.allowExtenders!==false))for(const code of BYSTIALS)add(code,2,0,['utility-bystial'],'深渊之兽干扰墓地或提供续行身体');
   // Zone distinguishes description-less summon and grave triggers in the core.
   add(33854624,4,1,[],'玛格巨龙登记结束阶段检索');
@@ -595,9 +636,11 @@ export function utilitySelection(p:any,purpose:string,f:UtilityFrame,ctx:Utility
     !((c.status??0)&1)?assessPublicEffect({card:c.code,owner:1,location:4,effect:0,key:''}).priority:0;
   let rank:(c:UtilityCard)=>number;
   if(purpose==='utility-bystial'){
+    pool=pool.filter(({c}:{c:UtilityCard})=>c.controller===0||graveInterruptionTargetValue(c,f)>0);
+    if(!pool.length && p.cancelable)return {answer:{cancel:true},advance:true};
     const available=pool.filter((x:any)=>!ctx.reservedBanishTargets?.some(t=>t.code===x.c.code&&t.controller===x.c.controller&&t.sequence===x.c.sequence));
-    if(available.length>=p.min)pool=available;
-    rank=c=>c.controller===1?100+(c.code===enemy?.card?100:0):(ctx.banishValue?.(c)??0)-keep(c);
+    if(available.length>=(p.min??1))pool=available;
+    rank=c=>c.controller===1?graveInterruptionTargetValue(c,f):(ctx.banishValue?.(c)??0)-keep(c);
   }
   else if(purpose==='utility-allure')rank=c=>(ctx.banishValue?.(c)??0)-keep(c);
   else if(purpose==='utility-enemy')rank=c=>c.controller===1?100+(c.code===enemy?.card?100:0)+(c.attack??0)/1000:-1000;
@@ -619,8 +662,8 @@ export function utilitySelection(p:any,purpose:string,f:UtilityFrame,ctx:Utility
     const spare=pool.filter((x:any)=>!ctx.protectedCards?.has(x.c.code));
     const budget=Math.max(1,f.cards.filter(c=>c.controller===0&&c.location===2).length-2);
     count=Math.max(count,Math.min(p.max??1,victims.length,spare.length,budget));
-    const monster=spare.find((x:any)=>(x.c.type??0)&1);
-    if(monster&&victims.length){pool=pool.filter((x:any)=>x!==monster);pool.unshift(monster);}
+    const monster=dropletMonsterCost(spare,f.cards,f.enemyUsed);
+    if(monster){pool=pool.filter((x:any)=>x!==monster);pool.unshift(monster);}
   }
   if(pool.length<count)return;
   return {answer:{indices:pool.slice(0,count).map((x:any)=>x.i)},advance:true};

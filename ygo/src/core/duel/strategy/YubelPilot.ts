@@ -1076,7 +1076,7 @@ export class YubelPilot {
       if (gy !== undefined) return gy;
       const add = additionalHandTrapScore(c, frame, { drawLocked: this.drawLocked }, this.recentSummon);
       if (add !== undefined) return add;
-      const board = boardSpellScore(c, frame, { drawLocked: this.drawLocked, drawProhibited: false, ownValue: x => -ownDiscardValue(x) });
+      const board = boardSpellScore(c, frame, { drawLocked: this.drawLocked, drawProhibited: false, ownFieldLoss: x => 40 + Math.max(0, x.attack ?? 0) / 50 });
       if (board !== undefined) return board;
       const trap = controlTrapScore(c, frame, bosses, starters, 0, this.pendingSummon && detail(this.pendingSummon), this.recentSummon);
       if (trap !== undefined) return trap;

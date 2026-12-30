@@ -1,4 +1,4 @@
-import { assessPublicEffect, publicProtocolProtection, sharedCounterRegistry, publicEffectOnlyNegatesFieldTargets, publicEffectSpecialSummons, publicMonsterTargetable, publicRankFourMaterial, publicRankFourMaterialReviver, publicSynchroMaterialPair, type PublicCard, type PublicEffect, type PublicTarget } from './SharedPublicEffects.ts';
+import { assessPublicEffect, publicEffectSummonsSource, publicProtocolProtection, sharedCounterRegistry, publicEffectOnlyNegatesFieldTargets, publicEffectSpecialSummons, publicMonsterTargetable, publicRankFourMaterial, publicRankFourMaterialReviver, publicSynchroMaterialPair, type PublicCard, type PublicEffect, type PublicTarget } from './SharedPublicEffects.ts';
 import { artworkCode } from './SharedArtwork.ts';
 
 /** Opponent resource/float knowledge is shared. Each adapter separately values
@@ -10,12 +10,23 @@ export function publicBanishEngine(e: PublicEffect) {
   return banishEngines.has(e.card);
 }
 
+/** Old observers omit the location. When it is supplied, never match an
+ * activation recorded exclusively in a different zone. */
+export function hasUsedEffect(used: ReadonlySet<string> | undefined, code: number, effect: number, location?: number) {
+  if (!used?.size) return false;
+  const key = `${code}:${effect}`;
+  if (used.has(key)) return true;
+  if (location !== undefined) return used.has(`${key}:${location}`);
+  for (const entry of used) if (entry.startsWith(key + ':')) return true;
+  return false;
+}
+
 /** Known field engines retain future value even outside their activation
  * window. This is a resource estimate, not a claim that an effect is legal now. */
 export function publicFieldFollowupValue(c:PublicCard,used:ReadonlySet<string>=new Set()):number {
   if(c.controller!==1||c.location!==4||!((c.position??1)&5)||((c.status??0)&1))return 0;
   return Math.max(0,...sharedCounterRegistry.effects.filter(e=>e.card===c.code&&e.locations?.includes(4)&&
-    !used.has(`${e.card}:${e.effect}:4`)).map(e=>e.priority));
+    !hasUsedEffect(used,e.card,e.effect,4)).map(e=>e.priority));
 }
 
 /** A card gaining a known effect from banishment is different from an effect
@@ -23,8 +34,8 @@ export function publicFieldFollowupValue(c:PublicCard,used:ReadonlySet<string>=n
 export function publicBanishTriggerValue(c:PublicCard,used:ReadonlySet<string>=new Set()):number {
   return Math.max(0,...sharedCounterRegistry.effects
     .filter(e=>e.card===c.code&&e.banishTriggerFrom?.includes(c.location)&&
-      !(e.oncePerTurnUse&&e.locations?.some(location=>used.has(`${e.card}:${e.effect}:${location}`)))&&
-      !e.oncePerTurnSharedEffects?.some(effect=>[2,4,8,16,32].some(location=>used.has(`${e.card}:${effect}:${location}`))))
+      !(e.oncePerTurnUse&&e.locations?.some(location=>hasUsedEffect(used,e.card,e.effect,location)))&&
+      !e.oncePerTurnSharedEffects?.some(effect=>hasUsedEffect(used,e.card,effect)))
     .map(e=>assessPublicEffect({card:c.code,effect:e.effect,location:32,owner:1,
       sequence:c.sequence,key:'banish-reward'}).priority));
 }
@@ -43,7 +54,7 @@ export function publicRequiredAttack<T extends {label:string;card?:PublicCard|nu
   return choices.filter(c=>c.label==='攻击'&&c.card).sort((a,b)=>score(b)-score(a))[0];
 }
 
-export type RemovalMode = 'destroy' | 'banish' | 'return' | 'send';
+export type RemovalMode = 'destroy' | 'send' | 'banish' | 'banishFaceDown' | 'temporaryBanish' | 'return';
 
 /** Enabling a second attack before the first can discard battle damage.
  * A spent friendly non-Link body is a cheaper position-change target. */
@@ -87,6 +98,11 @@ type BattleCard = PublicCard & {
   equipTarget?: PublicTarget | null;
   equippedTo?: PublicTarget | null;
   pierce?: boolean;
+  battleIndestructible?: boolean;
+  cannotAttack?: boolean;
+  cannotAttackThisTurn?: boolean;
+  canAttack?: boolean;
+  attacked?: boolean;
 };
 
 type SummonIdentity = {
@@ -242,6 +258,8 @@ export function publicBattleAttackValue(attacker:BattleCard,defender:BattleCard,
 }
 export interface RemovalContext {
   mode?: RemovalMode;
+  enemyUsed?: ReadonlySet<string>;
+  lethal?: boolean;
   proactive?: boolean;
   cards?: readonly BattleCard[];
   revealedEffects?: ReadonlySet<number>;
@@ -255,7 +273,7 @@ export interface RemovalContext {
 export function publicRemovalInterruptionValue(c:PublicCard,context:RemovalContext):number {
   if(c.controller!==1||![4,8].includes(c.location))return 0;
   if(context.targeted&&!publicMonsterTargetable(c,context))return 0;
-  return Math.max(0,...(context.chains??[]).filter(e=>e.owner===1&&!e.disabled&&
+  return Math.max(0,...(context.chains??[]).filter(e=>e.owner===1&&!e.disabled&&!e.resolved&&
     e.card===c.code&&e.location===c.location&&e.sequence===c.sequence)
     .map(e=>{const a=assessPublicEffect(e,context);return a.removalStops?a.priority+30:0;}));
 }
@@ -324,7 +342,50 @@ export function publicMonsterEffectTax(
     ? 120
     : 0;
 }
-export function publicFieldRemovalValue(
+/** A grave target or the actual self-reviving copy can be interrupted.
+ * Removing an unrelated copy of the same name cannot stop a search. */
+export function interruptsGraveLink(c: PublicCard, chains: readonly PublicEffect[] = []) {
+  return c.controller === 1 && c.location === 16 && chains.some(e =>
+    e.owner === 1 && !e.disabled && !e.resolved && (
+      e.targets?.some(t => t.controller === 1 && t.location === 16 && t.sequence === c.sequence) ||
+      e.location === 16 && e.card === c.code && e.sequence === c.sequence && publicEffectSummonsSource(e)));
+}
+
+const thunderFloats = new Set([56713174, 29596581, 83107873, 20318029]);
+function rewardsRemoval(c: BattleCard, used: ReadonlySet<string>, mode: RemovalMode) {
+  if ((mode === 'banish' || mode === 'temporaryBanish') && publicBanishTriggerValue(c, used) >= 60) return true;
+  if (c.location !== 4 && c.location !== 8) return false;
+  // Mirrorjade must have been Fusion Summoned and still be able to activate
+  // after leaving the Monster Zone. An observed revival rules that out.
+  if (c.code === 44146295 && c.location === 4 && mode !== 'return' && mode !== 'banishFaceDown')
+    return c.summonType === undefined || (c.summonType & 0xff000000) === 0x43000000;
+  if (mode !== 'destroy' && mode !== 'send') return false;
+  if (c.code === 48452496) return !hasUsedEffect(used, c.code, 2, 16);
+  if (thunderFloats.has(c.code)) return !hasUsedEffect(used, c.code, 0) && !hasUsedEffect(used, c.code, 1);
+  // Spirit of Yubel, Barong and Aruha require destruction, not just a send.
+  return mode === 'destroy' && (c.code === 90829280 || c.code === 69000994 ||
+    c.code === 26236560 && !hasUsedEffect(used, c.code, 1));
+}
+
+export function evaluateRemoval(c: BattleCard, used: ReadonlySet<string> = new Set(), context: RemovalContext = {}) {
+  const grave = c.location === 16;
+  if (c.controller !== 1) return -1;
+  if (grave && interruptsGraveLink(c, context.chains)) return 120;
+  const base = grave ? graveResource(c, context) : fieldResource(c, used, context);
+  if (base <= 0 || !context.mode || context.lethal) return base;
+  if (!grave && context.chains?.length) {
+    const stop = publicRemovalInterruptionValue(c, context);
+    if (stop > 0) return Math.max(stop, base);
+  }
+  if (rewardsRemoval(c, used, context.mode)) return Math.min(20, base);
+  return context.mode === 'temporaryBanish' ? base * 0.6 : base;
+}
+
+export function publicFieldRemovalValue(c: PublicCard, used?: ReadonlySet<string>, context: RemovalContext = {}) {
+  return c.location === 16 ? -1 : evaluateRemoval(c, used ?? context.enemyUsed, context);
+}
+
+function fieldResource(
   c: PublicCard,
   used: ReadonlySet<string> = new Set(),
   context: RemovalContext = {},
@@ -344,7 +405,7 @@ export function publicFieldRemovalValue(
   if (context.mode === 'destroy' && c.location === 4 && ((c.position ?? 1) & 5) && !((c as BattleCard).disabled || (c.status ?? 0) & 1) && ([37818794, 55410871, 47172959, 26973555].includes(c.code) || c.code === 42632209 && (c.sequence ?? 0) >= 5)) return 0;
   // Destroying the field spell grants a new deck summon; banish/return avoids
   // that leave-field-to-grave condition. Unknown remaining deck is not exposed.
-  if (c.code === 50005218 && (context.mode === 'destroy' || context.mode === 'send') && !used.has('50005218:1'))
+  if (c.code === 50005218 && (context.mode === 'destroy' || context.mode === 'send') && !hasUsedEffect(used,50005218,1))
     return 0;
   // Removing a resolving non-persistent spell/trap does not negate it. Its
   // imminent rule-based departure contributes no additional field resource.
@@ -370,7 +431,7 @@ export function publicFieldRemovalValue(
     context.cards?.some(x=>x.controller===1&&x.location===4&&!!((x.position??1)&5)&&publicProtocolProtection({card:x.code,owner:1,location:4,effect:0,key:'protected-board'},context)))return 115;
   if(c.code===76218313&&c.location===8&&((c.position??1)&5)&&!((c.status??0)&1))return 125;
   if (c.code === 6637331 && c.location === 4 && ((c.position ?? 1) & 5) && !((c.status ?? 0) & 1) &&
-      (context.mode === 'destroy' || context.mode === 'send') && !used.has('6637331:1:16') &&
+      (context.mode === 'destroy' || context.mode === 'send') && !hasUsedEffect(used,6637331,1,16) &&
       context.cards?.some(x => x.controller === 0 && x.location === 4 && !!((x.position ?? 1) & 5) && ((x.type ?? 0) & 0x4802040) !== 0))
     return 15;
   if([15291624,41685633].includes(c.code)&&c.location===4&&((c.position??1)&5)&&!((c.status??0)&1)) {
@@ -406,7 +467,7 @@ export function publicFieldRemovalValue(
   )
     return 0;
   if ([32061192, 69272449, 96676583, 20938824].includes(c.code))
-    return (context.mode && context.mode !== 'banish') || used.has(`${c.code}:2`) ? 88 : 20;
+    return context.mode || hasUsedEffect(used, c.code, 2, 32) ? 88 : 20;
   // Destruction can be replaced by a public grave banish, which also enables
   // Chengying's removal. Returning/banishing it does not pay that replacement.
   if (
@@ -456,16 +517,11 @@ export function publicFieldRemovalValue(
 }
 
 export function publicGraveRemovalValue(c: PublicCard, context: RemovalContext = {}): number {
+  return c.location === 16 && c.controller === 1 ? evaluateRemoval(c, context.enemyUsed, context) : graveResource(c, context);
+}
+
+function graveResource(c: PublicCard, context: RemovalContext): number {
   if (c.controller === 1 && c.location === 16) {
-    if (
-      context.chains?.some(
-        e =>
-          e.owner === 1 &&
-          !e.disabled &&
-          e.targets?.some(t => t.controller === 1 && t.location === 16 && t.sequence === c.sequence),
-      )
-    )
-      return 120;
     // Non-targeting fusion chooses materials at resolution. Removing one
     // possible material is resource denial, not a guaranteed interruption;
     // the public chain does not reveal every alternative fusion route.
@@ -497,14 +553,61 @@ export function publicGraveRemovalValue(c: PublicCard, context: RemovalContext =
     : 45;
 }
 
+export interface BattleOptions {
+  readyAttackers?: readonly BattleCard[];
+  enemyLP?: number;
+  directAttackLocked?: boolean;
+}
+
+export function readyToAttack(c: BattleCard) {
+  return c.controller === 0 && c.location === 4 && !!((c.position ?? 1) & 1) &&
+    !c.cannotAttack && !c.cannotAttackThisTurn && c.canAttack !== false && !c.attacked && (c.attack ?? 0) > 0;
+}
+
+export function canClearByBattle(attacker: BattleCard, defender: BattleCard, cards: readonly BattleCard[]) {
+  if (!faceUp(defender) || !defender.code || defender.battleIndestructible) return false;
+  if (!defender.disabled && !((defender.status ?? 0) & 1) && defenseBattleIndestructible.has(artworkCode(defender.code))) return false;
+  const power = (defender.position ?? 1) & 4 ? defender.defense : defender.attack;
+  return power !== undefined && (attacker.attack ?? 0) > power && publicBattleAttackValue(attacker, defender, { cards }) > 0;
+}
+
+// Match distinct attackers to blockers. Reassign an earlier match if a later
+// blocker can only be beaten by the same attacker (e.g. Avramax).
+function teamClears(c: BattleCard, cards: readonly BattleCard[], blockers: BattleCard[], options: BattleOptions) {
+  const team = (options.readyAttackers ?? cards).filter(a => readyToAttack(a) && a !== c &&
+    !(c.location === 4 && c.sequence !== undefined && a.sequence === c.sequence && a.code === c.code));
+  if (team.length < blockers.length || (options.enemyLP ?? 1) <= 0) return false;
+  const assigned = new Map<BattleCard, BattleCard>();
+  function match(blocker: BattleCard, seen: Set<BattleCard>): boolean {
+    for (const ally of team) {
+      if (seen.has(ally) || !canClearByBattle(ally, blocker, cards)) continue;
+      seen.add(ally);
+      const previous = assigned.get(ally);
+      if (!previous || match(previous, seen)) {
+        assigned.set(ally, blocker);
+        return true;
+      }
+    }
+    return false;
+  }
+  return blockers.every(b => match(b, new Set()));
+}
+
 /** A weak monster should not expose battle damage merely because an attack position is legal. */
-export function publicBattlePosition(c: BattleCard, cards: readonly BattleCard[], canAttackNow: boolean, directAttack = false): 1 | 4 {
-  if (c.code === 90590303 && !canAttackNow) return 4;
+export function publicBattlePosition(c: BattleCard, cards: readonly BattleCard[], canAttackNow: boolean,
+  directAttack = false, options: BattleOptions = {}): 1 | 4 {
   const visible = cards.filter(x => x.controller !== 1 || x.location !== 4 || faceUp(x));
   const enemies = visible.filter(x => x.controller === 1 && x.location === 4);
   const attack = c.attack ?? 0, defense = c.defense;
-  if (canAttackNow && attack > 0 && (directAttack || !cards.some(x => x.controller === 1 && x.location === 4) ||
-      enemies.some(x => publicBattleAttackValue(c, x, { cards: visible }) > 0))) return 1;
+  if (attack <= 0) return 4;
+  if (canAttackNow && !c.cannotAttack && !c.cannotAttackThisTurn && c.canAttack !== false) {
+    const blockers = cards.filter(x => x.controller === 1 && x.location === 4);
+    if (!options.directAttackLocked && (directAttack || !blockers.length)) return 1;
+    if (enemies.some(x => publicBattleAttackValue(c, x, { cards: visible }) > 0)) return 1;
+    if (c.code !== 90590303 && !options.directAttackLocked && blockers.length &&
+        teamClears(c, visible, blockers, options)) return 1;
+    if (blockers.length && attack < 2400) return 4;
+  }
   if (c.code === 90590303) return 4;
   const safeVsField = enemies.every(x => attack >= (x.attack ?? 0));
   if (safeVsField && ((attack >= 2500 && attack >= (defense ?? 0)) ||

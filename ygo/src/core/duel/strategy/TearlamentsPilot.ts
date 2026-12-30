@@ -22,6 +22,9 @@ import {
 } from './SharedPublicEffects.ts';
 import {
   publicFieldRemovalValue,
+  evaluateRemoval,
+  publicBanishTriggerValue,
+  readyToAttack,
   publicOpponentFusionMaterial,
   PublicBattleMemory,
   publicBattleAttackValue,
@@ -51,6 +54,7 @@ import {
   utilityPlans,
   utilitySelection,
   expandFieldFirstSelection,
+  type MoveKind,
   type UtilityCard,
   type UtilityFrame,
 } from './SharedUtilityPolicy.ts';
@@ -65,6 +69,8 @@ export const TEARLAMENTS = {
   kitkallos: 92731385,
   rulkallos: 84330567,
   kaleido: 28226490,
+  terraforming: 73628505,
+  wraitsoth: 71832012,
   perlereino: 77103950,
   scream: 6767771,
   sulliek: 74920585,
@@ -130,6 +136,7 @@ export const TEARLAMENTS = {
   gracefulCharity: 79571449,
   potOfGreed: 55144522,
   instantFusion: 1845204,
+  droplet: 24299458,
 } as const;
 
 const M = { ...TEARLAMENTS, bagooska: 90590303 } as const;
@@ -234,6 +241,7 @@ type Prompt = {
   max?: number;
   count?: number;
   forced?: boolean;
+  specialCount?: number;
   finishable?: boolean;
   cancelable?: boolean;
   places?: PublicTarget[];
@@ -256,6 +264,12 @@ const isTear = (c: Card) => {
   if (tearCards.has(c.code)) return true;
   for (let bits = BigInt.asUintN(64, BigInt(c.setcode ?? 0)); bits; bits >>= 16n)
     if ((bits & 0xfffn) === 0x181n) return true;
+  return false;
+};
+const isKashtiraOrTear = (c: Card) => {
+  if (isTear(c) || c.code === M.fenrir || c.code === M.wraitsoth) return true;
+  for (let bits = BigInt.asUintN(64, BigInt(c.setcode ?? 0)); bits; bits >>= 16n)
+    if ((bits & 0xfffn) === 0x189n) return true;
   return false;
 };
 const effect = (c: Card) =>
@@ -337,6 +351,7 @@ export class TearlamentsPilot {
     this.directAttackLocked = false;
     this.battling = undefined;
     this.attackedBodies.clear();
+    this.recentSummon = undefined;
     this.normalSummons = 0;
     this.enemyUsed.clear();
     this.drawLocked = this.ownTax = this.ownDwellerActive = this.enemyDwellerActive = false;
@@ -418,7 +433,7 @@ export class TearlamentsPilot {
           this.observedSpecials++;
           if (this.chains.size && (v.getUint32(1, true) & 0x7fffffff) === M.kitkallos) this.kitSummonedInChain = true;
           if (origin !== undefined) this.summonOrigins.add(origin || 1);
-          if (origin === 64 && (v.getUint32(1, true) & 0x7fffffff) === M.rulkallos)
+          if (origin === 64 && [M.rulkallos, M.kaleido].includes((v.getUint32(1, true) & 0x7fffffff) as never))
             this.fusionSummoned.add(address(5));
         } else if (!this.drawLocked && (origin === 2 || origin === undefined)) {
           this.givenDraws += this.enemyTaxes.get(DRAW_HAND_TRAPS.purulia) ?? 0;
@@ -586,13 +601,16 @@ export class TearlamentsPilot {
       (current?.owner === 0 && current.card === M.ip || !current && this.active?.code === M.ip || p.code === M.ip);
     const offeringIP = p.card?.code === M.ip || p.choices?.some(o => o.card?.code === M.ip);
     if (!selectingIP && !offeringIP && !([15, 26].includes(p.opcode) && this.materialPlan.length)) {
-      const quick = this.cardPolicy.answer(state, messages);
+      const quick = this.cardPolicy.answer(state, messages, {
+        reservedEffects: this.utilityQueue[0] === 'utility-droplet-cost' ? new Set([M.droplet]) : undefined,
+        directAttackLocked: this.directAttackLocked,
+      });
       if (quick) return quick;
     }
 
     for (const c of state.cards) {
       if (c.controller === 0 && c.attribute === 2 && c.code) this.knownWater.add(c.code);
-      if (c.code && c.type && (c.controller===0 || c.location===16 || c.location===32&&face(c) || [4,8].includes(c.location)&&face(c)))
+      if (c.code && c.type && (c.controller===0 || (c.location & 128) || c.location===16 || c.location===32&&face(c) || [4,8].includes(c.location)&&face(c)))
         this.knownTypes.set(c.code,c.type);
     }
     const own = state.cards.filter(c => c.controller === 0),
@@ -642,6 +660,11 @@ export class TearlamentsPilot {
     const battleValue = (a: Card, b: Card) =>
       publicBattleAttackValue(this.combat.attacker(a, bosses.has(a.code) || fusionTargets.has(a.code)), b, battleContext);
     const remove = (c: Card) => (c.controller !== 1 ? -2000 : publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'destroy' }));
+    const returnValue = (c: Card) => c.controller === 1 ?
+      evaluateRemoval(c, this.enemyUsed, { ...frame, mode: 'return', targeted: true }) : -5000;
+    const mudAttribute = (current: number) => field.filter(x => x.code !== M.mudragon &&
+      (bosses.has(x.code) || isTear(x)) && x.attribute && x.attribute !== current && effective(x))
+      .sort((a, b) => Number(bosses.has(b.code)) - Number(bosses.has(a.code)) || (b.attack ?? 0) - (a.attack ?? 0))[0]?.attribute;
     const perlereinoPop = (c: Card) => {
       if (![4, 8].includes(c.location)) return -Infinity;
       if (c.controller === 1) {
@@ -663,10 +686,15 @@ export class TearlamentsPilot {
     const ownDeckCount = state.counts?.[0]?.deck ?? state.counts?.[0]?.['1'] ?? deck.length;
     const extraFusions = own.filter(c => c.location === 64 && fusionTargets.has(c.code)).map(c => c.code);
     const fuserUsedInGy = (id: number) => this.used.has(`${id}:0:16`) || this.used.has(`${id}:1:16`);
-    const allFusersUsed = [...fusers].every(fuserUsedInGy);
+    const builtFusers = [...fusers].filter(id => this.deck.main.includes(id));
+    // Partial decision snapshots may not include a deck list.
+    const allFusersUsed = (builtFusers.length ? builtFusers : [...fusers]).every(fuserUsedInGy);
     const monster = (c: Card) => !!((c.type ?? 0) & 1) || tearMonsters.has(c.code) || fairies.has(c.code) ||
       shaddolls.has(c.code) || horusMonsters.has(c.code) || bystials.has(c.code) || bosses.has(c.code) ||
       [M.kingOfSwamp, M.fenrir, M.snow, M.destrudo, M.lubellion, M.garura, M.mudragon, M.ntss, 34230233].includes(c.code as never);
+    const crymeAmmo = (has(M.cryme, 8) || has(M.cryme, 2)) && field.some(isTear) && hand.filter(monster).length === 1
+      ? hand.find(monster) : undefined;
+    const spendsAmmo = (c: Card) => !!crymeAmmo && slot(c, crymeAmmo);
     const liveShufflers = new Set(grave.filter(c => shufflers.has(c.code) &&
       !this.used.has(`${c.code}:0:16`) && !this.used.has(`${c.code}:0:4`) && !used(c.code, 1)).map(c => c.code));
     const followUp = liveShufflers.size < 2 || deck.some(c =>
@@ -684,11 +712,16 @@ export class TearlamentsPilot {
       chain.some(e => e.owner === 1 && MALISS_GRAVE_RESOURCES.has(e.card));
     const graveMatchup = maliss || publicEnemy.some(c =>
       (tearMonsters.has(c.code) || millers.has(c.code) || shufflers.has(c.code) || horusMonsters.has(c.code) || c.code === M.snow));
+    const canProfitablyMillFive = () => !millLocked && !allFusersUsed &&
+      (ownDeckCount >= 10 || !deck.length && !state.counts?.[0]) &&
+      (this.ownDwellerActive || !maliss && !(state.turn > 1 && terminal && graveMatchup));
+    const liveMiller = (id: number) => millers.has(id) && canProfitablyMillFive() && !used(id, 1) &&
+      !this.used.has(`${id}:0:16`);
     const kitJump = [...hand, ...grave].filter(c => tearMonsters.has(c.code) && c.code !== M.kitkallos);
     const merrliReady = kitJump.some(c => c.code === M.merrli) && !this.used.has(`${M.merrli}:0:4`);
     const scheirenReady = hand.some(c => c.code === M.scheiren && !used(c.code) && hand.some(x => !slot(c, x) && monster(x)));
     const kashReady = hand.some(c => c.code === M.tearKashtira && !used(c.code) &&
-      [...hand, ...grave].some(x => !slot(c, x) && isTear(x)));
+      [...hand, ...grave].some(x => !slot(c, x) && isKashtiraOrTear(x)));
     const kitReady = field.some(c => c.code === M.kitkallos && effective(c)) && !used(M.kitkallos, 1) && kitJump.length > 0;
     const hasExtension = !millLocked && (kitReady || scheirenReady || kashReady);
     const normalStarter = !this.normalSummons && hand.some(c =>
@@ -716,7 +749,7 @@ export class TearlamentsPilot {
     const shuffleValue = (c: Card, purpose: ShufflePurpose) => {
       if (c.location !== 16) return -1000;
       if (c.controller === 1) {
-        if (purpose === 'preventDeckout' || purpose === 'recoverExtra') return -1000;
+        if (purpose === 'preventDeckout') return -1000;
         const value = graveShuffleTargetValue(c, frame);
         if (value >= 120) return 5000;
         if (value <= 0 || isExtra(c)) return -500;
@@ -724,6 +757,8 @@ export class TearlamentsPilot {
       }
       if (purpose !== 'preventDeckout' && protectedGrave(c)) return 5500;
       if (ownPending(c)) return -5000;
+      if (purpose === 'recoverExtra') return c.code === M.kitkallos &&
+        !grave.some(x => x.code === c.code && !ownPending(x) && (x.sequence ?? 0) < (c.sequence ?? 0)) ? 6000 : -500;
       if (isExtra(c)) return purpose === 'preventDeckout' ? -1000 : c.code === M.kitkallos ? 1800 : 1000;
       if (purpose !== 'preventDeckout') return -500;
       if (fusers.has(c.code)) return fuserUsedInGy(c.code) ? 3000 : 1900;
@@ -740,8 +775,16 @@ export class TearlamentsPilot {
           return 'preventDeckout';
         return;
       }
-      if (c.location === 16 && ours && ownTargets.filter(x => x.code === M.kitkallos && !ownPending(x)).length >= 2)
-        return 'recoverExtra';
+      const kit = ownTargets.find(x => x.code === M.kitkallos && !ownPending(x));
+      if (kit && c.location === 16 && !has(M.kitkallos, 64) && !has(M.kitkallos, 4) &&
+          !used(M.kitkallos) && !millLocked && canSummon([64])) {
+        // Only restore an immediately usable target, before an unresolved fusion resolves.
+        const pending = chain.find(e => e.owner === 0 && fusers.has(e.card) && e.graveSource && !e.disabled && !e.resolved);
+        const fixed = pending?.graveSource && detail({ ...pending.graveSource, code: pending.card });
+        const poly = ours && has(M.poly, 2) && !chain.length && [4, 256].includes(state.phase);
+        if ((fixed || poly) && !profitableFusion(fixed) && (fusionPlan([M.kitkallos], fixed, undefined, [], false, [kit, c])?.value ?? 0) > 0)
+          return 'recoverExtra';
+      }
     };
 
     const enemyGraveThreat = (c: Card): number => {
@@ -749,6 +792,7 @@ export class TearlamentsPilot {
       const inChain = chain.some(e => e.owner === 1 && isPendingGraveSource(e, c));
       const targetedByEnemy = chain.some(e => e.owner === 1 && !e.disabled && !e.resolved && e.targets?.some(t => slot(t, c)));
       if (inChain || targetedByEnemy) return 5000;
+      if (publicBanishTriggerValue(c, this.enemyUsed) >= 60) return -1000;
       // Never freely recycle idle opponent Extra Deck monsters (Kitkallos/Rulkallos/Kaleido/etc.) back into their Extra Deck!
       if (c.code === M.kitkallos || c.code === M.rulkallos || c.code === M.kaleido || c.code === M.ntss || bosses.has(c.code) || c.code === M.elf || c.code === M.ip || c.code === M.unicorn) return -500;
       if (shufflers.has(c.code)) return 2800;
@@ -759,16 +803,24 @@ export class TearlamentsPilot {
       return graveInterruptionTargetValue(c, frame) * 15;
     };
 
-    const ownDiscardValue = (c: Card): number => {
+    const moveValue = (c: Card, kind: Exclude<MoveKind, 'fusion-return' | 'link-material'>): number => {
+      const byEffect = kind === 'effect-send' || kind === 'effect-discard' || kind === 'xyz-detach-effect';
       const id = c.code;
       if (avoidMill && (monster(c) || floodgate.allToBanish))
         return hand.filter(x => x.code === id).length > 1 ? 100 : starters.has(id) || isTear(c) || fairies.has(id) ? -500 : 0;
-      if (id === M.beast && !used(id) && !this.drawLocked && !this.enemyDwellerActive) return 2370;
+      if (byEffect && id === M.beast && !used(id) && !this.drawLocked && !this.enemyDwellerActive) return 2370;
       if (id === M.eva && grave.filter(x => fairies.has(x.code)).length >= 1) return 2600;
       if (id === M.trivikarma && !used(M.trivikarma, 0)) return 2550;
-      if (millers.has(id) && !this.enemyDwellerActive && !used(id, 0) && !used(id, 1)) return 2400;
-      if (horusMonsters.has(id) && id !== M.imsety) return 2350;
-      if (fusers.has(id) && !this.enemyDwellerActive && !this.used.has(`${id}:0:16`) && !this.used.has(`${id}:1:16`)) return 2300;
+      if (liveMiller(id)) return 2400;
+      if (horusMonsters.has(id) && (id !== M.imsety || has(M.kingsSarc, 8))) return 2350;
+      if (!byEffect) {
+        if (shufflers.has(id) && !liveShufflers.has(id)) return 2150;
+        if ([M.snow, M.destrudo, M.kingOfSwamp, M.saronir].includes(id as never)) return 1900;
+        if (hand.filter(x => x.code === id).length > 1) return 1200;
+        if (millers.has(id)) return 550;
+        return starters.has(id) || fusers.has(id) || shaddolls.has(id) || GENERIC_HANDTRAPS.has(id) ? -300 : 300;
+      }
+      if (fusers.has(id) && !this.enemyDwellerActive && !fuserUsedInGy(id)) return 2300;
       if (id === M.tearKashtira && !this.enemyDwellerActive && !used(M.tearKashtira, 2)) return 2250;
       if (id === M.mudora) return 2150;
       if (id === M.keldo) return 2080;
@@ -781,28 +833,46 @@ export class TearlamentsPilot {
       return 300;
     };
 
+    const effectSendValue = (c: Card) => moveValue(c, 'effect-send');
+    const activationCostValue = (c: Card, kind: Extract<MoveKind, 'cost-send' | 'cost-discard'> = 'cost-send') =>
+      moveValue(c, kind) - (spendsAmmo(c) ? 4000 : 0);
+
     const preciseKitSend = (id: number) => {
-      if (millLocked || !fusers.has(id) || fuserUsedInGy(id) || !kitReady || merrliReady ||
+      if (millLocked || !fusers.has(id) || fuserUsedInGy(id)) return false;
+      const sent = { code: id, controller: 0, location: 16, sequence: -1 };
+      if (!ours) {
+        const plan = profitableFusion(sent);
+        return !!plan && !has(plan.target, 4) && [M.rulkallos, M.winda, M.stapelia, M.grapha].includes(plan.target as never) &&
+          (plan.target !== M.grapha || hand.some(x => !plan.cards.some(y => slot(x, y))));
+      }
+      if (!kitReady || merrliReady ||
           scheirenReady || kashReady || chain.some(e => e.owner === 0 && fusers.has(e.card) &&
             e.location === 16 && !e.resolved && !e.disabled)) return false;
       // Try the future grave trigger without spending the only target of Kit's ignition.
-      const sent = { code: id, controller: 0, location: 16, sequence: -1 };
       const plan = profitableFusion(sent);
       return !!plan && !has(plan.target, 4) && kitJump.some(x => !plan.cards.some(c => slot(c, x)));
     };
     const ownSearchValue = (c: Card): number => {
       const id = c.code;
-      if (source === M.kitkallos && !used(M.kitkallos, 1) && has(M.kitkallos, 4)) {
+      if (!ours && source === M.kitkallos) {
+        if (preciseKitSend(id)) return id === M.havnis ? 3300 : 3250;
+        if (!has(id, 2) && !used(id) && !millLocked) {
+          if (id === M.havnis) return 2950;
+          if (id === M.tearKashtira && [...hand, ...grave].some(isKashtiraOrTear)) return 2900;
+        }
+        if (!has(id, 8) && !has(id, 2) && (id === M.sulliek || id === M.cryme)) return id === M.sulliek ? 2800 : 2750;
+      }
+      if (ours && source === M.kitkallos && !used(M.kitkallos, 1) && has(M.kitkallos, 4)) {
         if (!kitJump.length && tearMonsters.has(id)) return id === M.merrli ? 3000 : id === M.reinoheart ? 2850 : 2700;
         if (preciseKitSend(id)) return 2800;
         if (merrliReady && !has(id, 2) && !used(id) &&
             (id === M.tearKashtira || id === M.scheiren && hand.some(monster))) return id === M.tearKashtira ? 2750 : 2700;
       }
       if (source === M.sulliek && !has(id, 2) && !used(id)) {
-        if (id === M.tearKashtira && [...hand, ...grave].some(isTear)) return 2670;
+        if (id === M.tearKashtira && [...hand, ...grave].some(isKashtiraOrTear)) return 2670;
         if (id === M.scheiren && hand.some(monster)) return 2650;
         if (id === M.havnis && !ours) return 2600;
-        if (id === M.merrli && has(M.kitkallos, 4) && !used(M.kitkallos, 1) && !kitJump.length) return 2700;
+        if (ours && id === M.merrli && has(M.kitkallos, 4) && !used(M.kitkallos, 1) && !kitJump.length) return 2700;
       }
       const hasNormalStarterInHand = this.normalSummons > 0 || has(M.reinoheart, 2) || has(M.diviner, 2) || has(M.merrli, 2);
       if (source === M.perlereino && hasNormalStarterInHand && id === M.scheiren && !has(M.scheiren, 2) && !used(M.scheiren, 0)) return 2650;
@@ -810,7 +880,7 @@ export class TearlamentsPilot {
       if (id === M.sulliek && !has(M.sulliek, 2) && !has(M.sulliek, 8) && (field.some(x => tearMonsters.has(x.code)) || has(M.kitkallos, 4))) return 2400;
       if (id === M.cryme && !has(M.cryme, 2) && !has(M.cryme, 8) && field.some(x => tearMonsters.has(x.code)) && hand.some(monster)) return 2380;
       if (id === M.reinoheart && !has(id, 2) && this.normalSummons === 0 && !hasNormalStarterInHand) return 2350;
-      if (id === M.tearKashtira && !has(id, 2) && !used(id) && (hand.some(x => tearCards.has(x.code)) || grave.some(x => tearCards.has(x.code)))) return 2280;
+      if (id === M.tearKashtira && !has(id, 2) && !used(id) && [...hand, ...grave].some(isKashtiraOrTear)) return 2280;
       if (id === M.scheiren && !has(id, 2) && !used(id, 0)) return hand.some(monster) ? 2250 : 1950;
       if (id === M.reinoheart && !has(id, 2) && this.normalSummons === 0) return 2200;
       if (id === M.merrli && !has(id, 2)) return 2100;
@@ -830,7 +900,7 @@ export class TearlamentsPilot {
         (tearMonsters.has(x.code) || shaddolls.has(x.code) || x.race === 64 || (x.type ?? 0) & 64));
       if (id === M.ntss && enemies.length + enemy.filter(x => x.location === 8).length > 0) return 2700;
       if (id === M.trivikarma && !used(M.trivikarma, 0)) return 2650;
-      if (millers.has(id) && !this.enemyDwellerActive && !allFusersUsed && !used(id, 0) && !used(id, 1)) return 2600;
+      if (liveMiller(id)) return 2600;
       if (!hasFusionPartner && id === M.tearKashtira && !this.enemyDwellerActive && !allFusersUsed && !used(M.tearKashtira, 2)) return 2580;
       if (fusers.has(id) && !this.enemyDwellerActive && !fuserUsedInGy(id)) return 2550;
       if (id === M.tearKashtira && canMill(6) && !used(M.tearKashtira, 2)) return 2450;
@@ -863,20 +933,26 @@ export class TearlamentsPilot {
       c.code === M.reinoheart || c.code === M.scheiren ? 1300 :
       1000;
 
-    const sulliekCost = (c:Card) => {
-      if(c.controller!==0 || c.location!==4 || c.code===0)return -1000;
+    const sulliekSendValue = (c: Card) => {
+      if (c.controller !== 0 || c.location !== 4 || !c.code) return -1000;
       if (c.code === M.kitkallos && !used(c.code, 2) && !millLocked && (!allFusersUsed || canMill(9))) return 115;
-      if(fusers.has(c.code)&&!fuserUsedInGy(c.code)&&!millLocked)return 110;
-      if(c.code===M.rulkallos&&rulkallosReturns(c))return 45;
-      if(isProtectedBoss(c.code)||c.code===M.elf)return -115;
+      if (!millLocked && (fusers.has(c.code) || shaddolls.has(c.code) || millers.has(c.code))) {
+        const payoff = effectSendValue(c);
+        if (payoff >= 1800) return 55 + payoff / 42;
+      }
+      if (c.code === M.kaleido && kaleidoReturns(c)) return !used(c.code) && enemy.some(x => returnValue(x) > 0) ? 130 : 100;
+      if (c.code === M.rulkallos && rulkallosReturns(c)) return 45;
+      if (isProtectedBoss(c.code) || c.code === M.elf) return -115;
       return avoidMill ? 15 : 55;
     };
+    const kaleidoReturns = (c: Card) => !millLocked && !floodgate.monstersToBanish && !used(M.kaleido, 1) &&
+      (this.fusionSummoned.has(cardAddress(c)) || !!((c.status ?? 0) & 8)) && deck.some(isTear) && canSummon([16]);
     const rulkallosReturns = (c: Card) => !windaBlocksOwnSpecial && !floodgate.monstersToBanish && this.fusionSummoned.has(`${c.controller}:${c.location}:${c.sequence}`) &&
       !this.used.has(`${M.rulkallos}:1:16`) && !this.enemyDwellerActive && canSummon([16]);
     const rulkallosSendValue = (c: Card) => {
       if (c.controller !== 0 || !isTear(c) || !(c.location === 2 || [4, 8].includes(c.location) && face(c))) return -5000;
       if (fusers.has(c.code) && !fuserUsedInGy(c.code) && !millLocked) return 3000;
-      if (c.location === 2) return ownDiscardValue(c) + 1000;
+      if (c.location === 2) return effectSendValue(c) + 1000;
       if (c.code === M.kitkallos && !used(M.kitkallos, 2) && !millLocked) return 2400;
       if (c.code === M.rulkallos && rulkallosReturns(c)) return 1200;
       if (isProtectedBoss(c.code)) return -3000;
@@ -913,20 +989,22 @@ export class TearlamentsPilot {
     const overlayType=(code:number,type?:number) => {
       const known=type||this.knownTypes.get(code);
       if(known)return known&1?1:known&2?2:known&4?4:0;
-      if([M.sulliek,M.cryme,M.metanoise,HAND_TRAPS.imperm].includes(code as never))return 4;
-      if([M.scream,M.perlereino,M.heartbeat,M.grief,M.kingsSarc,M.foolish,M.grass,M.superPoly].includes(code as never))return 2;
+      if([M.sulliek,M.cryme,M.metanoise,HAND_TRAPS.imperm,15693423,41420027,40605147,53582587].includes(code as never))return 4;
+      if([M.scream,M.perlereino,M.heartbeat,M.grief,M.kingsSarc,M.foolish,M.grass,M.superPoly,53129443,12580477,18144506,25311006,M.droplet].includes(code as never))return 2;
       return tearMonsters.has(code)||horusMonsters.has(code)||fairies.has(code)||bystials.has(code)||bosses.has(code)?1:0;
     };
     const redoerMaterialValue=(code:number,kind:number,body:Card)=>{
       if(kind===4)return Math.max(0,...enemy.filter(c=>[4,8].includes(c.location)&&face(c)).map(c=>
         publicFieldRemovalValue(c,this.enemyUsed,{...frame,mode:'return'})));
-      if(kind===2)return !this.drawLocked?65:0;
+      if (kind === 2) return !this.drawLocked && (ownDeckCount > 1 || !deck.length && !state.counts) ? 90 : 0;
       if(kind!==1)return 0;
       const threatened=pendingEnemy&&(pendingEnemy.targets?.some(x=>slot(x,body))&&
         (publicEffectThreatensFieldTarget(pendingEnemy)||pendingEnemy.card===M.sp&&pendingEnemy.effect===1)||
         publicEffectClearsBoard(pendingEnemy));
-      if (threatened) return !ours && fusers.has(code) && !fuserUsedInGy(code) ? 125 : 115;
-      if(!ours && fusers.has(code)&&!fuserUsedInGy(code)&&!this.enemyDwellerActive&&canSummon([64]))return 90;
+      const detached = { code, controller: 0, location: 16, sequence: -1 };
+      const fusion = !ours && fusers.has(code) && !fuserUsedInGy(code) && !millLocked && profitableFusion(detached, [body]);
+      if (threatened) return fusion ? 125 : 115;
+      if (fusion) return 90 + moveValue(detached, 'xyz-detach-effect') / 1000;
       return 0;
     };
     // A grave fusion has a fixed physical material. Native may omit it from
@@ -935,15 +1013,22 @@ export class TearlamentsPilot {
     const fusionSource = resolving?.owner === 0 ? resolving.graveSource : this.active;
     // Reserve one physical copy for Kit's shared once-per-turn effects.
     const kits = field.filter(c => c.code === M.kitkallos);
-    const keepKit = kits.find(c => !c.disabled && !((c.status ?? 0) & 1)) ?? kits[0];
-    const kitUnspent = this.kitSummonedInChain || !used(M.kitkallos) || !used(M.kitkallos, 1) ||
-      chain.some(e => e.owner === 0 && e.card === M.kitkallos && !e.resolved);
+    const latestKit = this.recentSummon?.code === M.kitkallos ? this.recentSummon : undefined;
+    const keepKit = kits.find(c => effective(c) && (!latestKit || !slot(c, latestKit))) ?? kits.find(effective);
+    const kitUnspent = ours && (this.kitSummonedInChain || !used(M.kitkallos) || !used(M.kitkallos, 1) ||
+      chain.some(e => e.owner === 0 && e.card === M.kitkallos && !e.resolved));
+    const liveBoss = (c: Card) => c.location === 4 && effective(c) &&
+      (c.code === M.rulkallos && !used(c.code) || c.code === M.grapha && hand.length > 0 && !used(c.code));
+    const starterInHand = (c: Card) => c.location === 2 &&
+      (c.code === M.reinoheart && !this.normalSummons || c.code === M.scheiren && !used(c.code));
+    const loneStarter = hand.filter(starterInHand);
     const fusionLoss = (c: Card) => {
-      if (c.location === 4 && c.code === M.winda) return 40000;
+      if ((c.location === 4 && c.code === M.winda) || liveBoss(c)) return 40000;
+      if (loneStarter.length === 1 && slot(c, loneStarter[0])) return 12000;
       if (c.code === M.kaleido) return 40000;
       if (c.location === 16 && chain.some(e => e.owner === 0 && e !== resolving && isPendingGraveSource(e, c)))
         return 30000;
-      if (c.location === 4 && c.code === M.kitkallos && kitUnspent && (!keepKit || slot(c, keepKit)))
+      if (c.location === 4 && c.code === M.kitkallos && kitUnspent && keepKit && slot(c, keepKit))
         return 10000;
       return 0;
     };
@@ -961,8 +1046,12 @@ export class TearlamentsPilot {
       if (poly && (fusers.has(c.code) && !fuserUsedInGy(c.code) || shaddolls.has(c.code))) return 140;
       if (c.location === 2) return hand.filter(x => x.code === c.code).length > 1 ? -20 :
         starters.has(c.code) && !used(c.code) ? -300 : -140;
-      if (c.code === M.kitkallos) return c.disabled || (c.status ?? 0) & 1 ? 150 : 90;
+      if (c.code === M.kitkallos) {
+        if (!effective(c)) return 150;
+        return !ours && kits.length > 1 && keepKit && slot(c, keepKit) ? 40 : 90;
+      }
       if (c.code === M.reinoheart || c.disabled || (c.status ?? 0) & 1) return 45;
+      if (c.code === M.grapha && !hand.length) return -250;
       if (isProtectedBoss(c.code) || c.code === M.elf || c.code === M.ip) return -1300;
       return -80;
     };
@@ -974,59 +1063,59 @@ export class TearlamentsPilot {
         return terminal ? 4650 : has(M.kitkallos, 4) ? 3550 : 2950;
       }
       if (id === M.rulkallos) return 3750;
-      if (id === M.grapha) return 3450;
+      if (id === M.grapha) return hand.length ? 3450 : 2150;
       if (id === M.kaleido) return enemy.some(c => [4, 8].includes(c.location) &&
         publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'return', targeted: true }) > 0) ? 3830 : 3140;
       if (id === M.stapelia) return 3200;
       return id === M.mudragon ? 2050 : id === M.garura ? 2000 : 1000;
     };
-    const fusionPlan = (targets: number[], fixed?: Card, offered?: Card[], selected: Card[] = [], forced = false) => {
+    const aqua = (c: Card) => c.race === 64 || !c.race && (fusers.has(c.code) ||
+      [M.kitkallos, M.rulkallos, M.kingOfSwamp].includes(c.code as never));
+    const dark = (c: Card) => c.attribute === 32 || !c.attribute && (fusers.has(c.code) ||
+      shaddolls.has(c.code) && c.code !== M.ariel ||
+      [M.kitkallos, M.winda, M.stapelia, M.grapha, M.imsety, 34230233].includes(c.code as never));
+    const fusion = (c: Card) => !!((c.type ?? 0) & 64) || fusionTargets.has(c.code) || c.code === M.ntss;
+    const named = (c: Card, id: number) => c.code === id || c.code === M.kingOfSwamp && !c.disabled && !((c.status ?? 0) & 1);
+    const pair = (id: number, a: Card, b: Card) => {
+      switch (id) {
+        case M.kitkallos: return isTear(a) && aqua(b);
+        case M.rulkallos: return named(a, M.kitkallos) && isTear(b);
+        case M.winda: return (shaddolls.has(a.code) || a.code === M.winda) && dark(b);
+        case M.stapelia: return fusion(a) && dark(b);
+        case M.grapha: return named(a, 34230233) && dark(b);
+        case M.mudragon: case M.garura:
+          return !!a.attribute && a.attribute === b.attribute && !!a.race && !!b.race &&
+            (id === M.garura ? a.race === b.race && a.code !== b.code : a.race !== b.race);
+        default: return false;
+      }
+    };
+    // Use the same physical recipe for the current offer and the next chain link.
+    function* recipes(id: number, pool: Card[], source?: Card): Generator<Card[]> {
+      const partners = source ? pool.filter(c => !slot(c, source)) : pool;
+      if (id === M.kaleido) {
+        // A grave fuser supplies one Aqua. Reinoheart must be a different card.
+        for (const reino of partners.filter(c => named(c, M.reinoheart))) {
+          const others = partners.filter(c => !slot(c, reino) && aqua(c));
+          if (source) {
+            if (aqua(source)) for (const other of others) yield [reino, source, other];
+          } else {
+            for (const [i, a] of others.entries()) for (const b of others.slice(i + 1)) yield [reino, a, b];
+          }
+        }
+      } else {
+        for (const [i, a] of (source ? [source] : partners).entries())
+          for (const b of source ? partners : partners.slice(i + 1))
+            if (pair(id, a, b) || pair(id, b, a)) yield [a, b];
+      }
+    }
+    const fusionPlan = (targets: number[], fixed?: Card, offered?: Card[], selected: Card[] = [], forced = false, unavailable: Card[] = []) => {
       const poly = !fixed;
       const pool = [...own.filter(c => c.location === 4), ...hand, ...(poly ? [] : grave)];
       for (const c of [...(offered ?? []), ...selected, ...(fixed ? [fixed] : [])])
         if (!pool.some(x => slot(x, c) && x.code === c.code)) pool.push(c);
-      const usable = pool.filter(c => c.controller === 0 && monster(c) && c.code !== M.kaleido && (forced || !fusionBlocked(c)) &&
+      const usable = pool.filter(c => !unavailable.some(x => slot(x, c)) && c.controller === 0 && monster(c) && c.code !== M.kaleido && (forced || !fusionBlocked(c)) &&
         (!poly || c.location !== 16));
       const isFixed = (c: Card) => !!fixed && c.code === fixed.code && slot(c, fixed);
-      const aqua = (c: Card) => c.race === 64 || !c.race && (fusers.has(c.code) ||
-        [M.kitkallos, M.rulkallos, M.kingOfSwamp].includes(c.code as never));
-      const dark = (c: Card) => c.attribute === 32 || !c.attribute && (fusers.has(c.code) ||
-        shaddolls.has(c.code) && c.code !== M.ariel ||
-        [M.kitkallos, M.winda, M.stapelia, M.grapha, M.imsety, 34230233].includes(c.code as never));
-      const fusion = (c: Card) => !!((c.type ?? 0) & 64) || fusionTargets.has(c.code) || c.code === M.ntss;
-      const named = (c: Card, id: number) => c.code === id || c.code === M.kingOfSwamp && !((c.status ?? 0) & 1);
-      const pair = (id: number, a: Card, b: Card) => {
-        switch (id) {
-          case M.kitkallos: return isTear(a) && aqua(b);
-          case M.rulkallos: return named(a, M.kitkallos) && isTear(b);
-          case M.winda: return (shaddolls.has(a.code) || a.code === M.winda) && dark(b);
-          case M.stapelia: return fusion(a) && dark(b);
-          case M.grapha: return named(a, 34230233) && dark(b);
-          case M.mudragon: case M.garura:
-            return !!a.attribute && a.attribute === b.attribute && !!a.race && !!b.race &&
-              (id === M.garura ? a.race === b.race && a.code !== b.code : a.race !== b.race);
-          default: return false;
-        }
-      };
-      // Use the same physical recipe for the current offer and the next chain link.
-      function* recipes(id: number, pool: Card[], source?: Card): Generator<Card[]> {
-        const partners = source ? pool.filter(c => !slot(c, source)) : pool;
-        if (id === M.kaleido) {
-          // A grave fuser supplies one Aqua. Reinoheart must be a different card.
-          for (const reino of partners.filter(c => named(c, M.reinoheart))) {
-            const others = partners.filter(c => !slot(c, reino) && aqua(c));
-            if (source) {
-              if (aqua(source)) for (const other of others) yield [reino, source, other];
-            } else {
-              for (const [i, a] of others.entries()) for (const b of others.slice(i + 1)) yield [reino, a, b];
-            }
-          }
-        } else {
-          for (const [i, a] of (source ? [source] : partners).entries())
-            for (const b of source ? partners : partners.slice(i + 1))
-              if (pair(id, a, b) || pair(id, b, a)) yield [a, b];
-        }
-      }
       let best: { target: number; cards: Card[]; value: number } | undefined;
       // Reserve the whole next group, excluding the freshly summoned Kit.
       const nextLink = [...chain].reverse().find(e => e !== resolving && e.owner === 0 && e.graveSource &&
@@ -1039,6 +1128,17 @@ export class TearlamentsPilot {
         if (offered && cards.filter(x => offered.some(y => slot(x, y)) && !selected.some(y => slot(x, y))).length <
             (p.opcode === 26 ? 1 : Math.max(1, p.min ?? 1))) return;
         let value = priority + cards.reduce((sum, c) => sum + (isFixed(c) ? 0 : fusionMaterialValue(c, poly)), 0);
+        if (!tearMonsters.has(target) && losesLastTear(cards)) value -= 12000;
+        if (cards.some(spendsAmmo) && ![M.rulkallos, M.winda].includes(target as never)) value -= 5000;
+        if (target === M.grapha && hand.length && hand.every(x => cards.some(y => slot(x, y)))) value -= 1600;
+        if (target === M.kaleido && !enemy.some(x => [4, 8].includes(x.location)) &&
+            cards.some(x => x.code === M.reinoheart && x.location !== 16 && !used(x.code))) value -= 4000;
+        if (!ours && target === M.kitkallos && kits.length) {
+          const relay = !used(target) && !millLocked && has(M.rulkallos, 64) && !has(M.rulkallos, 4) &&
+            deck.some(x => fusers.has(x.code) && x.code !== fixed?.code && !fuserUsedInGy(x.code)) &&
+            kits.some(x => !cards.some(y => slot(x, y)));
+          value += relay ? 4200 : -3500;
+        }
         if (nextFuser && !cards.some(c => slot(c, nextFuser))) {
           const remaining = usable.filter(c => !cards.some(x => slot(x, c)) && !fusionBlocked(c));
           const spent = remainingTargets.indexOf(target);
@@ -1054,41 +1154,26 @@ export class TearlamentsPilot {
       }
       return best;
     };
-    const profitableFusion = (fixed?: Card) => {
+    const profitableFusion = (fixed?: Card, unavailable: Card[] = []) => {
       if (windaBlocksOwnSpecial || !canSummon([64])) return;
-      const plan = fusionPlan(extraFusions, fixed);
+      const plan = fusionPlan(extraFusions, fixed, undefined, [], false, unavailable);
       return plan && plan.value > 0 ? plan : undefined;
     };
     const superPolyPlans = (pool: Card[] = [...field,...enemies]) => {
-      const usable=pool.filter(c=>c.code!==M.kaleido && (c.controller===0 ? c.location===4 && c.code!==M.winda : publicOpponentFusionMaterial(c)));
-      const attribute = (c: Card) => c.attribute ?? (this.knownWater.has(c.code) ? 2 : tearMonsters.has(c.code) ? 32 : 0);
-      const race=(c:Card)=>c.race??(tearMonsters.has(c.code)?c.code===M.reinoheart?1:c.code===M.tearKashtira?1048576:64:0);
-      const isFusion=(c:Card)=>!!((c.type??0)&64)||[M.kitkallos,M.rulkallos,M.kaleido,M.winda,M.stapelia,M.grapha].includes(c.code as never);
-      const namedMaterial = (c: Card, code: number) => c.code === code || c.code === M.kingOfSwamp && !((c.status ?? 0) & 1);
-      const records:{target:number;cards:Card[];value:number}[]=[];
-      const offer=(target:number,materials:Card[])=>{
-        if(!has(target,64)||!materials.some(c=>c.controller===1))return;
-        const value=materials.reduce((sum,c)=>sum+(c.controller===1?
-          30+Math.max(0,publicFieldRemovalValue(c,this.enemyUsed,{...frame,mode:'send'})):
-          isProtectedBoss(c.code)?-185:Math.min(0,sulliekCost(c)-75)),0);
-        records.push({target,cards:materials,value});
-      };
-      for(const [i,a] of usable.entries())for(const [j,b] of usable.slice(i+1).entries()){
-        if(attribute(a)&&attribute(a)===attribute(b)&&race(a)&&race(b)){
-          if(race(a)!==race(b))offer(M.mudragon,[a,b]);
-          else if(a.code!==b.code)offer(M.garura,[a,b]);
-        }
-        if(isFusion(a)&&attribute(b)===32||isFusion(b)&&attribute(a)===32)offer(M.stapelia,[a,b]);
-        if(a.code===34230233&&attribute(b)===32||b.code===34230233&&attribute(a)===32)offer(M.grapha,[a,b]);
-        if(namedMaterial(a,M.kitkallos)&&isTear(b)||namedMaterial(b,M.kitkallos)&&isTear(a))offer(M.rulkallos,[a,b]);
-        for(const c of usable.slice(i+j+2)){
-          const trio=[a,b,c];
-          if(trio.some(x=>namedMaterial(x,M.reinoheart)&&trio.every(y=>x===y||race(y)===64)))offer(M.kaleido,trio);
-        }
+      const usable = pool.filter(c => c.code !== M.kaleido && (c.controller === 0 ?
+        c.location === 4 && c.code !== M.winda && !liveBoss(c) : publicOpponentFusionMaterial(c)));
+      const records: { target: number; cards: Card[]; value: number }[] = [];
+      for (const target of new Set(extraFusions)) for (const cards of recipes(target, usable)) {
+        if (!cards.some(c => c.controller === 1) || !tearMonsters.has(target) && losesLastTear(cards)) continue;
+        const value = cards.reduce((sum, c) => sum + (c.controller === 1 ?
+          30 + evaluateRemoval(c, this.enemyUsed, { ...frame, mode: 'send' }) :
+          isProtectedBoss(c.code) ? -185 : Math.min(0, sulliekSendValue(c) - 75)), 0);
+        records.push({ target, cards, value });
       }
       return records.sort((a,b)=>b.value-a.value);
     };
-    const spFieldValue=(c:Card)=>publicFieldRemovalValue(c,this.enemyUsed,{...frame,mode:'banish',targeted:true});
+    const spFieldValue = (c: Card) => publicBanishTriggerValue(c, this.enemyUsed) >= 60 ? -100 :
+      publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'banish', targeted: true });
     const spBanishTargets=()=>enemy.filter(x=>[4,8].includes(x.location)?spFieldValue(x)>0:x.location===16&&enemyGraveThreat(x)>0);
     const spPermanentValue = (c: Card) => {
       if (c.controller !== 1) return -5000;
@@ -1205,7 +1290,7 @@ export class TearlamentsPilot {
         const needInteraction = enemy.some(x => [4, 8].includes(x.location) && sendBattleTarget(x) >= 70);
         if (hasLiveTerminal && lv8.length === 2 && liveHorus && needInteraction &&
             (allFusersUsed || !own.some(x => x.location === 64 && [M.rulkallos, M.kitkallos, M.kaleido].includes(x.code as never)))) return -1;
-        return !has(id, 4) && !allFusersUsed && !this.enemyDwellerActive && lv8.length >= 2 && canSummon([64,16]) ? 360 : -1;
+        return !has(id, 4) && canProfitablyMillFive() && lv8.length >= 2 && canSummon([64,16]) ? 360 : -1;
       }
       if (id === M.hopeHarbinger) {
         const lv8 = spare.filter(x => x.level === 8);
@@ -1249,6 +1334,8 @@ export class TearlamentsPilot {
           x => !horusMonsters.has(x.code) && x.code !== M.lubellion && x.code !== M.fenrir && x.code !== M.zombieVampire && x.code !== M.tearKashtira,
         );
         if (canDirectLockHurt && !fieldThreat) return -1;
+        if (state.phase === 256 && materials?.some(x => x.code === M.ip && effective(x)) && !spCanDodge() &&
+            !spBanishTargets().some(x => spPermanentValue(x) >= (x.location === 16 ? 1800 : 80))) return -1;
         return !has(id, 4) && lowMat.length >= 2 && (fieldThreat || state.phase === 256) ? 310 : -1;
       }
       if (id === M.unicorn && hand.length && enemies.some(x => publicFieldRemovalValue(x, this.enemyUsed, { ...frame, mode: 'return' }) >= 100 && remove(x) <= 0)) return 310;
@@ -1310,12 +1397,20 @@ export class TearlamentsPilot {
     };
     const zeusLoss = (x: Card) => x.location === 4 && isProtectedBoss(x.code) ? 125 :
       x.location === 8 && [M.sulliek, M.cryme, M.scream, M.perlereino].includes(x.code as never) ? 80 :
-      x.location === 4 ? Math.max(0, 55 - sulliekCost(x)) : 20;
+      x.location === 4 ? Math.max(0, 55 - sulliekSendValue(x)) : 20;
+    const instantValue = (id: number) => {
+      if (id === M.kitkallos && (!used(id) || !used(id, 1) && kitJump.length ||
+          !used(id, 2) && canMill(9) || has(M.poly, 2) && has(M.rulkallos, 64) &&
+          hand.some(x => tearMonsters.has(x.code) && !fusionBlocked(x)))) return 4000;
+      if (id === M.winda && !has(id, 4) && !earlyWinda()) return 2000;
+      if (id === M.mudragon && levelFour.length && [M.dweller, M.redoer].some(x => has(x, 64))) return 1500;
+      return -1;
+    };
     const activation = (raw: Card): number => {
       const c = detail(raw),
         id = c.code,
         n = effect(raw);
-      if ((c.status ?? 0) & 1 || this.named.active(id, state.turn)) return -1;
+      if (c.disabled || (c.status ?? 0) & 1 || this.named.active(id, state.turn)) return -1;
       const identity={card:id,effect:n,description:raw.description,location:c.location===2&&((c.type??0)&6)?8:c.location,owner:0,key:'offered'};
       const tags=sharedCounterRegistry.effects.find(e=>e.card===id&&e.effect===n&&(!e.locations||e.locations.includes(identity.location)))?.tags??[];
       const knownSources=tags.flatMap(tag=>tag==='hand_special'?[2]:tag==='grave_special'?[16]:tag==='banished_special'?[32]:
@@ -1323,7 +1418,7 @@ export class TearlamentsPilot {
       const summonSources=c.location===2 && (bystials.has(id)||shufflers.has(id)||millers.has(id)||
           [M.tearKashtira,M.scheiren,M.havnis].includes(id as never))?[2]:
         id===M.kitkallos && c.location===4 && n===1 ? [grave.some(x=>kitJump.includes(x))?16:2] :
-        id===M.elf||id===M.snow||id===M.baronne&&n===2||[M.reinoheart,M.rulkallos,M.kaleido].includes(id as never)&&c.location===16?[16]:
+        id===M.elf||id===M.snow&&c.location===16||id===M.baronne&&n===2||[M.reinoheart,M.rulkallos,M.kaleido].includes(id as never)&&c.location===16?[16]:
         fusers.has(id)&&c.location===16||[M.superPoly,M.poly,M.ip,M.instantFusion].includes(id as never)?[64]:
         id===M.grief?[1]:
         id===M.kingsSarc||id===M.sulliek||id===M.redoer?[]:
@@ -1333,7 +1428,7 @@ export class TearlamentsPilot {
       if (avoidMill) {
         if (millers.has(id) || shufflers.has(id) && c.location === 2 ||
             [M.grass, M.foolish, M.foolishGoods, M.painfulChoice, M.gracefulCharity, M.grief, M.diviner,
-              M.reinoheart, M.squamata, M.sprind, M.zombieVampire, M.poly, M.instantFusion].includes(id as never) ||
+              M.reinoheart, M.squamata, M.zombieVampire, M.poly, M.instantFusion].includes(id as never) ||
             c.location === 2 && [M.scheiren, M.havnis, M.imsety, M.kingOfSwamp, M.lubellion].includes(id as never) ||
             id === M.kingsSarc && n !== 1 || id === M.metanoise && c.location === 8 ||
             id === M.kaleido && c.location === 16 || id === M.kitkallos && (n !== 0 || c.location === 16 || this.drawLocked))
@@ -1366,6 +1461,17 @@ export class TearlamentsPilot {
         return 370;
       }
 
+      if (id === M.terraforming) return !this.drawLocked && deck.some(x =>
+        x.code === M.perlereino || x.code === M.wraitsoth || (x.type ?? 0) & 0x80000) ? 361 : -1;
+      if (id === M.wraitsoth) {
+        if (n === 1 || c.location === 8 && face(c)) return enemy.some(x => [4, 8].includes(x.location) && remove(x) > 0) ? 340 : -1;
+        return !this.drawLocked && !has(M.perlereino, 8) && deck.some(x => x.code === M.fenrir || x.code === M.tearKashtira) ? 354 : -1;
+      }
+      if (id === M.heartbeat) {
+        if (c.location === 16) return grave.some(x => isTear(x) && ((x.type ?? 0) & 4 ||
+          [M.sulliek, M.cryme, M.metanoise].includes(x.code as never))) ? 335 : -1;
+        return enemy.some(x => x.location === 8 && returnValue(x) > 0) ? 338 : -1;
+      }
       // Perlereino field spell
       if (id === M.perlereino) {
         // Some trigger offers carry 0 or a generic confirmation description.
@@ -1393,8 +1499,8 @@ export class TearlamentsPilot {
             return reacting?assessPublicEffect(opposing!,frame).priority:
               !ours&&(highPriorityEnemyMonsters.has(x.code)||state.phase===512)?publicChainNegationTargetValue(x,frame):0;
           }));
-          const available=field.filter(x=>sulliekCost(x)>-1000);
-          const cost=Math.max(-1000,...available.map(sulliekCost));
+          const available=field.filter(x=>sulliekSendValue(x)>-1000);
+          const cost=Math.max(-1000,...available.map(sulliekSendValue));
           if(available.length&&threat>0&&(cost>=55||threat>=75-cost/4||imminentLethal))return 335;
         }
         return -1;
@@ -1418,7 +1524,7 @@ export class TearlamentsPilot {
         if (id === M.scheiren && c.location === 2) {
           return scheirenReady && canMillThree ? 350 : -1;
         }
-        if (id === M.havnis && c.location === 2) return !ours && opposing && !allFusersUsed && !millLocked ? 340 : -1;
+        if (id === M.havnis && c.location === 2) return opposing?.location === 4 && !allFusersUsed && !millLocked ? 340 : -1;
         if (id === M.merrli && c.location === 4) return canMillThree ? 345 : -1;
         return 300;
       }
@@ -1440,7 +1546,7 @@ export class TearlamentsPilot {
             handler.location === 4 && !((handler.status ?? 0) & 1) &&
             [37818794, 55410871, 47172959, 26973555, M.winda].includes(handler.code as never))) return 345;
         if (!own.some(x => rulkallosSendValue(x) > 0)) return -1;
-        // Sending an unused fuser or Kitkallos as Rulkallos cost is a huge net plus (triggers our own fusion/mill-5)
+        // Sending an unused fuser or Kitkallos by Rulkallos effect is a huge net plus (triggers our own fusion/mill-5)
         const bonusTrigger = hand.some(x => fusers.has(x.code) && !fuserUsedInGy(x.code)) || has(M.kitkallos, 4);
         if (!bonusTrigger && (shufflers.has(opposing.card) || (opposing.card === M.agido && opposing.location === 2))) return -1;
         return 345;
@@ -1485,7 +1591,7 @@ export class TearlamentsPilot {
           return purpose ? { interrupt: 370, protect: 368, preventDeckout: 355, recoverExtra: 240 }[purpose] - fieldCost : -1;
         }
         if (c.location === 2) {
-          const goodDiscard = hand.some(x => !slot(x, c) && fairies.has(x.code) && (millers.has(x.code) || x.code === M.eva || shufflers.has(x.code)));
+          const goodDiscard = hand.some(x => !slot(x, c) && fairies.has(x.code) && (liveMiller(x.code) || x.code === M.eva || shufflers.has(x.code)));
           const makesDweller = !has(M.dweller, 4) && spare.some(x => x.level === 4 && x.code !== M.kitkallos) && hand.some(x => !slot(x, c) && fairies.has(x.code) && x.code !== M.orange && x.code !== M.green);
           if (!ours || !(goodDiscard || makesDweller)) return -1;
           // Prefer Keldo over Mudora from hand: Keldo gives a free Earth Fairy search (Kelbek/Agido/Mudora), whereas Mudora only places Gravekeeper's Trap.
@@ -1497,12 +1603,7 @@ export class TearlamentsPilot {
       // Millers (Agido / Kelbek)
       if (millers.has(id)) {
         if (c.location === 16) {
-          if (millLocked || ownDeckCount < 10 || maliss && !this.ownDwellerActive) return -1;
-          // Once all 3 Tearlaments fusers have already been used this turn, milling 5 only feeds the opponent!
-          if (allFusersUsed) return -1;
-          // On Turn 2+ opponent's turn when we already hold a terminal boss without Dweller, do not mill 5 for a mirror opponent!
-          if (state.turn > 1 && terminal && !this.ownDwellerActive && graveMatchup) return -1;
-          return 352;
+          return canProfitablyMillFive() ? 352 : -1;
         }
         const holdForHerald = (has(M.orange, 2) || has(M.green, 2)) && hand.filter(x => fairies.has(x.code) && x.code !== M.orange && x.code !== M.green).length <= 1;
         if (id === M.kelbek && c.location === 2) return !holdForHerald && opposing && enemies.length > 0 ? 315 : -1;
@@ -1518,12 +1619,12 @@ export class TearlamentsPilot {
       // Diviner / Orange Light / Green Light / Eva
       if (id === M.diviner) return 350;
       if (id === M.orange) {
-        const hasBonusFairy = hand.some(x => !slot(x, c) && (millers.has(x.code) || x.code === M.eva || shufflers.has(x.code)));
+        const hasBonusFairy = hand.some(x => !slot(x, c) && (liveMiller(x.code) || x.code === M.eva || shufflers.has(x.code)));
         if (opposing && (highPriorityEnemyMonsters.has(opposing.card) || hasBonusFairy)) return 355;
-        return counter(c, 'monster_chain', hasBonusFairy ? 0 : 1, hasBonusFairy ? 55 : 70);
+        return counter(c, 'monster_chain', hasBonusFairy ? 0 : 1, hasBonusFairy ? 55 : 85);
       }
       if (id === M.green) {
-        const hasMillFairy = hand.some(x => !slot(x, c) && (millers.has(x.code) || x.code === M.eva));
+        const hasMillFairy = hand.some(x => !slot(x, c) && (liveMiller(x.code) || x.code === M.eva));
         if (opposing && (opposing.card === M.perlereino || opposing.card === M.scream || hasMillFairy)) return 350;
         return counter(c, 'spell_trap_chain', 1, 75);
       }
@@ -1540,8 +1641,8 @@ export class TearlamentsPilot {
         if (c.location === 2) {
           if (windaActive && !imminentLethal && (!ours || !beforeBattle ||
               !battleLethal([...readyAttackers, { ...c, position: 1, attack: c.attack ?? 2300 }]))) return -1;
-          if (avoidMill && (!floodgate.allToBanish || maliss || !grave.some(isTear))) return -1;
-          const hasBanishFodder = hand.some(x => !slot(x, c) && tearCards.has(x.code)) || grave.some(x => tearCards.has(x.code));
+          if (avoidMill && (!floodgate.allToBanish || maliss || !grave.some(isKashtiraOrTear))) return -1;
+          const hasBanishFodder = [...hand, ...grave].some(x => !slot(x, c) && isKashtiraOrTear(x));
           return hasBanishFodder && field.filter(x => (x.sequence ?? 0) < 5).length < 5 ? 342 : -1;
         }
         return c.location === 4 && (opponentMillWins || floodgate.allToBanish && !maliss) || canMill(7) ? 350 : -1;
@@ -1561,19 +1662,26 @@ export class TearlamentsPilot {
         return -1;
       }
       if (id === M.grief) return ours && !this.enemyDwellerActive ? 332 : -1;
-      if (id === M.grapha) return opposing && hand.length > 0 ? 360 : -1;
+      if (id === M.grapha) {
+        if (n === 1 || c.location !== 4) return 340;
+        return opposing && hand.length > 0 ? 360 : -1;
+      }
+      if (id === M.mudragon) return mudAttribute(c.attribute ?? 2) ? 305 : -1;
 
       // No-Banlist power spells (Pot of Greed, Graceful Charity, Painful Choice, Instant Fusion) — with strict deckout guards!
       if (id === M.potOfGreed) return !this.drawLocked && ownDeckCount >= 6 ? 375 : -1;
       if (id === M.gracefulCharity) return !this.drawLocked && ownDeckCount >= 7 ? 372 : -1;
       if (id === M.painfulChoice) return !this.drawLocked && canMill(10) ? 370 : -1;
-      if (id === M.instantFusion) return ours && state.lp[0] > 1000 && has(M.kitkallos, 64) ? 358 : -1;
+      if (id === M.instantFusion) return ours && state.lp[0] > 1000 && extraFusions.some(x => instantValue(x) > 0) ? 358 : -1;
 
       // Modern engines: Grass, Foolish, Foolish Goods, Horus, Zombie Vampire, Hope Harbinger, Fenrir, Snow, Bystials, Super Poly, Sprind, Redoer, S:P, Zeus
-      if (id === M.grass) return own.filter(x => x.location === 1).length > enemy.filter(x => x.location === 1).length ? 368 : -1;
+      if (id === M.grass) {
+        const larger = deck.length ? deck.length > enemy.filter(x => x.location === 1).length : ownDeckCount > enemyDeckCount;
+        return !this.enemyDwellerActive && larger ? 368 : -1;
+      }
       if (id === M.foolish) return !this.enemyDwellerActive ? 354 : -1;
       if (id === M.foolishGoods) return 354;
-      if (id === M.imsety && c.location === 2) return !this.drawLocked && hand.length >= 2 && own.some(x => x.code === M.kingsSarc && x.location === 1) ? 356 : -1;
+      if (id === M.imsety && c.location === 2) return !spendsAmmo(c) && !this.drawLocked && hand.length >= 2 && own.some(x => x.code === M.kingsSarc && x.location === 1) ? 356 : -1;
       if (horusMonsters.has(id) && c.location === 4 && n === 1) {
         if (id === M.imsety) return enemy.some(x => [4, 8].includes(x.location) && sendBattleTarget(x) >= 35) ? 350 : -1;
         if (id === M.hapi) {
@@ -1596,19 +1704,21 @@ export class TearlamentsPilot {
           return sendBattleTarget(target)>0&&(!cleanBattle||publicFieldRemovalValue(target,this.enemyUsed,{...frame,mode:'destroy'})<30)?360:-1;
         }
         if (c.location === 2 || !face(c)) return 355;
-        if (!canSummon([16])&&!hand.some(x=>ownDiscardValue(x)>=2400))return -1;
+        if (!canSummon([16])&&!hand.some(x=>activationCostValue(x)>=2400))return -1;
         const horusInGyOrField = new Set([...field, ...grave].filter(x => horusMonsters.has(x.code)).map(x => x.code)).size;
-        const hasGreatDiscard = hand.some(x => ownDiscardValue(x) >= 1800);
-        const hasOkDiscard = hand.some(x => !Object.values(HAND_TRAPS).includes(x.code as never) && x.code !== M.reinoheart && x.code !== M.perlereino);
+        const hasGreatDiscard = hand.some(x => activationCostValue(x) >= 1800);
+        const hasOkDiscard = hand.some(x => !spendsAmmo(x) && !Object.values(HAND_TRAPS).includes(x.code as never) && x.code !== M.reinoheart && x.code !== M.perlereino);
         return ours && hand.length > 0 && (hasGreatDiscard || (horusInGyOrField < 2 && hasOkDiscard)) ? 342 : -1;
       }
-      if (id === M.zombieVampire) return !allFusersUsed && !this.enemyDwellerActive ? 362 : -1;
+      if (id === M.zombieVampire) return canProfitablyMillFive() ? 362 : -1;
       if (id === M.hopeHarbinger) return opposing ? 355 : -1;
       if (id === M.fenrir) {
         if (n === 1) return !this.drawLocked ? 352 : -1;
-        if (n === 2) return enemy.some(x => [4, 8].includes(x.location) && face(x) && spFieldValue(x) > 0) ? 350 : -1;
+        if (n === 2) return enemy.some(x => [4, 8].includes(x.location) && face(x) && evaluateRemoval(x, this.enemyUsed, { ...frame, mode: 'banishFaceDown', targeted: true }) > 0) ? 350 : -1;
         return -1;
       }
+      if (id === M.snow && c.location === 4) return enemies.some(x => face(x) && !x.link &&
+        !((x.type ?? 0) & 0x4000000) && publicMonsterTargetable(x, frame)) ? 338 : -1;
       if (id === M.snow && c.location === 16) {
         const fodder = [...grave, ...hand].filter(x => !slot(x, c) && !(fusers.has(x.code) && !fuserUsedInGy(x.code)) && !shufflers.has(x.code));
         if (fodder.length < 7) return -1;
@@ -1634,16 +1744,24 @@ export class TearlamentsPilot {
           const enemyLD = enemy.filter(x => x.location === 16 && ((x.attribute ?? 0) & 48) !== 0);
           const ownLD = grave.some(x => ((x.attribute ?? 0) & 48) !== 0 && !(fusers.has(x.code) && !fuserUsedInGy(x.code)) && !shufflers.has(x.code));
           if (enemyLD.some(x => chain.some(e => e.owner === 1 && isPendingGraveSource(e, x)))) return 369;
-          if (enemyLD.length) return 344;
+          if (enemyLD.some(x => enemyGraveThreat(x) > 0)) return 344;
           if (ours && ownLD) return 312;
           return -1;
         }
         return 340;
       }
-      if (id === M.sprind) return !this.enemyDwellerActive && !allFusersUsed ? 358 : -1;
+      if (id === M.sprind) {
+        if (n === 1) return enemies.some(x => returnValue(x) > 0) ? 354 : -1;
+        return !millLocked && !allFusersUsed ? 358 : -1;
+      }
       if (id === M.redoer) {
         if(n===0)return state.phase===2?330:-1;
-        const materialValues=(c.overlays??[]).map(code=>redoerMaterialValue(code,overlayType(code),c));
+        const materials: (number | { code: number; type?: number })[] = c.overlays ?? [];
+        const materialValues = materials.map(item => {
+          const { code, type } = typeof item === 'number' ? { code: item, type: undefined } : item;
+          if (type) this.knownTypes.set(code, type);
+          return redoerMaterialValue(code, overlayType(code, type), c);
+        });
         return materialValues.some(v=>v>=85)||materialValues.some(v=>v>0)&&!ours&&state.phase===512?335:-1;
       }
       if (id === M.sp) {
@@ -1692,13 +1810,13 @@ export class TearlamentsPilot {
       if (draw !== undefined) return draw;
       const gy = graveInterruptionScore(c, frame);
       if (gy !== undefined) return gy;
-      const add = additionalHandTrapScore(c, frame, { drawLocked: this.drawLocked }, this.recentSummon);
+      const add = additionalHandTrapScore(c, frame, utilityContext, this.recentSummon);
       if (add !== undefined) return add;
-      const board = boardSpellScore(c, frame, { drawLocked: this.drawLocked, drawProhibited: false, ownValue: x => -ownDiscardValue(x) });
+      const board = boardSpellScore(c, frame, { drawLocked: this.drawLocked, drawProhibited: false, ownFieldLoss: x => 40 + Math.max(0, x.attack ?? 0) / 50 });
       if (board !== undefined) return board;
       const trap = controlTrapScore(c, frame, bosses, starters, 0, this.pendingSummon && detail(this.pendingSummon), this.recentSummon);
       if (trap !== undefined) return trap;
-      return -1;
+      return utilityPlans(frame, utilityContext).some(x => x.card === id && x.location === c.location && x.effect === n) ? 325 : -1;
     };
 
     const enemyHasChaosMax = enemies.some(x => face(x) && x.code === 55410871);
@@ -1715,14 +1833,29 @@ export class TearlamentsPilot {
           def = sized.defense ?? 0;
         if (Math.max(0, 4000 - def) * 2 > Math.max(0, 4000 - atk)) return 1;
       }
-      return publicBattlePosition(sized, state.cards, ours && state.turn > 1 && state.phase >= 4 && state.phase <= 128, false);
+      const canAttack = ours && state.turn > 1 && state.phase >= 1 && state.phase <= 128 && availableAttacker(sized);
+      const team = readyAttackers.filter(x => !slot(x, sized));
+      const candidate = { ...sized, location: 4, position: 1 };
+      const direct = !this.directAttackLocked;
+      const stance = publicBattlePosition(sized, state.cards, canAttack, false,
+        { readyAttackers: team, enemyLP: state.lp[1], directAttackLocked: !direct });
+      if (canAttack && readyToAttack(candidate)) {
+        const before = projectedBattleDamage(team, enemies, direct);
+        const after = projectedBattleDamage([...team, candidate], enemies, direct);
+        if (after > before && (stance === 1 || after >= state.lp[1])) return 1;
+        if (enemies.length && !enemies.some(x => battle(candidate, x) > 0) && (sized.attack ?? 0) < 2400) return 4;
+      }
+      return stance;
     };
     if (p.opcode === 10) this.combat.menu(state.turn, enemies, p);
     const availableAttacker = (c: Card) => !this.combat.identity(c)?.cannotAttackThisTurn &&
       !this.attackedBodies.has(cardAddress(c)) && !this.combat.cancelled(c);
-    const readyAttackers = field.filter(x => ((x.position ?? 1) & 1) && availableAttacker(x));
+    const readyAttackers = field.filter(x => readyToAttack(x) && availableAttacker(x));
     const avramaxLock = enemies.some(c => this.combat.locksAttacks(c));
-    const enemyHasRulkallos = enemies.some(x => face(x) && x.code === M.rulkallos && !((x.status ?? 0) & 1));
+    const protectsAqua = (x: Card) => x.code === M.rulkallos && effective(x);
+    const enemyHasRulkallos = enemies.some(protectsAqua);
+    const multiplier = (x: Card) => x.code === M.garura && effective(x) ? 2 : 1;
+    const directDamage = (x: Card) => multiplier(x) * (x.attack ?? 0);
     const battle = (a: Card, b: Card) => {
       if (avramaxLock && !this.combat.locksAttacks(b)) return -1;
       const base = battleValue(a, b);
@@ -1732,15 +1865,15 @@ export class TearlamentsPilot {
       if (base <= 0) return base;
       if (((b.position ?? 0) & 1) && (a.attack ?? 0) === (b.attack ?? 0) && remove(b) <= 0) return -1;
       // Under enemy Rulkallos, other enemy Aqua monsters cannot be destroyed by battle: do not waste attacks on DEF Aqua, prioritize Rulkallos!
-      const aqua=b.race===64||b.race===undefined&&tearMonsters.has(b.code)&&b.code!==M.reinoheart&&b.code!==M.tearKashtira;
-      if (enemyHasRulkallos && b.code !== M.rulkallos && aqua && ((b.position ?? 0) & 12)) return -1;
+      if (enemyHasRulkallos && b.code !== M.rulkallos && aqua(b) && ((b.position ?? 0) & 12)) return -1;
       const score = base + (enemyHasRulkallos && b.code === M.rulkallos ? 250 : 0);
       const otherCanBeatB = readyAttackers.some(x => !slot(x, a) && battleValue(x, b) > 0);
       const exclusiveHard = enemies.some(e => !slot(e, b) && battleValue(a, e) > 0 && !readyAttackers.some(x => !slot(x, a) && battleValue(x, e) > 0));
       return otherCanBeatB && exclusiveHard ? score - 200 : score;
     };
     const projectedBattleDamage = (attackers: Card[], defenders: Card[], allowDirect: boolean): number => {
-      if (!defenders.length) return allowDirect ? attackers.reduce((sum, c) => sum + (c.attack ?? 0), 0) : 0;
+      if (!defenders.length) return allowDirect ? attackers.reduce((sum, c) => sum + directDamage(c), 0) : 0;
+      const shields = defenders.reduce((mask, c, j) => protectsAqua(c) ? mask | (1 << j) : mask, 0);
       // Main Phase comparisons run for every offered normal summon. Evaluate
       // each attack pair once, then reuse equivalent remaining boards.
       const hits = attackers.map(a => defenders.map(b => {
@@ -1749,19 +1882,22 @@ export class TearlamentsPilot {
         if (attack <= defense || battle(a, b) <= 0) return -1;
         // Sending a monster before damage calculation deals no battle damage.
         if (sarcophagusReady && horusMonsters.has(a.code) && battleValue(a, b) <= 0) return 0;
-        return (b.position ?? 1) & 1 ? attack - defense : 0;
+        return (b.position ?? 1) & 1 ? (attack - defense) * multiplier(a) : 0;
       }));
       const memo = new Map<number, number>();
       const search = (available: number, remaining: number): number => {
         if (!remaining) return allowDirect ? attackers.reduce((sum, c, i) =>
-          sum + ((available & (1 << i)) ? c.attack ?? 0 : 0), 0) : 0;
+          sum + ((available & (1 << i)) ? directDamage(c) : 0), 0) : 0;
         const key = (available << defenders.length) | remaining;
         const cached = memo.get(key);
         if (cached !== undefined) return cached;
         let best = 0;
         for (let i = 0; i < attackers.length; i++) if (available & (1 << i)) {
           for (let j = 0; j < defenders.length; j++) if ((remaining & (1 << j)) && hits[i][j] >= 0) {
-            best = Math.max(best, hits[i][j] + search(available ^ (1 << i), remaining ^ (1 << j)));
+            const protectedAqua = aqua(defenders[j]) && (remaining & shields & ~(1 << j)) !== 0;
+            const sent = sarcophagusReady && horusMonsters.has(attackers[i].code) && battleValue(attackers[i], defenders[j]) <= 0;
+            const next = protectedAqua && !sent ? remaining : remaining ^ (1 << j);
+            best = Math.max(best, hits[i][j] + search(available ^ (1 << i), next));
           }
         }
         memo.set(key, best);
@@ -1771,7 +1907,7 @@ export class TearlamentsPilot {
     };
     const battleLethal = (attackers: Card[]) => ours && state.turn > 1 && state.phase === 4 &&
       enemies.every(c => face(c) && ((c.position ?? 1) & 1 ? c.attack !== undefined : c.defense !== undefined)) &&
-      attackers.reduce((sum, a) => sum + (a.attack ?? 0), 0) >= state.lp[1] && projectedBattleDamage(attackers, enemies, !this.directAttackLocked) >= state.lp[1];
+      projectedBattleDamage(attackers, enemies, !this.directAttackLocked) >= state.lp[1];
     const switches = (p.choices ?? []).filter(o => o.label === '改变表示形式' && o.card && o.card.location === 4 &&
       (detail(o.card).position ?? 1) === 4 && availableAttacker(o.card));
     const potentialAttackers = [...readyAttackers, ...switches.map(o => ({ ...detail(o.card!), position: 1 }))];
@@ -1835,15 +1971,36 @@ export class TearlamentsPilot {
     };
 
     if (this.utilityQueue.length && source === this.utilitySource) {
-      const d = utilitySelection(p, this.utilityQueue[0], frame, utilityContext);
+      const purpose = this.utilityQueue[0];
+      // Shared selection decides the count and response lock. Rank equivalent
+      // costs by actual grave payoff, then map back to native wire indices.
+      const costs = purpose === 'utility-droplet-cost' && p.opcode === 15 ? p.cards?.map((raw, i) => {
+        const c = detail(raw);
+        return { c, i, value: activationCostValue(c) - (c.location === 4 ? (c.attack ?? 0) + 1000 : 0) };
+      }).sort((a, b) => b.value - a.value) : undefined;
+      const d = utilitySelection(costs ? { ...p, cards: costs.map(x => x.c) } : p, purpose, frame, utilityContext);
       if (d) {
+        if (costs && d.answer.indices) d.answer.indices = d.answer.indices.map((i: number) => costs[i].i);
         if (d.advance) this.utilityQueue.shift();
         return emit(d.answer, 'shared utility selection');
       }
     }
     if (expandFieldFirstSelection(p, this.hint)) return emit({ cancel: true }, 'expand native field-first selection');
 
+    // Chain blocking: put highest-value monster triggers (Kitkallos/fusers/millers/Diviner) as CL1/CL2 and shield with Spell/Trap/Shaddoll at the end of the chain
+    const chainOrderScore = (c: Card) => {
+      const id = c.code;
+      if (id === M.kitkallos) return 500;
+      if (fusers.has(id)) return 450;
+      if (millers.has(id)) return 420;
+      if (id === M.diviner || id === M.reinoheart || id === M.eva) return 380;
+      if (id === M.kaleido || id === M.rulkallos) return 300;
+      if (id === M.scream || id === M.sulliek || id === M.perlereino) return 100;
+      if (shaddolls.has(id)) return 150;
+      return 200;
+    };
     if ([10, 11, 16].includes(p.opcode)) {
+      const simultaneous = p.opcode === 16 && p.specialCount === 127 && !opposing;
       const enterBattle = p.opcode === 11 && p.choices?.find(o => o.label === '进入战斗阶段');
       if (enterBattle) {
         if (battleLethal(readyAttackers)) return choose(enterBattle);
@@ -1855,7 +2012,10 @@ export class TearlamentsPilot {
           const c = detail({ ...o.card!, description: o.description ?? o.descriptionId ?? o.card!.description }),
             id = c.code;
           let score = -1;
-          if (['发动', '连锁发动'].includes(o.label)) score = activation(c);
+          if (['发动', '连锁发动'].includes(o.label)) {
+            score = activation(c);
+            if (simultaneous && (score > 0 || p.forced)) score = chainOrderScore(c);
+          }
           if (o.label === '特殊召唤')
             score =
               c.location === 64
@@ -1898,7 +2058,14 @@ export class TearlamentsPilot {
           if (o.label === '覆盖魔法／陷阱' && ((c.type ?? 0) & 4 || (c.type ?? 0) & 65536 ||
               [M.sulliek, M.cryme, M.superPoly, HAND_TRAPS.imperm].includes(id as never)))
             score = id === M.cryme ? 230 : id === M.metanoise ? 225 : id === M.sulliek ? 220 : id === M.superPoly ? 215 : has(id, 8) ? 15 : 40;
-          if (o.label === '改变表示形式' && (!face(c) || (c.position ?? 0) !== position(c))) score = 45;
+          if (o.label === '改变表示形式' && (!face(c) || c.position === 4 && position(c) === 1)) score = 45;
+          if (spendsAmmo(c) && score > 0 && !imminentLethal && !opposing &&
+              !battleLethal([...potentialAttackers, { ...c, attack: c.attack ?? printedPositionStats[id]?.[0], position: 1 }])) {
+            const engine = id === M.diviner && has(M.ntss, 64) && has(M.baronne, 64) && nonTuners.length ||
+              id === M.reinoheart && !used(id) && !millLocked && has(M.kitkallos, 64) &&
+                deck.some(x => fusers.has(x.code) && !fuserUsedInGy(x.code));
+            if (!engine) score = -1;
+          }
           if (o.label === '攻击') {
             score = this.combat.cancelled(c) ? -1 :
               c.direct ? this.directAttackLocked ? -1 : (c.attack ?? 0) :
@@ -1908,6 +2075,12 @@ export class TearlamentsPilot {
         })
         .sort((a, b) => b.score - a.score);
 
+      // A delayed grave lock can still be chained after an activation negate.
+      if (p.opcode === 16 && opposing && ranked[0]?.o.card.code === M.dweller) {
+        const direct = ranked.find(({ o, score }) => score > 0 &&
+          [M.baronne, M.rulkallos, M.cryme, M.orange, M.green, M.grapha, M.dragster, M.hopeHarbinger].includes(o.card.code as never));
+        if (direct) return choose(direct.o);
+      }
       if (ranked[0]?.score > 0) return choose(ranked[0].o);
       if (p.opcode === 16)
         return p.forced && ranked[0] ? choose(ranked[0].o) : emit({ value: -1 }, 'reserve optional interaction');
@@ -1924,7 +2097,12 @@ export class TearlamentsPilot {
     if (p.opcode === 12) {
       const code = p.code || p.card?.code;
       if (!code) throw new Error('SELECT_EFFECTYN is missing a card code');
-      const description = p.description ?? p.card?.description ?? (code === M.perlereino ? code * 16 + 1 : undefined);
+      // A solitary optional trigger carries system string 221 instead of its
+      // Stringid. Sprind only mills on its own arrival and bounces on another.
+      const genericSprind = code === M.sprind && p.description === 221;
+      const description = genericSprind ? code * 16 + Number(!this.recentSummon || !p.card ||
+        !slot(this.recentSummon, p.card) || this.recentSummon.code !== code) :
+        p.description ?? p.card?.description ?? (code === M.perlereino ? code * 16 + 1 : undefined);
       const location = code === M.perlereino ? 8 : undefined;
       const candidates = own.filter(c => c.code === code && (location === undefined || c.location === location));
       const snapshot = candidates.find(c => p.card && slot(c, p.card)) ?? candidates[0];
@@ -1932,6 +2110,10 @@ export class TearlamentsPilot {
       return activation(card) > 0 ? choose({ value: 1, label: '发动', card }) : emit({ value: 0 }, 'decline optional effect');
     }
 
+    if (p.opcode === 141 && source === M.mudragon && p.choices?.length) {
+      const attribute = mudAttribute(field.find(x => x.code === M.mudragon)?.attribute ?? 2);
+      return emit({ indices: [Math.max(0, p.choices.findIndex(o => o.value === attribute))] }, 'protect a core monster by attribute');
+    }
     if (p.opcode === 142) return emit({ value: this.announced ?? 14558127 }, 'announce card name for Crossout Designator');
 
     if (p.opcode === 13) {
@@ -1978,7 +2160,8 @@ export class TearlamentsPilot {
         const reserveScheiren = this.summonTarget === M.baronne && body.code === M.scheiren && has(M.redoer, 64);
         return expend(body) - (reserveScheiren ? 500 : 0) +
           (this.materialPlan.some(x => slot(x, body)) ? 10000 : 0);
-      });
+      }) ?? (p.mode === 0 && p.max === 0 && p.mandatory?.length && p.mandatory.length >= (p.min ?? 0)
+        ? solveSelectSum({ ...p, cards: [], min: 0 }) : undefined);
       if (indices && p.cancelable) {
         const group = [...(p.mandatory ?? []), ...indices.map(i => p.cards![i])].map(detail);
         if (group.some(activeWinda) || losesLastTear(group)) return emit({ cancel: true }, 'preserve field locks');
@@ -2017,18 +2200,6 @@ export class TearlamentsPilot {
     }
 
     if (p.opcode === 21) {
-      // Chain blocking: put highest-value monster triggers (Kitkallos/fusers/millers/Diviner) as CL1/CL2 and shield with Spell/Trap/Shaddoll at the end of the chain
-      const chainOrderScore = (c: Card) => {
-        const id = c.code;
-        if (id === M.kitkallos) return 500;
-        if (fusers.has(id)) return 450;
-        if (millers.has(id)) return 420;
-        if (id === M.diviner || id === M.reinoheart || id === M.eva) return 380;
-        if (id === M.kaleido || id === M.rulkallos) return 300;
-        if (id === M.scream || id === M.sulliek || id === M.perlereino) return 100;
-        if (shaddolls.has(id)) return 150;
-        return 200;
-      };
       const ordered = (p.cards ?? [])
         .map((c, i) => ({ i, v: chainOrderScore(detail(c)) }))
         .sort((a, b) => b.v - a.v)
@@ -2076,7 +2247,7 @@ export class TearlamentsPilot {
         if (targets.length) {
           const ids = targets.map(c => c.code);
           const plan = fusionPlan(ids, fixed);
-          if (!plan && p.cancelable) return emit({ cancel: true }, 'no safe fusion group');
+          if ((!plan || plan.value <= 0) && p.cancelable) return emit({ cancel: true }, 'no safe fusion group');
           // A sparse snapshot may omit a legal partner. Prefer an unmodeled
           // native offer to a recipe known to consume the last Kit or a CL1 source.
           const target = plan?.target ?? ids.map(id => ({
@@ -2110,7 +2281,7 @@ export class TearlamentsPilot {
             (p.opcode === 26 || this.hint === 513 || p.code === M.zeus)) return zeusMaterial(c);
         const summon = selectingIP ? this.summonTarget : p.code ?? this.summonTarget;
         if (loc === 4 && summon !== undefined && (source === summon || selectingIP || this.hint === 533 || this.hint === 513) &&
-            this.materialPlan.some(x => slot(x, c))) return 10000 + materialValue(summon, c);
+            this.materialPlan.some(x => slot(x, c))) return 10000 + (id === M.ip ? 6000 : materialValue(summon, c));
         if (loc === 4 && (this.hint === 513 || source === summon && sourceLocation === 64 || p.code === summon) &&
             (summon === M.redoer || summon === M.dweller)) {
           return materialValue(summon, c);
@@ -2139,7 +2310,7 @@ export class TearlamentsPilot {
             if (id === M.agido && !has(M.agido, 2)) return 2000;
             return ownSearchValue(c);
           }
-          if (loc === 2) return ownDiscardValue(c);
+          if (loc === 2) return activationCostValue(c, 'cost-discard');
           if (loc === 16) {
             // Activation pays the shuffler first, which may reindex every
             // grave address. Re-score the offered instances for the same goal.
@@ -2167,6 +2338,11 @@ export class TearlamentsPilot {
           }
         }
 
+        if (source === M.terraforming) return id === M.perlereino && !has(id, 8) ? 3500 : ownSearchValue(c);
+        if (source === M.wraitsoth) return loc === 1 ? id === M.fenrir && !has(id, 2) && !has(id, 4) ? 3400 : ownSearchValue(c) : remove(c);
+        if (source === M.heartbeat) return loc === 16 ? ownSearchValue(c) : loc === 2 ? effectSendValue(c) : returnValue(c);
+        if (source === M.sprind && (sourceEffect === 1 || loc === 4 || (loc & 128)))
+          return loc & 128 ? moveValue(c, 'xyz-detach-cost') : returnValue(c);
         // Perlereino / N'tss / Baronne / Kaleido / Shaddoll Dragon removal
         if (source === M.perlereino) return loc === 1 ? ownSearchValue(c) : perlereinoPop(c);
         if (source === M.baronne && sourceEffect === 2) return baronneRevival(c);
@@ -2180,13 +2356,13 @@ export class TearlamentsPilot {
         if (source === M.sulliek) {
           if (loc === 1 && c.controller === 0) return ownSearchValue(c);
           if (loc !== 4) return -3000;
-          return c.controller === 1 ? publicChainNegationTargetValue(c, frame) : sulliekCost(c);
+          return c.controller === 1 ? publicChainNegationTargetValue(c, frame) : sulliekSendValue(c);
         }
         if (source === M.stapelia) return c.controller === 1 ? publicChainNegationTargetValue(c, frame) : -3000;
 
         // Dweller detach: prefer Mudora/Keldo into GY for instant shuffler disruption!
         if (source === M.dweller) return this.knownWater.has(id) || c.attribute === 2 ? -500 :
-          shufflers.has(id) ? 3000 : id === M.eva ? 2500 : millers.has(id) ? 2000 : 1000;
+          shufflers.has(id) ? 3000 : moveValue(c, 'xyz-detach-cost');
 
         // No-Banlist spell selections
         if (source === M.painfulChoice) {
@@ -2194,7 +2370,7 @@ export class TearlamentsPilot {
           const firstIdx = (p.cards ?? []).findIndex(x => detail(x).code === id);
           const dupPenalty = firstIdx !== -1 && p.cards?.[firstIdx] !== raw ? -2500 : 0;
           if (allFusersUsed) return (id === M.diviner && has(M.elf, 4) ? 2350 : ownMillSendValue(c)) + dupPenalty;
-          if (millers.has(id) && !used(id, 0) && !used(id, 1)) return 3200 + dupPenalty;
+          if (liveMiller(id)) return 3200 + dupPenalty;
           if (fusers.has(id) && !fuserUsedInGy(id)) return 3100 + dupPenalty;
           if (id === M.tearKashtira) return 2900 + dupPenalty;
           if (shufflers.has(id)) return 2700 + dupPenalty;
@@ -2202,38 +2378,40 @@ export class TearlamentsPilot {
           if (id === M.beast || id === M.reinoheart) return 2300 + dupPenalty;
           return 1000 + dupPenalty;
         }
-        if (source === M.gracefulCharity) return ownDiscardValue(c);
-        if (source === M.instantFusion) return id === M.kitkallos ? 4000 : id === M.winda ? 2000 : 1500;
+        if (source === M.gracefulCharity) return moveValue(c, 'effect-discard');
+        if (source === M.instantFusion) return instantValue(id);
 
         // Modern engine selections
         if (source === M.kingsSarc) {
           if(sourceEffect===1)return c.controller===1?sendBattleTarget(c):-1000;
-          if (loc === 2) return ownDiscardValue(c);
+          if (loc === 2) return activationCostValue(c);
           if (loc === 1) return id === M.hapi ? 2800 : id === M.duamutef ? 2600 : id === M.imsety ? 2500 : id === M.qebehsenuef ? 2400 : 1000;
         }
         if (source === M.imsety) return sourceEffect === 1 ? c.controller === 1 ? sendBattleTarget(c) : -1000 :
-          loc === 2 ? ownDiscardValue(c) : ownSearchValue(c);
+          loc === 2 ? activationCostValue(c) : ownSearchValue(c);
         if (source === M.hapi) return hapiRecovery(c);
         if (source === M.foolish || source === M.foolishGoods || source === M.sprind || source === M.squamata) return ownMillSendValue(c);
         if (source === M.trivikarma) return ownSearchValue(c);
         if (source === M.fenrir) {
           if (loc === 1) return id === M.tearKashtira ? 3000 : 2000;
-          return c.controller === 1 ? publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'banish' }) : -3000;
+          return c.controller === 1 ? publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'banishFaceDown' }) : -3000;
         }
         if (source === M.tearKashtira) {
+          if (!isKashtiraOrTear(c)) return -5000;
           if (chain.some(e => e.owner === 0 && isPendingGraveSource(e, c))) return -5000;
           if (id === M.kitkallos && has(M.rulkallos, 64) || id === M.merrli && kitReady && merrliReady) return -3500;
           if (fusers.has(id) && !fuserUsedInGy(id)) return -2000;
           return loc === 16 ? 2500 : 1000 - ownSearchValue(c) / 10;
         }
-        if (source === M.cryme || source === M.grapha) return loc === 2 ? ownDiscardValue(c) : 2000;
+        if (source === M.cryme) return loc === 2 ? effectSendValue(c) : 2000;
+        if (source === M.grapha) return loc === 2 ? moveValue(c, 'effect-discard') : 2000;
         if (source === M.metanoise) {
           if (c.controller === 1) return publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'destroy' });
           if (loc === 1) return ownMillSendValue(c);
           return ownSearchValue(c);
         }
         if (source === M.snow) {
-          if (c.controller === 1 && loc === 4) return publicFieldRemovalValue(c, this.enemyUsed, { ...frame, mode: 'destroy' });
+          if (sourceLocation === 4) return c.controller === 1 ? publicChainNegationTargetValue(c, frame) : -5000;
           // Banish 7 cost: prefer GY trash, avoid banishing unused fusers/shufflers/hand cards
           const baseLoc = loc === 16 ? 2000 : loc === 2 ? 200 : -2000;
           if (shufflers.has(id) || (fusers.has(id) && !fuserUsedInGy(id))) return baseLoc - 1500;
@@ -2241,12 +2419,12 @@ export class TearlamentsPilot {
         }
         if (source === M.sp) return sourceEffect === 1 ? spTemporaryValue(c, this.spFirst) : spPermanentValue(c);
         if (source === M.superPoly) {
-          if (loc === 2) return ownDiscardValue(c);
+          if (loc === 2) return activationCostValue(c, 'cost-discard');
           if (loc === 64) return superPolyPlans().find(x=>x.target===id)?.value??-5000;
           const selected=p.selected??[];
           const plan=superPolyPlans([...(p.cards??[]).map(detail),...selected.map(detail)]).find(x=>
             (this.superPolyTarget===undefined||x.target===this.superPolyTarget)&&selected.every(y=>x.cards.some(z=>slot(y,z))));
-          return (plan?.cards.some(x=>slot(x,c))?5000:0)+(c.controller===1?4000+sendBattleTarget(c):bosses.has(id)?-5000:sulliekCost(c));
+          return (plan?.cards.some(x=>slot(x,c))?5000:0)+(c.controller===1?4000+sendBattleTarget(c):bosses.has(id)?-5000:sulliekSendValue(c));
         }
         if (source !== undefined && (bystials.has(source) || source === M.lubellion || source === M.regained)) {
           if (loc === 16 && c.controller === 1) return enemyGraveThreat(c) + 2000;
@@ -2254,7 +2432,7 @@ export class TearlamentsPilot {
           if (loc === 1) return id === M.magnamhut ? 2800 : id === M.druiswurm ? 2600 : id === M.saronir ? 2400 : id === M.lubellion ? 2500 : 1500;
         }
         if (source === M.redoer) {
-          if(this.hint===519) {
+          if (this.hint === 519 || loc & 128) {
             const kind=overlayType(id,c.type);
             if(p.selected?.some(x=>overlayType(x.code,x.type)===kind))return -1000;
             const body=field.find(x=>x.code===M.redoer&&x.sequence===(resolving?.sequence??this.active?.sequence))??field.find(x=>x.code===M.redoer);
@@ -2262,17 +2440,27 @@ export class TearlamentsPilot {
           }
           return c.controller===1?publicFieldRemovalValue(c,this.enemyUsed,{...frame,mode:'return'}):-1000;
         }
+        if (source === M.zombieVampire && loc & 128) return moveValue(c, 'xyz-detach-cost');
         if (source === M.zombieVampire) return (c.controller === 0 ? 1500 : 1000) + (tearMonsters.has(id) ? 1500 : (c.attack ?? 0) / 5);
 
         // Diviner / Reinoheart / Scheiren / Orange / Green / Eva / Elf
         if (source === M.diviner) {
-          if (millers.has(id) && !used(id, 1) && !allFusersUsed && !this.enemyDwellerActive &&
-              !(graveMatchup && terminal && !this.ownDwellerActive)) return 3000;
+          const diviner = field.find(x => x.code === M.diviner && x.sequence === (resolving?.sequence ?? this.active?.sequence));
+          const gain = c.level ?? (id === M.ntss || millers.has(id) || shufflers.has(id) ? 4 : 0);
+          if (diviner && gain && has(M.baronne, 64) && !has(M.baronne, 4)) {
+            const tuner = { ...diviner, level: (diviner.level ?? 2) + gain };
+            const partners = spare.filter(x => x !== diviner && x.level && !((x.type ?? 0) & 0x1000));
+            const sum = solveSelectSum({ target: 10, mandatory: [tuner], cards: partners, min: 1 });
+            if (sum && !losesLastTear(sum.map(i => partners[i]))) return id === M.ntss ? 4000 : liveMiller(id) ? 3900 : 3700;
+          }
+          if (liveMiller(id)) return 3000;
+          if (millers.has(id) && !maliss && !state.counts && !allFusersUsed && !millLocked) return 2300;
           if (shufflers.has(id) && !liveShufflers.has(id)) return 2650;
           return ownMillSendValue(c);
         }
-        if (source === M.reinoheart) return loc === 1 ? ownMillSendValue(c) : ownDiscardValue(c);
-        if (source === M.scheiren || source === M.orange || source === M.green) return ownDiscardValue(c);
+        if (source === M.reinoheart) return loc === 1 ? ownMillSendValue(c) : effectSendValue(c);
+        if (source === M.scheiren) return effectSendValue(c);
+        if (source === M.orange || source === M.green) return activationCostValue(c);
         if (source === M.eva) return loc === 1 ? ownSearchValue(c) : (id === M.eva ? -1000 : 1000);
         if (source === M.elf) return elfValue(c);
         if (selectingIP && loc === 64) {
@@ -2283,11 +2471,23 @@ export class TearlamentsPilot {
         if (c.controller === 1) return remove(c);
         if (loc === 1) return ownSearchValue(c);
         if (loc === 64) return rank(c);
-        if (loc === 2) return ownDiscardValue(c);
+        if (loc === 2) return activationCostValue(c);
         if (loc === 4 || loc === 8) return expend(c);
         return 0;
       };
 
+      if (source === M.gracefulCharity && p.opcode === 15 && p.min === 2) {
+        let best = -Infinity, pair: number[] = [];
+        const cards = p.cards.map(detail);
+        for (const [i, a] of cards.entries()) for (let j = i + 1; j < cards.length; j++) {
+          const b = cards[j];
+          const names = new Set([a, b].filter(x => !millLocked && fusers.has(x.code) && !fuserUsedInGy(x.code)).map(x => x.code));
+          const score = moveValue(a, 'effect-discard') + moveValue(b, 'effect-discard') +
+            names.size * 1500 - (a.code === b.code && names.size ? 2100 : 0);
+          if (score > best) { best = score; pair = [i, j]; }
+        }
+        if (pair.length) return emit({ indices: pair }, 'discard distinct live fusion names by effect');
+      }
       const ranked = p.cards.map((c, i) => ({ c, i, v: value(c) })).sort((a, b) => b.v - a.v);
       if (source !== undefined && shufflers.has(source) && ranked[0].c.location === 16 &&
           ranked[0].v <= 0 && p.cancelable) return emit({ cancel: true }, 'no beneficial shuffle target');
@@ -2299,7 +2499,7 @@ export class TearlamentsPilot {
         this.materialPlan=linkPlan(this.summonTarget,{sequence:resolving?.sequence??this.active?.sequence})??[];
       }
       if(source===M.superPoly&&ranked[0]?.c.location===64)this.superPolyTarget=ranked[0].c.code;
-      if(source===M.redoer&&this.hint===519){
+      if (source === M.redoer && (this.hint === 519 || ranked.every(x => x.c.location & 128))) {
         const kinds=new Set<number>();
         const valuable=ranked.filter(({c,v})=>{
           const kind=overlayType(c.code,c.type);

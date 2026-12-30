@@ -1190,7 +1190,7 @@ export class OrcustPilot {
         const value = Math.max(stormValue(false), stormValue(true));
         return ours && !own.some(x => [4, 8].includes(x.location) && face(x)) && value >= 45 ? 370 + value / 20 : -1;
       }
-      const board = boardSpellScore(c, frame, { drawLocked: this.drawLocked, drawProhibited: false, ownValue: x => -ownDiscardValue(x) });
+      const board = boardSpellScore(c, frame, { drawLocked: this.drawLocked, drawProhibited: false, ownFieldLoss: x => 40 + Math.max(0, x.attack ?? 0) / 50 });
       if (board !== undefined) return board;
       const trap = controlTrapScore(c, frame, bosses, starters, 0, this.pendingSummon && detail(this.pendingSummon), this.recentSummon);
       if (trap !== undefined) return trap;

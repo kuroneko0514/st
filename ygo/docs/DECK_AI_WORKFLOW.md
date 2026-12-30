@@ -136,6 +136,32 @@
 2. **契约型路线 Pilot 协调**：若本家像 `MalissReferencePilot.ts` 一样维护严格的分步展开契约（contract cursor），接入 `CardPolicy` 时需与契约指针协同（例如跳过本家正在记账的 `access-cost` 窗口，并在泛用选卡后同步推进 cursor），避免状态错位。
 3. **禁止跨 Pilot 互相导入**：新旧卡组复用泛用策略时，一律从上述 `Shared*Policy.ts` 导入，严禁直接从另一套 `*Pilot.ts` 引入辅助函数，防止浏览器端独立分包膨胀。
 
+## r003 铁律
+
+1. **每修一个真实战报错误，同时交付本家最小回归、根因修复、跨卡组不变量或审计规则。** 记录构筑、种子、席位、回合、原核提示与错误选择。复现时保留合法候选、原始索引、历史和公开信息。先证明旧版本失败，再验证修复和相反条件下的行为。
+2. **共享层改动必须回归全部相关调用者。** 从 `PilotRegistry.ts` 和活跃构筑追踪调用链，覆盖发动、费用、选目标与后续提示。运行相关专精套件、通用协议、公平信息和[竞技不变量](../tests/pilot-competitive-invariants.test.mjs)。表示形式要分别验证单兵、队友可清场、禁攻或战破抗性、空场。只传敌场或把 `canAttackNow` 固定为假的调用者要单列，不能计入团队清场成功数。
+3. **共享策略不得静默覆盖专精斩杀与资源保留。** 有已承诺路线时用 `reservedEffects` 交还该效果的决策权，用 `protectedCards` 标出保留资源，并在各次提示传递相同约束。共享决策写明原因。战斗优先传入完整场面、`readyAttackers`、`enemyLP` 和 `directAttackLocked`。发动和选目标必须使用相同的移除方式、未结算连锁和本回合已用效果。芬里尔用 `banishFaceDown`，S:P 的两次效果分别用 `banish` 和 `temporaryBanish`。
+4. **费用与效果分开建模。** 用 `MoveKind` 区分费用、效果、超量拔素材、融合回收和连接素材。`boardSpellScore` 的 `ownFieldLoss` 是非负场面损失，禁止传入负弃牌评分。查次数用 `hasUsedEffect` 兼容新旧键。检查 `opcode 21` 排序时也要验证 `opcode 16` 的同时诱发候选。
+
+在仓库根目录执行以下命令。无参数审计只扫全库竞技静态规则。单 Pilot 的卡号、Lua 和构筑检查需另传 `--pilot` 与 `--decks`。
+
+```bash
+export NODE_OPTIONS=--experimental-transform-types
+.tools/node-v24.21.0/bin/node --test ygo/tests/pilot-competitive-invariants.test.mjs ygo/tests/pilot-protocol-contract.test.mjs ygo/tests/pilot-fair-info-invariance.test.mjs
+python3 ygo/tools/audit_pilot.py
+python3 ygo/tools/audit_pilot.py --pilot "$PILOT" --decks "$DECK" --rounds "$ROUND_DIR"
+```
+
+`boardSpellScore` 负号回调触发 `FAIL`。缺区域的手拼次数键和疑似遗漏 `opcode 16` 触发 `WARN`，逐条检查上下文。`--rounds` 的每个目录都要有 `summary.json` 和至少一局已完成、无重试和 Lua 错误、可解析的 `duel.json.gz`。缺失或损坏的已完成回放会令命令非零退出。`[REPLAY_GATES]` 输出 JSON，逐项记录 `opportunities`、`hits` 和 `status`。有命中即 `FAIL` 并非零退出。有机会且零命中才记 `PASS`。零机会记 `UNCOVERED`，报告中保留覆盖缺口并补定向样例。
+
+| 回放门禁 | 计数依据与失败条件 |
+| --- | --- |
+| `self_board_wipes` | 己方清场或发生己方破坏的有效连锁环。扣除补场与获得的牌后，己方净亏至少一张且对方无场面损失，排除已登记的收益来源。 |
+| `suicide_attacks` | 己方攻击对方攻击表示怪兽，结算时己方单方面战破且攻击力差至少 500。 |
+| `self_terminal_pops` | 己方效果破坏己方场上卡时，实际破坏了高攻额外终端或 `--boss-ids` 指定的怪兽。 |
+| `banish_donation` | 己方效果表侧除外对方卡，下一触发窗口同卡同槽从除外区发动。排除里侧除外和可确认的墓地连锁干扰。 |
+| `missed_lethal` | 原核提供直击，能对齐同一提示的当前攻击力、对方 LP 和回答。单击足够斩杀却选择主阶段二或结束。多步斩杀另做人工复盘。 |
+
 ## 低级错误双轨检测工作流（自动化检测＋启发式补充）
 
 每套新卡组从开发到封板，必须执行「**先自动化检测兜底，再启发式抽样复盘补充**」的双轨排查流程：
@@ -143,15 +169,13 @@
 ### 第一轨：自动化检测（开跑前＋每轮盲测后必跑）
 1. **静态与 Lua 硬契约前置核验**：构建 `CARDS_MANIFEST.md` 与编写 Pilot 时，除核对 `cards.cdb` 文本与 `audit_pilot.py` 静态门禁外，对多效果卡、改名卡和自肃卡应核查 `script.zip` 中的 Lua 源码（`aux.Stringid` 效果编号、`EFFECT_CHANGE_CODE` 生效区域、`EFFECT_CANNOT_SPECIAL_SUMMON` 自肃范围），避免凭直觉猜协议或 OCG 规则。
 2. **全量通用协议契约测试**：开跑前、修改共享层/适配器后与封板前，必须运行 `ygo/tests/pilot-protocol-contract.test.mjs`，确认全部已注册 Pilot 通过双席位原生消息流、异画归一化、`opcode 20` 加权祭品与 `opcode 23` `SELECT_SUM` 边界契约检查。
-3. **通用回放红线扫描**：每轮 320 局盲测后，必须执行 `audit_pilot.py --rounds` 并在回放中重点排查以下通用异常：
-   - 已有硬红线：`yubel_hits`（反伤自杀）、`defaults`（`default effectYn` / `option default[0]`）、`boss_hits`（己方大怪自吃/自爆）；
-   - 扩展自坑信号：**己方自清场**（己方发动卡后同连锁己方场上净少 ≥ 2 张且对方少 0 张）、**对手 Draw/Standby Phase 无意义早交陷阱**、**Turn 1 主动高额效果自伤或回合末自爆**、**意图背离**（发动融合/检索后实际落地的是策略里本身给负分的兜底怪兽）。
+3. **通用回放红线扫描**。每轮盲测后执行上面的 `--rounds` 命令。除 r003 表中五项外，`yubel_hits`、`self_negates`、`invalid_games`、`imperm_column_hits` 也会导致非零退出。`defaults`、`boss_hits`、抽卡税下过展、墓指错位、无效后继续付费、终端作费用属于人工复核线索，单独列出处理结论。
 4. **局面价值骤降 Top-K 定位**：对败局按单步动作前后的局面差值（场攻、阻抗、手牌、LP 与对手威胁）排序，优先查看骤降最严重的 Top 样本，快速锁定高频硬伤。
 
 ### 第二轨：启发式复盘补充（弥补自动检测的天然盲区）
 自动化检测无法穷尽所有 OCG 细微规则（如场上/墓地卡名变化导致字段丢失）、多步展开断档、特定副轴联动缺失或先后手资源留存失衡。因此**不能以自动门禁全绿代替人工复盘**：
 - 只要任意构筑流派胜率偏低、核心 Boss 出场率异常、或某梯队出现鸭蛋，必须人工抽查该流派的 Turn 1/2 完整决策链与败局回放，结合卡组机制做启发式诊断；
-- 每通过启发式复盘揪出一个具体低级错误，必须同步完成三件事：① 修复策略代码；② 补充最小回归单元测试；③ 若属于跨卡组共性坑，反哺沉淀到 `SharedPilotGuardrails.ts`、`audit_pilot.py` 或 `pilot-protocol-contract.test.mjs` 检测规则中。
+- 启发式复盘发现的每个真实错误也执行 r003 三项交付要求。
 
 白银城的[镜像实验入口](../experiments/labrynth/README.md)说明准备和审计命令，[跨卡组入口](../experiments/labrynth/cross.py)提供固定构筑对多种 WindBot 的批次，[相剑多构筑实验](../experiments/swordsoul/VARIANTS.md)可作为第三阶段的参数和结果组织参考。运行前可在仓库根目录查看当前入口参数。
 
