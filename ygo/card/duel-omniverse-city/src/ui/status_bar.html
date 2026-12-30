@@ -1333,8 +1333,82 @@
   .fer-mode-desc {
     font-size: 11.5px; line-height: 1.5; color: var(--sub); letter-spacing: 0.03em;
   }
+  .fer-bgm-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; margin-bottom: 10px;
+    border: 1px solid rgba(184, 243, 255, 0.22);
+    background: rgba(3, 18, 50, 0.72);
+    font-size: 12px; letter-spacing: 0.04em;
+  }
+  .fer-bgm-now { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+  .fer-bgm-now b { color: var(--aqua); font-weight: 600; }
+  .fer-bgm-vol-wrap {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 4px; margin-bottom: 8px;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.16);
+    font-size: 12.5px;
+  }
+  .fer-bgm-vol-wrap input[type="range"] { flex: 1; min-width: 120px; accent-color: #dfca6f; }
+  .fer-bgm-tools { display: grid; gap: 8px; margin-bottom: 10px; }
+  .fer-bgm-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fer-bgm-cat-btn,
+  .fer-bgm-mini-btn {
+    border: 1px solid rgba(184, 243, 255, 0.28);
+    background: rgba(184, 243, 255, 0.06);
+    color: var(--text);
+    padding: 4px 10px;
+    font-size: 11.5px; letter-spacing: 0.04em; cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  }
+  .fer-bgm-cat-btn:hover,
+  .fer-bgm-mini-btn:hover { border-color: var(--aqua); background: rgba(184, 243, 255, 0.14); }
+  .fer-bgm-cat-btn.active {
+    border-color: var(--aqua); background: rgba(103, 224, 255, 0.18); color: var(--white); font-weight: 600;
+  }
+  .fer-bgm-mini-btn.stop {
+    border-color: rgba(243, 223, 133, 0.62); color: var(--gold-text); background: rgba(243, 223, 133, 0.12);
+  }
+  .fer-bgm-mini-btn.pin.active {
+    border-color: var(--gold-text); background: var(--gold-bar); color: var(--gold-ink); font-weight: 700;
+  }
+  .fer-bgm-mini-btn.playing {
+    border-color: var(--aqua); background: rgba(56, 189, 248, 0.26); color: #ffffff; font-weight: 600;
+  }
+  .fer-bgm-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+  }
+  .fer-bgm-card {
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 10px 11px;
+    border: 1px solid rgba(184, 243, 255, 0.20);
+    background: linear-gradient(180deg, rgba(8, 30, 74, 0.56), rgba(3, 16, 44, 0.72));
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .fer-bgm-card.fixed {
+    border-color: var(--gold-text);
+    box-shadow: 0 0 0 1px rgba(243, 223, 133, 0.45);
+    background: rgba(243, 223, 133, 0.09);
+  }
+  .fer-bgm-card.playing {
+    border-color: var(--aqua);
+    box-shadow: 0 0 14px rgba(103, 224, 255, 0.22);
+  }
+  .fer-bgm-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .fer-bgm-card-meta { min-width: 0; display: grid; gap: 2px; }
+  .fer-bgm-card-name {
+    font-family: var(--font-serif); font-size: 13px; font-weight: 500; color: var(--white);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .fer-bgm-card-sub {
+    font-size: 11px; color: var(--sub);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .fer-bgm-stages { display: flex; flex-wrap: wrap; gap: 5px; }
   @media (max-width: 520px) {
     .fer-mode-grid { grid-template-columns: 1fr; }
+    .fer-bgm-list { grid-template-columns: 1fr; }
   }
 
   .fer-modal-foot {
@@ -1740,6 +1814,7 @@
       <div class="fer-tabs" id="appTabs" role="tablist">
         <button class="fer-tab-btn active" type="button" data-apptab="near">我方外观</button>
         <button class="fer-tab-btn" type="button" data-apptab="far">对方外观</button>
+        <button class="fer-tab-btn" type="button" data-apptab="bgm">背景音乐</button>
         <button class="fer-tab-btn" type="button" data-apptab="fx">演出与战报</button>
       </div>
       <input class="fer-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
@@ -2034,6 +2109,227 @@
     }
   }
 
+  var BGM_SETTINGS_KEY = 'mdpro3-bgm-settings';
+  var BGM_FALLBACK_BASE = 'https://assets.kuroneko521.cc.cd/releases/w11-ff406fc8ce02ff87f06e40f0/assets/audio/bgm/';
+  var bgmResolvedBaseUrl = '';
+  var bgmBasePromise = null;
+  var bgmAudio = null;
+  var bgmPreviewTrack = '';
+  var bgmPreviewLabel = '';
+  var bgmPreviewStatus = '';
+  var bgmPreviewToken = 0;
+  var bgmCategoryFilter = 'all';
+  var bgmSearchQuery = '';
+  var DEFAULT_BGM_SETS = (function () {
+    var T3 = ['常态', '王牌', '高潮'], T2 = ['前半', '高潮'], T1 = ['全曲'];
+    function s(n) {
+      var k = String(n < 10 ? '0' + n : n);
+      return ['BGM_DUEL_NORMAL_' + k, 'BGM_DUEL_KEYCARD_' + k, 'BGM_DUEL_CLIMAX_' + k];
+    }
+    return [
+      { id: 'std_01', name: '标准决斗 01', sub: '森林 / 未界域 / 樱色森林 / 白雪森林', cat: 'standard', tracks: s(1), stages: T3 },
+      { id: 'std_02', name: '标准决斗 02', sub: '魔导书廊 / 齿轮镇 / 教导圣堂', cat: 'standard', tracks: s(2), stages: T3 },
+      { id: 'std_03', name: '标准决斗 03', sub: '仪式之间 / 荒野的神殿', cat: 'standard', tracks: s(3), stages: T3 },
+      { id: 'std_04', name: '标准决斗 04', sub: '火山 / 星遗物沉眠的废墟', cat: 'standard', tracks: s(4), stages: T3 },
+      { id: 'std_05', name: '标准决斗 05', sub: '异国首都', cat: 'standard', tracks: s(5), stages: T3 },
+      { id: 'std_06', name: '标准决斗 06', sub: '生机盎然的碧蓝大海 / 辉石洞窟', cat: 'standard', tracks: s(6), stages: T3 },
+      { id: 'std_07', name: '标准决斗 07', sub: '夜晚的摩天楼', cat: 'standard', tracks: s(7), stages: T3 },
+      { id: 'std_08', name: '标准决斗 08', sub: '日本第一高中生决胜赛', cat: 'standard', tracks: s(8), stages: T3 },
+      { id: 'std_09', name: '标准决斗 09', sub: '魔幻甜点・城堡 / 鬼计之馆', cat: 'standard', tracks: s(9), stages: T3 },
+      { id: 'std_10', name: '标准决斗 10', sub: '经典决斗曲 10', cat: 'standard', tracks: s(10), stages: T3 },
+      { id: 'std_11', name: '标准决斗 11', sub: '北斗天熊・大舀取号 / 电子足球', cat: 'standard', tracks: s(11), stages: T3 },
+      { id: 'std_12', name: '标准决斗 12', sub: '突异变种研究所 / 六世坏 / 罪宝遗迹 / 电脑宇宙', cat: 'standard', tracks: s(12), stages: T3 },
+      { id: 'std_13', name: '标准决斗 13', sub: '相剑的灵峰', cat: 'standard', tracks: s(13), stages: T3 },
+      { id: 'std_14', name: '标准决斗 14', sub: '恶魔宫殿', cat: 'standard', tracks: s(14), stages: T3 },
+      { id: 'std_15', name: '标准决斗 15', sub: '冰封的世界 / 虫惑魔森林', cat: 'standard', tracks: s(15), stages: T3 },
+      { id: 'std_16', name: '标准决斗 16', sub: '古代决斗回忆 / 苏醒的天空殿 / 青眼的灵堂', cat: 'standard', tracks: s(16), stages: T3 },
+      { id: 'f_01', name: '邪恶★双子', sub: 'F01 · 单曲循环', cat: 'theme', tracks: ['BGM_DUEL_F01_ALL'], stages: T1 },
+      { id: 'f_02', name: '失落世界', sub: 'F02 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F02_PHASE_A', 'BGM_DUEL_F02_PHASE_B'], stages: T2 },
+      { id: 'f_03', name: '闪略行动模拟区域（闪刀姬）', sub: 'F03 · 三段', cat: 'theme', tracks: ['BGM_DUEL_F03_PHASE_A', 'BGM_DUEL_F03_PHASE_B', 'BGM_DUEL_F03_PHASE_C'], stages: T3 },
+      { id: 'f_04', name: '烙印剧城 惨绝戏', sub: 'F04 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F04_PHASE_A', 'BGM_DUEL_F04_PHASE_B'], stages: T2 },
+      { id: 'f_05', name: '无数生命长眠的墓地', sub: 'F05 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F05_PHASE_A', 'BGM_DUEL_F05_PHASE_B'], stages: T2 },
+      { id: 'f_06', name: '主题决斗场地 F06', sub: 'F06 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F06_PHASE_A', 'BGM_DUEL_F06_PHASE_B'], stages: T2 },
+      { id: 'f_07', name: '足球场', sub: 'F07 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F07_PHASE_A', 'BGM_DUEL_F07_PHASE_B'], stages: T2 },
+      { id: 'f_08', name: '白银的迷宫城・拉比丽斯', sub: 'F08 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F08_PHASE_A', 'BGM_DUEL_F08_PHASE_B'], stages: T2 },
+      { id: 'f_09', name: '“K9刑侦案件”', sub: 'F09 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F09_PHASE_A', 'BGM_DUEL_F09_PHASE_B'], stages: T2 },
+      { id: 'f_10', name: '霓虹闪烁的未来都市', sub: 'F10 · 三段', cat: 'theme', tracks: ['BGM_DUEL_F10_PHASE_A', 'BGM_DUEL_F10_PHASE_B', 'BGM_DUEL_F10_PHASE_C'], stages: T3 },
+      { id: 'f_11', name: '妖精领域圣咏花园', sub: 'F11 · 双段', cat: 'theme', tracks: ['BGM_DUEL_F11_PHASE_A', 'BGM_DUEL_F11_PHASE_B'], stages: T2 },
+      { id: 'rate_01', name: '排位决斗专属 (RATE01)', sub: '全场地 5% 彩蛋曲', cat: 'event', tracks: ['BGM_DUEL_RATE01_NORMAL', 'BGM_DUEL_RATE01_KEYCARD', 'BGM_DUEL_RATE01_CLIMAX'], stages: T3 },
+      { id: 'dc_01', name: '决斗者杯 01 (DC01)', sub: '角斗场活动池', cat: 'event', tracks: ['BGM_DUEL_DC01_NORMAL', 'BGM_DUEL_DC01_KEYCARD', 'BGM_DUEL_DC01_CLIMAX'], stages: T3 },
+      { id: 'dc_02', name: '决斗者杯 02 (DC02)', sub: '角斗场活动池', cat: 'event', tracks: ['BGM_DUEL_DC02_NORMAL', 'BGM_DUEL_DC02_KEYCARD', 'BGM_DUEL_DC02_CLIMAX'], stages: T3 },
+      { id: 'ex_01', name: '电脑宇宙 EX 01', sub: '单曲循环', cat: 'event', tracks: ['BGM_DUEL_EX_01'], stages: T1 },
+      { id: 'ex_02', name: '角斗场 EX 02', sub: '三段', cat: 'event', tracks: ['BGM_DUEL_EX_02_NORMAL', 'BGM_DUEL_EX_02_KEYCARD', 'BGM_DUEL_EX_02_CLIMAX'], stages: T3 },
+      { id: 'ex_03', name: 'WCS 世界赛 (EX 03)', sub: 'WCS 场地专属', cat: 'event', tracks: ['BGM_DUEL_EX_03_NORMAL', 'BGM_DUEL_EX_03_KEYCARD', 'BGM_DUEL_EX_03_CLIMAX'], stages: T3 },
+      { id: 'ex_04', name: '角斗场 EX 04', sub: '三段', cat: 'event', tracks: ['BGM_DUEL_EX_04_NORMAL', 'BGM_DUEL_EX_04_KEYCARD', 'BGM_DUEL_EX_04_CLIMAX'], stages: T3 },
+      { id: 'ex_05', name: '角斗场 EX 05', sub: '三段', cat: 'event', tracks: ['BGM_DUEL_EX_05_NORMAL', 'BGM_DUEL_EX_05_KEYCARD', 'BGM_DUEL_EX_05_CLIMAX'], stages: T3 },
+      { id: 'ex_06', name: '角斗场 EX 06', sub: '单曲循环', cat: 'event', tracks: ['BGM_DUEL_EX_06_ALL'], stages: T1 },
+      { id: 'ex_07', name: '角斗场 EX 07', sub: '双段', cat: 'event', tracks: ['BGM_DUEL_EX_07_PHASE_A', 'BGM_DUEL_EX_07_PHASE_B'], stages: T2 },
+      { id: 'ex_08', name: 'WCS 2025 (EX 08)', sub: '单曲循环', cat: 'event', tracks: ['BGM_DUEL_EX_08_ALL'], stages: T1 },
+      { id: 'ex_09', name: '同调杯 (EX 09)', sub: '双段', cat: 'event', tracks: ['BGM_DUEL_EX_09_PHASE_A', 'BGM_DUEL_EX_09_PHASE_B'], stages: T2 },
+      { id: 'ex_10', name: '角斗场 EX 10', sub: '三段', cat: 'event', tracks: ['BGM_DUEL_EX_10_NORMAL', 'BGM_DUEL_EX_10_KEYCARD', 'BGM_DUEL_EX_10_CLIMAX'], stages: T3 }
+    ];
+  })();
+
+  function getBgmSets() {
+    return (appCatalog && appCatalog.bgm && Array.isArray(appCatalog.bgm.sets) && appCatalog.bgm.sets.length)
+      ? appCatalog.bgm.sets
+      : DEFAULT_BGM_SETS;
+  }
+  function getBgmLoops() {
+    return (appCatalog && appCatalog.bgm && appCatalog.bgm.loops) ? appCatalog.bgm.loops : {};
+  }
+  function getBgmPref() {
+    var d = { mode: 'balanced', fixedSetId: 'std_03' };
+    var v = lsRead(BGM_SETTINGS_KEY, null);
+    if (!v || typeof v !== 'object') return d;
+    var mode = (v.mode === 'balanced' || v.mode === 'player' || v.mode === 'opponent' || v.mode === 'fixed') ? v.mode : 'balanced';
+    var sets = getBgmSets();
+    var fixedSetId = typeof v.fixedSetId === 'string' && sets.some(function (s) { return s.id === v.fixedSetId; }) ? v.fixedSetId : 'std_03';
+    return { mode: mode, fixedSetId: fixedSetId };
+  }
+  function saveBgmPref(next) {
+    var cur = getBgmPref();
+    var merged = Object.assign({}, cur, next || {});
+    lsWrite(BGM_SETTINGS_KEY, merged);
+    return merged;
+  }
+  function getBgmVolume() {
+    try {
+      var raw = localStorage.getItem('mdpro3_bgm_volume');
+      if (raw !== null) {
+        var n = parseFloat(raw);
+        if (Number.isFinite(n) && n >= 0 && n <= 1) return n;
+      }
+    } catch (_e) {}
+    return 0.7;
+  }
+  function setBgmVolume(vol) {
+    var clamped = Math.max(0, Math.min(1, Number(vol)));
+    if (!Number.isFinite(clamped)) return;
+    try { localStorage.setItem('mdpro3_bgm_volume', clamped.toFixed(2)); } catch (_e) {}
+    if (bgmAudio && !getBgmMuted()) bgmAudio.volume = clamped;
+    appSaveStatus.textContent = '✓ 已保存 BGM 音量（' + Math.round(clamped * 100) + '%）';
+  }
+  function getBgmMuted() {
+    try { return localStorage.getItem('mdpro3_bgm_muted') === 'true'; } catch (_e) { return false; }
+  }
+  function setBgmMuted(muted) {
+    var flag = Boolean(muted);
+    try { localStorage.setItem('mdpro3_bgm_muted', String(flag)); } catch (_e) {}
+    if (bgmAudio) bgmAudio.volume = flag ? 0 : getBgmVolume();
+    appSaveStatus.textContent = flag ? '✓ 已静音 BGM' : '✓ 已开启 BGM';
+  }
+  function resolveBgmBaseUrl() {
+    if (bgmResolvedBaseUrl) return Promise.resolve(bgmResolvedBaseUrl);
+    if (bgmBasePromise) return bgmBasePromise;
+    var fallback = (appCatalog && appCatalog.bgm && appCatalog.bgm.baseUrl) || BGM_FALLBACK_BASE;
+    var manifestUrl = '';
+    try {
+      var hosts = [window, window.parent, window.top];
+      for (var i = 0; i < hosts.length; i++) {
+        var st = hosts[i] && hosts[i].SillyTavern;
+        if (st && typeof st.getContext === 'function') {
+          var ctx = st.getContext();
+          var ext = ctx && ctx.extensionSettings && ctx.extensionSettings['mdpro3-duel'];
+          if (ext && typeof ext.manifestURL === 'string' && /^https?:\/\//i.test(ext.manifestURL)) {
+            manifestUrl = ext.manifestURL;
+            break;
+          }
+        }
+      }
+    } catch (_e) {}
+    if (!manifestUrl) {
+      bgmResolvedBaseUrl = fallback;
+      return Promise.resolve(bgmResolvedBaseUrl);
+    }
+    bgmBasePromise = fetch(manifestUrl, { cache: 'default', mode: 'cors', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (desc) {
+        if (desc && desc.roots && desc.roots.assets) {
+          var assetsRoot = new URL(desc.roots.assets, manifestUrl).href;
+          if (!assetsRoot.endsWith('/')) assetsRoot += '/';
+          bgmResolvedBaseUrl = assetsRoot + 'audio/bgm/';
+          return bgmResolvedBaseUrl;
+        }
+        bgmResolvedBaseUrl = fallback;
+        return bgmResolvedBaseUrl;
+      })
+      .catch(function () {
+        bgmResolvedBaseUrl = fallback;
+        return bgmResolvedBaseUrl;
+      });
+    return bgmBasePromise;
+  }
+  function stopBgmPreview(rerender) {
+    bgmPreviewToken++;
+    bgmPreviewTrack = '';
+    bgmPreviewLabel = '';
+    bgmPreviewStatus = '';
+    if (bgmAudio) {
+      try {
+        bgmAudio.pause();
+        bgmAudio.removeAttribute('src');
+        bgmAudio.load();
+      } catch (_e) {}
+    }
+    if (rerender && appTab === 'bgm' && !appCategory) renderAppearanceView();
+  }
+  function ensureBgmAudio() {
+    if (bgmAudio) return bgmAudio;
+    bgmAudio = new Audio();
+    bgmAudio.preload = 'none';
+    bgmAudio.addEventListener('timeupdate', function () {
+      if (!bgmAudio || !bgmPreviewTrack) return;
+      var lp = getBgmLoops()[bgmPreviewTrack];
+      if (lp && bgmAudio.currentTime > lp.end) {
+        bgmAudio.currentTime = lp.start;
+      }
+    });
+    bgmAudio.addEventListener('ended', function () {
+      if (!bgmAudio || !bgmPreviewTrack) return;
+      var lp = getBgmLoops()[bgmPreviewTrack];
+      bgmAudio.currentTime = lp ? lp.start : 0;
+      bgmAudio.play().catch(function () {});
+    });
+    return bgmAudio;
+  }
+  function previewBgmTrack(trackName, label) {
+    if (bgmPreviewTrack === trackName) {
+      stopBgmPreview(true);
+      return;
+    }
+    var token = ++bgmPreviewToken;
+    bgmPreviewTrack = trackName;
+    bgmPreviewLabel = label || trackName;
+    bgmPreviewStatus = 'loading';
+    if (getBgmMuted()) setBgmMuted(false);
+    if (getBgmVolume() === 0) setBgmVolume(0.5);
+    if (appTab === 'bgm' && !appCategory) renderAppearanceView();
+    resolveBgmBaseUrl().then(function (base) {
+      if (token !== bgmPreviewToken) return;
+      var audio = ensureBgmAudio();
+      audio.pause();
+      audio.src = base + encodeURIComponent(trackName) + '.ogg';
+      audio.currentTime = 0;
+      audio.volume = getBgmMuted() ? 0 : getBgmVolume();
+      var p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(function () {
+          if (token !== bgmPreviewToken) { audio.pause(); return; }
+          bgmPreviewStatus = 'playing';
+          if (appTab === 'bgm' && !appCategory) renderAppearanceView();
+        }, function () {
+          if (token !== bgmPreviewToken) return;
+          bgmPreviewStatus = 'error';
+          if (appTab === 'bgm' && !appCategory) renderAppearanceView();
+        });
+      } else {
+        bgmPreviewStatus = 'playing';
+        if (appTab === 'bgm' && !appCategory) renderAppearanceView();
+      }
+    });
+  }
+
   var REPORT_MODE_KEY = 'mdpro3-battle-report-mode';
   var REPORT_NOVEL_PREFIX = '战报演绎模式 · 全程小说演绎';
   var REPORT_SUMMARY_PREFIX = '战报演绎模式 · 终盘速接自由发挥';
@@ -2219,6 +2515,174 @@
     appTabs.style.display = 'flex';
     appSearch.style.display = 'none';
     appModalTitle.textContent = '决斗外观整备';
+
+    if (appTab === 'bgm') {
+      var bgmPref = getBgmPref();
+      var bgmVolPct = Math.round(getBgmVolume() * 100);
+      var bgmMuted = getBgmMuted();
+      var allSets = getBgmSets();
+      var modes = [
+        { id: 'balanced', name: '双方随机（默认）', desc: '每局 50% 由对方场地决定、50% 由我方场地决定' },
+        { id: 'player', name: '跟随我方场地', desc: '始终按我方装备的决斗场地选曲' },
+        { id: 'opponent', name: '跟随对方场地', desc: '始终按对手决斗场地选曲（原版 MD 规则）' },
+        { id: 'fixed', name: '固定指定曲目', desc: '锁定下方所选曲目组，局内仍保留常态 → 王牌 → 高潮切段' }
+      ];
+      var cats = [
+        { id: 'all', label: '全部 (' + allSets.length + ')' },
+        { id: 'standard', label: '标准' },
+        { id: 'theme', label: '主题场地' },
+        { id: 'event', label: '活动 / EX' }
+      ];
+      var fixedHit = allSets.filter(function (s) { return s.id === bgmPref.fixedSetId; })[0];
+      var statusLine = bgmPreviewTrack
+        ? (bgmPreviewStatus === 'loading'
+            ? ('正在加载试听：<b>' + esc(bgmPreviewLabel) + '</b>…')
+            : bgmPreviewStatus === 'error'
+              ? ('试听加载失败：<b>' + esc(bgmPreviewLabel) + '</b>（请检查网络或刷新重试）')
+              : ('🎧 正在试听：<b>' + esc(bgmPreviewLabel) + '</b>'))
+        : (bgmPref.mode === 'fixed' && fixedHit
+            ? ('🎵 当前固定曲目：<b>' + esc(fixedHit.name) + '</b>（点击下方按钮可随时试听）')
+            : ('🎵 点击下方任意曲目的分段按钮即可在线试听'));
+
+      function buildBgmListHtml() {
+        var kw = String(bgmSearchQuery || '').trim().toLowerCase();
+        var filtered = allSets.filter(function (s) {
+          if (bgmCategoryFilter !== 'all' && s.cat !== bgmCategoryFilter) return false;
+          if (!kw) return true;
+          return s.name.toLowerCase().indexOf(kw) !== -1 ||
+            s.sub.toLowerCase().indexOf(kw) !== -1 ||
+            s.id.toLowerCase().indexOf(kw) !== -1 ||
+            s.tracks.some(function (t) { return t.toLowerCase().indexOf(kw) !== -1; });
+        });
+        if (bgmPref.mode === 'fixed' && !kw) {
+          filtered = filtered.slice().sort(function (a, b) {
+            return (b.id === bgmPref.fixedSetId ? 1 : 0) - (a.id === bgmPref.fixedSetId ? 1 : 0);
+          });
+        }
+        if (filtered.length === 0) return '<div class="fer-empty">没有找到匹配的 BGM，换个关键词试试。</div>';
+        return '<div class="fer-bgm-list">' + filtered.map(function (s) {
+          var isFixed = bgmPref.mode === 'fixed' && bgmPref.fixedSetId === s.id;
+          var isPlayingSet = Boolean(bgmPreviewTrack) && s.tracks.indexOf(bgmPreviewTrack) !== -1;
+          return '<div class="fer-bgm-card' + (isFixed ? ' fixed' : '') + (isPlayingSet ? ' playing' : '') + '">' +
+            '<div class="fer-bgm-card-head">' +
+              '<div class="fer-bgm-card-meta">' +
+                '<span class="fer-bgm-card-name" title="' + esc(s.name) + '">' + esc(s.name) + '</span>' +
+                '<span class="fer-bgm-card-sub" title="' + esc(s.sub) + '">' + esc(s.sub) + '</span>' +
+              '</div>' +
+              '<button type="button" class="fer-bgm-mini-btn pin' + (isFixed ? ' active' : '') + '" data-bgm-pin="' + esc(s.id) + '">' + (isFixed ? '✓ 已固定' : '设为固定') + '</button>' +
+            '</div>' +
+            '<div class="fer-bgm-stages">' +
+              s.tracks.map(function (tr, i) {
+                var stLabel = (s.stages && s.stages[i]) || ('段 ' + (i + 1));
+                var isPlaying = bgmPreviewTrack === tr;
+                var fullLabel = s.name + ' · ' + stLabel;
+                return '<button type="button" class="fer-bgm-mini-btn' + (isPlaying ? ' playing' : '') + '" data-bgm-preview="' + esc(tr) + '" data-bgm-label="' + esc(fullLabel) + '">' +
+                  (isPlaying ? '■ ' : '▶ ') + esc(stLabel) +
+                '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+      }
+      function bindBgmListActions(host) {
+        if (!host) return;
+        host.querySelectorAll('[data-bgm-pin]').forEach(function (btn) {
+          btn.onclick = function () {
+            var id = btn.getAttribute('data-bgm-pin');
+            if (!id) return;
+            saveBgmPref({ mode: 'fixed', fixedSetId: id });
+            renderAppearanceView();
+          };
+        });
+        host.querySelectorAll('[data-bgm-preview]').forEach(function (btn) {
+          btn.onclick = function () {
+            var tr = btn.getAttribute('data-bgm-preview');
+            var lbl = btn.getAttribute('data-bgm-label') || tr;
+            if (tr) previewBgmTrack(tr, lbl);
+          };
+        });
+      }
+
+      appContent.innerHTML =
+        '<div class="fer-mode-block" id="bgmModePicker">' +
+          '<div class="fer-mode-head">' +
+            '<span class="fer-mode-title">决斗 BGM 选曲规则</span>' +
+            '<span class="fer-mode-sub">与决斗界面实时同步</span>' +
+          '</div>' +
+          '<div class="fer-mode-grid">' +
+            modes.map(function (m) {
+              return '<button type="button" class="fer-mode-card' + (bgmPref.mode === m.id ? ' active' : '') + '" data-bgm-mode="' + m.id + '">' +
+                '<span class="fer-mode-name"><span>' + m.name + '</span><span class="fer-mode-badge">启用中</span></span>' +
+                '<span class="fer-mode-desc">' + m.desc + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="fer-bgm-vol-wrap">' +
+          '<button type="button" class="fer-bgm-mini-btn' + (bgmMuted ? ' stop' : '') + '" id="bgmMuteBtn">' + (bgmMuted ? '🔇 已静音' : '🔊 音量') + '</button>' +
+          '<input type="range" id="bgmVolRange" min="0" max="100" step="1" value="' + bgmVolPct + '" aria-label="BGM 音量" />' +
+          '<b id="bgmVolText">' + bgmVolPct + '%</b>' +
+        '</div>' +
+        '<div class="fer-bgm-bar">' +
+          '<span class="fer-bgm-now">' + statusLine + '</span>' +
+          (bgmPreviewTrack ? '<button type="button" class="fer-bgm-mini-btn stop" id="bgmStopPreviewBtn">■ 停止试听</button>' : '') +
+        '</div>' +
+        '<div class="fer-bgm-tools">' +
+          '<div class="fer-bgm-cats" id="bgmCatTabs">' +
+            cats.map(function (c) {
+              return '<button type="button" class="fer-bgm-cat-btn' + (bgmCategoryFilter === c.id ? ' active' : '') + '" data-bgm-cat="' + c.id + '">' + c.label + '</button>';
+            }).join('') +
+          '</div>' +
+          '<input type="search" class="fer-search-bar" id="bgmSearchInput" style="display:block;margin:0" value="' + esc(bgmSearchQuery) + '" placeholder="搜索曲名 / 场地（如：闪刀姬、白银城、青眼、角斗场）…" />' +
+        '</div>' +
+        '<div id="bgmListHost">' + buildBgmListHtml() + '</div>';
+
+      var bgmModePicker = document.getElementById('bgmModePicker');
+      if (bgmModePicker) {
+        bgmModePicker.querySelectorAll('[data-bgm-mode]').forEach(function (btn) {
+          btn.onclick = function () {
+            saveBgmPref({ mode: btn.getAttribute('data-bgm-mode') || 'balanced' });
+            renderAppearanceView();
+          };
+        });
+      }
+      var muteBtn = document.getElementById('bgmMuteBtn');
+      if (muteBtn) muteBtn.onclick = function () { setBgmMuted(!getBgmMuted()); renderAppearanceView(); };
+      var volRange = document.getElementById('bgmVolRange');
+      if (volRange) {
+        volRange.oninput = function (e) {
+          var pct = Number(e.target.value);
+          var txt = document.getElementById('bgmVolText');
+          if (txt) txt.textContent = pct + '%';
+          if (pct > 0 && getBgmMuted()) setBgmMuted(false);
+          setBgmVolume(pct / 100);
+        };
+      }
+      var stopBtn = document.getElementById('bgmStopPreviewBtn');
+      if (stopBtn) stopBtn.onclick = function () { stopBgmPreview(true); };
+      var catTabs = document.getElementById('bgmCatTabs');
+      if (catTabs) {
+        catTabs.querySelectorAll('[data-bgm-cat]').forEach(function (btn) {
+          btn.onclick = function () {
+            bgmCategoryFilter = btn.getAttribute('data-bgm-cat') || 'all';
+            renderAppearanceView();
+          };
+        });
+      }
+      var bgmListHost = document.getElementById('bgmListHost');
+      bindBgmListActions(bgmListHost);
+      var bgmSearchEl = document.getElementById('bgmSearchInput');
+      if (bgmSearchEl) {
+        bgmSearchEl.oninput = function (e) {
+          bgmSearchQuery = e.target.value || '';
+          if (bgmListHost) {
+            bgmListHost.innerHTML = buildBgmListHtml();
+            bindBgmListActions(bgmListHost);
+          }
+        };
+      }
+      return;
+    }
 
     if (appTab === 'fx') {
       var closeup = lsRead('mdpro3-duel-closeup', true) !== false;
@@ -3138,15 +3602,17 @@
     veil.classList.add('play');
   }
 
-  document.getElementById('btnCloseAppearance').addEventListener('click', function () { appOverlay.classList.remove('open'); });
-  appOverlay.addEventListener('click', function (e) { if (e.target === appOverlay) appOverlay.classList.remove('open'); });
+  document.getElementById('btnCloseAppearance').addEventListener('click', function () { stopBgmPreview(false); appOverlay.classList.remove('open'); });
+  appOverlay.addEventListener('click', function (e) { if (e.target === appOverlay) { stopBgmPreview(false); appOverlay.classList.remove('open'); } });
   btnAppBack.addEventListener('click', function () { appCategory = null; appSearch.value = ''; triggerStageVeil(); renderAppearanceView(); });
   appSearch.addEventListener('input', renderAppearanceView);
 
   appTabs.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('.fer-tab-btn') : null;
     if (!btn) return;
-    appTab = btn.getAttribute('data-apptab') || 'near';
+    var nextTab = btn.getAttribute('data-apptab') || 'near';
+    if (appTab === 'bgm' && nextTab !== 'bgm') stopBgmPreview(false);
+    appTab = nextTab;
     appTabs.querySelectorAll('.fer-tab-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     triggerStageVeil();
     renderAppearanceView();
@@ -3176,17 +3642,20 @@
 
   document.getElementById('btnResetAppearance').addEventListener('click', function () {
     try {
+      stopBgmPreview(false);
       ['mdpro3-field-appearance', 'mdpro3-protector-appearance', 'mdpro3-mate-appearance',
        'mdpro3-duel-closeup', 'mdpro3-duel-coin', 'mdpro3-duel-dice', 'mdpro3-DuelAcc', 'mdpro3-DuelAutoAcc',
+       BGM_SETTINGS_KEY, 'mdpro3_bgm_volume', 'mdpro3_bgm_muted',
        REPORT_MODE_KEY
       ].forEach(function (k) { localStorage.removeItem(k); });
       currentReportMode = 'novel';
       applyReportMode('novel');
-      appSaveStatus.textContent = '✓ 已恢复默认外观与战报演绎设置';
+      appSaveStatus.textContent = '✓ 已恢复默认外观、BGM 与战报演绎设置';
       refreshDockThumbs();
       renderAppearanceView();
     } catch (_e) {}
   });
+  window.addEventListener('pagehide', function () { stopBgmPreview(false); });
 
   document.addEventListener('keydown', function (e) {
     if (castLightbox.classList.contains('open')) {
@@ -3203,7 +3672,7 @@
         else castOverlay.classList.remove('open');
       } else if (appOverlay.classList.contains('open')) {
         if (appCategory) { appCategory = null; appSearch.value = ''; renderAppearanceView(); }
-        else appOverlay.classList.remove('open');
+        else { stopBgmPreview(false); appOverlay.classList.remove('open'); }
       } else if (mapOverlay.classList.contains('open')) {
         mapOverlay.classList.remove('open');
       }

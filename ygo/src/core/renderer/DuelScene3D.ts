@@ -645,8 +645,8 @@ export class DuelScene3D {
     });
     this.setupOrchestratorHooks();
     this.orchestrator.initializeDuel(8000, 8000, 8000);
-    // 1:1 对齐原厂 DuelBGManager.cs#BackgroundFieldInitialize：开局根据近端场地播放 Normal BGM
-    fieldBgmPlayer.playBgmNormal(this.currentNearTheme);
+    // 1:1 对齐原厂 DuelBGManager.cs#BackgroundFieldInitialize，并按 BGM 选曲规则（默认 50/50 双方场地）开播
+    fieldBgmPlayer.playBgmNormal(this.currentNearTheme, this.currentFarTheme);
 
     // 8. 事件监听与渲染循环
     this.setupEvents();

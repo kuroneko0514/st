@@ -523,7 +523,8 @@ export class TearlamentsPilot {
       if (horusMonsters.has(id) && id !== M.imsety) return 2350;
       if (fusers.has(id) && !this.enemyDwellerActive && !this.used.has(`${id}:0:16`) && !this.used.has(`${id}:1:16`)) return 2300;
       if (id === M.tearKashtira && !this.enemyDwellerActive && !used(M.tearKashtira, 2)) return 2250;
-      if (shufflers.has(id)) return 2100;
+      if (id === M.mudora) return 2150;
+      if (id === M.keldo) return 2080;
       if (id === M.snow || id === M.destrudo) return 2050;
       if (id === M.beast || id === M.squamata || (id === M.dragon && enemy.some(x => x.location === 8)) || (id === M.ariel && enemy.some(x => x.location === 16))) return 2000;
       if (id === M.kingOfSwamp || id === M.saronir) return 1900;
@@ -1007,7 +1008,9 @@ export class TearlamentsPilot {
         if (c.location === 2) {
           const goodDiscard = hand.some(x => !slot(x, c) && fairies.has(x.code) && (millers.has(x.code) || x.code === M.eva || shufflers.has(x.code)));
           const makesDweller = !has(M.dweller, 4) && spare.some(x => x.level === 4 && x.code !== M.kitkallos) && hand.some(x => !slot(x, c) && fairies.has(x.code) && x.code !== M.orange && x.code !== M.green);
-          return ours && (goodDiscard || makesDweller) ? 315 : -1;
+          if (!ours || !(goodDiscard || makesDweller)) return -1;
+          // Prefer Keldo over Mudora from hand: Keldo gives a free Earth Fairy search (Kelbek/Agido/Mudora), whereas Mudora only places Gravekeeper's Trap.
+          return id === M.keldo ? 328 : 315;
         }
         return -1;
       }
@@ -1551,10 +1554,28 @@ export class TearlamentsPilot {
 
         // Shufflers (Mudora / Keldo) target selection
         if (source !== undefined && shufflers.has(source)) {
+          if (loc === 1) {
+            if (id === M.kelbek && !has(M.kelbek, 2) && !used(M.kelbek, 0) && !used(M.kelbek, 1)) return 2700;
+            if (id === M.agido && !has(M.agido, 2) && !used(M.agido, 1)) return 2450;
+            if (id === M.kelbek && !has(M.kelbek, 2)) return 2300;
+            if (id === M.mudora && !has(M.mudora, 2) && !has(M.mudora, 16)) return 2150;
+            if (id === M.agido && !has(M.agido, 2)) return 2000;
+            return ownSearchValue(c);
+          }
           if (loc === 2) return ownDiscardValue(c);
           if (c.controller === 1 && loc === 16) return enemyGraveThreat(c);
           if (c.controller === 0 && loc === 16) {
             const ownInChain = chain.some(e => e.owner === 0 && isPendingGraveSource(e, c));
+            const targetedByEnemy = chain.some(
+              e => e.owner === 1 && !e.disabled && !e.resolved && e.targets?.some(t => slot(t, c)),
+            );
+            if (targetedByEnemy) {
+              const protectsOwnChain = chain.some(
+                e => e.owner === 0 && !e.disabled && !e.resolved && e.card === id,
+              );
+              if (ownInChain && fusers.has(id)) return 4600;
+              return protectsOwnChain || ownInChain ? 5500 : 4800;
+            }
             if (ownInChain) return -5000;
             if ([M.kitkallos, M.rulkallos, M.kaleido, M.ntss, M.dweller, M.baronne].includes(id as never)) return 1800;
             if (fusers.has(id) || id === M.reinoheart) return 600;

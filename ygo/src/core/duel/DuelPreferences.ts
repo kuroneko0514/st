@@ -2,6 +2,7 @@ import { DEFAULT_DUEL_SEED } from './DuelStartSeed';
 import { z } from 'zod';
 import { FIELD_THEMES } from '../field/FieldThemes';
 import { DEFAULT_GRAVE_KIT, GRAVE_KITS } from '../renderer/GraveKits';
+import { DEFAULT_FIXED_BGM_SET_ID, getBgmSetById } from '../audio/BgmCatalog';
 
 export const DUEL_SETUP_KEY = 'mdpro3-duel-setup';
 export const FIELD_APPEARANCE_KEY = 'mdpro3-field-appearance';
@@ -9,12 +10,20 @@ export const DUEL_PERFORMANCE_KEY = 'mdpro3-duel-performance';
 export const DUEL_POST_REPORT_ACTION_KEY = 'mdpro3-duel-post-report-action';
 export const DUEL_POST_REPORT_ACTION_EVENT = 'mdpro3-duel:post-report-action-changed';
 export const DUEL_HOT_UPDATE_KEY = 'mdpro3-duel-hot-update';
+export const DUEL_BGM_SETTINGS_KEY = 'mdpro3-bgm-settings';
+export const DUEL_BGM_SETTINGS_EVENT = 'mdpro3-duel:bgm-settings-changed';
 export const CUSTOM_DUEL_DECK = '__custom__';
 
 export type RenderQualityPreset = 'high' | 'balanced' | 'performance';
 export type TextureResolutionMode = 'full' | 'half';
 export type FpsCap = 0 | 30 | 60;
 export type PostReportWindowAction = 'ask' | 'standby' | 'close';
+export type BgmSelectionMode = 'balanced' | 'player' | 'opponent' | 'fixed';
+
+export interface DuelBgmSettings {
+  mode: BgmSelectionMode;
+  fixedSetId: string;
+}
 
 export interface DuelHotUpdateSettings {
   enabled: boolean;
@@ -139,6 +148,26 @@ export function saveDuelHotUpdateSettings(settings: DuelHotUpdateSettings): void
     customBaseUrl: typeof settings.customBaseUrl === 'string' ? settings.customBaseUrl.trim().slice(0, 512) : '',
   };
   saveDuelPreference(DUEL_HOT_UPDATE_KEY, normalized);
+}
+
+const bgmSettingsSchema = z.object({
+  mode: z.enum(['balanced', 'player', 'opponent', 'fixed']).catch('balanced'),
+  fixedSetId: z.string().refine(id => Boolean(getBgmSetById(id))).catch(DEFAULT_FIXED_BGM_SET_ID),
+});
+
+export function readDuelBgmSettings(): DuelBgmSettings {
+  const stored = readDuelPreference(DUEL_BGM_SETTINGS_KEY);
+  const result = bgmSettingsSchema.safeParse(stored && typeof stored === 'object' ? stored : {});
+  return result.success ? result.data : { mode: 'balanced', fixedSetId: DEFAULT_FIXED_BGM_SET_ID };
+}
+
+export function saveDuelBgmSettings(settings: DuelBgmSettings): DuelBgmSettings {
+  const parsed = bgmSettingsSchema.parse(settings);
+  saveDuelPreference(DUEL_BGM_SETTINGS_KEY, parsed);
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(DUEL_BGM_SETTINGS_EVENT, { detail: parsed }));
+  }
+  return parsed;
 }
 
 export function readDuelPreference(key: string): unknown {

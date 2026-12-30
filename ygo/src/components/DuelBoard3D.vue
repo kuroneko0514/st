@@ -63,6 +63,7 @@
     >
       <template #display-settings>
         <DuelPerformanceRecorder v-if="scene3D" :capture="scene3D.frameProfile.capture" :context="performanceRecordingContext" />
+        <BgmSettings />
         <fieldset class="duel-perf-settings" aria-label="画质与性能设置">
           <legend>画质与性能（省内存 / 高帧率）</legend>
           <div class="perf-preset-row">
@@ -641,6 +642,7 @@ import {
 } from '../core/duel/HotUpdateManager';
 import MateSettings from './MateSettings.vue';
 import ProtectorSettings from './ProtectorSettings.vue';
+import BgmSettings from './BgmSettings.vue';
 import DuelPerformanceRecorder from './DuelPerformanceRecorder.vue';
 import extensionManifest from '../extension/manifest.json';
 import { resourceProgress } from '../core/resources/ResourceLoader';
@@ -1090,7 +1092,7 @@ async function presentNativeState(
     if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
     introActive.value = false;
     scene3D.phaseButton.visible = true;
-    fieldBgmPlayer.playBgmNormal(nearTheme.value);
+    fieldBgmPlayer.playBgmNormal(nearTheme.value, typeof farTheme !== 'undefined' ? farTheme.value : undefined);
   }
   if (resetChainSpots) scene3D.cardModels.setDisquietState(state, player);
   nativeBridge.onFrame = frame => {
@@ -1238,7 +1240,7 @@ async function prepareDuelStart(
   backgroundWarmup?.abort();
   backgroundWarmup = null;
   const result = await prepareDuelBytes(decks, [nearTheme.value, targetFarField],
-    fieldBgmPlayer.reserveDuelBgm(nearTheme.value), windbot, notify, signal, appearance);
+    fieldBgmPlayer.reserveDuelBgm(nearTheme.value, targetFarField), windbot, notify, signal, appearance);
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
 
   if (autoApplied) {
@@ -1348,12 +1350,20 @@ const isClimaxActive = computed(() => {
 
 const isBgmMuted = ref(fieldBgmPlayer.getIsMuted());
 const bgmVolume = ref(Math.round(fieldBgmPlayer.getVolume() * 100));
+const activeBgmName = ref(fieldBgmPlayer.getCurrentBgmName());
 const seVolume = ref(Math.round(fieldSoundPlayer.getVolume() * 100));
 const showAudioSettings = ref(false);
 
+function syncBgmUiState() {
+  isBgmMuted.value = fieldBgmPlayer.getIsMuted();
+  bgmVolume.value = Math.round(fieldBgmPlayer.getVolume() * 100);
+  activeBgmName.value = fieldBgmPlayer.getCurrentBgmName();
+}
+let unbindBgmPlayer: (() => void) | undefined;
+
 const currentBgmTitle = computed(() => {
   void showAudioSettings.value;
-  const active = fieldBgmPlayer.getCurrentBgmName();
+  const active = activeBgmName.value || fieldBgmPlayer.getCurrentBgmName();
   const idx = fieldBgmPlayer.getBgmIndexByMat(nearTheme.value);
   if (active) return active;
   if (idx === undefined) return `BGM_DUEL (${nearTheme.value})`;
@@ -1469,7 +1479,7 @@ function resetDuel() {
   const orch = scene3D.getOrchestrator();
   orch.BackgroundFieldInitialize(8000, 8000, 8000);
   scene3D.setFieldPhase('both', 1, false);
-  fieldBgmPlayer.playBgmNormal(nearTheme.value);
+  fieldBgmPlayer.playBgmNormal(nearTheme.value, farTheme.value);
   syncLpAndPhases();
 }
 
@@ -1519,7 +1529,10 @@ async function setPlayerTheme(id: string) {
   try {
     await duelFieldAPI.setPlayerField(id);
     if (duelFieldAPI.getPlayerField().id !== id) throw Error('场地未能完成加载。');
-    fieldBgmPlayer.playBgmNormal(id);
+    const bgmMode = fieldBgmPlayer.getBgmSettings().mode;
+    if (bgmMode === 'player' || bgmMode === 'balanced') {
+      fieldBgmPlayer.playBgmNormal(id, farTheme.value);
+    }
   } catch (error) {
     nearTheme.value = duelFieldAPI.getPlayerField().id;
     fieldError.value = '场地加载失败，已保留当前场地。';
@@ -1539,6 +1552,10 @@ async function setOpponentTheme(id: string) {
     await duelFieldAPI.setOpponentField(id);
     if (duelFieldAPI.getOpponentField().id !== id) throw Error('场地未能完成加载。');
     manualOpponentOverrides.field = true;
+    const bgmMode = fieldBgmPlayer.getBgmSettings().mode;
+    if (!introActive.value && (bgmMode === 'opponent' || bgmMode === 'balanced')) {
+      fieldBgmPlayer.playBgmNormal(nearTheme.value, id);
+    }
   } catch (error) {
     farTheme.value = duelFieldAPI.getOpponentField().id;
     fieldError.value = '场地加载失败，已保留当前场地。';
@@ -1683,7 +1700,7 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
     reset: lp => {
       scene.setFieldPhase('both', 1, false);
       scene.getOrchestrator().BackgroundFieldInitialize(8000, lp[0], lp[1]);
-      if (!introActive.value) fieldBgmPlayer.playBgmNormal(nearTheme.value);
+      if (!introActive.value) fieldBgmPlayer.playBgmNormal(nearTheme.value, farTheme.value);
     },
     damage: (side, amount, lp) => scene.damage(side, amount, lp),
     recover: (side, lp) => scene.recover(side, lp),
@@ -1785,6 +1802,8 @@ onMounted(() => {
   window.addEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
   window.addEventListener('storage', onPostReportActionSync);
   unbindHotUpdateStatus = onHotUpdateStatus(status => { hotUpdateStatus.value = status; });
+  unbindBgmPlayer = fieldBgmPlayer.subscribe(syncBgmUiState);
+  syncBgmUiState();
   void hydrateCachedHotUpdate();
   void initializeScene();
 });
@@ -1824,6 +1843,8 @@ onUnmounted(() => {
   window.removeEventListener('storage', onPostReportActionSync);
   unbindHotUpdateStatus?.();
   unbindHotUpdateStatus = undefined;
+  unbindBgmPlayer?.();
+  unbindBgmPlayer = undefined;
   disposeScene();
 });
 

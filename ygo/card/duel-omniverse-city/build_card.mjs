@@ -256,9 +256,71 @@ function build() {
     const stands = (mtRaw.stands || [])
       .filter(x => x.available && isNamed(x.name))
       .map(x => [x.id, x.name, thumbSets.stands.has(String(x.id)) ? 1 : 0]);
+    let bgm = undefined;
+    try {
+      const bgmContract = JSON.parse(
+        fs.readFileSync(path.join(YGO_ROOT, 'assets', 'audio', 'bgm', 'source-contract.json'), 'utf8')
+      );
+      const std = idx => {
+        const n = String(idx).padStart(2, '0');
+        return [`BGM_DUEL_NORMAL_${n}`, `BGM_DUEL_KEYCARD_${n}`, `BGM_DUEL_CLIMAX_${n}`];
+      };
+      const T3 = ['常态', '王牌', '高潮'];
+      const T2 = ['前半', '高潮'];
+      const T1 = ['全曲'];
+      const bgmSets = [
+        { id: 'std_01', name: '标准决斗 01', sub: '森林 / 未界域 / 樱色森林 / 白雪森林', cat: 'standard', tracks: std(1), stages: T3 },
+        { id: 'std_02', name: '标准决斗 02', sub: '魔导书廊 / 齿轮镇 / 教导圣堂', cat: 'standard', tracks: std(2), stages: T3 },
+        { id: 'std_03', name: '标准决斗 03', sub: '仪式之间 / 荒野的神殿', cat: 'standard', tracks: std(3), stages: T3 },
+        { id: 'std_04', name: '标准决斗 04', sub: '火山 / 星遗物沉眠的废墟', cat: 'standard', tracks: std(4), stages: T3 },
+        { id: 'std_05', name: '标准决斗 05', sub: '异国首都', cat: 'standard', tracks: std(5), stages: T3 },
+        { id: 'std_06', name: '标准决斗 06', sub: '生机盎然的碧蓝大海 / 辉石洞窟', cat: 'standard', tracks: std(6), stages: T3 },
+        { id: 'std_07', name: '标准决斗 07', sub: '夜晚的摩天楼', cat: 'standard', tracks: std(7), stages: T3 },
+        { id: 'std_08', name: '标准决斗 08', sub: '日本第一高中生决胜赛', cat: 'standard', tracks: std(8), stages: T3 },
+        { id: 'std_09', name: '标准决斗 09', sub: '魔幻甜点・城堡 / 鬼计之馆', cat: 'standard', tracks: std(9), stages: T3 },
+        { id: 'std_10', name: '标准决斗 10', sub: '经典决斗曲 10', cat: 'standard', tracks: std(10), stages: T3 },
+        { id: 'std_11', name: '标准决斗 11', sub: '北斗天熊・大舀取号 / 电子足球', cat: 'standard', tracks: std(11), stages: T3 },
+        { id: 'std_12', name: '标准决斗 12', sub: '突异变种研究所 / 六世坏 / 罪宝遗迹 / 电脑宇宙', cat: 'standard', tracks: std(12), stages: T3 },
+        { id: 'std_13', name: '标准决斗 13', sub: '相剑的灵峰', cat: 'standard', tracks: std(13), stages: T3 },
+        { id: 'std_14', name: '标准决斗 14', sub: '恶魔宫殿', cat: 'standard', tracks: std(14), stages: T3 },
+        { id: 'std_15', name: '标准决斗 15', sub: '冰封的世界 / 虫惑魔森林', cat: 'standard', tracks: std(15), stages: T3 },
+        { id: 'std_16', name: '标准决斗 16', sub: '古代决斗回忆 / 苏醒的天空殿 / 青眼的灵堂', cat: 'standard', tracks: std(16), stages: T3 },
+        { id: 'f_01', name: '邪恶★双子', sub: 'F01 · 单曲循环', cat: 'theme', tracks: bgmContract.special['38'], stages: T1 },
+        { id: 'f_02', name: '失落世界', sub: 'F02 · 双段', cat: 'theme', tracks: bgmContract.special['34'], stages: T2 },
+        { id: 'f_03', name: '闪略行动模拟区域（闪刀姬）', sub: 'F03 · 三段', cat: 'theme', tracks: bgmContract.special['40'], stages: T3 },
+        { id: 'f_04', name: '烙印剧城 惨绝戏', sub: 'F04 · 双段', cat: 'theme', tracks: bgmContract.special['42'], stages: T2 },
+        { id: 'f_05', name: '无数生命长眠的墓地', sub: 'F05 · 双段', cat: 'theme', tracks: bgmContract.special['41'], stages: T2 },
+        { id: 'f_06', name: '主题决斗场地 F06', sub: 'F06 · 双段', cat: 'theme', tracks: bgmContract.special['47'], stages: T2 },
+        { id: 'f_07', name: '足球场', sub: 'F07 · 双段', cat: 'theme', tracks: bgmContract.special['46'], stages: T2 },
+        { id: 'f_08', name: '白银的迷宫城・拉比丽斯', sub: 'F08 · 双段', cat: 'theme', tracks: bgmContract.special['39'], stages: T2 },
+        { id: 'f_09', name: '“K9刑侦案件”', sub: 'F09 · 双段', cat: 'theme', tracks: bgmContract.special['48'], stages: T2 },
+        { id: 'f_10', name: '霓虹闪烁的未来都市', sub: 'F10 · 三段', cat: 'theme', tracks: bgmContract.special['49'], stages: T3 },
+        { id: 'f_11', name: '妖精领域圣咏花园', sub: 'F11 · 双段', cat: 'theme', tracks: bgmContract.special['51'], stages: T2 },
+        { id: 'rate_01', name: '排位决斗专属 (RATE01)', sub: '全场地 5% 彩蛋曲', cat: 'event', tracks: bgmContract.rate, stages: T3 },
+        { id: 'dc_01', name: '决斗者杯 01 (DC01)', sub: '角斗场活动池', cat: 'event', tracks: bgmContract.colosseum['2'], stages: T3 },
+        { id: 'dc_02', name: '决斗者杯 02 (DC02)', sub: '角斗场活动池', cat: 'event', tracks: bgmContract.colosseum['3'], stages: T3 },
+        { id: 'ex_01', name: '电脑宇宙 EX 01', sub: '单曲循环', cat: 'event', tracks: bgmContract.cyberse['2'], stages: T1 },
+        { id: 'ex_02', name: '角斗场 EX 02', sub: '三段', cat: 'event', tracks: bgmContract.colosseum['1'], stages: T3 },
+        { id: 'ex_03', name: 'WCS 世界赛 (EX 03)', sub: 'WCS 场地专属', cat: 'event', tracks: bgmContract.special['13'], stages: T3 },
+        { id: 'ex_04', name: '角斗场 EX 04', sub: '三段', cat: 'event', tracks: bgmContract.colosseum['4'], stages: T3 },
+        { id: 'ex_05', name: '角斗场 EX 05', sub: '三段', cat: 'event', tracks: bgmContract.colosseum['5'], stages: T3 },
+        { id: 'ex_06', name: '角斗场 EX 06', sub: '单曲循环', cat: 'event', tracks: bgmContract.colosseum['6'], stages: T1 },
+        { id: 'ex_07', name: '角斗场 EX 07', sub: '双段', cat: 'event', tracks: bgmContract.colosseum['7'], stages: T2 },
+        { id: 'ex_08', name: 'WCS 2025 (EX 08)', sub: '单曲循环', cat: 'event', tracks: bgmContract.special['45'], stages: T1 },
+        { id: 'ex_09', name: '同调杯 (EX 09)', sub: '双段', cat: 'event', tracks: bgmContract.special['504'], stages: T2 },
+        { id: 'ex_10', name: '角斗场 EX 10', sub: '三段', cat: 'event', tracks: bgmContract.colosseum['8'], stages: T3 },
+      ];
+      bgm = {
+        baseUrl: 'https://assets.kuroneko521.cc.cd/releases/w11-ff406fc8ce02ff87f06e40f0/assets/audio/bgm/',
+        loops: bgmContract.loops || {},
+        sets: bgmSets,
+      };
+    } catch (bgmErr) {
+      console.warn('[build_card] BGM catalog generation skipped:', bgmErr?.message || bgmErr);
+    }
     fs.writeFileSync(
       path.join(WEB_ASSETS_DIR, 'appearance_catalog.json'),
-      JSON.stringify({ fields, graves, protectors, mates, stands }),
+      JSON.stringify({ fields, graves, protectors, mates, stands, bgm }),
       'utf8'
     );
   } catch (err) {
