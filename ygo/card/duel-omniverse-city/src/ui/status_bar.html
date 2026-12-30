@@ -2475,8 +2475,19 @@
         return (b[2] || 0) - (a[2] || 0);
       });
       if (kw) {
+        var mateAliases = appCategory === 'mates' ? {
+          '1003003': '零一 零衣 闪刀姬-零衣 闪刀姬-零一 raye kagari 火刀',
+          '1003004': '刻魔 魔镌 魔镌客 fiendsmith',
+          '1003005': 'ip sp 莱娜 小夜 乱破小夜丸',
+          '1003006': '阿不思 烙印 阿尔白斯 albaz',
+          '1000020': '小蓝 龙女仆 洗衣龙女',
+          '1001021': '栗子球 连接栗子球 linkuriboh',
+          '1000041': '睡魔 41 bagooska',
+          '1001036': '屋敷童 屋敷 ghost belle'
+        } : null;
         list = list.filter(function (it) {
-          return String(it[1]).toLowerCase().indexOf(kw) !== -1 || String(it[0]).toLowerCase().indexOf(kw) !== -1;
+          var alias = mateAliases && mateAliases[String(it[0])] ? (' ' + mateAliases[String(it[0])]) : '';
+          return (String(it[1]) + alias).toLowerCase().indexOf(kw) !== -1 || String(it[0]).toLowerCase().indexOf(kw) !== -1;
         });
       }
 
