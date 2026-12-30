@@ -169,13 +169,14 @@
         class="source-timing-button"
         :style="{
           ...nodeStyle('OcgCoreUI/Root/Buttons/ButtonTiming'),
+          backgroundImage: undefined,
           '--timing-normal': timingSkin(0),
           '--timing-hover': timingSkin(1),
           '--timing-press': timingSkin(2),
         }"
-        :aria-label="`连锁时点：${chainTimingLabels[timing ?? 'smart']}`"
-        title="切换连锁时点：关闭 → 全时点 → 自动；A 全时点 / S 关闭 / D 自动"
-        @click="emit('timing', chainTimings[(chainTimings.indexOf(timing ?? 'smart') + 1) % 3])"
+        :aria-label="`当前连锁时点：${chainTimingLabels[timing ?? 'smart']}`"
+        :title="`当前：${chainTimingLabels[timing ?? 'smart']}（点击切换至${chainTimingLabels[nextTiming]}；A 全时点 / S 关闭 / D 自动）`"
+        @click="emit('timing', nextTiming)"
       ></button>
       <button
         v-if="state?.session && !phaseReady"
@@ -228,17 +229,17 @@
             <span ref="spellText" :style="detailTextStyle('TypeText', '#ffffff', undefined, detailSpellPath)">{{ previewSpell.text }}</span>
           </div>
           <div v-if="previewLevel" class="source-detail-level" :aria-label="`${previewLevel.label} ${previewLevel.text}`">
-            <img :src="resourceImageURL(imagePath(layout!.selectionIcons[previewLevel.icon]))" :style="nodeStyle(detailMonsterPath + 'Level')" alt="" />
+            <img :src="resourceImageURL(imagePath(layout!.selectionIcons[previewLevel.icon]))" :style="{ ...nodeStyle(detailMonsterPath + 'Level'), backgroundImage: 'none', backgroundColor: 'transparent' }" alt="" />
             <span ref="levelText" :style="detailTextStyle('LevelText', previewLevel.color)">{{ previewLevel.text }}</span>
           </div>
           <div v-if="previewScale" class="source-detail-scale" :aria-label="`灵摆刻度 ${previewScale.text}`">
-            <img :src="resourceImageURL(imagePath(layout!.nodes[detailMonsterPath + 'Scale'].sprite!))" :style="nodeStyle(detailMonsterPath + 'Scale')" alt="" />
+            <img :src="resourceImageURL(imagePath(layout!.nodes[detailMonsterPath + 'Scale'].sprite!))" :style="{ ...nodeStyle(detailMonsterPath + 'Scale'), backgroundImage: 'none', backgroundColor: 'transparent' }" alt="" />
             <span ref="scaleText" :style="detailTextStyle('ScaleText', previewScale.color)">{{ previewScale.text }}</span>
           </div>
           <div
             v-for="row in previewBattleRows" :key="row.kind" class="source-detail-battle"
             :aria-label="`${row.label} ${previewBattle![row.kind].text}`">
-            <img :src="resourceImageURL(imagePath(layout!.nodes[detailMonsterPath + row.node].sprite!))" :style="{ ...nodeStyle(detailMonsterPath + row.node), top: -row.y * unit + 'px' }" alt="" />
+            <img :src="resourceImageURL(imagePath(layout!.nodes[detailMonsterPath + row.node].sprite!))" :style="{ ...nodeStyle(detailMonsterPath + row.node), backgroundImage: 'none', backgroundColor: 'transparent', top: -row.y * unit + 'px' }" alt="" />
             <span
               ref="battleTexts" :data-node="row.node + 'Text'"
               :style="detailTextStyle(row.node + 'Text', previewBattle![row.kind].color, row.y)">{{ previewBattle![row.kind].text }}</span>
@@ -488,7 +489,6 @@
           }"
           role="dialog"
           :aria-label="popupHeading"
-          :inert="popupHidden || undefined"
         >
           <section
             data-source-panel
@@ -511,8 +511,10 @@
             <header>
               <span ref="promptHeading" class="source-prompt-heading">{{ popupHeading }}</span
               ><button
+                ref="fieldReturn"
                 class="source-field-view"
                 :class="{ opened: popupHidden }"
+                :disabled="busy"
                 :style="{
                   ...nodeStyle(
                     `${chainEffectOptions || prompt.opcode === 14 || prompt.kind === 'bits' ? 'PopupDuelSelection' : prompt.opcode === 19 ? 'PopupDuelPosition' : prompt.opcode === 13 ? 'PopupDuelYesOrNo' : 'PopupDuelSelectCard'}/Window/Base/front/FieldViewButton`,
@@ -538,7 +540,7 @@
               {{ prompt.hint }}
             </p>
             <p v-if="prompt.retry" role="alert">核心要求重新选择，请检查条件。</p>
-            <fieldset :disabled="busy">
+            <fieldset :disabled="busy" :inert="popupHidden || undefined">
               <div v-if="prompt.opcode === 19" class="source-position-options">
                 <button
                   v-for="choice in prompt.choices"
@@ -716,9 +718,6 @@
         <button v-if="fieldConfirmable" class="field-confirm" aria-label="确认当前选择" @click="confirmSelection">
           <img :src="resourceImageURL(imagePath(layout?.commands.decide?.[0]))" alt="" /><span>确认</span>
         </button>
-      </div>
-      <div v-if="popupHidden && !busy && !fieldSelection" class="source-field-response">
-        <button ref="fieldReturn" class="field-return" aria-label="返回选卡窗口" @click="popupHidden = false">返回选择</button>
       </div>
       <div v-if="prompt.kind === 'places' && (prompt.count ?? 1) > 1" class="source-place-confirm source-window">
         <span>在场地选择区域（{{ selected.length }}/{{ prompt.count ?? 1 }}）</span
@@ -1491,6 +1490,9 @@ function refreshActionPoint() {
 const imagePath = (path?: string) => (path ? assetURL('duel-ui/') + path : undefined);
 const asset = (path: string) => resourceCSSURL(imagePath(path));
 const skin = (name: string) => (layout.value?.named[name] ? asset(layout.value.named[name]) : 'none');
+const nextTiming = computed<ChainTiming>(
+  () => chainTimings[(chainTimings.indexOf(props.timing ?? 'smart') + 1) % chainTimings.length],
+);
 const timingSkin = (state: number) => {
   const mode: ChainTiming = props.timing ?? 'smart';
   const key = { off: 'offTiming', all: 'onTiming', smart: 'autoTiming' }[mode];
@@ -2329,11 +2331,6 @@ header button {
 .source-field-response .field-cancel:active img {
   content: var(--command-press);
 }
-.source-field-response .field-return {
-  left: 50%;
-  bottom: calc(140px * var(--u));
-  transform: translateX(-50%);
-}
 .source-place-confirm {
   position: absolute;
   bottom: calc(140px * var(--u));
@@ -2534,6 +2531,13 @@ header button {
 }
 .source-prompt-modal .source-field-view.opened {
   background-image: url('mdpro3-asset:duel-ui/Texture/GUI_Used/GUI_Dialog_Open.png');
+}
+.source-popup-hidden .source-question,
+.source-popup-hidden .source-question > header {
+  pointer-events: none;
+}
+.source-popup-hidden .source-field-view {
+  pointer-events: auto;
 }
 .source-card-question fieldset {
   height: 100%;

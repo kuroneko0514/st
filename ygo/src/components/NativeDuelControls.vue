@@ -1302,10 +1302,12 @@ async function apply(next: NativeState, resync = false, allowAutomatic = true) {
     const current = next.prompt;
     // DuelMessage.SelectCard sends the only candidate before FieldSelect / popup creation.
     const automaticSelection = allowAutomatic && !next.fault && !next.winner ? sourceAutomaticSelection(current) : null;
-    const automaticChain = allowAutomatic && !next.fault && !next.winner && sourceChainPass(current, timing.value);
-    await applyFrame(next, resync, !!automaticSelection || automaticChain);
+    // Re-read timing live so switching OFF/ON/Auto during animations takes effect on the arriving chain window.
+    const isAutomatic = () => allowAutomatic && !next.fault && !next.winner
+      && (!!automaticSelection || sourceChainPass(current, timing.value));
+    await applyFrame(next, resync, isAutomatic);
     if (disposed || next.fault || next.winner) return;
-    if (!automaticSelection && !automaticChain) return;
+    if (!isAutomatic()) return;
     if (passes >= 255) throw Error('自动回复次数超过上限，请同步局面后继续');
     // Use the exact current prompt ID; every intervening event still plays once.
     next = await respond(current!,
@@ -1327,20 +1329,21 @@ async function respond(current: NonNullable<NativeState['prompt']>, value: Nativ
   try { return await client.respond(current, value); }
   finally { responseInFlight = undefined; }
 }
-async function applyFrame(next: NativeState, resync = false, automaticResponse = false) {
+async function applyFrame(next: NativeState, resync = false, automaticResponse: boolean | (() => boolean) = false) {
   notice.value = '';
-  next = selectionLifecycle.attach(sourcePromptState(next));
-  const nextViewer = next.opponent === 'manual' ? (next.prompt?.player ?? viewPlayer.value) : 0;
+  const sourceNext = selectionLifecycle.attach(sourcePromptState(next));
+  const resolveAutomatic = () => typeof automaticResponse === 'function' ? automaticResponse() : automaticResponse;
+  const nextViewer = sourceNext.opponent === 'manual' ? (sourceNext.prompt?.player ?? viewPlayer.value) : 0;
   if (viewPlayer.value !== nextViewer) {
     preview.value = null;
     inspected.value = null;
     aim.value = null;
   }
   viewPlayer.value = nextViewer;
-  if (automaticResponse) next = { ...next, prompt: null };
+  const presentNext = resolveAutomatic() ? { ...sourceNext, prompt: null } : sourceNext;
   if (props.present)
     await props.present(
-      next,
+      presentNext,
       viewPlayer.value,
       resync,
       (frame: NativeState) => {
@@ -1353,18 +1356,20 @@ async function applyFrame(next: NativeState, resync = false, automaticResponse =
       },
     );
   if (disposed) return;
-  const sameSession = state.value?.session !== undefined && state.value.session === next.session;
-  if (!sameSession && next.session) manualSetupEdited.value = false;
-  state.value = selectionLifecycle.frame(next, viewPlayer.value);
+  const finalAutomatic = resolveAutomatic();
+  const finalNext = finalAutomatic ? { ...sourceNext, prompt: null } : sourceNext;
+  const sameSession = state.value?.session !== undefined && state.value.session === finalNext.session;
+  if (!sameSession && finalNext.session) manualSetupEdited.value = false;
+  state.value = selectionLifecycle.frame(finalNext, viewPlayer.value);
   selected.value = [];
   fieldCandidate.value = null;
-  counters.value = (next.prompt?.cards ?? []).map(() => 0);
+  counters.value = (finalNext.prompt?.cards ?? []).map(() => 0);
   if (!sameSession || !preview.value || preview.value.code <= 0) preview.value = null;
   inspected.value = null;
   aim.value = null;
-  if (!sameSession || !automaticResponse) sourceList.value = null;
-  emit('state', selectionLifecycle.attach(next), view.value, resync);
-  if (next.fault) error.value = next.fault;
+  if (!sameSession || !finalAutomatic) sourceList.value = null;
+  emit('state', selectionLifecycle.attach(finalNext), view.value, resync);
+  if (finalNext.fault) error.value = finalNext.fault;
 }
 async function run(action: () => Promise<void>) {
   if (busy.value || disposed) return;
@@ -2114,6 +2119,21 @@ ol {
     position: static !important;
     flex: 0 0 42px;
     transform: none !important;
+  }
+  .source-duel-ui :deep(.source-popup-hidden > .source-window) {
+    overflow: visible !important;
+  }
+  .source-duel-ui :deep(.source-popup-hidden .source-question .source-field-view.opened) {
+    position: absolute !important;
+    top: auto !important;
+    bottom: calc(100% + 6px);
+    right: 0;
+    left: auto !important;
+    width: 56px !important;
+    height: 44px !important;
+    min-height: 40px !important;
+    transform: none !important;
+    pointer-events: auto !important;
   }
   .source-duel-ui :deep(.source-question fieldset),
   .source-duel-ui :deep(.source-question .source-choice-list),

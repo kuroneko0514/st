@@ -25,7 +25,8 @@ export function sourcePopupMotion() {
       onComplete: () => {
         active.delete(el);
         active.delete(panel);
-        if (enter && !el.inert) el.querySelector<HTMLButtonElement>('.source-effect-choice')?.focus({ preventScroll: true });
+        if (enter && !el.inert && !el.classList.contains('source-popup-hidden'))
+          el.querySelector<HTMLButtonElement>('.source-effect-choice')?.focus({ preventScroll: true });
         done();
       },
     });
