@@ -19,7 +19,7 @@ import {
   type GuardrailPrompt,
   type NativeMessage,
 } from './SharedPilotGuardrails.ts';
-import { publicBattleAttackValue, publicFieldRemovalValue } from './SharedOpponentEvaluation.ts';
+import { PublicBattleMemory, publicBattleAttackValue, publicBattlePosition, publicMonsterView, publicFieldRemovalValue } from './SharedOpponentEvaluation.ts';
 
 export const VANQUISH_SOUL_CARDS = {
   mask: 2061963, // No.104 假面魔蹈士 闪光
@@ -314,6 +314,7 @@ const commands: Record<string, string> = {
 };
 
 class Memory {
+  constructor(readonly combat = new PublicBattleMemory()) {}
   turn = -1;
   cursor = 0;
   chain = new Map<number, Link>();
@@ -331,14 +332,16 @@ class Memory {
   }
 
   observe(turn: number, seat: number, history?: readonly NativeMessage[]) {
-    if (this.turn !== turn || (history && history.length < this.cursor)) {
-      const cursor = this.turn !== turn && history && history.length >= this.cursor ? this.cursor : 0;
-      Object.assign(this, new Memory(), { turn, cursor });
+    const rewound = history && history.length < this.cursor;
+    if (this.turn !== turn || rewound) {
+      const cursor = history && !rewound ? this.cursor : 0;
+      Object.assign(this, new Memory(rewound ? undefined : this.combat), { turn, cursor });
     }
     if (!history) return;
     for (const msg of history.slice(this.cursor)) {
       if (!/^(?:[\da-f]{2})+$/i.test(msg.raw) || parseInt(msg.raw.slice(0, 2), 16) !== msg.opcode)
         fail('invalid native message');
+      this.combat.observe(msg, seat);
       const b = Uint8Array.from(msg.raw.match(/../g)!, h => parseInt(h, 16));
       if (b.length === 1 && msg.opcode === 2) continue; // redacted private opponent hint from host harness
       if (
@@ -361,7 +364,7 @@ class Memory {
       for (const e of parseNativeMessages([msg])) {
         switch (e.kind) {
           case 'new_turn':
-            Object.assign(this, new Memory(), { turn });
+            Object.assign(this, new Memory(this.combat), { turn });
             break;
           case 'chaining':
             this.chain.set(e.chainIndex, { code: e.code, owner: e.controller ^ seat, location: e.location, effect: effect(e.code, e.desc), targets: [] });
@@ -454,6 +457,9 @@ class Policy {
   }
   threatened(c: Card) {
     return [...this.m.chain.values()].some(e => e.owner && !e.negated && e.targets.some(t => same(c, t)));
+  }
+  attacker(c: Body) {
+    return this.m.combat.attacker(c, this.deck.extra.includes(c.code));
   }
   get battle() {
     return this.state.phase >= 8 && this.state.phase <= 128;
@@ -882,6 +888,8 @@ class Policy {
     if (op === 11 && this.p.toBp) menu.push({ label: '进入战斗阶段', value: 6 });
     if (op === 10 && this.p.toM2) menu.push({ label: '进入主要阶段 2', value: 2 });
     if (this.p.toEp) menu.push({ label: '结束回合', value: op === 10 ? 3 : 7 });
+    const defenders = this.m.combat.defenders(this.monsters);
+    if (op === 10) this.m.combat.menu(this.state.turn, this.monsters, this.p);
     const rows = menu.map(x => {
       const c = x.card && this.card(x.card);
       const action =
@@ -922,7 +930,7 @@ class Policy {
           break;
         case 'attack':
           if (
-            canSafelyAttackTarget(c!, this.monsters, y => y, !!c!.direct || x.label === '直接攻击', {
+            !this.m.combat.cancelled(c!) && canSafelyAttackTarget(this.attacker(c!), defenders, y => y, !!c!.direct || x.label === '直接攻击', {
               cards: this.cards,
             })
           )
@@ -947,10 +955,13 @@ class Policy {
       return { x, action, c, index, score };
     });
     if (op === 16 && !rows.length && !this.p.forced) return this.value(-1, '无可用连锁');
-    const forced = rows.some(r => r.c?.forced);
-    const best = rows.filter(r => !forced || r.c?.forced).sort((a, b) => b.score - a.score)[0];
+    const forced = rows.some(r => r.c?.forced && (r.action !== 'attack' || this.m.combat.requiredAttack));
+    const ranked = rows.filter(r => !forced || r.c?.forced).sort((a, b) => b.score - a.score);
+    const required = op === 10 && this.m.combat.requiredAttack && ranked[0]?.score < 0
+      ? ranked.find(r => r.action === 'attack') : undefined;
+    const best = required ?? ranked[0];
     if (!best) return fail('empty native command menu');
-    if (best.score < 0 && !this.p.forced && !forced) {
+    if (best.score < 0 && !this.p.forced && !forced && !required) {
       if (op === 16 && !this.p.forced) return this.value(-1, '保留响应');
       return fail('no safe native command');
     }
@@ -1054,8 +1065,8 @@ class Policy {
     ) {
       const attacker = intent?.action === 'attack' ? intent.card : this.board.find(c => c.code === src);
       if (!attacker) return fail('missing attacker');
-      const best = rank(cards, c => publicBattleAttackValue(attacker, c, { cards: this.cards }))[0];
-      if (best.score <= 0 && p.cancelable) return this.stop('避免反伤或战斗损失');
+      const best = rank(cards, c => publicBattleAttackValue(this.attacker(attacker), c, { cards: this.cards }))[0];
+      if (best.score <= 0 && p.cancelable && this.m.combat.cancel(attacker)) return this.stop('避免反伤或战斗损失');
       return this.pick([best.i], '选择安全攻击对象');
     }
     const pool = [...chosen, ...cards];
@@ -1148,7 +1159,7 @@ class Policy {
         if (p.opcode === 13 && (d === 30 || d === 31)) {
           const attacker = this.m.intent?.action === 'attack' ? this.m.intent.card : fail('missing replay attacker');
           return this.value(
-            Number(canSafelyAttackTarget(attacker, this.monsters, y => y, d === 31, { cards: this.cards })),
+            Number(canSafelyAttackTarget(this.attacker(attacker), this.m.combat.defenders(this.monsters), y => y, d === 31, { cards: this.cards })),
             '战斗卷回',
           );
         }
@@ -1206,8 +1217,13 @@ class Policy {
         );
       }
       case 19: {
-        const atk = printed[src]?.[2] ?? 0;
-        const prefer = !this.own || atk < 1500 ? 4 : 1;
+        const code = p.code || p.card?.code || this.m.placement || src;
+        const instance = p.card?.code === code ? p.card : undefined;
+        const atk = instance?.attack ?? printed[code]?.[2] ?? 0;
+        const defense = instance?.defense ?? printed[code]?.[3];
+        const strongFaceup = publicBattlePosition({ code, controller: 0, location: 4, attack: atk, defense }, this.monsters, false) === 1;
+        const offensive = this.own && this.state.turn > 1 && this.state.phase < 256;
+        const prefer = strongFaceup || (offensive && atk >= 1500) ? 1 : 4;
         const best = choices.find(x => x.value === prefer) ?? choices.find(x => [1, 4, 8, 2].includes(x.value));
         return this.value(best?.value ?? fail('invalid native position'), '选择表示形式');
       }
@@ -1270,7 +1286,7 @@ export class VanquishSoulPilot {
     if (
       !state ||
       !Array.isArray(state.cards) ||
-      !state.cards.every(validCard) ||
+      !state.cards.every(c => c && [0, 1].includes(c.controller)) ||
       !uint(state.turn) ||
       ![0, 1].includes(state.turnPlayer) ||
       !uint(state.phase) ||
@@ -1279,9 +1295,11 @@ export class VanquishSoulPilot {
       !state.lp.every(uint)
     )
       return fail('invalid native state');
+    const seat = this.seat ?? state.seat ?? state.prompt?.player ?? 0;
+    const cards = publicMonsterView(state.cards, seat);
+    if (!cards.every(validCard)) return fail('invalid native state');
     if (!state.prompt) return null;
     const p = artworkView(state.prompt);
-    const seat = this.seat ?? state.seat ?? p.player ?? 0;
     if (
       !uint(p.opcode) ||
       (p.code !== undefined && !uint(p.code)) ||
@@ -1300,7 +1318,7 @@ export class VanquishSoulPilot {
     )
       return fail('invalid native prompt or RETRY');
     this.m.observe(state.turn, seat, messages);
-    const policy = new Policy({ ...state, cards: artworkView(state.cards) }, p, this.m, this.deck, seat);
+    const policy = new Policy({ ...state, cards: artworkView(cards) }, p, this.m, this.deck, seat);
     const decision = policy.answer();
     this.attributes = { fire: policy.count(FIRE), dark: policy.count(DARK), earth: policy.count(EARTH) };
     this.decisions++;

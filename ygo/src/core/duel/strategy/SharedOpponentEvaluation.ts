@@ -76,8 +76,11 @@ const yubelReflectors = new Set<number>([78371393, 4779091, 31764700, 90829280, 
 const equippedReflectors = new Set([18377261, 54862960, 6327734]); // 波礼、迩迩、狐理
 const defenseBattleIndestructible = new Set([31305911, 38505587, 26973555]); // 棉花糖、增量棉花糖、未来龙皇
 const piercingAttackers = new Set([55410871, 24590232, 7628844, 59531356]);
+const avramaxCode = 21887175; // 双穹之骑士 阿斯特拉姆
 
 type BattleCard = PublicCard & {
+  specialSummoned?: boolean;
+  summonType?: number;
   defense?: number;
   disabled?: boolean;
   equipped?: boolean;
@@ -85,6 +88,120 @@ type BattleCard = PublicCard & {
   equippedTo?: PublicTarget | null;
   pierce?: boolean;
 };
+
+type SummonIdentity = {
+  origin?: number;
+  specialSummoned: boolean;
+  summonedFromExtraDeck: boolean;
+  cannotAttackThisTurn: boolean;
+};
+
+const battleSlot = (c: PublicCard) => `${c.controller}:${c.sequence}`;
+const faceUp = (c: PublicCard) => !!((c.position ?? 1) & 5);
+
+/** Mask before artwork and printed-stat enrichment, including for the second seat. */
+export function publicMonsterView<T extends PublicCard & { sequence: number }>(cards: readonly T[], seat: number) {
+  return cards.map(c => c.controller !== seat && c.location === 4 && !faceUp(c)
+    ? { controller: c.controller, location: c.location, sequence: c.sequence, position: c.position, code: 0 }
+    : c);
+}
+
+/** Only the addresses in MOVE and SUMMONING are needed. Never identify a set card. */
+export class PublicBattleMemory {
+  private readonly summons = new Map<string, SummonIdentity>();
+  private readonly cancelledAttackers = new Set<string>();
+  private battleBoard?: string;
+  requiredAttack = false;
+
+  newTurn() {
+    this.cancelledAttackers.clear();
+    this.requiredAttack = false;
+    for (const identity of this.summons.values()) identity.cannotAttackThisTurn = false;
+  }
+
+  observe(msg: { opcode: number; raw: string }, seat: number, cannotAttack = false) {
+    const { opcode, raw } = msg;
+    const byte = (i: number) => parseInt(raw.slice(i * 2, i * 2 + 2), 16);
+    if (opcode === 40) this.newTurn();
+    if (opcode === 41 && byte(1) === 8) {
+      this.cancelledAttackers.clear();
+      this.requiredAttack = false;
+    }
+    const slot = (i: number) => `${byte(i) ^ seat}:${byte(i + 2)}`;
+    if (opcode === 50 && raw.length >= 26) {
+      const from = slot(5), to = slot(9);
+      if (byte(6) === 4 && byte(10) === 4 && from === to) return;
+      const transfer = byte(6) === 4 ? this.summons.get(from) : undefined;
+      if (byte(6) === 4) {
+        this.summons.delete(from);
+        this.cancelledAttackers.delete(from);
+      }
+      if (byte(10) === 4) {
+        this.summons.delete(to);
+        this.cancelledAttackers.delete(to);
+        if (transfer) this.summons.set(to, transfer);
+        else if (byte(6) !== 4) this.summons.set(to, {
+          origin: byte(6), specialSummoned: false, summonedFromExtraDeck: false, cannotAttackThisTurn: false,
+        });
+      }
+    }
+    if ((opcode === 54 || opcode === 60 || opcode === 62) && raw.length >= 18 && byte(6) === 4) {
+      const key = slot(5);
+      const origin = this.summons.get(key)?.origin;
+      this.summons.set(key, {
+        specialSummoned: opcode === 62,
+        summonedFromExtraDeck: opcode === 62 && origin === 64,
+        cannotAttackThisTurn: opcode === 62 && cannotAttack,
+      });
+      this.cancelledAttackers.delete(key);
+      return origin;
+    }
+  }
+
+  identity(c: PublicCard) {
+    return c.location === 4 ? this.summons.get(battleSlot(c)) : undefined;
+  }
+
+  attacker<T extends BattleCard>(c: T, knownExtra = false) {
+    const specialSummoned = this.identity(c)?.specialSummoned ?? c.specialSummoned ?? (knownExtra || undefined);
+    return specialSummoned === undefined ? c : { ...c, specialSummoned };
+  }
+
+  // A snapshot may start mid-duel. Only infer a Link Summon when no origin was observed.
+  locksAttacks(c: BattleCard) {
+    if (!faceUp(c) || c.code !== avramaxCode || c.disabled || (c.status ?? 0) & 1) return false;
+    if (c.summonType !== undefined) return (c.summonType & 0xff000000) === 0x4c000000;
+    return this.identity(c)?.summonedFromExtraDeck ?? true;
+  }
+
+  defenders<T extends BattleCard>(monsters: T[]) {
+    const locks = monsters.filter(c => this.locksAttacks(c));
+    return locks.length ? locks : monsters;
+  }
+
+  menu(turn: number, monsters: readonly BattleCard[], prompt: {
+    toM2?: boolean; toEp?: boolean; choices?: readonly { label: string; value: number; card?: PublicCard | null }[];
+  }) {
+    const board = monsters.map(c => (faceUp(c)
+      ? [c.sequence, c.position, c.code, c.attack, c.defense, Number(c.disabled || (c.status ?? 0) & 1), this.locksAttacks(c)]
+      : [c.sequence, c.position]).join(':')).sort();
+    const key = `${turn}|${board.join('|')}`;
+    if (key !== this.battleBoard) this.cancelledAttackers.clear();
+    this.battleBoard = key;
+    this.requiredAttack = !prompt.toM2 && !prompt.toEp && !prompt.choices?.some(o =>
+      o.label === '进入主要阶段 2' || o.label === '结束回合' || !o.card && (o.value === 2 || o.value === 3));
+  }
+
+  cancelled(c: PublicCard) {
+    return this.cancelledAttackers.has(battleSlot(c));
+  }
+
+  cancel(c: PublicCard) {
+    if (this.requiredAttack) return false;
+    this.cancelledAttackers.add(battleSlot(c));
+    return true;
+  }
+}
 
 function avoidsBattleDamage(defender: BattleCard, cards: readonly BattleCard[] = []): boolean {
   const code = artworkCode(defender.code);
@@ -115,6 +232,8 @@ export function publicBattleAttackValue(attacker:BattleCard,defender:BattleCard,
   const attack=attacker.attack??0,defending=!!((defender.position??0)&12);
   const power=defender.code?(defending?defender.defense??0:defender.attack??0):1850;
   if(avoidsBattleDamage(defender,context.cards))return -1;
+  const isSpecial = attacker.specialSummoned ?? (((attacker.type ?? 0) & 0x4802040) !== 0);
+  if(!defending&&artworkCode(defender.code)===avramaxCode&&!defender.disabled&&!((defender.status??0)&1)&&attack>0&&isSpecial)return -1;
   const pierces=!!attacker.pierce||!attacker.disabled&&!((attacker.status??0)&1)&&piercingAttackers.has(artworkCode(attacker.code));
   if(defending&&!pierces&&isDefenseBattleIndestructible(defender,context.cards))return -1;
   if(attack<power||defending&&attack===power)return -1;
@@ -379,10 +498,16 @@ export function publicGraveRemovalValue(c: PublicCard, context: RemovalContext =
 }
 
 /** A weak monster should not expose battle damage merely because an attack position is legal. */
-export function publicBattlePosition(c:PublicCard&{defense?:number},cards:readonly (PublicCard&{defense?:number})[],canAttackNow:boolean,directAttack=false):1|4 {
-  const enemies=cards.filter(x=>x.controller===1&&x.location===4);
-  const attack=c.attack??0;
-  if(canAttackNow&&attack>0&&(directAttack||!enemies.length||enemies.some(x=>publicBattleAttackValue(c,x,{cards})>0)))return 1;
-  if(attack>=2500&&attack>=(c.defense??0)&&enemies.every(x=>attack>=(x.attack??0)))return 1;
+export function publicBattlePosition(c: BattleCard, cards: readonly BattleCard[], canAttackNow: boolean, directAttack = false): 1 | 4 {
+  if (c.code === 90590303 && !canAttackNow) return 4;
+  const visible = cards.filter(x => x.controller !== 1 || x.location !== 4 || faceUp(x));
+  const enemies = visible.filter(x => x.controller === 1 && x.location === 4);
+  const attack = c.attack ?? 0, defense = c.defense;
+  if (canAttackNow && attack > 0 && (directAttack || !cards.some(x => x.controller === 1 && x.location === 4) ||
+      enemies.some(x => publicBattleAttackValue(c, x, { cards: visible }) > 0))) return 1;
+  if (c.code === 90590303) return 4;
+  const safeVsField = enemies.every(x => attack >= (x.attack ?? 0));
+  if (safeVsField && ((attack >= 2500 && attack >= (defense ?? 0)) ||
+      (defense !== undefined && ((attack >= 2400 && attack > defense) || (attack >= 2000 && attack - defense >= 500))))) return 1;
   return 4;
 }

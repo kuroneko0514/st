@@ -7,7 +7,7 @@ import {
   canSafelyAttackTarget, shouldStopPairedUnselect, solveSelectSum, solveWeightedTribute,
   type NativeMessage, type GuardrailCard, type GuardrailPrompt,
 } from './SharedPilotGuardrails.ts';
-import { publicBattleAttackValue, publicFieldRemovalValue, publicGraveRemovalValue } from './SharedOpponentEvaluation.ts';
+import { PublicBattleMemory, publicBattleAttackValue, publicBattlePosition, publicMonsterView, publicFieldRemovalValue, publicGraveRemovalValue } from './SharedOpponentEvaluation.ts';
 import { publicSelectionDetails, publicNegationTargetValue } from './SharedPublicEffects.ts';
 
 export const FIRE_KING_CARDS = {
@@ -236,6 +236,7 @@ const actions: Record<string, string> = {
 
 // 消息为累计历史。只在进入结算时切换来源，避免把连锁二的选卡策略沿用到连锁一。
 class Memory {
+  readonly combat = new PublicBattleMemory();
   turn = -1;
   cursor = 0;
   last?: NativeMessage;
@@ -264,6 +265,7 @@ class Memory {
     if (!history) return;
     if (this.cursor && history[this.cursor - 1]?.raw !== this.last?.raw) this.cursor = 0;
     for (const msg of history.slice(this.cursor)) {
+      this.combat.observe(msg, seat);
       if (msg.opcode === 2 || msg.opcode === 83) {
         const b = Uint8Array.from(msg.raw.match(/../g) ?? [], x => parseInt(x, 16));
         // HINT 的数据域可为 32 或 64 位，这里只需低位的卡号或操作类别。
@@ -349,7 +351,7 @@ export class FireKingPilot {
   private choose(state: State, p: Prompt, seat: number): Decision {
     const m = this.memory;
     const relative = (c: Card): Card => ({ ...printed[c.code], ...c, controller: c.controller ^ seat });
-    const cards = artworkView(state.cards).map(relative);
+    const cards = artworkView(publicMonsterView(state.cards, seat)).map(relative);
     const detail = (c: Card): Card => {
       const known = publicSelectionDetails({ ...c, controller: c.controller ^ seat }, cards);
       return { ...printed[c.code], ...known };
@@ -608,10 +610,13 @@ export class FireKingPilot {
         default: return printed[id] || this.deck.main.includes(id) ? 160 : -20;
       }
     };
+    const defenders = m.combat.defenders(monsters);
     const attack = (c: Card, direct = !!c.direct) => {
-      if (!canSafelyAttackTarget(c, monsters, x => x, direct, context)) return -300;
+      if (m.combat.cancelled(c)) return -300;
+      c = m.combat.attacker(c, this.deck.extra.includes(c.code));
+      if (!canSafelyAttackTarget(c, defenders, x => x, direct, context)) return -300;
       if (!monsters.length || direct) return (c.attack ?? 0) >= state.lp[1 - seat] ? 900 : 100 + (c.attack ?? 0) / 50;
-      return Math.max(...monsters.map(x => publicBattleAttackValue(c, x, context)));
+      return Math.max(...defenders.map(x => publicBattleAttackValue(c, x, context)));
     };
     if (is(p.opcode, 10, 11, 16)) {
       const menu = p.opcode === 11
@@ -623,6 +628,7 @@ export class FireKingPilot {
         const d = artworkDescription(Number(choice.descriptionId || choice.card?.description || 0));
         return { choice, c, action, n: c ? indexOfEffect(c.code, d) : -1 };
       });
+      if (p.opcode === 10) m.combat.menu(state.turn, monsters, p);
       const ranked = rank(options, ({ c, action, n, choice }) => {
         if (action === 'battle') {
           const damage = board.reduce((v, x) => v + ((x.position ?? 1) & 1 ? x.attack ?? 0 : 0), 0);
@@ -648,7 +654,9 @@ export class FireKingPilot {
           default: return -500;
         }
       });
-      const best = ranked[0]?.item;
+      const required = p.opcode === 10 && m.combat.requiredAttack && ranked[0]?.score < 0
+        ? ranked.find(r => r.item.action === 'attack') : undefined;
+      const best = (required ?? ranked[0])?.item;
       if (!best || ranked[0].score < 0 && !p.forced && (p.opcode === 16 || p.toBp || p.toM2 || p.toEp))
         return value(p.opcode === 16 ? -1 : p.opcode === 11 ? p.toBp ? 6 : 7 : p.toM2 ? 2 : 3, '过阶段或放弃连锁');
       m.intent = best.c?.code ?? 0;
@@ -690,9 +698,14 @@ export class FireKingPilot {
       return value(best?.item.value ?? 0, '选择效果分支');
     }
     if (p.opcode === 19) {
-      const atk = printed[source]?.attack ?? 0;
-      const offensive = own && state.turn > 1 && state.phase < 256 &&
-        (atk >= 1800 || atk > 0 && !monsters.length);
+      const code = p.code || p.card?.code || source;
+      const stats = printed[code];
+      const instance = p.card?.code === code ? p.card : undefined;
+      const atk = instance?.attack ?? stats?.attack ?? 0;
+      const defense = instance?.defense ?? stats?.defense;
+      const strongFaceup = publicBattlePosition({ code, controller: 0, location: 4, attack: atk, defense }, monsters, false) === 1;
+      const offensive = strongFaceup || (own && state.turn > 1 && state.phase < 256 &&
+        (atk >= 1800 || atk > 0 && !monsters.length));
       const order = offensive ? [1, 4, 8, 2] : [4, 1, 8, 2];
       return value(order.find(v => choices.some(x => x.value === v)) ?? choices[0]?.value ?? 1, '选择表示形式');
     }
@@ -737,8 +750,9 @@ export class FireKingPilot {
       isBattleAttackTargetPrompt(own, battle, chain.length, min, max, pool)) {
       const attacker = m.attacker ?? board.find(c => (c.position ?? 1) & 1);
       if (attacker) {
-        const targets = rank(pool, c => publicBattleAttackValue(attacker, c, context));
-        if (targets[0].score <= 0 && p.cancelable) return cancel('取消不利攻击');
+        const body = m.combat.attacker(attacker, this.deck.extra.includes(attacker.code));
+        const targets = rank(pool, c => publicBattleAttackValue(body, c, context));
+        if (targets[0].score <= 0 && p.cancelable && m.combat.cancel(attacker)) return cancel('取消不利攻击');
         return pick([targets[0].index], '优先安全战斗伤害');
       }
     }

@@ -8,7 +8,7 @@ import {
   guardBossCostScore, solveSelectSum, solveWeightedTribute,
   type GuardrailCard, type GuardrailPrompt, type NativeMessage,
 } from './SharedPilotGuardrails.ts';
-import { publicBattleAttackValue, publicFieldRemovalValue } from './SharedOpponentEvaluation.ts';
+import { PublicBattleMemory, publicBattleAttackValue, publicBattlePosition, publicMonsterView, publicFieldRemovalValue } from './SharedOpponentEvaluation.ts';
 
 export const SPRIGHT_CARDS = {
   pureLight: 1249315, // 圣光之宣告者
@@ -221,6 +221,11 @@ const printed: Record<number, [number, number, number]> = {
   [C.herald]: [4, 600, 4],
 };
 
+const printedDefense: Record<number, number> = {
+  [C.centaurea]: 0, [C.fusionLacrima]: 2400, [C.mannequin]: 900, [C.twins]: 2200,
+  [C.downerd]: 200, [C.caesar]: 1800, [C.desirae]: 2400, [C.zeus]: 3000, [C.toad]: 0,
+};
+
 const bosses = new Set([C.elf, C.gigantic, C.ip, C.sp, C.herald, C.toad, C.forest, C.zeus, C.caesar,
   C.desirae, C.sunny, C.djinn, C.surprise, C.kiLink, C.lilLink]);
 const evil = new Set([C.kiLink, C.lilLink, C.sunny, C.deal]);
@@ -250,8 +255,13 @@ function effect(code: number, desc: number) {
   return Math.floor(desc / 16) === code ? desc % 16 : 0;
 }
 
+const extraMaterial = (c: Pick<Card, 'code' | 'type' | 'link' | 'rank'>) =>
+  !!((c.type ?? 0) & 0x4802040) || !!c.link || !!c.rank || links.has(c.code) || xyz.has(c.code) ||
+  inGroup(c.code, C.herald, C.merry, C.surprise, C.fusionLacrima, C.desirae);
+
 type Chain = Extract<ReturnType<typeof parseNativeMessages>[number], { kind: 'chaining' }> & { negated?: boolean };
 class Memory {
+  readonly combat = new PublicBattleMemory();
   turn = -1;
   cursor = 0;
   chains = new Map<number, Chain>();
@@ -262,6 +272,7 @@ class Memory {
   attacker?: Card;
   sweet = false;
   summoning = 0;
+  giganticBoost = false;
   arriving = 0;
   hint = 0;
 
@@ -271,6 +282,7 @@ class Memory {
     this.locks = { twoOnly: false, fiendExtra: false, evilExtra: false };
     this.intent = this.resolving = this.summoning = this.arriving = this.hint = 0;
     this.attacker = undefined;
+    this.giganticBoost = false;
   }
 
   observe(turn: number, seat: number, history?: readonly NativeMessage[]) {
@@ -282,6 +294,7 @@ class Memory {
     for (const m of pending) {
       if (!/^(?:[\da-f]{2})+$/i.test(m.raw) || parseInt(m.raw.slice(0,2),16) !== m.opcode)
         fail('malformed native message');
+      this.combat.observe(m, seat);
     }
     for (const e of parseNativeMessages(pending)) {
       switch (e.kind) {
@@ -290,6 +303,7 @@ class Memory {
           this.chains.set(e.chainIndex, e);
           if (e.controller === seat) this.used.add(e.code);
           this.intent = this.summoning = 0;
+          this.giganticBoost = false;
           break;
         case 'chain_solving': this.resolving = e.chainIndex; break;
         case 'chain_negated': {
@@ -360,8 +374,7 @@ class Policy {
   }
 
   private relative(c: Card): Card {
-    const extra = c.overlays?.some(id => links.has(id) || xyz.has(id) ||
-      inGroup(id, C.herald, C.merry, C.surprise, C.fusionLacrima, C.desirae));
+    const extra = c.overlays?.some(code => extraMaterial({ code }));
     const attack = c.attack ?? (extra && c.code === C.gigantic ? 3200 : c.baseAttack ?? printed[c.code]?.[1]);
     return { ...c, controller: c.controller ^ this.seat, attack };
   }
@@ -469,7 +482,8 @@ class Policy {
     const power = (b: Card) => (b.attack ?? 0) + (two(b) ? boost : 0);
     const attackers = this.attackers();
     if (!this.monsters.length) return attackers.reduce((sum,b) => sum + power(b),0) >= lp;
-    return attackers.some(b => this.monsters.some(d => this.battleScore({...b, attack:power(b)},d) >= 9000));
+    const defenders = this.mem.combat.defenders(this.monsters);
+    return attackers.some(b => defenders.some(d => this.battleScore({...b, attack:power(b)},d) >= 9000));
   }
   private activation(c: Card, desc: number) {
     const id = c.code, n = effect(id, desc), enemy = this.last?.controller !== this.seat;
@@ -550,26 +564,27 @@ class Policy {
   }
 
   private battleScore(a: Card, d: Card) {
-    const score = publicBattleAttackValue(a,d,{cards:this.cards});
+    const score = publicBattleAttackValue(this.mem.combat.attacker(a, extraMaterial(a)), d, {cards:this.cards});
     return score > 0 && ((d.position ?? 1) & P.ATTACK) && d.attack !== undefined &&
       (a.attack ?? 0) - d.attack >= this.s.lp[1-this.seat] ? 9000 : score;
   }
   private attack(c: Card, planning = false) {
-    if (!this.own || !this.battle && !planning) return -1;
+    if (!this.own || !this.battle && !planning || this.mem.combat.cancelled(c)) return -1;
     if (c.direct || !this.monsters.length) {
       if ((c.attack ?? 0) >= this.s.lp[1-this.seat]) return 9000;
       return (c.attack || 0) > 0 ? 500 + (c.attack || 0) / 100 : -1;
     }
-    const score = Math.max(...this.monsters.map(v => this.battleScore(c,v)));
+    const defenders = this.mem.combat.defenders(this.monsters);
+    const score = Math.max(...defenders.map(v => this.battleScore(c,v)));
     if (score > 0) return 300 + score;
-    if (c.code === C.centaurea && c.overlays?.length && this.monsters.some(v => this.cavalryTarget(c,v))) return 280;
+    if (c.code === C.centaurea && c.overlays?.length && defenders.some(v => this.cavalryTarget(c,v))) return 280;
     return -1;
   }
   private cavalryTarget(c: Card, target: Card) {
     // 圣人马可承受非致命战伤后弹回，但仍排除反伤怪兽。
     const power = ((target.position ?? 1) & 12) ? target.defense : target.attack;
     return power !== undefined && power - (c.attack ?? 0) < this.s.lp[this.seat] &&
-      publicBattleAttackValue({...c, attack:power+1},target,{cards:this.cards}) > 0;
+      publicBattleAttackValue({...this.mem.combat.attacker(c, extraMaterial(c)), attack:power+1},target,{cards:this.cards}) > 0;
   }
   private command(): Decision {
     const p = this.p, op = p.opcode;
@@ -588,6 +603,7 @@ class Policy {
     const action = (x: Choice) => op === 16 ? x.card ? 'activate' : 'pass' :
       actions[x.label] || (op === 11 ? ['normal','special','position','setMonster','set','activate','battle','end']
         : ['activate','attack','main2','end'])[x.value & 0xffff];
+    if (op === 10) this.mem.combat.menu(this.s.turn, this.monsters, p);
     const rows = rank(menu, x => {
       const a = action(x);
       if (a === 'battle') {
@@ -600,12 +616,12 @@ class Policy {
       if (!x.card) return -1;
       const c = this.details(x.card);
       if (c.controller) return -1;
-      if (p.forced && c.forced) return 3000;
+      if (p.forced && c.forced && a !== 'attack') return 3000;
       switch (a) {
         case 'normal': return this.normal(c);
         case 'special': return this.special(c);
         case 'activate': return this.activation(c, description(x));
-        case 'attack': return this.attack(c);
+        case 'attack': return this.attack(x.label === '直接攻击' ? { ...c, direct: true } : c);
         case 'set': return inGroup(c.code, C.doubleCross, C.smashers, C.imperm, C.impulse, C.droplet,
           C.called, C.crossout, C.starter) ? 160 : -1;
         case 'position': return this.s.turn > 1 && this.s.phase === 4 && ((c.position ?? 0) & 12) &&
@@ -614,12 +630,15 @@ class Policy {
       }
     });
     // Menus without a phase exit can still require an action the policy discourages.
-    if (!p.forced && (!rows.length || rows[0].score < 0) && (p.cancelable || p.finishable))
+    const required = op === 10 && this.mem.combat.requiredAttack && rows[0]?.score < 0
+      ? rows.find(r => action(r.item) === 'attack') : undefined;
+    if (!required && !p.forced && (!rows.length || rows[0].score < 0) && (p.cancelable || p.finishable))
       return { answer: { cancel: true }, reason: '取消可选操作' };
     if (!rows.length) fail('empty native command menu');
-    const x = rows[0].item, a = action(x);
+    const x = (required ?? rows[0]).item, a = action(x);
     if (a !== 'pass') {
       this.mem.intent = x.card?.code ?? 0;
+      this.mem.giganticBoost = false;
       this.mem.summoning = a === 'special' ? this.mem.intent : 0;
       this.mem.arriving = 0;
       this.mem.attacker = a === 'attack' && x.card ? this.details(x.card) : undefined;
@@ -734,7 +753,21 @@ class Policy {
       const indices = solveWeightedTribute(pool, min, max, c => this.cost(c));
       return { indices: indices ?? fail('impossible tribute') };
     }
-    if (p.opcode === 26 && p.finishable) return { cancel: true };
+    // SELECT_UNSELECT reports the current group. Recompute after an undo instead
+    // of latching a Link that is no longer among the chosen materials.
+    const gigantic = this.src === C.gigantic && !this.mem.resolving && pool.every(c => !c.controller && c.location === L.MZ);
+    const remember = (indices: number[]) => {
+      if (gigantic) {
+        const selected = p.selected?.map(c => this.details(c));
+        const prior = selected ? selected.some(extraMaterial) : this.mem.giganticBoost && p.opcode === 26;
+        this.mem.giganticBoost = prior || indices.some(i => extraMaterial(pool[i]));
+      }
+      return { indices };
+    };
+    if (p.opcode === 26 && p.finishable) {
+      remember([]);
+      return { cancel: true };
+    }
     const battle = this.mem.attacker && !this.srcMismatch() && p.opcode === 15 &&
       isBattleAttackTargetPrompt(this.own, this.battle, this.mem.chains.size, min, max, pool);
     const hint = Number(p.hint) || this.mem.hint;
@@ -751,11 +784,22 @@ class Policy {
       return score < 0 && attacker.code === C.centaurea && attacker.overlays?.length &&
         this.cavalryTarget(attacker,c) ? 1 : score;
     });
-    if (battle) this.mem.attacker = undefined;
-    if (p.cancelable && (!rows.length || rows[0].score < 0)) return { cancel: true };
+    if (battle) {
+      const attacker = this.mem.attacker!;
+      this.mem.attacker = undefined;
+      if (p.cancelable && rows[0].score <= 0 && this.mem.combat.cancel(attacker)) return { cancel: true };
+      return { indices: [rows[0].index] };
+    }
+    if (p.cancelable && (!rows.length || rows[0].score < 0)) {
+      if (gigantic) this.mem.giganticBoost = false;
+      return { cancel: true };
+    }
     if (p.opcode === 26) {
-      if (!rows.length && p.selected?.length) return { indices: [p.selected.length - 1] };
-      return { indices: [rows[0]?.index ?? fail('empty toggle')] };
+      if (!rows.length && p.selected?.length) {
+        if (gigantic) this.mem.giganticBoost = p.selected.slice(0, -1).some(c => extraMaterial(this.details(c)));
+        return { indices: [p.selected.length - 1] };
+      }
+      return remember([rows[0]?.index ?? fail('empty toggle')]);
     }
     if (rows.length < min || max < min) fail('invalid selection bounds');
     if (this.src === C.sp && min === 2 && pool.some(c => c.controller)) {
@@ -768,7 +812,7 @@ class Policy {
     if (this.src === C.angler || this.src === C.sunny && pool.every(c => c.location === L.GY) ||
       this.src === C.desirae && pool.every(c => c.controller)) count = Math.min(max, rows.length);
     else if (!count && max && rows[0]?.score > 0) count = 1;
-    return { indices: rows.slice(0,count).map(r => r.index) };
+    return remember(rows.slice(0,count).map(r => r.index));
   }
   private srcMismatch() {
     return !!this.src && this.src !== this.mem.attacker?.code;
@@ -822,7 +866,18 @@ class Policy {
       case 15: case 20: case 23: case 26: return this.select();
       case 18: case 24: return this.place();
       case 19: {
-        const order = this.own && this.s.turn > 1 && this.s.phase < 256 ? [1,4,8,2] : [4,1,8,2];
+        const code = p.code || p.card?.code || this.mem.arriving || this.src;
+        const instance = p.card?.code === code ? p.card : undefined;
+        let attack = instance?.attack ?? printed[code]?.[1] ?? 0;
+        if (code === C.gigantic && instance?.attack === undefined) {
+          const overlays = instance && (instance.overlays ?? this.details(instance).overlays);
+          const boosted = overlays?.length ? overlays.some(id => extraMaterial({ code: id })) : this.mem.giganticBoost;
+          if (boosted) attack = 3200;
+        }
+        this.mem.giganticBoost = false;
+        const defense = instance?.defense ?? printedDefense[code];
+        const strongFaceup = publicBattlePosition({ code, controller: 0, location: 4, attack, defense }, this.monsters, false) === 1;
+        const order = strongFaceup || (this.own && this.s.turn > 1 && this.s.phase < 256) ? [1,4,8,2] : [4,1,8,2];
         return { value: order.find(n => p.choices?.some(x => x.value === n)) ?? fail('empty positions') };
       }
       case 21: case 25: return { indices: (p.cards ?? []).map((_,i) => i) };
@@ -876,7 +931,7 @@ export class SprightPilot {
     this.mem.observe(state.turn,seat,messages);
     if (!p) return null;
     const { announceCards, ...prompt } = p;
-    const view = artworkView({ ...state, prompt });
+    const view = artworkView({ ...state, cards: publicMonsterView(state.cards, seat), prompt });
     const result = new Policy(view, { ...view.prompt, announceCards }, this.mem, this.deck, seat).answer();
     this.decisions++;
     return result;
