@@ -1963,7 +1963,7 @@ class Policy {
     if (!countIsValid(target) || this.p.mode !== 0 && this.p.mode !== 1) this.fail('invalid SELECT_SUM target or mode');
     const pool = cards.map((c, index) => ({ index, score: this.materialScore(c, this.memory.source(), mandatory), weight: weights(c) }));
     const total = target;
-    if (mandatory.length && start.includes(total)) return this.emit({ indices: [] }, `已有必选素材满足总和 ${total}`);
+    if (mandatory.length && (this.p.mode || !this.p.min) && start.includes(total)) return this.emit({ indices: [] }, `已有必选素材满足总和 ${total}`);
     const indices = this.weightedSelection(pool, this.p.mode ? 0 : this.p.min ?? 0, this.p.max || cards.length,
       total, !!this.p.mode, start);
     if (!indices.length && !mandatory.length) this.fail('empty material group');

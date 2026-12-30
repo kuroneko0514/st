@@ -361,7 +361,14 @@ export function choosePublicCounter(
   context: PublicContext & { turn?: number; protectedCostCards?: number[] } = {},
   policy = new InterruptionPolicy(sharedCounterRegistry),
 ) {
-  const cards = context.cards ?? [];
+  // Independent allowlist for direct callers, including the frozen strategy mirrors.
+  const cards = (context.cards ?? []).map((c): PublicCard => {
+    if (c.controller !== 1 || (c.location & 128) || c.location === 16 || (c.location === 2 && ((c.status ?? 0) & 0x10000)) ||
+        ([2, 4, 8, 32, 64].includes(c.location) && ((c.position ?? 0) & 5))) return c;
+    // Lady's targeting immunity depends on the existence of set cards.
+    return { code: 0, controller: c.controller, location: c.location, sequence: c.sequence, position: c.position };
+  });
+  context = { ...context, cards };
   const eligibleKeys = (a: PublicCounter) =>
     (a.targetKeys ?? []).filter(key => {
       if (a.targeted === false || !['field_monster', 'field_card'].includes(a.capability.mode)) return true;

@@ -2079,6 +2079,7 @@ class Engine {
       if (!integer(p) || p > 0xffffffff) this.fail('invalid native sum contribution');
       const low = p >= 0x80000000 ? p & 0x7fffffff : p & 0xffff;
       const high = p >= 0x80000000 ? low : p >>> 16;
+      if (!fixed && !low && !high) continue;
       const choices = [...new Set([low, high].filter(n => n > 0))];
       if (!choices.length) this.fail('empty native sum contribution');
 
@@ -2104,7 +2105,7 @@ class Engine {
     }
 
     const best = ranked([...partial.values()].filter(x =>
-      mode ? x.total >= target : x.total === target && (x.picks.length >= min || (!x.picks.length && mandatory.length))
+      mode ? x.total >= target : x.total === target && x.picks.length >= min
     ), x => x.score)[0];
 
     if (!best) this.fail('no native material group satisfies the sum');

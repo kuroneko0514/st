@@ -1966,7 +1966,7 @@ class Engine {
 
     const best = ranked(
       [...partial.values()].filter(x =>
-        mode ? x.total >= target : x.total === target && (x.picks.length >= min || (!x.picks.length && mandatory.length))
+        mode ? x.total >= target : x.total === target && x.picks.length >= min
       ),
       x => x.score
     )[0];

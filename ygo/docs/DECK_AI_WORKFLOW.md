@@ -88,8 +88,11 @@
 
 ## 新卡组强制防坑清单（跨卡组程序底座＋自动门禁）
 
-为从程序层一劳永逸杜绝跨卡组低级错误，仓库已提供三项共享基建，所有新卡组开发及共享层改动必须直接接入并通过：
+新卡组开发和共享层改动须遵守以下信息边界与原核协议，并通过相应门禁。
 
+- 普通 Pilot 通过 `UnifiedPilotAdapter` 接收 [SharedFairInfo.ts](../src/core/duel/strategy/SharedFairInfo.ts) 处理后的视角。对手暗牌以 `code: 0` 占位，己方主卡组按卡号排序。只用当前提示的候选索引回答，不能从快照序号推断抽卡顺序。仅显式声明 `bossHooks.omniscient === true` 的 Boss 可读取全知视图。
+- [SharedDuelState.ts](../src/core/duel/strategy/SharedDuelState.ts) 记录连锁、取对象、无效种类、装备、泡影列及本回合效果和战斗。适配器按累计历史追加新消息，历史分叉或缩短时重建。Pilot 可通过 `answer` 的第三个参数读取公共状态。独立使用时调用 `observe` 传入新增消息，换局调用 `reset()`。
+- 数值素材用 `solveSelectSum`，优先整列贡献的路线用 `alignedSum`。加权祭品用 `solveSelectTribute`，其中 `min` 是贡献下限，`max` 是张数上限。空数组表示已满足，`undefined` 表示无解。对应回归见 [公平信息测试](../tests/pilot-fair-info-invariance.test.mjs) 和 [协议测试](../tests/pilot-protocol-solvers-20261230.test.mjs)。
 - **共享防坑运行时底座**：[SharedPilotGuardrails.ts](../src/core/duel/strategy/SharedPilotGuardrails.ts)（单测 `ygo/tests/shared-pilot-guardrails.test.mjs`），统一提供 `parseNativeMessages`（`raw[0]` 偏移解析与 bit-31 掩码）、`resolvePromptCardCode`、`isBattleAttackTargetPrompt`、`isMaterialSelectionPrompt`、`shouldStopPairedUnselect`、`canSafelyAttackTarget`（防尤贝尔/御巫反伤）、`guardNormalSummon`（禁手坑通召与误上级召唤）、`guardHandTrapPhase`、`guardGenericEffectYn`、`guardTurnOneExtraSummon` 与 `guardBossCostScore`。
 - **自动化静态与回放门禁**：[audit_pilot.py](../tools/audit_pilot.py)，新卡组开跑前与封板前必须执行：
   ```bash

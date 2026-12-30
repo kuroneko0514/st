@@ -2051,7 +2051,7 @@ class Policy {
     const code = source?.code ?? 0;
     const valid = (selected: readonly Card[]) => totals([...mandatory, ...selected], nativeWeights)
       .some(sum => p.mode ? sum >= target : sum === target);
-    if (mandatory.length && valid([])) return this.emit({ indices: [] }, '必选素材已满足原核的总和', code);
+    if (mandatory.length && (p.mode || min === 0) && valid([])) return this.emit({ indices: [] }, '必选素材已满足原核的总和', code);
     const pool = cards.map((card, index) => ({ card, index }));
     const group = bestGroup(pool, p.mode ? 0 : min, max, entries => {
       if (!entries.length) return false;

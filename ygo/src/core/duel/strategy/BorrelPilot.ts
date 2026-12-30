@@ -2485,7 +2485,7 @@ class Policy {
       dp = next;
     }
     const best = rank([...dp.values()].filter(g => mode ? g.total >= target :
-      g.total === target && (g.indices.length >= min || !g.indices.length && fixed.length)), g => g.score)[0];
+      g.total === target && g.indices.length >= min), g => g.score)[0];
     if (!best) fail('no valid native combination for material sum ' + target);
     return this.emit({ indices: best.card.indices }, '提交合计 ' + target + ' 的素材', code);
   }

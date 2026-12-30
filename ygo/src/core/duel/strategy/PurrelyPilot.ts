@@ -2199,7 +2199,7 @@ class Engine {
       groups = next;
     }
     const best = [...groups.values()].filter(g => mode ? g.total >= target :
-      g.total === target && (g.indices.length >= min || !g.indices.length && mandatory.length > 0))
+      g.total === target && g.indices.length >= min)
       .sort((a, b) => a.indices.length - b.indices.length || b.score - a.score)[0];
     if (!best) throw new Error(`Purrely SELECT_SUM has no legal group for ${target}`);
     return this.decide(mode ? 'sum-at-least' : 'sum-exact', { indices: best.indices });

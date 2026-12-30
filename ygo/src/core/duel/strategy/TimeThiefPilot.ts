@@ -373,7 +373,7 @@ export function selectNativeSum<T extends { parameter?: number }>(
   const initial = mandatory.map(weights).reduce(add, { exact: new Set([0]), low: 0, high: 0, smallest: Infinity });
   const covered = (totals: Totals) => mode ? totals.high >= target && totals.low - totals.smallest < target :
     sourceColumns ? totals.low === target || totals.high === target : totals.exact.has(target);
-  if (mandatory.length && covered(initial)) return [];
+  if (mandatory.length && min === 0 && covered(initial)) return [];
 
   const picked: number[] = [];
   let best: { indices: number[]; score: number } | undefined;

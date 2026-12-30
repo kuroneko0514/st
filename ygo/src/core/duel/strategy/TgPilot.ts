@@ -2216,20 +2216,20 @@ class Policy {
   private sum() {
     const { target, mode = 0, min = 0, max = 0 } = this.p;
     if (!this.p.cards || !integer(target, 1) || !integer(mode, 0, 1) ||
-      !integer(min, 0, 63) || !integer(max, 0, 63) || (max !== 0 && max < min)) {
+      !integer(min, 0, 63) || !integer(max, 0, 255) || (max !== 0 && max < min)) {
       this.fail('malformed SELECT_SUM');
     }
     const mandatory = (this.p.mandatory ?? []).map(c => this.detail(c));
     if (mandatory.some(c => c.controller !== 0 || boss(c))) this.fail('SELECT_SUM requires a protected or opposing material');
     const { code } = this.source();
     const candidates = this.cards.map((card, index) => ({ card, index })).filter(x =>
-      x.card.controller === 0 && !boss(x.card) && !mandatory.some(m => sameSlot(m, x.card)));
+      x.card.parameter !== 0 && x.card.controller === 0 && !boss(x.card) && !mandatory.some(m => sameSlot(m, x.card)));
     const hasKnownRoles = (group: readonly Card[]) => code && ((PRINTED[code]?.[0] ?? 0) & SYNCHRO) &&
       group.every(c => c.type !== undefined);
     const legal = (group: readonly Card[]) => group.length > 0 &&
       (!hasKnownRoles(group) || synchroRoles(code, group)) &&
       (!this.obs.summonAnchor || group.some(c => sameSlot(c, this.obs.summonAnchor!))) && sumMatches(group, target, mode);
-    if (mandatory.length && legal(mandatory) && sumMatches(mandatory, target, 0)) {
+    if (mandatory.length && (mode || min === 0) && legal(mandatory) && sumMatches(mandatory, target, 0)) {
       return this.emit({ indices: [] }, '必选素材已满足原核总和', code);
     }
     let best: { indices: number[]; score: number } | undefined;

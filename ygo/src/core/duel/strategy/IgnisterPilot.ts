@@ -2824,6 +2824,7 @@ class Policy {
     for (const [i, c] of [...mandatory, ...cards].entries()) {
       const fixed = i < mandatory.length;
       const param = c.parameter ?? c.level;
+      if (!fixed && param === 0) continue;
       if (!integer(param, 1)) fail('missing native material weight');
       const low = param & 0x80000000 ? param & 0x7fffffff : param & 0xffff;
       const high = param & 0x80000000 ? low : param >>> 16 || low;
@@ -2845,7 +2846,7 @@ class Policy {
       states = next;
     }
     const [best] = rank([...states.values()].filter(g => mode ? g.total >= target :
-      g.total === target && (g.indices.length >= min || g.indices.length === 0 && mandatory.length > 0)), g => g.score);
+      g.total === target && g.indices.length >= min), g => g.score);
     if (!best) fail('no safe native material sum reaches ' + target);
     return { answer: { indices: best.card.indices }, reason: '提交等级或素材值合计 ' + target, ...(code ? { code } : {}) };
   }

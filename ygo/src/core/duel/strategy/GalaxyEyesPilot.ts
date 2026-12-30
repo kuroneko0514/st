@@ -8,6 +8,7 @@ import {
   guardTurnOneExtraSummon, isBattleAttackTargetPrompt, isMaterialSelectionPrompt, parseNativeMessages,
   resolvePromptCardCode, shouldStopPairedUnselect, type GuardrailCard, type GuardrailPrompt,
   type NativeMessage, type ParsedNativeEvent,
+  solveSelectSum,
 } from './SharedPilotGuardrails.ts';
 import {
   publicBattleAttackValue, publicBattlePosition, publicFieldRemovalValue, publicGraveRemovalValue,
@@ -2748,37 +2749,20 @@ class Policy {
     const mandatory = (p.mandatory ?? []).map(c => this.detail(c));
     const source = this.source().code;
     const { mode, target } = p;
-    if (!integer(target, 1, 65535) || mode !== 0 && mode !== 1 || !p.cards) this.fail('malformed native sum prompt');
-    type Path = { sum: number; count: number; smallest: number; score: number; indices: number[] };
-    const min = mode === 0 ? p.min ?? 0 : 0;
-    const max = Math.min(p.max || this.cards.length, Math.max(0, 63 - mandatory.length));
-    let paths = new Map<string, Path>([['0:0:0', { sum: 0, count: 0, smallest: 0, score: 0, indices: [] }]]);
-    [...mandatory, ...this.cards].forEach((card, i) => {
-      const required = i < mandatory.length;
+    if (!integer(target, 1) || mode !== 0 && mode !== 1 || !p.cards) this.fail('malformed native sum prompt');
+    const material = (card: Card) => ({
+      ...card, parameter: card.parameter ?? (source === C.slayer ? (card.location === L.EXTRA ? 1 : 6) : level(card)),
+    });
+    const valid = solveSelectSum({
+      ...p, mandatory: mandatory.map(material), cards: this.cards.map(material),
+      max: Math.min(p.max || this.cards.length, 63 - mandatory.length),
+    }, card => {
       const safe = source === C.slayer ? this.selectionScore(card, source) : this.material(card, source);
       const cost = Number.isFinite(safe) ? safe : -10000 + this.forcedSelectionScore(card, source);
-      const next = required ? new Map<string, Path>() : new Map(paths);
-      const param = card.parameter ?? (source === C.slayer ? (card.location === L.EXTRA ? 1 : 6) : level(card));
-      for (const value of new Set(param & 0x80000000 ? [param & 0x7fffffff] : [param & 0xffff, param >>> 16])) {
-        if (!value || !Number.isFinite(cost)) continue;
-        for (const prev of paths.values()) {
-          const sum = prev.sum + value;
-          const count = required ? prev.count : prev.count + 1;
-          const smallest = required ? prev.smallest : (prev.smallest ? Math.min(prev.smallest, value) : value);
-          if (!required && count > max || (mode === 0 ? sum > target : !required && sum - smallest >= target)) continue;
-          const score = required ? prev.score : prev.score + cost - (source === C.slayer ? (card.location === L.EXTRA ? 90 : 45) : 240);
-          const key = `${sum}:${count}:${mode === 1 ? smallest : 0}`;
-          if (score > (next.get(key)?.score ?? -Infinity))
-            next.set(key, { sum, count, smallest, score, indices: required ? prev.indices : [...prev.indices, i - mandatory.length] });
-        }
-      }
-      paths = next;
-    });
-    const valid = [...paths.values()].filter(x =>
-      (x.count >= min || mandatory.length > 0 && x.count === 0) && (mode === 0 ? x.sum === target : x.sum >= target),
-    ).sort((a, b) => b.score - a.score || a.count - b.count)[0];
+      return cost - (source === C.slayer ? (card.location === L.EXTRA ? 90 : 45) : 240);
+    }, score => score);
     if (!valid) this.fail('no safe materials satisfy the native sum');
-    return this.emit({ indices: valid.indices }, `选取满足数值 ${target} 的素材`, source);
+    return this.emit({ indices: valid }, `选取满足数值 ${target} 的素材`, source);
   }
 
   private position() {

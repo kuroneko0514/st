@@ -2585,6 +2585,7 @@ class Policy {
     let groups = new Map<string, Total>([['0', { indices: [], sum: 0, floor: 0, least: Infinity, score: 0 }]]);
     for (const [i, c] of [...fixed, ...cards].entries()) {
       const mandatory = i < fixed.length, weight = c.parameter ?? c.level;
+      if (!mandatory && weight === 0) continue;
       if (!integer(weight, 1, 0xffffffff)) return fail('missing native material sum weight');
       const low = weight & 0x80000000 ? weight & 0x7fffffff : weight & 0xffff;
       const high = weight & 0x80000000 ? low : (weight >>> 16) || low;
@@ -2603,7 +2604,7 @@ class Policy {
       groups = next;
     }
     const valid = [...groups.values()].filter(g => mode ? g.sum >= target :
-      g.sum === target && (g.indices.length >= min || !g.indices.length && fixed.length > 0));
+      g.sum === target && g.indices.length >= min);
     const winner = rank(valid, g => g.score)[0]?.item;
     if (!winner) return fail('no valid native material sum for ' + target);
     return emit({ indices: winner.indices }, '提交符合原核权重的召唤素材 ' + target, code);

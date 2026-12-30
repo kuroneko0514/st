@@ -2167,6 +2167,7 @@ class DecisionWindow {
       const fixed = i < mandatory.length;
       const c = this.detail(card), parameter = c.parameter;
       if (!natural(parameter)) return this.fail('missing native sum contribution');
+      if (!fixed && parameter === 0) continue;
       const values = parameter & 0x80000000 ? [parameter & 0x7fffffff] : [parameter & 0xffff, parameter >>> 16].filter(n => n > 0);
       if (!values.length || values.some(n => n === 0)) return this.fail('invalid native sum contribution');
       const next = fixed ? new Map<string, Group>() : new Map(groups);
@@ -2184,7 +2185,7 @@ class DecisionWindow {
       groups = next;
     }
     const legal = [...groups.values()].filter(g => (g.indices.length >= p.min! ||
-      mandatory.length > 0 && g.indices.length === 0) && g.indices.length + mandatory.length <= 63 &&
+      greater && mandatory.length > 0 && g.indices.length === 0) && g.indices.length + mandatory.length <= 63 &&
       (greater ? g.sum >= target : g.sum === target));
     const chosen = ordered(legal, g => -g.cost)[0]?.item;
     return chosen ? this.emit({ indices: chosen.indices }, 'pay the original core’s minimum-cost legal material sum') :

@@ -6,6 +6,7 @@ import {
   guardTurnOneExtraSummon, isBattleAttackTargetPrompt, isMaterialSelectionPrompt, parseNativeMessages,
   GENERIC_CODES, REFLECT_DAMAGE_MONSTERS, resolvePromptCardCode, SHARED_LOC as L, SHARED_POS as P, shouldStopPairedUnselect,
   type GuardrailCard, type GuardrailPrompt, type NativeMessage,
+  solveSelectSum,
 } from './SharedPilotGuardrails.ts';
 import { hasLinkSummonZone, planLinkMaterials, type LinkMaterialRule } from './SharedLinkMaterials.ts';
 import {
@@ -2643,28 +2644,17 @@ class Policy {
     const destination = this.obs.destination?.code ?? this.actor().code;
     const synchro = hasType(printed(destination), T.synchro);
     const limit = Math.min(mode ? cards.length : max, 63 - mandatory.length);
-    const weights = [...mandatory, ...cards].map(c => {
+    for (const c of [...mandatory, ...cards]) {
       const n = c.parameter ?? c.level;
-      if (n === undefined || !Number.isSafeInteger(n) || n < 1) return fail('原核素材缺少等级权重');
-      const low = n & 0x80000000 ? n & 0x7fffffff : n & 0xffff;
-      const high = n & 0x80000000 ? low : n >>> 16 || low;
-      return high === low ? [low] : [low, high];
-    });
-    const candidates = cards.map((c, index) => ({ c, index })).filter(x => Number.isFinite(this.materialValue(x.c, destination)));
+      if (n === undefined || !Number.isSafeInteger(n) || n < 0) return fail('原核素材缺少等级权重');
+    }
+    const candidates = cards.map((c, index) => ({ c, index })).filter(x =>
+      (x.c.parameter ?? x.c.level) !== 0 && Number.isFinite(this.materialValue(x.c, destination)));
     let best: number[] | undefined, bestScore = -Infinity;
-    groups(candidates, mode ? 0 : Math.min(min, limit), Math.min(limit, candidates.length), rows => {
+    groups(candidates, mode ? 0 : min, Math.min(limit, candidates.length), rows => {
       const all = [...mandatory, ...rows.map(x => x.c)];
       if (synchro && !this.synchroLegal(all, destination)) return;
-      const values = [...weights.slice(0, mandatory.length), ...rows.map(x => weights[x.index + mandatory.length])];
-      if (mode) {
-        const floor = values.reduce((n, w) => n + Math.min(...w), 0);
-        const ceil = values.reduce((n, w) => n + Math.max(...w), 0);
-        if (ceil < target || floor - Math.min(...values.flat()) >= target) return;
-      } else {
-        let sums = new Set([0]);
-        for (const w of values) sums = new Set([...sums].flatMap(n => w.map(v => n + v)).filter(n => n <= target));
-        if (!sums.has(target)) return;
-      }
+      if (!solveSelectSum({ mandatory: all, target, mode })) return;
       const score = rows.reduce((n, x) => n + this.materialValue(x.c, destination) - 220, 0);
       if (score > bestScore) { best = rows.map(x => x.index); bestScore = score; }
     });

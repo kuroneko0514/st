@@ -1806,6 +1806,7 @@ class Window {
       const scalar = (raw & 0x80000000) !== 0;
       const low = scalar ? raw & 0x7fffffff : raw & 0xffff;
       const high = scalar ? 0 : (raw >>> 16) & 0xffff;
+      if (!fixed && !low && !high) return;
       const values = mode === 1 ? [Math.max(low, high)] : [low, high].filter(n => n > 0);
       if (!values.length || values.some(n => !n)) return this.fail('invalid native sum contribution');
       const next = fixed ? new Map<string, Sum>() : new Map(groups);
@@ -1824,11 +1825,11 @@ class Window {
       groups = next;
     };
     for (const c of mandatory.map(x => this.detail(x))) step(c, true, -1);
-    if (mandatory.length > 0 && [...groups.values()].some(g => mode === 1 ? g.total >= target : g.total === target))
+    if (mandatory.length > 0 && (mode || min === 0) && [...groups.values()].some(g => mode === 1 ? g.total >= target : g.total === target))
       return this.emit({ indices: [] }, 'mandatory cards already satisfy the native material sum');
     for (const [i, c] of cards.map(x => this.detail(x)).entries()) step(c, false, i);
     const legal = [...groups.values()].filter(g =>
-      mode === 1 ? g.total >= target : g.total === target && (g.indices.length >= min || g.indices.length === 0 && mandatory.length > 0));
+      mode === 1 ? g.total >= target : g.total === target && g.indices.length >= min);
     const best = ranked(legal, g => -g.cost)[0];
     if (!best) return this.fail('no legal native sum group');
     return this.emit({ indices: best.item.indices }, 'satisfy the native material sum with expendable cards');

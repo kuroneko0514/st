@@ -6,6 +6,7 @@ import {
   guardNormalSummon, guardTurnOneExtraSummon, isBattleAttackTargetPrompt, isMaterialSelectionPrompt,
   parseNativeMessages, REFLECT_DAMAGE_MONSTERS, resolvePromptCardCode, shouldStopPairedUnselect,
   SHARED_LOC, type GuardrailCard, type GuardrailPrompt, type NativeMessage,
+  solveSelectSum,
 } from './SharedPilotGuardrails.ts';
 import {
   publicBattleAttackValue, publicBattlePosition, publicFieldRemovalValue, publicGraveRemovalValue,
@@ -1909,41 +1910,13 @@ class Position {
     const target = p.target;
     const pool = (p.cards ?? []).map(c => this.detail(c));
     const mandatory = (p.mandatory ?? []).map(c => this.detail(c));
-    const min = p.mode ? 0 : p.min ?? 0;
-    const max = p.mode ? pool.length : Math.min(p.max || pool.length, pool.length);
-    if (min < 0 || max < min) return this.fail('impossible material sum bounds');
-    const weights = (c: Card) => {
-      const raw = (c.parameter ?? level(c)) >>> 0;
-      if (raw & 0x80000000) return [raw & 0x7fffffff];
-      const low = raw & 0xffff, alternative = raw >>> 16;
-      return alternative && alternative !== low ? [low, alternative] : [low];
-    };
-    type Totals = { exact: Set<number>; low: number; high: number; smallest: number };
-    const add = (t: Totals, c: Card): Totals => {
-      const options = weights(c);
-      return p.mode ? { exact: t.exact, low: t.low + Math.min(...options), high: t.high + Math.max(...options),
-        smallest: Math.min(t.smallest, ...options) } :
-        { ...t, exact: new Set([...t.exact].flatMap(a => options.map(b => a + b).filter(n => n <= target))) };
-    };
-    const start = mandatory.reduce(add, { exact: new Set([0]), low: 0, high: 0, smallest: Infinity });
     const order = ranked(pool, c => this.material(c, mandatory));
-    let best: { score: number; indices: number[] } | undefined;
-    const visit = (first: number, indices: number[], totals: Totals, value: number) => {
-      if (p.mode ? totals.low - totals.smallest >= target : !totals.exact.size) return;
-      if (indices.length >= min && (p.mode ? totals.high >= target : totals.exact.has(target))) {
-        const score = value / Math.max(1, indices.length) - indices.length * 52;
-        if (!best || score > best.score) best = { score, indices };
-        return;
-      }
-      if (indices.length >= max || indices.length + order.length - first < min) return;
-      for (let i = first; i < order.length; i++) {
-        const next = order[i];
-        visit(i + 1, [...indices, next.index], add(totals, next.item), value + next.score);
-      }
-    };
-    visit(0, [], start, 0);
+    const material = (c: Card) => ({ parameter: c.parameter ?? level(c) });
+    const best = solveSelectSum({
+      ...p, mandatory: mandatory.map(material), cards: order.map(x => material(x.item)),
+    }, (_, i) => order[i].score, (value, count) => value / Math.max(1, count) - count * 52);
     if (!best) return this.fail(`no legal material group for sum ${target}`);
-    return this.select(best.indices, pool, `satisfy native material sum ${target}`);
+    return this.select(best.map(i => order[i].index), pool, `satisfy native material sum ${target}`);
   }
 
   private places() {

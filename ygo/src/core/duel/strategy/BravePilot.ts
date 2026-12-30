@@ -2592,7 +2592,7 @@ class Policy {
       groups = next;
     }
     const best = [...groups.values()].filter(g => mode === 1 ? g.total >= target :
-      g.total === target && (g.indices.length >= (p.min ?? 0) || !g.indices.length && mandatory.length))
+      g.total === target && g.indices.length >= (p.min ?? 0))
       .sort((a, b) => a.indices.length - b.indices.length || b.score - a.score)[0];
     if (!best) return this.fail(`no legal material group for native sum ${target}`);
     return this.emit({ indices: best.indices }, `Material sum ${target} for ${nameOf(source)} · ${best.indices.map(i => nameOf(pool[i].code)).join(', ')}`, source);

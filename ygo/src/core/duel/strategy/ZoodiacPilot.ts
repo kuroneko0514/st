@@ -1514,7 +1514,7 @@ export class ZoodiacPilot {
           sums = next;
         }
         const best = [...sums.values()].filter(s => mode === 0
-          ? s.total === target && (s.indices.length >= min || (!s.indices.length && mandatory.length > 0))
+          ? s.total === target && s.indices.length >= min
           : s.total >= target).sort((a, b) => a.indices.length - b.indices.length || a.cost - b.cost)[0];
         if (!best) return fail('No legal SELECT_SUM group');
         return emit({ indices: best.indices }, 'select legal SELECT_SUM materials');

@@ -2068,7 +2068,7 @@ class Policy {
 
   private sum() {
     const { cards, mandatory = [], target, min = 0, max = 0, mode = 0 } = this.p;
-    if (!cards || !integer(target, 1) || !integer(min, 0, 63) || !integer(max, 0, 63) || !integer(mode, 0, 1)) {
+    if (!cards || !integer(target, 1) || !integer(min, 0, 63) || !integer(max, 0, 255) || !integer(mode, 0, 1)) {
       return this.fail('malformed native sum');
     }
     type Group = { indices: number[]; total: number; floor: number; least: number; score: number };
@@ -2077,6 +2077,7 @@ class Policy {
       const c = detail(item, this.cards);
       const fixed = i < mandatory.length;
       const parameter = c.parameter ?? c.level;
+      if (!fixed && parameter === 0) continue;
       if (!integer(parameter, 1, 0xffffffff)) return this.fail('missing material contribution');
       const a = parameter & 0x80000000 ? parameter & 0x7fffffff : parameter & 0xffff;
       const b = parameter & 0x80000000 ? a : (parameter >>> 16) || a;
@@ -2097,7 +2098,7 @@ class Policy {
       groups = next;
     }
     const legal = [...groups.values()].filter(g =>
-      mode ? g.total >= target : g.total === target && (g.indices.length >= min || !g.indices.length && mandatory.length > 0));
+      mode ? g.total >= target : g.total === target && g.indices.length >= min);
     const best = rank(legal, g => g.score)[0];
     if (!best) return this.fail(`no legal sum for ${target}`);
     return this.emit({ indices: best.item.indices }, `Select material sum ${target}`);

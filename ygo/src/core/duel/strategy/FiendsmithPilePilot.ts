@@ -1976,7 +1976,7 @@ class Turn {
     const initial = mandatory.reduce(add, { exact: new Set([0]), low: 0, high: 0, smallest: Infinity });
     const covered = (totals: Totals) => mode ? totals.high >= target && totals.low - totals.smallest < target :
       totals.exact.has(target);
-    if (mandatory.length && (uniformHit(mandatory) || min === 0 && covered(initial)))
+    if (mandatory.length && min === 0 && (uniformHit(mandatory) || covered(initial)))
       return this.selected([], pool, `mandatory materials satisfy sum ${target}`);
     const ordered = rank(pool, c => this.selectionScore(c, true, []));
     const solveColumn = (col: 0 | 1) => {

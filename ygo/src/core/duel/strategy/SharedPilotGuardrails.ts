@@ -361,6 +361,10 @@ export function guardBossCostScore(
   return undefined;
 }
 
+export function finiteScore(value: number): number {
+  return Number.isFinite(value) ? value : 0;
+}
+
 /**
  * Solves MSG_SELECT_TRIBUTE (opcode 20): finds a card index group of length <= max
  * whose tribute weights sum to at least min, preferring fewer cards then higher score.
@@ -378,7 +382,7 @@ export function solveWeightedTribute<T extends { tribute?: number }>(
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i];
     const weight = Math.max(1, card.tribute ?? 1);
-    const value = score(card, i);
+    const value = finiteScore(score(card, i));
     for (const [total, g] of [...groups]) {
       if (g.indices.length >= limit) continue;
       const key = Math.min(need, total + weight);
@@ -393,10 +397,27 @@ export function solveWeightedTribute<T extends { tribute?: number }>(
   return groups.get(need)?.indices;
 }
 
+/** Tribute min measures weight, max limits physical cards. Mandatory cards,
+ * when supplied separately, are already committed and have no response index. */
+export function solveSelectTribute<T extends { tribute?: number }>(
+  prompt: { cards?: readonly T[]; mandatory?: readonly T[]; min?: number; max?: number; cancelable?: boolean },
+  score: (card: T, index: number) => number = () => 0,
+): number[] | undefined {
+  const required = prompt.mandatory ?? [];
+  const limit = prompt.max === undefined ? undefined : prompt.max - required.length;
+  if (limit !== undefined && limit < 0) return undefined;
+  const need = (prompt.min ?? 1) - required.reduce((n, c) => n + Math.max(1, c.tribute ?? 1), 0);
+  return need <= 0 ? [] : solveWeightedTribute(prompt.cards ?? [], need, limit, score);
+}
+
+export function validSumParameter(parameter: number): boolean {
+  return Number.isInteger(parameter) && parameter >= -0x80000000 && parameter <= 0xffffffff;
+}
+
 /**
  * Solves MSG_SELECT_SUM (opcode 23) for both exact-sum (mode=0) and at-least (mode=1),
  * supporting max=0 (unlimited), bit-31 single-scalar parameters, dual 16-bit parameters,
- * and mandatory-already-satisfied empty selections ([]).
+ * and mandatory-only selections when the optional minimum permits them.
  */
 export function solveSelectSum<T extends { parameter?: number; level?: number }>(
   prompt: {
@@ -408,6 +429,8 @@ export function solveSelectSum<T extends { parameter?: number; level?: number }>
     mode?: number;
   },
   score: (card: T, index: number) => number = () => 0,
+  // Optional deck-specific comparison across group sizes (monotone in score at fixed size).
+  groupScore?: (score: number, count: number) => number,
 ): number[] | undefined {
   const cards = prompt.cards ?? [];
   const mandatory = prompt.mandatory ?? [];
@@ -415,7 +438,7 @@ export function solveSelectSum<T extends { parameter?: number; level?: number }>
   const min = prompt.min ?? 0;
   const max = prompt.max ?? 0;
   const mode = prompt.mode ?? 0;
-  if (target <= 0 || !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 0 ||
+  if (!Number.isInteger(target) || target <= 0 || !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 0 ||
       (mode === 0 && max > 0 && max < min) || (mode !== 0 && mode !== 1)) {
     return undefined;
   }
@@ -424,12 +447,19 @@ export function solveSelectSum<T extends { parameter?: number; level?: number }>
   let sums = new Map<string, SumState>([['0', { indices: [], total: 0, floor: 0, least: Infinity, score: 0 }]]);
   for (const [i, card] of [...mandatory, ...cards].entries()) {
     const fixed = i < mandatory.length;
-    const raw = (card.parameter ?? card.level ?? 1) >>> 0;
+    const parameter = card.parameter ?? card.level ?? 1;
+    if (!validSumParameter(parameter)) return undefined;
+    const raw = parameter >>> 0;
     const scalar = (raw & 0x80000000) !== 0;
     const low = scalar ? (raw & 0x7fffffff) : (raw & 0xffff);
     const high = scalar ? 0 : (raw >>> 16);
+    if (!low && !high) {
+      if (fixed) return undefined;
+      continue;
+    }
     const values = mode === 0 ? [...new Set([low, high].filter(Boolean))] : [Math.max(low, high)];
-    if (!values.length) return undefined;
+    const idx = i - mandatory.length;
+    const points = fixed ? 0 : finiteScore(score(card, idx));
     const minVal = high ? Math.min(low, high) : low;
     const next = fixed ? new Map<string, SumState>() : new Map(sums);
     for (const sum of sums.values()) {
@@ -439,9 +469,8 @@ export function solveSelectSum<T extends { parameter?: number; level?: number }>
         const floor = sum.floor + minVal;
         const least = Math.min(sum.least, minVal);
         if (mode === 0 ? total > target : floor - least >= target) continue;
-        const idx = i - mandatory.length;
         const indices = fixed ? sum.indices : [...sum.indices, idx];
-        const nextScore = sum.score + (fixed ? 0 : score(card, idx));
+        const nextScore = sum.score + points;
         const key = mode === 0 ? `${indices.length}:${total}` : `${indices.length}:${total}:${floor}:${least}`;
         if (nextScore > (next.get(key)?.score ?? -Infinity)) {
           next.set(key, { indices, total, floor, least, score: nextScore });
@@ -450,10 +479,11 @@ export function solveSelectSum<T extends { parameter?: number; level?: number }>
     }
     sums = next;
   }
+  const rank = (s: SumState) => groupScore?.(s.score, s.indices.length) ?? 0;
   const best = [...sums.values()]
     .filter(s => mode === 0
-      ? s.total === target && (s.indices.length >= min || (!s.indices.length && mandatory.length > 0))
+      ? s.total === target && s.indices.length >= min
       : s.total >= target)
-    .sort((a, b) => a.indices.length - b.indices.length || b.score - a.score)[0];
+    .sort((a, b) => rank(b) - rank(a) || a.indices.length - b.indices.length || b.score - a.score)[0];
   return best?.indices;
 }

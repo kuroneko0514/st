@@ -1823,7 +1823,7 @@ export class AlbazPilot {
       }
       sums=next;
     }
-    const best=[...sums.values()].filter(sum=>mode===0?sum.total===target&&(sum.indices.length>=min||(!sum.indices.length&&mandatory.length>0)):sum.total>=target)
+    const best=[...sums.values()].filter(sum=>mode===0?sum.total===target&&sum.indices.length>=min:sum.total>=target)
       .sort((a,b)=>a.cost-b.cost)[0];
     if(!best)throw new Error('Albaz: no legal SELECT_SUM material group');
     return best.indices;

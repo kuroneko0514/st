@@ -2449,7 +2449,7 @@ class Engine {
 
   private sum(tribute = false): Decision {
     const { cards, mandatory, min, max, mode, target } = this.p;
-    if (!cards || !natural(min) || !natural(max) || max > 63 ||
+    if (!cards || !natural(min) || !natural(max) || max > (tribute ? 63 : 255) ||
         !tribute && (!mandatory || !natural(target) || !target || mode !== 0 && mode !== 1 || max > 0 && max < min))
       this.fail('malformed native tribute or sum selection');
     const fixed = tribute ? [] : mandatory!;
@@ -2468,6 +2468,7 @@ class Engine {
     let groups = new Map<string, Group>([['0', { total: 0, least: Infinity, cost: 0, indices: [] }]]);
     const add = (card: Card, index?: number) => {
       const c = this.detail(card);
+      if (!tribute && index !== undefined && c.parameter === 0) return;
       const weights = values(c);
       if (!weights.length || weights.some(n => !natural(n) || !n)) this.fail('invalid native material weight');
       const next = index === undefined ? new Map<string, Group>() : new Map(groups);
@@ -2487,8 +2488,8 @@ class Engine {
     };
     fixed.forEach(c => add(c));
     cards.forEach(add);
-    const legal = [...groups.values()].filter(g => (g.indices.length >= minimum || g.indices.length === 0 && fixed.length > 0) &&
-      (greater ? g.total >= goal : g.total === goal));
+    const legal = [...groups.values()].filter(g => (g.indices.length >= minimum ||
+      greater && g.indices.length === 0 && fixed.length > 0) && (greater ? g.total >= goal : g.total === goal));
     const best = rankBy(legal, g => -g.cost - g.indices.length / 100 - g.total / 100000)[0]?.item;
     if (!best) this.fail(`no legal material group for native value ${goal}`);
     return this.decision({ indices: best.indices }, `${tribute ? 'pay tribute value' : 'satisfy material sum'} ${goal} using native weights`, source);

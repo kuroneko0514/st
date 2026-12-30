@@ -2072,7 +2072,7 @@ class Engine {
 
   private selectSum(): Decision {
     const { cards = [], mandatory = [], target = 0, mode = 0, min = 0, max = 0 } = this.prompt;
-    if (!cards.length && mandatory.length) {
+    if (!cards.length && mandatory.length && (mode || min === 0)) {
       return this.decide('sum-mandatory-only', { indices: [] });
     }
     if (!target) {
@@ -2090,7 +2090,7 @@ class Engine {
       const low = p >= 0x80000000 ? p & 0x7fffffff : p & 0xffff;
       const high = p >= 0x80000000 ? low : p >>> 16;
       const choices = [...new Set([low, high].filter(n => n > 0))];
-      if (!choices.length) choices.push(Math.max(1, raw.level ?? 1));
+      if (!choices.length) continue;
 
       const next = fixed ? new Map<string, Sum>() : new Map(partial);
       const pref = fixed ? 0 : this.scoreSynchroMaterial(raw);
@@ -2114,7 +2114,7 @@ class Engine {
     }
 
     const valid = [...partial.values()].filter(x =>
-      mode ? x.total >= target : x.total === target && (x.picks.length >= min || (!x.picks.length && mandatory.length > 0))
+      mode ? x.total >= target : x.total === target && x.picks.length >= min
     );
     valid.sort((a, b) => b.score - a.score);
     if (valid.length > 0) {

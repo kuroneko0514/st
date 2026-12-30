@@ -1922,7 +1922,7 @@ class Policy {
     const { p } = this;
     const { target, min = 0, max = 0, mode = 0 } = p;
     const mandatory = (p.mandatory ?? []).map(x => this.detail(x));
-    if (!int(target, 1) || !int(min, 0, 63) || !int(max, 0, 63) || (max && max < min) || !int(mode, 0, 1) || !p.cards)
+    if (!int(target, 1) || !int(min, 0, 63) || !int(max, 0, 255) || (max && max < min) || !int(mode, 0, 1) || !p.cards)
       this.fail('malformed native material sum');
     const source = this.source().code;
     type Group = { indices: number[]; score: number; total: number; minimum: number; least: number };
@@ -1932,6 +1932,7 @@ class Policy {
       const fixed = i < mandatory.length;
       const low = card.parameter & 0x80000000 ? card.parameter & 0x7fffffff : card.parameter & 0xffff;
       const high = card.parameter & 0x80000000 ? low : (card.parameter >>> 16) || low;
+      if (!fixed && !low && !high) continue;
       const next = fixed ? new Map<string, Group>() : new Map(groups);
       for (const group of groups.values()) {
         if (!fixed && group.indices.length >= Math.min(63 - mandatory.length, mode ? 63 : max || p.cards.length)) continue;
@@ -1948,7 +1949,7 @@ class Policy {
       groups = next;
     }
     const best = [...groups.values()].filter(g => mode === 1 ? g.total >= target :
-      g.total === target && (g.indices.length >= min || !g.indices.length && mandatory.length > 0))
+      g.total === target && g.indices.length >= min)
       .sort((a, b) => a.indices.length - b.indices.length || b.score - a.score)[0];
     if (!best) this.fail(`no legal material group for sum ${target}`);
     return this.emit({ indices: best.indices }, `Material sum ${target} for ${name(source)}`, source);

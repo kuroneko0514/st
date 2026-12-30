@@ -1,6 +1,7 @@
-import { artworkDeck, artworkView, artworkMessages } from './SharedArtwork.ts';
+import { solveSelectSum, solveSelectTribute } from './SharedPilotGuardrails.ts';
+import { artworkCode, artworkDeck, artworkView } from './SharedArtwork.ts';
 import { utilityPlans, utilitySelection, type UtilityFrame, type UtilityPlan } from './SharedUtilityPolicy.ts';
-import type { PublicEffect } from './SharedPublicEffects.ts';
+import { NativeHistoryCursor, SharedDuelState } from './SharedDuelState.ts';
 /** Bounded exploratory fallback for an explicitly automated deck without a
  * registered strategy, or as a runtime safety net for specialist pilots.
  * It uses native offers, not guessed effect legality. */
@@ -9,15 +10,13 @@ export class SharedDefaultPilot {
   remaining: number[] = [];
   stopped = false;
   private used = new Set<string>();
-  private cursor = 0;
-  private chains: PublicEffect[] = [];
+  private readonly cursor = new NativeHistoryCursor();
+  private readonly localDuel = new SharedDuelState();
+  private chainEpoch = 0;
   private active?: UtilityPlan;
   private selector = 0;
   private actions = 0;
   private turn = -1;
-  private drawLocked = false;
-  private resolving: number | undefined;
-  private negated = new Set<number>();
   trace: any[] = [];
   constructor(readonly deck: { main: number[]; extra: number[] }) {
     this.deck = artworkDeck(deck);
@@ -37,87 +36,50 @@ export class SharedDefaultPilot {
     };
   }
   inheritDuelRestrictions(_: unknown) {}
-  answer(state: any, messages: any[]): { answer: any; reason: string } | undefined {
+  answer(state: any, messages: any[], duel = this.localDuel): { answer: any; reason: string } | undefined {
     state = artworkView(state);
-    messages = artworkMessages(messages);
     if (this.stopped) return;
     if (this.turn !== state.turn) {
       this.turn = state.turn;
       this.used.clear();
       this.actions = 0;
-      this.drawLocked = false;
     }
-    if (messages.length < this.cursor) this.cursor = 0;
-    for (const m of messages.slice(this.cursor)) {
-      const b = Uint8Array.from(m.raw.match(/../g) ?? [], (x: string) => parseInt(x, 16));
-      const v = new DataView(b.buffer);
-      if (m.opcode === 70 && b.length >= 17) {
-        const card = v.getUint32(1, true) & 0x7fffffff;
-        const description = v.getUint32(12, true);
-        this.chains[b[16] - 1] = {
-          card,
-          description,
-          owner: b[9],
-          location: b[6],
-          sequence: b[7],
-          effect: description >= card * 16 && description < card * 16 + 16 ? description - card * 16 : 0,
-          key: String(b[16]),
-          targets: [],
-        };
+    if (duel === this.localDuel) {
+      if (!this.cursor.matches(messages)) {
+        this.cursor.reset();
+        duel.reset();
       }
-      if (m.opcode === 83 && b.length === 2 + b[1] * 4) {
-        const link = this.resolving !== undefined ? this.chains[this.resolving] : this.chains.filter(Boolean).at(-1);
-        if (link && !link.resolved) {
-          const targets = [...(link.targets ?? [])];
-          for (let i = 2; i + 3 < b.length; i += 4) {
-            const t = { controller: b[i], location: b[i + 1], sequence: b[i + 2] };
-            if (!targets.some(x => x.controller === t.controller && x.location === t.location && x.sequence === t.sequence)) {
-              targets.push(t);
-            }
-          }
-          link.targets = targets;
-        }
-      }
-      if (m.opcode === 72) this.resolving = b[1] - 1;
-      if ([75, 76].includes(m.opcode)) {
-        this.negated.add(b[1] - 1);
-        if (this.chains[b[1] - 1]) this.chains[b[1] - 1].disabled = true;
-      }
-      if (m.opcode === 73) {
-        const idx = b[1] ? b[1] - 1 : this.resolving;
-        if (idx !== undefined) {
-          const link = this.chains[idx];
-          if (link) {
-            if (link.card === 94145021 && !this.negated.has(idx)) this.drawLocked = true;
-            link.resolved = true;
-          }
-        }
-        this.resolving = undefined;
-      }
-      if (m.opcode === 74) {
-        this.chains = [];
-        this.active = undefined;
-        this.negated.clear();
-        this.resolving = undefined;
+      for (let i = this.cursor.length; i < messages.length; i++) {
+        this.cursor.append(messages[i]);
+        duel.observe(messages[i]);
       }
     }
-    this.cursor = messages.length;
+    if (this.chainEpoch !== duel.chainEpoch) {
+      this.chainEpoch = duel.chainEpoch;
+      this.active = undefined;
+    }
+    const drawLocked = duel.resolvedEffects.some(e => artworkCode(e.card) === 94145021);
     const p = state.prompt;
     if (!p || p.player !== 0 || p.retry) return;
-    const f: UtilityFrame = { ...state, used: this.used, chains: this.chains.filter(Boolean), lp: state.lp ?? [8000, 8000] };
+    const f: UtilityFrame = {
+      ...state,
+      used: this.used,
+      chains: duel.chains.map(c => ({ ...c, card: artworkCode(c.card) })),
+      lp: state.lp ?? [8000, 8000],
+    };
     const emit = (answer: any, reason: string) => {
       this.trace.push({ event: 'default_decision', prompt: p.id, origin: 'default-exploration', reason, answer });
       return { answer, reason };
     };
     if (this.active && [14, 15].includes(p.opcode)) {
-      const selected = utilitySelection(p, this.active.selectors[this.selector], f, { drawLocked: this.drawLocked });
+      const selected = utilitySelection(p, this.active.selectors[this.selector], f, { drawLocked });
       if (selected) {
         if (selected.advance) this.selector++;
         return emit(selected.answer, 'shared utility selector');
       }
     }
     if ([11, 12, 16].includes(p.opcode)) {
-      for (const plan of utilityPlans(f, { drawLocked: this.drawLocked })) {
+      for (const plan of utilityPlans(f, { drawLocked })) {
         const match = (c: any) => c?.controller === 0 && c.code === plan.card && c.location === plan.location;
         const option = p.opcode === 12 && match(p.card)
           ? { value: 1 }
@@ -217,20 +179,10 @@ export class SharedDefaultPilot {
       }
       return emit({ value: p.choices[0].value }, 'default legal race/attribute choice');
     }
-    if (p.opcode === 20 && p.cards?.length) {
-      const need = Math.max(1, p.min ?? 1);
-      const limit = Math.min(p.cards.length, p.max ?? p.cards.length);
-      const picked: number[] = [];
-      let weight = 0;
-      for (const x of p.cards.map((c: any, i: number) => ({ i, w: Math.max(1, c.tribute ?? 1) })).sort((a: any, b: any) => b.w - a.w || a.i - b.i)) {
-        if (picked.length >= limit) break;
-        picked.push(x.i);
-        weight += x.w;
-        if (weight >= need) break;
-      }
-      if (weight >= need) return emit({ indices: picked }, 'default legal tribute selection');
+    if (p.opcode === 20) {
+      const indices = solveSelectTribute(p);
+      if (indices) return emit({ indices }, 'default legal tribute selection');
       if (p.cancelable) return emit({ cancel: true }, 'default cancel unpayable tribute');
-      if (picked.length) return emit({ indices: picked }, 'default best-effort tribute selection');
     }
     if (p.opcode === 22 && Array.isArray(p.cards)) {
       let remaining = Math.max(0, p.count ?? 0);
@@ -242,33 +194,8 @@ export class SharedDefaultPilot {
       });
       if (remaining === 0) return emit({ counts }, 'default legal counter allocation');
     }
-    if (p.opcode === 23 && Array.isArray(p.cards)) {
-      const target = p.target ?? 0;
-      const mode = p.mode ?? 0;
-      const mandatory = (p.mandatory ?? []) as any[];
-      const min = p.min ?? 0;
-      const max = Math.min(p.cards.length, mode === 1 ? p.cards.length : (p.max || p.cards.length));
-      const vals = (c: any) => {
-        const raw = (c.parameter ?? c.level ?? 1) >>> 0;
-        const lo = raw & 0x80000000 ? raw & 0x7fffffff : raw & 0xffff;
-        const hi = raw & 0x80000000 ? lo : (raw >>> 16) || lo;
-        return mode === 0 && lo !== hi ? [lo, hi] : [Math.max(lo, hi)];
-      };
-      let base = 0;
-      for (const m of mandatory) base += vals(m)[0];
-      const dfs = (start: number, picked: number[], sum: number): number[] | undefined => {
-        if (mode === 1 ? sum >= target : (sum === target && (picked.length >= min || (!picked.length && mandatory.length > 0)))) {
-          return [...picked];
-        }
-        if (picked.length >= max || (mode === 0 && sum > target)) return;
-        for (let i = start; i < p.cards.length; i++) {
-          for (const val of vals(p.cards[i])) {
-            const hit = dfs(i + 1, [...picked, i], sum + val);
-            if (hit) return hit;
-          }
-        }
-      };
-      const found = dfs(0, [], base);
+    if (p.opcode === 23) {
+      const found = solveSelectSum(p);
       if (found) return emit({ indices: found }, 'default legal material sum');
       if (p.cancelable) return emit({ cancel: true }, 'default cancel unsolvable material sum');
     }

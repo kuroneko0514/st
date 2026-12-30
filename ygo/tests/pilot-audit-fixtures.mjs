@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { parseYdk } from '../src/core/deck/DeckEditorModel.ts';
 import library from '../src/core/duel/browser/DeckLibrary.json' with { type: 'json' };
 import { artworkCode } from '../src/core/duel/strategy/SharedArtwork.ts';
 import { PILOT_REGISTRY } from '../src/core/duel/strategy/PilotRegistry.ts';
-import { responseBytes } from '../experiments/browser-duel/live/protocol.ts';
+import { responseBytes, splitMessages } from '../experiments/browser-duel/live/protocol.ts';
 
 export { assert, test };
 export const decks = library.map(({ pilotId, id, ydk }) => {
@@ -91,3 +92,62 @@ export const brandedFusion = body(44362883, 0, { type: 2, location: 8, controlle
 export const baronne = body(84815190, 0, { type: 0x2021, level: 10, attack: 3000, attribute: 8 });
 export const ash = body(14558127, 1, { type: 0x1021, level: 3, attack: 0, attribute: 4 });
 export const enemyTurn = { turnPlayer: 1 };
+
+// Load the pinned W04 files only for tests that actually start a local duel.
+let coreData;
+function loadPilotCoreData() {
+  const site = new URL('../work/browser-duel/20261029-W04/site/', import.meta.url);
+  const cards = readFileSync(new URL('cards.bin', site));
+  const scripts = readFileSync(new URL('scripts.bin', site));
+  const manifest = JSON.parse(readFileSync(new URL('data-manifest.json', site), 'utf8'));
+  const indices = new Map();
+  for (let at = 0; at < cards.length; at += 80) indices.set(cards.readUInt32LE(at), at);
+  return { cards, scripts, manifest, indices };
+}
+
+// The first five main-deck cards are drawn in order. Use inert fillers and keep the rest in place.
+const deck = (top, extra = []) => ({ main: [...top, ...Array(40 - top.length).fill(46986414)], extra });
+
+export async function playPilotFixture({
+  field = [], top = [], extra = [], opponent = [], command, selectSum, stop,
+}) {
+  const { CoreHost } = await import('../work/browser-duel/20261029-W04/site/core-host.mjs');
+  coreData ??= loadPilotCoreData();
+  const host = await CoreHost.create(coreData);
+  try {
+    const duel = host.createDuel(99);
+    for (const [code, location, sequence = 0, position = 1] of field) {
+      host.module._new_card(duel, code, 0, 0, location, sequence, position);
+    }
+    host.startDuel(duel, [deck(top, extra), deck(opponent)], (5 << 16) | 0x10);
+    let issued = false;
+    for (let i = 0; i < 500; i++) {
+      for (const message of splitMessages(host.process(duel).bytes)) {
+        const { opcode, prompt } = message;
+        if (issued && opcode === stop) {
+          assert.deepEqual(host.logs, []);
+          return message;
+        }
+        assert.notEqual(opcode, 1, 'unexpected MSG_RETRY');
+        if (!prompt) continue;
+        let answer;
+        if (opcode === 11) {
+          assert.equal(issued, false, 'returned to idle before the expected message');
+          const offer = prompt.choices.find(c => c.card?.code === command && [1, 5].includes(c.value & 0xffff));
+          assert.ok(offer, `missing special summon or activation for ${command}`);
+          answer = { value: offer.value };
+          issued = true;
+        } else if (opcode === 23) answer = selectSum(prompt);
+        else if (opcode === 16) answer = { value: -1 };
+        else if (opcode === 15 || opcode === 18) answer = { indices: [0] };
+        else if (opcode === 19) answer = { value: 1 };
+        else if (opcode === 143) answer = { value: prompt.choices.find(c => c.label === '6').value };
+        else assert.fail(`unexpected native prompt ${opcode}`);
+        host.respond(duel, responseBytes(prompt, answer));
+      }
+    }
+    assert.fail(`core never emitted opcode ${stop}`);
+  } finally {
+    host.dispose();
+  }
+}

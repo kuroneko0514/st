@@ -2018,6 +2018,7 @@ class Policy {
     for (const [i, c] of [...mandatory, ...cards].entries()) {
       const fixed = i < mandatory.length;
       const n = c.parameter ?? c.level;
+      if (!fixed && n === 0) continue;
       if (!integer(n, 1)) return fail('missing native sum material weight');
       const lo = n & 0x80000000 ? n & 0x7fffffff : n & 0xffff;
       const hi = n & 0x80000000 ? lo : n >>> 16 || lo;
@@ -2039,7 +2040,7 @@ class Policy {
       states = next;
     }
     const result = ranked([...states.values()].filter(s => mode ? s.weight >= target :
-      s.weight === target && (s.picks.length >= min || !s.picks.length && mandatory.length > 0)), s => s.value)[0];
+      s.weight === target && s.picks.length >= min), s => s.value)[0];
     if (!result) return fail('no material sum reaches ' + target);
     return this.select(result.item.picks, '提交原核素材总值 ' + target, actor.code);
   }

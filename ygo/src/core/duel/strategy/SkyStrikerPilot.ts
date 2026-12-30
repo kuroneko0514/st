@@ -1269,7 +1269,7 @@ export class SkyStrikerPilot {
       const sums = (arr: Card[]) =>
         arr.reduce((acc: number[], c) => [...new Set(acc.flatMap(s => sumVals(c).map(v => s + v)))], [0]);
       const matches = (s: number) => (p.mode ? s >= target : s === target);
-      if (mandatory.length && sums(mandatory).some(matches))
+      if (mandatory.length && (p.mode || !p.min) && sums(mandatory).some(matches))
         return emit({ indices: [] }, 'mandatory cards already meet native level sum');
       const minCount = p.mode ? (mandatory.length ? 0 : 1) : Math.max(mandatory.length ? 0 : 1, p.min ?? 0);
       const maxCount = Math.min(

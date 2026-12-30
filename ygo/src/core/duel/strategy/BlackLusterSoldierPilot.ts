@@ -2203,7 +2203,7 @@ class Policy {
   private sum() {
     const { target, mode = 0, min = 0, mandatory = [], cards } = this.p;
     if (!cards || !integer(target, 1) || !integer(mode, 0, 1) || !integer(min, 0, 63) ||
-      !integer(this.p.max ?? 0, 0, 63) || mandatory.length > 63) this.fail('malformed native material sum');
+      !integer(this.p.max ?? 0, 0, 255) || mandatory.length > 63) this.fail('malformed native material sum');
     const source = this.source().code;
     const exact = mode === 0 || RITUAL_SPELLS.has(source);
     if (RITUAL_SPELLS.has(source) && target !== 8) this.fail('Black Luster Soldier Ritual requires exactly eight levels');
@@ -2220,6 +2220,7 @@ class Policy {
       const c = this.detail(raw), fixed = index < mandatory.length;
       const low = raw.parameter & 0x80000000 ? raw.parameter & 0x7fffffff : raw.parameter & 0xffff;
       const high = raw.parameter & 0x80000000 ? low : (raw.parameter >>> 16) || low;
+      if (!fixed && !low && !high) continue;
       const next = fixed ? new Map<string, Group>() : new Map(groups);
       for (const g of groups.values()) {
         if (!fixed && g.indices.length >= max) continue;
@@ -2244,7 +2245,7 @@ class Policy {
       if (source === C.synthesis && (g.zoneMask !== (HAND | DECK) || g.attrMask !== (LIGHT | DARK) ||
           g.indices.length + mandatory.length !== 2 || g.levelTotal !== 8)) return false;
       if (!exact) return g.total >= target;
-      return g.total === target && (g.indices.length >= min || !g.indices.length && mandatory.length > 0);
+      return g.total === target && g.indices.length >= min;
     }).sort((a, b) => RITUAL_SPELLS.has(source) ? b.score - a.score || a.indices.length - b.indices.length :
       a.indices.length - b.indices.length || b.score - a.score)[0];
     if (!best) this.fail(`no legal material group for sum ${target}`);

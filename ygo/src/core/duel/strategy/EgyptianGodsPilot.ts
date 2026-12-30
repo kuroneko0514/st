@@ -2557,7 +2557,7 @@ class Policy {
       groups = next;
     }
     const best = [...groups.values()].filter(g => mode ? g.total >= target :
-      g.total === target && (g.indices.length >= min || !g.indices.length && mandatory.length > 0))
+      g.total === target && g.indices.length >= min)
       .sort((a, b) => a.indices.length - b.indices.length || b.score - a.score)[0];
     if (!best) this.fail(`no legal material group for sum ${target}`);
     return this.decision({ indices: best.indices }, `Material sum ${target} for ${cardName(source)}`, source);

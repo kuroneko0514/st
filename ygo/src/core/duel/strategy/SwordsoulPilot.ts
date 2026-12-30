@@ -449,7 +449,7 @@ export class SwordsoulPilot {
  const mandatory=p.mandatory??[];
  const sumValues=(raw:number)=>{if((raw&0x80000000)!==0)return [raw&0x7fffffff];const a=raw&65535,b=raw>>>16;return b&&b!==a?[a,b]:[a];};
  const sumOptions=(arr:any[])=>arr.reduce((sums:number[],c:any)=>[...new Set(sums.flatMap(s=>sumValues(c.parameter??0).map(val=>s+val)))],[0]);
- if(mandatory.length>0&&sumOptions(mandatory).some(s=>p.mode?s>=p.target:s===p.target))return emit({indices:[]},'native synchro level sum');
+ if((p.mode||!p.min)&&mandatory.length>0&&sumOptions(mandatory).some(s=>p.mode?s>=p.target:s===p.target))return emit({indices:[]},'native synchro level sum');
  const maxCount=p.max===0?all.length:Math.min(p.max,all.length);
  for(let n=p.min;n<=maxCount;n++){let found:number[]|undefined;const walk=(start:number,chosen:any[])=>{if(found)return;if(chosen.length===n){if(sumOptions([...mandatory,...chosen.map(x=>x.c)]).some(s=>p.mode?s>=p.target:s===p.target))found=chosen.map(x=>x.i);return;}for(let i=start;i<all.length;i++)walk(i+1,[...chosen,all[i]]);};walk(0,[]);if(found)return emit({indices:found},'native synchro level sum');}
  return undefined;

@@ -2205,6 +2205,7 @@ class Policy {
         return this.fail('invalid SELECT_SUM parameter');
       const values = levelValues(c);
       const low = Math.min(...values), high = Math.max(...values);
+      if (!forced && high === 0) continue;
       if (high <= 0) return this.fail('SELECT_SUM material has no level value');
       const next = forced ? new Map<string, Group>() : new Map(groups);
       for (const g of groups.values()) {
@@ -2222,7 +2223,7 @@ class Policy {
       groups = next;
     }
     const best = [...groups.values()].filter(g => g.indices.length + fixed.length > 0 && (mode === 1
-      ? g.sum >= target : g.sum === target && (g.indices.length >= min || g.indices.length === 0 && fixed.length > 0)))
+      ? g.sum >= target : g.sum === target && g.indices.length >= min))
       .map(g => ({ ...g, score: g.score + (planMaterial
         ? Math.max(0, this.plannedSummon(src, [], [...fixed, ...g.indices.map(i => this.pool[i])])) * 0.9 : 0) }))
       .sort((a, b) => b.score - a.score || a.indices.length - b.indices.length)[0];

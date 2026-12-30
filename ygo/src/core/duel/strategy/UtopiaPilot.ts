@@ -2440,7 +2440,7 @@ class Policy {
       return totals.has(target);
     };
     const { code } = this.source();
-    if (mandatory.length > 0 && legal([]))
+    if (mandatory.length > 0 && (mode || min === 0) && legal([]))
       return this.emit({ indices: [] }, '必选素材已满足原核总和要求', code);
     if (min > max) this.fail('invalid native sum');
     for (let count = min; count <= max; count++) {

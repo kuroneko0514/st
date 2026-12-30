@@ -6,6 +6,7 @@ import {
   guardBossCostScore, guardHandTrapPhase, guardNormalSummon,
   isBattleAttackTargetPrompt, parseNativeMessages, resolvePromptCardCode,
   type GuardrailCard, type GuardrailPrompt, type NativeMessage,
+  solveSelectSum,
 } from './SharedPilotGuardrails.ts';
 import {
   REFLECT_DAMAGE_MONSTERS, publicBattleAttackValue, publicBattlePosition, publicFieldRemovalValue, publicGraveRemovalValue,
@@ -1957,34 +1958,21 @@ class Policy {
 
   private sum() {
     const { target, min = 0, max = 0, mode = 0 } = this.p;
-    if (!this.p.cards || !int(target, 1, 0xffff) || !int(min, 0, 63) || !int(max, 0, 255) ||
+    if (!this.p.cards || !int(target, 1) || !int(min, 0, 63) || !int(max, 0, 255) ||
         !int(mode, 0, 1) || mode === 0 && max > 0 && max < min) this.fail('malformed SELECT_SUM');
     const required = (this.p.mandatory ?? []).map(c => this.detail(c));
     const cards = this.p.cards.map((c, i) => ({ card: this.detail(c), i }));
     if (required.length + cards.length > 7) this.fail('too many Synchro materials');
-    const weights = (c: Card) => {
-      const p = c.parameter ?? level(c);
-      if (!int(p, -0x80000000)) this.fail('invalid SELECT_SUM parameter');
-      const u = p >>> 0;
-      const scalar = (u & 0x80000000) !== 0;
-      const low = scalar ? (u & 0x7fffffff) : (u & 0xffff), high = scalar ? 0 : (u >>> 16);
-      if (!low) this.fail('missing primary Synchro material value');
-      return high && high !== low ? [low, high] : [low];
-    };
+    const material = (c: Card) => ({ parameter: c.parameter ?? level(c) });
     const picked: { indices: number[]; score: number }[] = [];
     const source = this.source().code;
-    const lower = mode === 0 ? (required.length > 0 ? 0 : min) : 0;
+    const lower = mode === 0 ? min : 0;
     const upper = mode === 0 && max > 0 ? Math.min(max, cards.length) : cards.length;
     for (let count = lower; count <= upper; count++) {
-      if (mode === 0 && count > 0 && count < min) continue;
       groups(cards, count, candidates => {
         const all = [...required, ...candidates.map(c => c.card)];
         if (all.length < 1 || all.some(c => c.controller !== 0)) return;
-        const values = all.map(weights);
-        const possible = values.reduce((s, w) => new Set([...s].flatMap(n => w.map(v => v + n))), new Set([0]));
-        const minimums = values.map(w => Math.min(...w));
-        const valid = mode === 0 ? possible.has(target) : Math.max(...possible) >= target &&
-          minimums.reduce((a, b) => a + b, 0) - Math.min(...minimums) < target;
+        const valid = solveSelectSum({ mandatory: all.map(material), target, mode });
         if (valid) picked.push({ indices: candidates.map(x => x.i), score: this.synchroScore(source, all) });
       });
     }

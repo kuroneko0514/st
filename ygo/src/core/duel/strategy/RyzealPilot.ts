@@ -1327,7 +1327,7 @@ export class RyzealPilot {
           [0],
         );
       const matches = (s: number) => (mode ? s >= target : s === target);
-      if (mandatory.length && allSums(mandatory).some(matches))
+      if (mandatory.length && (mode || !p.min) && allSums(mandatory).some(matches))
         return emit({ indices: [] }, 'mandatory cards already satisfy native sum');
       const minCount = mode ? (mandatory.length ? 0 : 1) : Math.max(mandatory.length ? 0 : 1, p.min ?? 0);
       const maxCount = Math.min(

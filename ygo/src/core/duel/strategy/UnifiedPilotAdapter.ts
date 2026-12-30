@@ -1,7 +1,9 @@
 import type { NativeAnswer, NativeState } from '../NativeDuelClient.ts';
 import type { BossRuntimeHooks } from './BossPilotContract.ts';
 import { artworkCode } from './SharedArtwork.ts';
-import { isValidNativeMessage, parseNativeMessages, type NativeMessage } from './SharedPilotGuardrails.ts';
+import { NativeHistoryCursor, SharedDuelState, fieldSlot, type DuelLink } from './SharedDuelState.ts';
+import { fairMessages, fairPrompt, fairState } from './SharedFairInfo.ts';
+import { isValidNativeMessage } from './SharedPilotGuardrails.ts';
 import { calledRevivalTargetInstance, NAMED_COUNTERS } from './SharedUtilityPolicy.ts';
 
 export interface UnifiedDeckPilot {
@@ -17,7 +19,7 @@ export interface UnifiedDeckPilot {
 
 export interface PilotCore {
   readonly bossHooks?: BossRuntimeHooks;
-  answer(state: unknown, prompt: unknown): unknown;
+  answer(state: unknown, prompt: unknown, duel?: SharedDuelState): unknown;
 }
 
 export interface UnifiedPilotAdapterOptions {
@@ -62,12 +64,15 @@ function flipWireControllers(opcode: number, raw: string): string {
   };
   for (const offset of wireControllers[opcode] ?? []) flipAt(offset);
   if (opcode === 30 || opcode === 31 || opcode === 42) {
-    for (let offset = opcode === 31 ? 8 : 7; offset + 2 < raw.length / 2; offset += 7) flipAt(offset);
+    const extended = opcode === 31 && raw.length / 2 !== 3 + parseInt(raw.slice(4, 6), 16) * 7;
+    for (let offset = extended ? 8 : 7; offset + 2 < raw.length / 2; offset += 7) flipAt(offset);
   } else if (opcode === 80 || opcode === 81 || opcode === 83) {
     for (let offset = opcode === 83 ? 2 : 3; offset + 3 < raw.length / 2; offset += 4) flipAt(offset);
   } else if (opcode === 36) {
     // SHUFFLE_SET_CARD has two lists of GPS4 addresses after location and count.
-    for (let offset = 3; offset + 3 < raw.length / 2; offset += 4) flipAt(offset);
+    for (let offset = 3; offset + 3 < raw.length / 2; offset += 4) {
+      if (raw.slice(offset * 2, offset * 2 + 8) !== '00000000') flipAt(offset);
+    }
   } else if (opcode === 50 && raw.length >= 26) {
     if (raw.slice(12, 14) !== '00') flipAt(5);
     if (raw.slice(20, 22) !== '00') flipAt(9);
@@ -78,6 +83,10 @@ function flipWireControllers(opcode: number, raw: string): string {
     if (raw.slice(12, 14) !== '00') flipAt(5);
   } else if (opcode === 111 && raw.length >= 32) {
     if (raw.slice(30, 32) !== '00') flipAt(14);
+  } else if (opcode === 133 && raw.length === 4) {
+    const hands = parseInt(raw.slice(2), 16);
+    const swapped = (hands & 0xf0) | ((hands & 3) << 2) | ((hands & 12) >> 2);
+    raw = raw.slice(0, 2) + swapped.toString(16).padStart(2, '0');
   }
   return raw;
 }
@@ -121,154 +130,6 @@ export function flipPerspectiveMessages<T>(messages: readonly T[]): readonly T[]
   return flipFields(messages);
 }
 
-type FieldAddress = { controller: number; location: number; sequence: number };
-const fieldSlot = ({ controller, location, sequence }: FieldAddress) => `${controller}:${location}:${sequence}`;
-const wireBytes = (raw: string) => Uint8Array.from(raw.match(/../g) ?? [], byte => Number.parseInt(byte, 16));
-
-/** Native card snapshots omit equip relationships. Keep them by field address
- * as cards change control or leave the field. */
-class EquipRelations {
-  private readonly targets = new Map<string, string>();
-
-  clear(): void {
-    this.targets.clear();
-  }
-
-  observe(message: unknown): void {
-    if (!isValidNativeMessage(message)) return;
-    const { opcode, raw } = message;
-    if (opcode === 4 || opcode === 162) return this.clear();
-    if (![50, 53, 55, 93, 95].includes(opcode)) return;
-    const bytes = wireBytes(raw);
-    const slot = (at: number) => fieldSlot({ controller: bytes[at], location: bytes[at + 1], sequence: bytes[at + 2] });
-    if (opcode === 93 && bytes.length === 9) {
-      this.targets.set(slot(1), slot(5));
-      return;
-    }
-    if (opcode === 95 && bytes.length === 5) {
-      this.targets.delete(slot(1));
-      return;
-    }
-    if (!this.targets.size) return;
-
-    const field = (at: number) => bytes[at + 1] === 4 || bytes[at + 1] === 8;
-    const changed = new Map<string, string | undefined>();
-    if (opcode === 50 && bytes.length === 17 && field(5)) {
-      const stays = bytes[6] === bytes[10] && !!(bytes[12] & 5);
-      changed.set(slot(5), stays ? slot(9) : undefined);
-    } else if (opcode === 53 && bytes.length === 10 && !(bytes[9] & 5)) {
-      changed.set(slot(5), undefined);
-    } else if (opcode === 55 && bytes.length === 17) {
-      const sameZone = bytes[6] === bytes[14];
-      changed.set(slot(5), sameZone ? slot(13) : undefined);
-      changed.set(slot(13), sameZone ? slot(5) : undefined);
-    }
-    if (!changed.size) return;
-    const project = (address: string) => changed.has(address) ? changed.get(address) : address;
-    const previous = [...this.targets];
-    this.targets.clear();
-    for (const [source, target] of previous) {
-      const nextSource = project(source), nextTarget = project(target);
-      if (nextSource !== undefined && nextTarget !== undefined) this.targets.set(nextSource, nextTarget);
-    }
-  }
-
-  project(state: object): object {
-    const { cards } = state as { cards?: FieldAddress[] };
-    if (!this.targets.size || !Array.isArray(cards)) return state;
-    const equipped = new Set(this.targets.values());
-    const parseSlot = (key: string): FieldAddress => {
-      const [controller, location, sequence] = key.split(':').map(Number);
-      return { controller, location, sequence };
-    };
-    return {
-      ...state,
-      cards: cards.map(card => {
-        const key = fieldSlot(card);
-        const isTarget = equipped.has(key);
-        const targetKey = this.targets.get(key);
-        if (!isTarget && !targetKey) return card;
-        const next: Record<string, unknown> = { ...card };
-        if (isTarget) next.equipped = true;
-        if (targetKey) {
-          const target = parseSlot(targetKey);
-          next.equipTarget = target;
-          next.equippedTo = target;
-        }
-        return next;
-      }),
-    };
-  }
-}
-
-function resetsCalledTarget(message: unknown): boolean {
-  return isValidNativeMessage(message) && [4, 40, 74, 162].includes(message.opcode);
-}
-
-function calledRevivalFromHistory(card: NativeState['cards'][number], cards: NativeState['cards'], history: readonly unknown[]) {
-  const start = history.findLastIndex(resetsCalledTarget);
-  const slice = history.slice(start + 1) as NativeMessage[];
-  type ChainLink = {
-    chainIndex: number;
-    card: number;
-    location: number;
-    sequence: number;
-    owner: number;
-    key: string;
-    description: number;
-    effect: number;
-    disabled?: boolean;
-    resolved?: boolean;
-    targets: FieldAddress[];
-  };
-  const links: ChainLink[] = [];
-  let solving = 0;
-  for (const message of slice) {
-    if (!isValidNativeMessage(message)) continue;
-    if (message.opcode === 70) {
-      const [ev] = parseNativeMessages([message]);
-      if (ev?.kind === 'chaining') {
-        links.push({
-          chainIndex: ev.chainIndex,
-          card: ev.code,
-          location: ev.location,
-          sequence: ev.sequence,
-          owner: ev.controller,
-          key: String(ev.chainIndex),
-          description: ev.desc,
-          effect: ev.desc >>> 4 === ev.code ? ev.desc & 15 : 0,
-          targets: [],
-        });
-      }
-    } else if (message.opcode === 72) {
-      solving = wireBytes(message.raw)[1] ?? 0;
-    } else if (message.opcode === 73) {
-      const idx = wireBytes(message.raw)[1] || solving;
-      const link = links.find(l => l.chainIndex === idx);
-      if (link) link.resolved = true;
-      solving = 0;
-    } else if (message.opcode === 75 || message.opcode === 76) {
-      const link = links.find(l => l.chainIndex === wireBytes(message.raw)[1]);
-      if (link) link.disabled = true;
-    } else if (message.opcode === 83) {
-      const bytes = wireBytes(message.raw);
-      const link = solving ? links.find(l => l.chainIndex === solving) : links.at(-1);
-      if (link && !link.resolved) {
-        for (let at = 2; at + 3 < bytes.length; at += 4) {
-          const target = { controller: bytes[at], location: bytes[at + 1], sequence: bytes[at + 2] };
-          if (!link.targets.some(t => t.controller === target.controller && t.location === target.location && t.sequence === target.sequence))
-            link.targets.push(target);
-        }
-      }
-    }
-  }
-  const top = links.at(-1);
-  if (!top || top.owner !== 1 || top.disabled || top.resolved) return;
-  const normalizedCard = { ...card, code: artworkCode(card.code) };
-  const normalizedCards = cards.map(c => ({ ...c, code: artworkCode(c.code) }));
-  return calledRevivalTargetInstance(normalizedCard, { cards: normalizedCards, chains: links });
-}
-
 export class UnifiedPilotAdapter implements UnifiedDeckPilot {
   readonly pilotId: string;
   readonly tier: UnifiedDeckPilot['tier'];
@@ -280,8 +141,9 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
   private readonly catchFallbackErrors: boolean;
   private readonly validateAnswer?: (prompt: any, answer: any) => void;
   private history: unknown[] = [];
-  private readonly equips = new EquipRelations();
-  private calledTarget?: ReturnType<typeof calledRevivalTargetInstance>;
+  private readonly cursor = new NativeHistoryCursor();
+  private readonly duel = new SharedDuelState();
+  private calledTarget?: { link: DuelLink; target: NonNullable<ReturnType<typeof calledRevivalTargetInstance>> };
 
   constructor(raw: PilotCore, options: UnifiedPilotAdapterOptions) {
     this.raw = raw;
@@ -295,51 +157,74 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
     this.validateAnswer = options.validateAnswer;
   }
 
-  observe(messages: readonly unknown[]): void {
+  private projectBatch(messages: readonly unknown[]) {
     const batch = this.seat === 1 ? flipPerspectiveMessages(messages) : messages;
-    for (const message of batch) this.equips.observe(message);
-    if (!this.forwardObservations) {
-      for (const message of batch) {
-        this.history.push(message);
-        if (resetsCalledTarget(message)) this.calledTarget = undefined;
-      }
-    } else if ('observe' in this.raw && typeof this.raw.observe === 'function') {
+    return this.bossHooks?.omniscient === true ? batch : fairMessages(batch);
+  }
+
+  private append(messages: readonly unknown[]) {
+    const batch = this.projectBatch(messages);
+    const epoch = this.duel.chainEpoch;
+    for (let i = 0; i < batch.length; i++) {
+      this.cursor.append(messages[i]);
+      this.history.push(batch[i]);
+      this.duel.observe(batch[i]);
+    }
+    if (epoch !== this.duel.chainEpoch) this.calledTarget = undefined;
+    return batch;
+  }
+
+  observe(messages: readonly unknown[]): void {
+    const batch = this.append(messages);
+    if (this.forwardObservations && 'observe' in this.raw && typeof this.raw.observe === 'function') {
       this.raw.observe(batch);
     }
   }
 
+  private syncHistory(messages: readonly unknown[]) {
+    if (!this.cursor.matches(messages)) {
+      this.history = [];
+      this.cursor.reset();
+      this.duel.reset();
+      this.calledTarget = undefined;
+    }
+    if (messages.length > this.cursor.length) this.append(messages.slice(this.cursor.length));
+  }
+
   answer(state: unknown, prompt: unknown): unknown {
-    const view = this.seat === 1 ? flipPerspectiveState(state) : state;
+    const fair = this.bossHooks?.omniscient !== true;
+    const input = this.seat === 1 ? flipPerspectiveState(state) : state;
+    const view = fair ? fairState(input) : input;
+    const question = () => {
+      const given = this.seat === 1 ? flipPerspectivePrompt(prompt) : prompt;
+      return fair ? fairPrompt(given, view) : given;
+    };
     if (this.forwardObservations) {
-      const projected = view && typeof view === 'object' && !Array.isArray(view) ? this.equips.project(view) : view;
-      const flippedPrompt = this.seat === 1 ? flipPerspectivePrompt(prompt) : prompt;
-      return this.invokeWithFallback(projected, flippedPrompt, flippedPrompt ?? (projected as { prompt?: unknown })?.prompt);
+      let secondArg;
+      if (Array.isArray(prompt)) {
+        this.syncHistory(prompt);
+        // Non-wire integrations may rely on pass-through identity.
+        secondArg = this.seat === 0 && prompt.every((m, i) => m === this.history[i]) ? prompt : this.history;
+      } else {
+        secondArg = question();
+      }
+      const projected = view && typeof view === 'object' && !Array.isArray(view) ? this.duel.project(view) : view;
+      const current = (projected as { prompt?: unknown })?.prompt;
+      return this.invokeWithFallback(projected, secondArg, Array.isArray(secondArg) ? current : secondArg ?? current);
     }
     if (!view || typeof view !== 'object' || Array.isArray(view)) throw new TypeError('Expected native duel state');
-
     if (Array.isArray(prompt)) {
-      const previous = this.history as NativeMessage[];
-      this.history = [...(this.seat === 1 ? flipPerspectiveMessages(prompt) : prompt)];
-      this.equips.clear();
-      for (const message of this.history) this.equips.observe(message);
-      if (this.calledTarget && (this.history.length < previous.length ||
-          previous.some((message, index) => {
-            const next = this.history[index] as NativeMessage;
-            return message?.opcode !== next?.opcode || message?.raw !== next?.raw;
-          }) || this.history.slice(previous.length).some(resetsCalledTarget))) {
-        this.calledTarget = undefined;
-      }
+      this.syncHistory(prompt);
       return this.answerFromHistory(view);
     }
-    const question = this.seat === 1 ? flipPerspectivePrompt(prompt) : prompt;
-    return this.answerFromHistory(question === undefined ? view : { ...view, prompt: question });
+    return this.answerFromHistory(prompt === undefined ? view : { ...view, prompt: question() });
   }
 
   private invokeWithFallback(projected: unknown, secondArg: unknown, promptForValidation: unknown): { answer?: NativeAnswer } | null | undefined {
     let decision: { answer?: NativeAnswer } | null | undefined;
     let fallbackReason: string | undefined;
     try {
-      decision = this.raw.answer(projected, secondArg) as { answer?: NativeAnswer } | null | undefined;
+      decision = this.raw.answer(projected, secondArg, this.duel) as { answer?: NativeAnswer } | null | undefined;
     } catch (error) {
       if (!this.fallback || !this.catchFallbackErrors) throw error;
       fallbackReason = `exception: ${error instanceof Error ? error.message : String(error)}`;
@@ -357,20 +242,30 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
       if (fallbackReason) {
         console.warn(`[PilotFallback:${this.pilotId}] opcode ${op ?? '?'} -> SharedDefaultPilot (${fallbackReason})`);
       }
-      decision = this.fallback.answer(projected, secondArg) as { answer?: NativeAnswer } | null | undefined;
+      if (this.bossHooks?.omniscient === true && this.fallback.bossHooks?.omniscient !== true) {
+        projected = fairState(projected);
+        secondArg = Array.isArray(secondArg) ? fairMessages(secondArg) : fairPrompt(secondArg, projected);
+      }
+      if (projected && typeof projected === 'object' && !Array.isArray(projected) &&
+          (projected as NativeState).prompt == null && secondArg && typeof secondArg === 'object' &&
+          !Array.isArray(secondArg) && 'opcode' in secondArg) {
+        projected = { ...projected, prompt: secondArg };
+      }
+      decision = this.fallback.answer(projected, secondArg, this.duel) as { answer?: NativeAnswer } | null | undefined;
     }
     return decision;
   }
 
   private answerFromHistory(view: object): unknown {
-    const projected = this.equips.project(view);
+    const projected = this.duel.project(view);
     const { prompt, cards } = view as NativeState;
     const decision = this.invokeWithFallback(projected, this.history, prompt);
     if (!prompt || prompt.player !== 0 || prompt.retry || !decision?.answer) return decision;
 
     if (prompt.opcode === 15 && this.calledTarget) {
-      const target = this.calledTarget;
+      const { target, link } = this.calledTarget;
       this.calledTarget = undefined;
+      if (link.disabled || link.resolved || link.targets.length !== 1) return decision;
       const indices = decision.answer.indices;
       if (prompt.code && artworkCode(prompt.code) !== NAMED_COUNTERS.called || indices?.length !== 1 || !prompt.cards) return decision;
       const previous = prompt.cards[indices[0]];
@@ -385,7 +280,13 @@ export class UnifiedPilotAdapter implements UnifiedDeckPilot {
       if (prompt.opcode === 10 || prompt.opcode === 11 || prompt.opcode === 16) {
         const offer = prompt.choices?.find(choice => choice.value === decision.answer?.value);
         if (offer?.card && artworkCode(offer.card.code) === NAMED_COUNTERS.called && ['发动', '连锁发动'].includes(offer.label)) {
-          this.calledTarget = calledRevivalFromHistory(offer.card, cards, this.history);
+          const link = this.duel.chains.at(-1);
+          if (!link) return decision;
+          const target = calledRevivalTargetInstance({ ...offer.card, code: NAMED_COUNTERS.called }, {
+            cards: cards.map(c => ({ ...c, code: artworkCode(c.code) })),
+            chains: this.duel.chains.map(c => ({ ...c, card: artworkCode(c.card) })),
+          });
+          if (target) this.calledTarget = { target, link };
         }
       }
     }

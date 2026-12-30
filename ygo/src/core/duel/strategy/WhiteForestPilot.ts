@@ -38,7 +38,7 @@ function selectNativeSumColumns<T extends { parameter?: number }>(
   const min = prompt.min ?? 0;
   const max = prompt.max && prompt.max > 0 ? Math.min(cards.length, prompt.max) : cards.length;
   const init = mandatory.reduce<[number, number]>(([l, h], c) => { const [a, b] = pairOf(c); return [l + a, h + b]; }, [0, 0]);
-  if (mandatory.length && (init[0] === target || init[1] === target)) return [];
+  if (mandatory.length && min === 0 && (init[0] === target || init[1] === target)) return [];
   const cands = cards.map((c, index) => ({ index, pair: pairOf(c), score: score(c) }));
   const picked: number[] = [];
   let best: { indices: number[]; score: number } | undefined;

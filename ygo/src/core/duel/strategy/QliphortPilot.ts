@@ -1773,6 +1773,7 @@ class DecisionWindow {
       const scalar = (c.parameter & 0x80000000) !== 0;
       const low = scalar ? c.parameter & 0x7fffffff : c.parameter & 0xffff;
       const high = scalar ? low : c.parameter >>> 16;
+      if (!fixed && !low && !high) continue;
       const values = greater ? [Math.max(low, high)] : [low, high].filter(n => n > 0);
       if (!values.length || values.some(n => !n)) return this.fail('invalid native sum contribution');
       const next = fixed ? new Map<string, Group>() : new Map(groups);
@@ -1789,7 +1790,7 @@ class DecisionWindow {
         }
       }
       groups = next;
-      if (i + 1 === mandatory.length && !greater && [...groups.values()].some(g => g.total === target))
+      if (i + 1 === mandatory.length && !greater && p.min === 0 && [...groups.values()].some(g => g.total === target))
         return this.emit({ indices: [] }, 'pay the native sum with mandatory materials');
     }
     const legal = [...groups.values()].filter(g => greater ? g.total >= target : g.total === target && g.indices.length >= p.min!);

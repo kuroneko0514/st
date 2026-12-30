@@ -2306,6 +2306,7 @@ class Engine {
       if (!integer(param) || param > 0xffffffff) this.fail('invalid native sum contribution');
       const low = param >= 0x80000000 ? param & 0x7fffffff : param & 0xffff;
       const high = param >= 0x80000000 ? low : param >>> 16;
+      if (!fixed && !low && !high) continue;
       const choices = [...new Set([low, high].filter(n => n > 0))];
       if (!choices.length) this.fail('empty native sum contribution');
 
@@ -2332,7 +2333,7 @@ class Engine {
 
     const best = ranked(
       [...partial.values()].filter(x =>
-        mode ? x.total >= target : x.total === target && (x.picks.length >= min || (!x.picks.length && mandatory.length))
+        mode ? x.total >= target : x.total === target && x.picks.length >= min
       ),
       x => x.score,
     )[0];

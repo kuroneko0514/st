@@ -2335,6 +2335,7 @@ class Window {
       if (!integer(p) || p > 0xffffffff) return this.fail('invalid native sum contribution');
       const scalar = p >= 0x80000000;
       const low = scalar ? p & 0x7fffffff : p & 0xffff, high = scalar ? low : p >>> 16;
+      if (!fixed && !low && !high) continue;
       const values = mode === 1 ? [Math.max(low, high)] : [...new Set([low, high].filter(n => n > 0))];
       if (!values.length || !values[0]) return this.fail('empty native sum contribution');
       const next = fixed ? new Map<string, PartialSum>() : new Map(seen);
@@ -2353,7 +2354,7 @@ class Window {
       seen = next;
     }
     const feasible = [...seen.values()].filter(g => mode === 1 ? g.total >= target :
-      g.total === target && (g.indices.length >= min || !g.indices.length && mandatory.length > 0));
+      g.total === target && g.indices.length >= min);
     const best = sortBy(feasible, g => g.score)[0];
     if (!best) return this.fail('no native sum group meets the requested total');
     return this.emit({ indices: best.item.indices }, 'satisfy the native sum with the planned materials');

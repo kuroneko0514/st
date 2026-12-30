@@ -1888,11 +1888,12 @@ export class DogmatikaPilot {
           (p.mode !== 0 && p.mode !== 1) || p.max && p.max < p.min || p.mandatory.length + p.cards.length === 0)
           return fail('malformed native sum selection');
         const mandatory = p.mandatory.map(c => ({ index: -1, values: sumValues(detail(c)), cost: 0 }));
-        const weighted = p.cards.map((c, index) => ({ index, values: sumValues(detail(c)), cost: 35 + keepCard(detail(c)) }));
-        if (mandatory.some(c => !c.values.length) || weighted.some(c => !c.values.length)) return fail('invalid native sum contribution');
+        const weighted = p.cards.map((c, index) => ({ index, values: sumValues(detail(c)), cost: 35 + keepCard(detail(c)) }))
+          .filter(c => c.values.some(value => value > 0));
+        if (mandatory.some(c => !c.values.some(value => value > 0))) return fail('invalid native sum contribution');
         const greater = p.mode === 1;
         const maximum = p.max || weighted.length;
-        const fixed = mandatory.length ? materialGroup([], mandatory, p.target, 0, 0, greater) : undefined;
+        const fixed = mandatory.length && (greater || p.min === 0) ? materialGroup([], mandatory, p.target, 0, 0, greater) : undefined;
         const group = fixed ?? materialGroup(weighted, mandatory, p.target, p.min, maximum, greater);
         if (!group || (!mandatory.length && !group.indices.length) || group.indices.length + mandatory.length > 63)
           return fail('no legal native sum group');

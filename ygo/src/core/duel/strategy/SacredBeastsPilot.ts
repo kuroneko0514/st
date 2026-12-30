@@ -2110,6 +2110,7 @@ class Policy {
       const fixed = i < mandatory.length;
       const low = (param & 0x80000000) ? (param & 0x7fffffff) : (param & 0xffff);
       const high = (param & 0x80000000) ? low : ((param >>> 16) || low);
+      if (!fixed && !low && !high) continue;
       const next = fixed ? new Map<string, Group>() : new Map(groups);
       for (const g of groups.values()) {
         if (!fixed && g.indices.length >= max) continue;
@@ -2129,7 +2130,7 @@ class Policy {
       groups = next;
     }
     const best = [...groups.values()]
-      .filter(g => mode === 1 ? g.total >= target : g.total === target && (g.indices.length >= min || (!g.indices.length && mandatory.length > 0)))
+      .filter(g => mode === 1 ? g.total >= target : g.total === target && g.indices.length >= min)
       .sort((a, b) => b.score - a.score || a.indices.length - b.indices.length)[0];
     if (!best) return this.fail(`no legal material group for sum ${target}`);
     return this.emit({ indices: best.indices }, `SelectSum target=${target} for ${src}`, src || undefined);

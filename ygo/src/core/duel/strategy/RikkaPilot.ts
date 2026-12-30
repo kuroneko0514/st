@@ -2017,7 +2017,7 @@ class Policy {
       return value >>> 16 ? [value & 0xffff, value >>> 16] : [value & 0xffff];
     };
     const start = mandatory.reduce((totals, c) => [...new Set(totals.flatMap(n => weights(c).map(w => n + w)))], [0]);
-    if (mandatory.length > 0 && start.some(total => mode ? total >= target : total === target)) {
+    if (mandatory.length > 0 && (mode || !this.p.min) && start.some(total => mode ? total >= target : total === target)) {
       return { answer: { indices: [] }, reason: `必选组已满足原核总和 ${target}` };
     }
     const src = this.obs.source()?.code ?? this.p.code ?? 0;

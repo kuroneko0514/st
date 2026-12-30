@@ -4,7 +4,7 @@ import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkV
 import {
   SHARED_LOC as L, SHARED_POS as P, guardBossCostScore,
   guardHandTrapPhase, guardNormalSummon, isBattleAttackTargetPrompt, parseNativeMessages,
-  resolvePromptCardCode, type GuardrailCard, type GuardrailPrompt, type NativeMessage, type ParsedNativeEvent,
+  resolvePromptCardCode, solveSelectSum, type GuardrailCard, type GuardrailPrompt, type NativeMessage, type ParsedNativeEvent,
 } from './SharedPilotGuardrails.ts';
 import {
   REFLECT_DAMAGE_MONSTERS, publicBattleAttackValue, publicBattlePosition, publicFieldRemovalValue, publicGraveRemovalValue, type RemovalMode,
@@ -2135,6 +2135,11 @@ class Policy {
     const min = this.p.min ?? 0, target = this.p.target, mode = this.p.mode ?? 0;
     if (!cards || !num(target) || !num(min) || !num(mode, 0, 1) || !num(this.p.max ?? 0))
       return this.fail('malformed native sum');
+    if (!mandatory.length && cards.length && cards.every(c => c.controller === 0 && c.location === L.GY)) {
+      const indices = solveSelectSum(this.p);
+      if (indices) return this.emit({ indices }, '提交满足原核数值的墓地素材', this.source().code);
+      return this.fail('no valid native sum combination');
+    }
     const max = Math.min(cards.length, this.p.max || cards.length);
     const weights = (c: Card) => {
       const n = (c.parameter ?? c.level ?? 0) >>> 0;
@@ -2147,7 +2152,7 @@ class Policy {
     const visit = (start: number, indices: number[], values: number[][], score: number) => {
       let sums = new Set([0]);
       for (const group of values) sums = new Set([...sums].flatMap(s => group.map(w => s + w)));
-      if ((!mode && sums.has(target) && (indices.length >= min || !indices.length && mandatory.length > 0)) ||
+      if ((!mode && sums.has(target) && indices.length >= min) ||
           mode && Math.max(...sums) >= target && indices.length >= min) {
         if (!picked || indices.length < picked.indices.length || indices.length === picked.indices.length && score > picked.score)
           picked = { indices, score };

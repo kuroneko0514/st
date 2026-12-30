@@ -2221,7 +2221,7 @@ class Policy {
       groups = next;
     }
     const legal = [...groups.values()].filter(g => (atLeast ? g.total >= target : g.total === target) &&
-      (g.indices.length >= min || !g.indices.length && mandatory.length > 0));
+      g.indices.length >= min);
     const best = legal.sort((a, b) => a.indices.length - b.indices.length || b.score - a.score)[0];
     if (!best) return this.fail(`no native combination for value ${target}`);
     return best.indices;

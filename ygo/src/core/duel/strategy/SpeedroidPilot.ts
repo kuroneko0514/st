@@ -3,6 +3,7 @@ import {
   guardBossCostScore, guardGenericEffectYn, guardHandTrapPhase, guardNormalSummon,
   isBattleAttackTargetPrompt, parseNativeMessages, REFLECT_DAMAGE_MONSTERS, resolvePromptCardCode,
   SHARED_LOC as L, SHARED_POS as POS, type GuardrailCard, type GuardrailPrompt, type NativeMessage, type ParsedNativeEvent,
+  solveSelectSum,
 } from './SharedPilotGuardrails.ts';
 import {
   publicBattleAttackValue, publicBattlePosition, publicFieldRemovalValue, publicGraveRemovalValue,
@@ -2414,9 +2415,15 @@ class Policy {
   private materialSum() {
     const { target, mode = 0, min = 0, max = 0 } = this.p;
     const mandatory = (this.p.mandatory ?? []).map(c => this.detail(c));
-    if (!this.p.cards || !integer(target, 1, 0xffff) || !integer(mode, 0, 1) || !integer(min, 0, 63) ||
+    if (!this.p.cards || !integer(target, 1, 0xffffffff) || !integer(mode, 0, 1) || !integer(min, 0, 63) ||
         !integer(max, 0, 255) || mode === 0 && max > 0 && max < min || mandatory.length > 63)
       return this.fail('malformed SELECT_SUM prompt');
+    // Graveyard costs do not use the on-field Synchro recipe or its protection rules.
+    if (!mandatory.length && this.pool.length && this.pool.every(c => c.controller === 0 && c.location === L.GY)) {
+      const indices = solveSelectSum(this.p);
+      if (indices) return this.emit({ indices }, `Choose graveyard materials with total ${target}`);
+      return this.fail(`no safe legal SELECT_SUM group for ${target}`);
+    }
     // Queued Synchro effects can issue SELECT_SUM after CHAIN_END clears
     // the intent. The native total can identify a unique remaining target.
     const matching = new Set(this.extra().filter(code => {
@@ -2424,15 +2431,7 @@ class Policy {
       return synchro(c) && level(c) === target && this.permits(c);
     }));
     const summon = this.materialTarget() || (mode === 0 && matching.size === 1 ? [...matching][0] : 0);
-    const weights = [...mandatory, ...this.pool].map(c => {
-      const p = c.parameter ?? level(c);
-      if (!integer(p, -0x80000000, 0xffffffff)) this.fail('malformed SELECT_SUM parameter');
-      const u = p >>> 0;
-      const scalar = (u & 0x80000000) !== 0;
-      const low = scalar ? (u & 0x7fffffff) : (u & 0xffff), high = scalar ? 0 : (u >>> 16);
-      if (!low) this.fail('SELECT_SUM material has no positive primary value');
-      return high && high !== low ? [low, high] : [low];
-    });
+    const material = (c: Card) => ({ parameter: c.parameter ?? level(c) });
     if (mandatory.some(c => !canSpendMaterial(c, summon))) return this.fail('protected or opposing mandatory material');
     const pool = this.pool.map((card, index) => ({ card, index })).filter(x => canSpendMaterial(x.card, summon));
     if (pool.length + mandatory.length > 7) return this.fail('too many on-field Synchro materials');
@@ -2442,19 +2441,11 @@ class Policy {
     ): { indices: number[]; cards: Card[]; score: number } | undefined => {
       let picked: { indices: number[]; cards: Card[]; score: number } | undefined;
       const limit = Math.min(63 - mandatory.length, candidates.length, mode === 0 && max ? max : candidates.length);
-      const lower = mode === 0 ? (mandatory.length > 0 ? 0 : min) : 0;
+      const lower = mode === 0 ? min : 0;
       combinations(candidates, lower, limit, group => {
-        if (mode === 0 && group.length > 0 && group.length < min) return;
         const cards = [...mandatory, ...group.map(x => x.card)];
         if (!cards.length || (enforceRecipe && summon && group.length > 0 && synchro(printed(summon)) && !synchroRecipe(summon, cards))) return;
-        const params = [...weights.slice(0, mandatory.length), ...group.map(x => weights[x.index + mandatory.length])];
-        const mins = params.map(values => Math.min(...values));
-        const valid = mode === 1
-          ? params.reduce((sum, values) => sum + Math.max(...values), 0) >= target &&
-            mins.reduce((sum, value) => sum + value, 0) - Math.min(...mins) < target
-          : params.reduce((totals, values) => new Set([...totals].flatMap(total =>
-            values.map(value => total + value).filter(value => value <= target))), new Set([0])).has(target);
-        if (!valid) return;
+        if (!solveSelectSum({ mandatory: cards.map(material), target, mode })) return;
         const score = cards.reduce((sum, c) => sum + this.materialScore(c, summon), 0) / cards.length - cards.length * 12 +
           (summon ? this.summonGain(summon, [], cards) : 0);
         if (Number.isFinite(score) && (!picked || score > picked.score)) picked = { indices: group.map(x => x.index), cards, score };
