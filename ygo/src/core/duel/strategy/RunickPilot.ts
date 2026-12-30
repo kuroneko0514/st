@@ -14,7 +14,7 @@ import {
 } from './SharedOpponentEvaluation.ts';
 import {
   calledEffectTarget, calledRevivalTargetInstance, drawHandTrapScore, drawInterruptionCounterTarget,
-  expandFieldFirstSelection, graveInterruptionTargetValue, isDrawTax, standardHandTrapScore, type UtilityFrame,
+  expandFieldFirstSelection, graveInterruptionTargetValue, graveShuffleTargetValue, isDrawTax, standardHandTrapScore, type UtilityFrame,
 } from './SharedUtilityPolicy.ts';
 import { isBattleAttackTargetPrompt } from './SharedPilotGuardrails.ts';
 
@@ -696,6 +696,11 @@ class Engine {
     return Math.max(0, 5 - this.ownSZ.filter(c => c.sequence < 5).length);
   }
 
+  private hasShuffleTarget() {
+    const frame = this.utilityFrame();
+    return this.oppGY.some(c => graveShuffleTargetValue(c, frame) > 0);
+  }
+
   private bystialSummonValue(): number {
     if (this.breaksMineLock(1, 0)) return 0;
     const lightDark = (g: Card) => isMonster(g) && !!((g.attribute ?? 0) & 0x30);
@@ -1019,7 +1024,7 @@ class Engine {
       return { score: 0, reason: 'skip-scarlight' };
     }
     if ((code === C.keldo || code === C.mudora) && loc === GY) {
-      if (this.oppGY.length >= 2) return { score: 660, reason: 'ishizu-shuffle-gy' };
+      if (this.hasShuffleTarget()) return { score: 660, reason: 'ishizu-shuffle-gy' };
       return { score: 0, reason: 'hold-ishizu' };
     }
 
@@ -1852,7 +1857,7 @@ class Engine {
         continue;
       }
       if ((code === C.keldo || code === C.mudora) && loc === GY && isOppTurn) {
-        if (this.oppGY.length >= 2 && (topIsOpp || this.state.phase === END)) {
+        if (this.hasShuffleTarget() && (topIsOpp || this.state.phase === END)) {
           consider(ch, 875, 'chain-ishizu-shuffle', card, desc);
         }
         continue;
@@ -2122,6 +2127,9 @@ class Engine {
       return this.oppMZ.length > 0 ? accept('legatia-pop-yes') : this.decide('legatia-pop-no', { value: 0 });
     }
 
+    if ((code === C.keldo || code === C.mudora) && this.prompt.card?.location !== HAND)
+      return this.hasShuffleTarget() ? accept('ishizu-shuffle') : this.decide('hold-ishizu', { value: 0 });
+
     // Mudora place Gravekeeper's Trap -> NO (not in deck)
     if (code === C.mudora) {
       return this.decide('mudora-trap-no', { value: 0 });
@@ -2337,9 +2345,20 @@ class Engine {
     const act = this.prompt.code || this.prompt.card?.code ||
       (resolving?.player === 0 ? resolving.code : this.memory.lastActionCode);
 
+    if ((act === C.keldo || act === C.mudora) && cards.every(c => c.location === GY)) {
+      const frame = this.utilityFrame();
+      const ranked = cards.map((c, i) => ({ i, score: graveShuffleTargetValue(c, frame) }))
+        .sort((a, b) => b.score - a.score);
+      const useful = ranked.filter(x => x.score > 0).length;
+      if ((!useful || selected.length >= 3) && (this.prompt.finishable || this.prompt.cancelable))
+        return this.decide('finish-ishizu-shuffle', { cancel: true });
+      const take = op === 26 ? 1 : Math.max(min, Math.min(max, useful));
+      return this.decide('select-ishizu-shuffle', { indices: ranked.slice(0, take).map(x => x.i) });
+    }
+
     if (op === 26) {
       if (this.prompt.finishable) {
-        if ((act === C.fountain || act === C.keldo || act === C.mudora) && selected.length < 3 && cards.length > 0) {
+        if (act === C.fountain && selected.length < 3 && cards.length > 0) {
           const bestIdx = this.pickBestIndices(cards, 1, 1, hint, act)[0];
           if (bestIdx !== undefined) return this.decide(`unselect-more-${act}`, { indices: [bestIdx] });
         }
@@ -2410,9 +2429,6 @@ class Engine {
       // Mole Cricket: ALWAYS summon max (2) when opponent controls highest ATK monster!
       if (act === C.fountain || act === C.naturiaMoleCricket || cards.every(c => c.controller === 0 && c.location === GY && RUNICK_QPS.has(c.code))) {
         want = max;
-      } else if (act === C.keldo || act === C.mudora) {
-        const oppCount = cards.filter(c => c.controller === 1).length;
-        want = Math.min(max, Math.max(min, oppCount || max));
       } else if (act === C.forbiddenDroplet) {
         const oppThreats = this.oppMZ.filter(m => isFaceUp(m) && (effectiveAtk(m) >= 2000 || publicNegationTargetValue(m) >= 50)).length;
         want = Math.min(max, Math.max(min, Math.min(2, oppThreats || 1)));
@@ -2560,7 +2576,7 @@ class Engine {
     if (BYSTIAL_LV6.has(act) && loc === GY && hint === H.banish)
       return ctrl === 1 ? 1250 + graveInterruptionTargetValue(c, this.utilityFrame()) * 5 :
         c.code === C.bystialLubellion || c.code === C.guidingQuem ? -150 : 450 + Math.max(0, 2600 - effectiveAtk(c)) / 20;
-    // 5. Targeting opponent's GY (Bystials, Called By, Chengying, Ishizu shufflers)
+    // 5. Targeting opponent's GY (Bystials, Called By, Chengying)
     if (ctrl === 1 && loc === GY) {
       const topOpp = [...this.memory.chain].reverse().find(e => e.player === 1 && !e.negated);
       const chainBonus = topOpp && topOpp.code === code ? 800 : 0;

@@ -1,3 +1,4 @@
+import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { CardPolicy } from './SharedCardPolicy.ts';
 import { zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
 import type { NativePrompt } from '../NativeDuelClient';
@@ -1073,6 +1074,16 @@ class Policy {
     }
   }
 
+  private ipMaterials() {
+    const free = this.bodies().filter(x => !isBoss(x));
+    if (free.length < 3) return;
+    return planLinkMaterials(free.filter(c => !(type(c) & LINK)), {
+      rating: 2, min: 2,
+      group: materials => hasLinkSummonZone(this.cards, materials) &&
+        free.some(x => !materials.includes(x) && (type(x) & EFFECT)),
+    }, c => -this.retain(c));
+  }
+
   private summonScore(c: Card): number {
     if (!this.summonAllowed(c) || this.memory.abandonedSummons.get(c.code) === slotContents(this.board)) return BLOCK;
     const bodies = this.bodies();
@@ -1216,7 +1227,8 @@ class Policy {
       case C.judgeBuster: return free.length >= 2 && !this.live(c.code) ? this.live(C.toad) ? 238 : 207 : BLOCK;
       case C.catShark: return !onTurnOne && this.state.phase === MP1 && free.filter(x => level(x) === 2).length >= 2 &&
         bodies.some(x => this.catSharkGain(x) > 0) ? 258 : BLOCK;
-      case C.ipMasquerena: return free.length >= 2 && this.has(this.extra, C.spLittleKnight) ? 207 : BLOCK;
+      case C.ipMasquerena: return (onTurnOne || this.state.phase === MP2) &&
+        this.has(this.extra, C.spLittleKnight) && this.ipMaterials() ? 207 : BLOCK;
       case C.spLittleKnight: {
         if (free.length < 2 || !free.some(x => type(x) & EXTRA_TYPES) || this.live(c.code)) return BLOCK;
         const fieldThreat = this.bestRemoval('banish') >= 45;
@@ -2389,6 +2401,8 @@ class Policy {
 
   private materialScore(c: Card, source: Source, selected: readonly Card[]) {
     const id = source.code;
+    if (id === C.ipMasquerena && this.memory.intent?.kind === 'summon' &&
+        !this.ipMaterials()?.some(x => slot(x) === slot(c))) return BLOCK;
     if (id === C.ennomotos || id === C.gadarla)
       return c.controller === 1 ? this.removal(c, 'send', false) : -this.retain(c);
     if (c.controller !== 0) return 170 + this.removal(c, 'send', false);

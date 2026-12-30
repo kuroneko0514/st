@@ -1,3 +1,4 @@
+import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { CardPolicy } from './SharedCardPolicy.ts';
 import { calledRevivalTargetInstance, DRAW_HAND_TRAPS, expandFieldFirstSelection, isDrawTax } from './SharedUtilityPolicy.ts';
 import { artworkCode, artworkDeck, artworkDescription, artworkMessages, artworkView } from './SharedArtwork.ts';
@@ -704,6 +705,16 @@ class Policy {
     }
   }
 
+  private ipMaterials() {
+    const free = this.board.filter(x => live(x) && !BOSSES.has(x.code));
+    if (free.length < 3) return;
+    return planLinkMaterials(free.filter(c => !typed(c, LINK)), {
+      rating: 2, min: 2,
+      group: materials => hasLinkSummonZone(this.cards, materials) &&
+        free.some(x => !materials.includes(x) && typed(x, EFFECT)),
+    }, c => -this.keep(c));
+  }
+
   private summon(c: Card) {
     if (this.m.declinedSummons.has(c.code) || this.dragonOnly && !dragon(c)) return BLOCK;
     if (c.location !== EXTRA) {
@@ -744,7 +755,8 @@ class Policy {
       case C.crimson: return this.crimsonTarget() || this.remaining(C.rumble) && spare.length >= 3 ? 452 : BLOCK;
       case C.spheres: return spare.filter(dragon).length >= 2 && !this.onBoard(c.code) &&
         (!this.battlePlan || this.s.phase === MP2) ? 338 : BLOCK;
-      case C.ip: return spare.filter(x => !typed(x, LINK)).length >= 2 && this.extra(C.sp) && !this.onBoard(c.code) ? 287 : BLOCK;
+      case C.ip: return (this.s.turn === 1 || this.s.phase === MP2) && !this.onBoard(c.code) &&
+        this.extra(C.sp) && this.ipMaterials() ? 287 : BLOCK;
       case C.sp: return spare.filter(x => typed(x, EFFECT)).length >= 2 && this.hasFoeCard && !this.battlePlan ? 321 : BLOCK;
       case C.eclipse: {
         const ranks = this.board.filter(x => face(x) && this.isRankSeven(x))
@@ -1556,6 +1568,8 @@ class Policy {
 
   private material(c: Card, source: Source, hint: number, selected: readonly Card[]): number {
     const src = source.code;
+    if (src === C.ip && this.m.intent?.kind === 'summon')
+      return this.ipMaterials()?.some(x => sameCard(x, c)) ? 400 - this.keep(c) : BLOCK;
     if (src === C.muddymudragon && (hint === H.synchro || this.m.intent?.kind === 'summon'))
       return this.muddyMaterials(this.board).some(group => [...selected, c].every(x =>
         group.some(y => sameCard(x, y)))) ? 400 - this.keep(c) : BLOCK;

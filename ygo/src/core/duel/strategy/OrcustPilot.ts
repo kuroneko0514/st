@@ -30,6 +30,7 @@ import {
   publicRequiredAttack,
 } from './SharedOpponentEvaluation.ts';
 import {
+  BanishFloodgateTracker,
   HAND_TRAPS,
   DRAW_HAND_TRAPS,
   NAMED_COUNTERS,
@@ -190,6 +191,8 @@ export class OrcustPilot {
   private materialPlan: Card[] = [];
   private attackedBodies = new Set<string>();
   private cursor = 0;
+  private banish = new BanishFloodgateTracker();
+  private observedTurn = 0;
   private confirmed = new PublicConfirmedSelection();
   private savageCounters = new Map<string, number>();
   private used = new Set<string>();
@@ -247,10 +250,19 @@ export class OrcustPilot {
       Number(this.drawTaxes.has(DRAW_HAND_TRAPS.nyalus) && sources.some(loc => loc === 16 || loc === 32));
   }
 
-  private observe(messages: Message[], turn: number) {
-    for (const m of messages.slice(this.cursor)) {
+  private observe(messages: Message[], turn: number, cards: Card[]) {
+    if (turn < this.observedTurn || this.cursor > messages.length) {
+      this.cursor = 0;
+      this.banish = new BanishFloodgateTracker();
+    }
+    this.observedTurn = turn;
+    const fresh = messages.slice(this.cursor);
+    let packetTurn = turn - fresh.filter(m => m.opcode === 40).length;
+    for (const m of fresh) {
       const b = Uint8Array.from(m.raw.match(/../g) ?? [], x => parseInt(x, 16)),
         v = new DataView(b.buffer);
+      if (m.opcode === 40) packetTurn++;
+      this.banish.observe(m.opcode, b, packetTurn, cards);
       this.confirmed.observe(m.opcode, b);
       if (m.opcode === 40) {
         this.used.clear();
@@ -418,7 +430,8 @@ export class OrcustPilot {
   answer(state: State, messages: Message[]): { answer: Answer; reason: string } | undefined {
     state = artworkView(state);
     messages = artworkMessages(messages);
-    this.observe(messages, state.turn);
+    this.observe(messages, state.turn, state.cards);
+    const avoidDump = this.banish.detect(state.cards, state.turn).monstersToBanish;
     const p = state.prompt;
     if (!p || (p.player !== undefined && p.player !== 0) || p.retry) return;
     const quick = this.cardPolicy.answer(state, messages);
@@ -490,9 +503,13 @@ export class OrcustPilot {
     const stealValue = (c: Card) => face(c) && c.controller === 1 && c.location === 4
       ? sendValue(c) + (c.attack ?? 0) / 55 : -Infinity;
 
+    const preserveEngine = (id: number) => avoidDump && (orcustMonsters.has(id) || id === M.wand || HORUS_BODIES.has(id));
+    const spareDiscard = hand.some(x => !preserveEngine(x.code));
+
     // Discard cost value for Mermaid / Jet Synchron / Phoenix / Babel / Horus
     const ownDiscardValue = (c: Card): number => {
       const id = c.code;
+      if (preserveEngine(id)) return 200;
       if (id === M.cymbal) return 3000;
       if (id === M.knightmare) return 2950;
       if (id === M.harp) return 2900;
@@ -511,7 +528,7 @@ export class OrcustPilot {
       return 1000;
     };
 
-    const sendDingirsuToGy = has(M.dingirsu, 4) && !has(M.dingirsu, 16) && (state.turn === 1 || state.phase === 256);
+    const sendDingirsuToGy = !avoidDump && has(M.dingirsu, 4) && !has(M.dingirsu, 16) && (state.turn === 1 || state.phase === 256);
     const expend = (c: Card): number =>
       c.controller === 1 ? 3000 + remove(c) :
       c.code === M.savage || c.code === M.bardiche || c.code === M.borrelsword || c.code === M.enlilgirsu ? -4000 :
@@ -542,7 +559,7 @@ export class OrcustPilot {
       if (id === M.mermaid) Object.assign(base, { rating: 1, min: 1, max: 1, eligible: (x: Card) => x.code === M.phoenix || x.code === M.unicorn });
       if (id === M.galateaI) Object.assign(base, { rating: 1, min: 1, max: 1, eligible: (x: Card) => (orcustMonsters.has(x.code) || worldLegacyMonster(x)) && !((x.type ?? 0) & 0x4000000) && !bosses.has(x.code) });
       if (id === M.phoenix) Object.assign(base, { rating: 2, min: 2, max: 2, eligible: (x: Card) => !bosses.has(x.code) && x.code !== M.galatea, group: (xs: Card[]) => xs.length === 2 && xs[0].code !== xs[1].code });
-      if (id === M.unicorn) Object.assign(base, { rating: 3, min: 2, max: 3, eligible: (x: Card) => !bosses.has(x.code), group: (xs: Card[]) => new Set(xs.map(x => x.code)).size === xs.length });
+      if (id === M.unicorn) Object.assign(base, { rating: 3, min: 2, max: 3, eligible: (x: Card) => !bosses.has(x.code) || x === required, group: (xs: Card[]) => new Set(xs.map(x => x.code)).size === xs.length });
       if (id === M.halq) Object.assign(base, { rating: 2, min: 2, max: 2, eligible: (x: Card) => !bosses.has(x.code), group: (xs: Card[]) => xs.some(x => ((x.type ?? 0) & 0x1000) !== 0) });
       if (id === M.galatea) {
         // Prefer linking Mermaid + Orcust Knightmare first, or Dingirsu + 1 monster at end of combo to put Dingirsu in GY!
@@ -572,14 +589,24 @@ export class OrcustPilot {
         });
       }
       if (id === M.longirsu) Object.assign(base, { rating: 3, min: 2, max: 3, eligible: (x: Card) => !!((x.type ?? 0) & 32) && x.code !== M.savage && x.code !== M.bardiche, group: (xs: Card[]) => xs.some(x => orcustMonsters.has(x.code)) });
-      if (id === M.ip) Object.assign(base, { rating: 2, min: 2, max: 2, eligible: (x: Card) => !((x.type ?? 0) & 0x4000000) && !bosses.has(x.code) });
+      if (id === M.ip) {
+        base.max = 2;
+        base.eligible = x => !((x.type ?? 0) & 0x4000000) && !x.link;
+        const revive = hasBabel && has(M.cymbal, 16) && has(M.dingirsu, 16) && !used(M.cymbal);
+        base.group = materials => {
+          const rest = candidates.filter(x => !bosses.has(x.code) && !materials.includes(x));
+          return has(M.sp, 64) && (revive || rest.some(x => (x.type ?? 0) & 32)) ||
+            has(M.unicorn, 64) && spareDiscard && rest.some(x => x.code !== M.ip);
+        };
+      }
       if (id === M.sp) Object.assign(base, { rating: 2, min: 2, max: 2, eligible: (x: Card) => !!((x.type ?? 0) & 32) && x.code !== M.savage && x.code !== M.bardiche });
       if (id === M.borrelsword) Object.assign(base, { rating: 4, min: 3, max: 4, eligible: (x: Card) => !!((x.type ?? 0) & 32) && !bosses.has(x.code) && (x.attack ?? 0) <= 2000 });
       if (id === M.accesscode) Object.assign(base, { rating: 4, min: 2, max: 4, eligible: (x: Card) => !!((x.type ?? 0) & 32) && x.code !== M.savage && x.code !== M.accesscode && x.code !== M.borrelsword, group: (xs: Card[]) => xs.some(x => ((x.type ?? 0) & 0x4000000) !== 0 && (x.link ?? 1) >= 2) });
       const group = base.group;
       base.group = xs => (!group || group(xs)) && hasLinkSummonZone(board, xs) && (!required || xs.includes(required)) && (!accept || accept(xs));
       const pool = id === M.galatea || id === M.bardiche || id === M.enlilgirsu || id === M.longirsu || id === M.borrelsword || id === M.accesscode
-        ? candidates : candidates.filter(x => !bosses.has(x.code) || x === required);
+        ? candidates : candidates.filter(x => !bosses.has(x.code) || x === required ||
+          required?.code === M.ip && x.code === M.dingirsu && this.used.has(`summoned:${M.dingirsu}`));
       return planLinkMaterials(pool, base, c => expend(c) + Number(this.controlTarget?.code === c.code && slot(c, this.controlTarget)) * 4500);
     };
 
@@ -594,7 +621,7 @@ export class OrcustPilot {
         (darkMachine(c) || [M.bardiche, M.borrelsword, M.worldCrown, M.linkuriboh, M.accesscode, M.sp, M.ip, M.unicorn,
           M.jetSynchron, M.destrudo, M.boots, M.phantazmay].some(id => id === c.code)));
     const horusContext = {
-      graveAvailable: true, drawLocked: this.drawLocked, allowExtend: affordable(16),
+      graveAvailable: !avoidDump, drawLocked: this.drawLocked, allowExtend: affordable(16),
       reserveEmptyField: false, ownValue: (c: UtilityCard) => 155 - ownDiscardValue(c) / 26,
     };
     const overlayLinks = field.filter(x => [M.galatea, M.longirsu, M.enlilgirsu].some(id => id === x.code));
@@ -655,7 +682,7 @@ export class OrcustPilot {
       const id = c.code;
       const breaksBoard = id === M.dingirsu && enemyBoard.some(x => sendValue(x) >= 105);
       if (!allowedSummon(c) || !affordable(64, (breaksBoard && this.taxDraws < 2 || id === M.accesscode && accesscodeLethalPlan()) ? 3 : 2)) return -1;
-      if (((c.type ?? 0) & 0x4000000) && !linkPlan(id)) return -1;
+      if (id !== M.ip && ((c.type ?? 0) & 0x4000000) && !linkPlan(id)) return -1;
 
       // 1. Non-DARK bridges MUST happen BEFORE Orcust GY dark-lock!
       if (id === M.kagari) return !this.darkLocked && has(M.drones, 16) ? 374 : -1;
@@ -687,7 +714,7 @@ export class OrcustPilot {
       if (id === M.linkuriboh) return !has(M.linkuriboh, 4) && field.some(x => x.code === M.worldToken || x.code === 46647145) ? 367 : -1;
       if (id === M.galateaI) {
         const plan = linkPlan(id);
-        if (!plan?.length || has(id, 4) || used(id) || !hand.length) return -1;
+        if (!plan?.length || has(id, 4) || used(id) || !spareDiscard) return -1;
         if (plan[0].code === M.worldCrown && (!hand.length || ![...deckCards, ...grave].some(x =>
             x.code === M.babel && !hasBabel || worldLegacyMonster(x)))) return -1;
         return 360;
@@ -740,7 +767,7 @@ export class OrcustPilot {
         const fuel = [...grave, ...(linkPlan(id) ?? [])].some(x => !!((x.type ?? 0) & 0x4000000));
         return accesscodeLethalPlan() ? 390 : hasPopTarget && fuel ? 362 : -1;
       }
-      if (id === M.ip) return !has(M.ip, 4) && (state.turn === 1 || state.phase === 256) ? 336 : -1;
+      if (id === M.ip) return !has(M.ip, 4) && (state.turn === 1 || state.phase === 256) && linkPlan(id) ? 336 : -1;
       if (id === M.sp) {
         if (state.turn === 1 && !enemy.some(x => [4, 8, 16].includes(x.location))) return -1;
         const canDirectLockHurt = ours && state.turn > 1 && state.phase === 4;
@@ -833,6 +860,13 @@ export class OrcustPilot {
         id = c.code,
         n = effect(raw);
       if ((c.status ?? 0) & 1 || this.named.active(id, state.turn)) return -1;
+
+      if (avoidDump && (id === M.foolish || id === M.armageddon || id === M.scrapRecycler ||
+          id === M.girsu && n !== 1 || id === M.knightmare || id === M.orcustReturn ||
+          id === M.sarcophagus && n !== 1 ||
+          !spareDiscard && (id === M.mermaid || id === M.jetSynchron || id === M.galateaI && c.location === 4) ||
+          id === M.babel && c.location === 16 || id === M.bardiche && p.opcode === 11 ||
+          id === M.riser && n === 0)) return -1;
 
       // Counter Traps & Omni-Negates
       if (id === M.crescendo) {
@@ -1219,7 +1253,7 @@ export class OrcustPilot {
           if (this.active.code === M.ip) this.materialPlan = ipRoute(this.active)?.material ?? [];
         }
         if (o.label === '特殊召唤') this.materialPlan = o.card.code === M.dingirsu
-          ? dingirsuMaterials() : ((this.active.type ?? 0) & 0x4000000)
+          ? dingirsuMaterials() : (this.active.code === M.ip || (this.active.type ?? 0) & 0x4000000)
             ? (o.card.code === M.accesscode ? accesscodeLethalPlan() : undefined) ?? linkPlan(o.card.code) ?? [] : [];
         const plan = utilityPlans(frame, utilityContext).find(x => x.card === o.card!.code && x.location === o.card!.location);
         if (plan) {
@@ -1266,7 +1300,8 @@ export class OrcustPilot {
             else if (HORUS_BODIES.has(id)) score = (horusSummon(c, horusContext) ?? -1) > 0 ? horusNeedsNonDark() ? 369 : 354 : -1;
             else score = affordable(c.location) ? 310 : -1;
           }
-          if (o.label === '通常召唤' && guardNormalSummon(id, c.level ?? 0) === undefined && id !== M.lancea &&
+          if (o.label === '通常召唤' && !(avoidDump && (orcustMonsters.has(id) || id === M.wand ||
+              id === M.armageddon || id === M.scrapRecycler)) && guardNormalSummon(id, c.level ?? 0) === undefined && id !== M.lancea &&
               (!this.summonTax([2], true) || this.taxDraws < 2)) {
             score =
               id === M.girsu ? 366 :
@@ -1475,7 +1510,8 @@ export class OrcustPilot {
         if (this.hint === 549 && this.attacker &&
           p.cards!.every((x): x is Card & { sequence: number } => x.sequence !== undefined) && isBattleAttackTargetPrompt(ours, canBattle && state.phase >= 8,
           chain.length, p.min ?? 0, p.max ?? 0, p.cards!)) return battle(this.attacker, c);
-        if (this.hint === 533) return expend(c) + (this.materialPlan.some(x => slot(x, c)) ? 10000 : 0);
+        if (this.hint === 533 || source === M.ip && loc === 4 && this.active?.location === 64)
+          return expend(c) + (this.materialPlan.some(x => slot(x, c)) ? 10000 : 0);
         if (source === NAMED_COUNTERS.called) {
           if (c.controller !== 1 || loc !== 16) return -Infinity;
           if (this.calledTarget?.code === id && slot(c, this.calledTarget)) return 5000;

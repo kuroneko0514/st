@@ -18,6 +18,7 @@ import {
   publicNegationTargetValue, publicSelectionDetails, type PublicEffect, type PublicTarget,
 } from './SharedPublicEffects.ts';
 import {
+  BanishFloodgateTracker, graveShuffleTargetValue,
   calledEffectTarget, DRAW_HAND_TRAPS, HAND_TRAPS, isDrawTax, drawHandTrapScore, graveInterruptionTargetValue, publicGoatDeclaration,
   standardHandTrapScore, type UtilityFrame,
 } from './SharedUtilityPolicy.ts';
@@ -137,6 +138,9 @@ export const LIGHTSWORN_CARDS = {
 
 const C = {
   ...LIGHTSWORN_CARDS,
+  grass: 11110587,
+  kelbek: 25926710,
+  agido: 62320425,
   qebehsenuef: 74725513, // 荷鲁斯的加护-凯布山纳夫
   falco: 37445295, // 影依猎鹰
   rulkallos: 84330567, // 珠泪哀歌族·鲁莎卡人鱼
@@ -200,7 +204,7 @@ const shufflers = codes(C.keldo, C.mudora);
 const lightFiends = codes(C.engraver, C.redTears, C.lurrie, C.moon, C.requiem, C.sequence, C.desirae, C.fiendsmithLacrima);
 const smithFusions = codes(C.desirae, C.fiendsmithLacrima);
 const fusionSources = codes(...shaddollSpells, ...tearFusers, C.sequence, C.tract);
-const sourceExpands = codes(C.athena, C.aegis, C.desirae, C.maiden, C.ariel, C.michael, ...shufflers);
+const sourceExpands = codes(C.athena, C.aegis, C.desirae, C.maiden, C.ariel, C.michael);
 const lightRace = new Map<number, number>([[C.dragon, DRAGON], [C.michael, DRAGON], [C.wulf, 0x8000], [C.felis, 0x8000],
   [C.raiden, 1], [C.garoth, 1], [C.weiss, FIEND], [C.lumina, 2], [C.athena, 4], [C.maiden, 4]]);
 const materialHints = codes(H.fusion, H.synchro, H.xyz, H.link, H.tribute);
@@ -254,7 +258,7 @@ const equippedMikanko = codes(18377261, 54862960, 6327734);
 const isDragon = (c: Card) => Boolean((c.race ?? 0) & DRAGON) || judgmentDragons.has(c.code) || bystials.has(c.code) ||
   c.code === C.lubellion || c.code === C.seyfert || c.code === C.michael;
 const spellsAndTraps = codes(...lightSpells, ...shaddollSpells, ...tearSpells, C.trivikarma, C.sarcophagus, C.regained, C.lost,
-  C.calledBy, C.droplet, C.talents, C.foolish, C.reborn, C.blackGoat, C.tract, C.galaxyCyclone, C.titanocider);
+  C.calledBy, C.droplet, C.talents, C.foolish, C.grass, C.reborn, C.blackGoat, C.tract, C.galaxyCyclone, C.titanocider);
 const isMonster = (c: Card) => c.type === undefined ? !spellsAndTraps.has(c.code) : Boolean(c.type & MONSTER);
 const live = (c: Card) => face(c) && !disabled(c);
 const FLOODGATE_BACKROW = codes(30241314, 81674782, 47355498, 73599290, 82732705, 53334471, 90846359, 24207889, 58921041, 61740673, 23516703, 65261141);
@@ -265,6 +269,7 @@ function ranked<T>(items: readonly T[], evaluate: (item: T) => number) {
 }
 
 class Memory {
+  banish = new BanishFloodgateTracker();
   turn = 0;
   session?: string;
   cursor = 0;
@@ -321,6 +326,7 @@ class Memory {
   observe(state: State, history: readonly NativeMessage[]) {
     if (this.session !== state.session || this.cursor > history.length || state.turn < this.turn) {
       this.cursor = 0;
+      this.banish = new BanishFloodgateTracker();
       this.extraSummoned.clear();
       this.summoned.clear();
       this.equipped.clear();
@@ -330,7 +336,10 @@ class Memory {
     if (this.turn !== state.turn) this.clearTurn();
     this.turn = state.turn;
     this.session = state.session;
-    for (const msg of artworkMessages(history.slice(this.cursor))) {
+    const fresh = artworkMessages(history.slice(this.cursor));
+    let packetTurn = state.turn - fresh.filter(m => m.opcode === 40).length;
+    for (const msg of fresh) {
+      if (msg.opcode === 40) packetTurn++;
       for (const event of parseNativeMessages([msg])) {
         switch (event.kind) {
           case 'new_turn': this.clearTurn(); break;
@@ -384,7 +393,7 @@ class Memory {
             break;
         }
       }
-      this.observeLocations(msg);
+      this.observeLocations(msg, packetTurn, state.cards);
     }
     this.setBackrow = new Set(state.cards.filter(c => c.location === SZ && !face(c)).map(address));
     this.cursor = history.length;
@@ -396,8 +405,9 @@ class Memory {
     return this.drawLocked ? 0 : (this.drawTaxes.get(HAND_TRAPS.maxx) ?? 0) + (this.drawTaxes.get(tax) ?? 0);
   }
 
-  private observeLocations(msg: NativeMessage) {
+  private observeLocations(msg: NativeMessage, turn: number, cards: readonly Card[]) {
     const b = Uint8Array.from(msg.raw.match(/../g) ?? [], byte => parseInt(byte, 16));
+    this.banish.observe(msg.opcode, b, turn, cards);
     const gps = (i: number) => ({ controller: b[i], location: b[i + 1], sequence: b[i + 2] });
     if (msg.opcode === 2 && b.length === 7 && b[2] === 0) {
       const value = new DataView(b.buffer).getUint32(3, true);
@@ -478,9 +488,12 @@ class Position {
   readonly main: boolean;
   readonly frame: UtilityFrame;
   readonly deckCount: number;
+  readonly avoidMill: boolean;
+  readonly preventDeckout: boolean;
 
   constructor(readonly state: State, readonly deck: LightswornDeck, readonly mem: Memory) {
     this.p = state.prompt!;
+    this.avoidMill = mem.banish.detect(state.cards, state.turn).handDeckMonstersToBanish;
     this.own = state.cards.filter(c => c.controller === 0);
     this.hand = this.own.filter(c => c.location === HAND);
     this.board = this.own.filter(c => c.location === MZ && face(c));
@@ -508,6 +521,9 @@ class Position {
     this.deckCount = state.counts?.[0]?.[DECK] ?? state.counts?.[0]?.deck ?? (this.own.some(c => c.location === DECK) ?
       this.own.filter(c => c.location === DECK).length : Math.max(0, deck.main.length - this.own.filter(c =>
         c.location !== EXTRA && !isExtra(c) && deck.main.includes(c.code)).length));
+    // A reduced snapshot may omit the deck entirely. Only switch to recovery with a known count.
+    this.preventDeckout = this.deckCount <= 5 && (state.counts?.[0]?.[DECK] !== undefined ||
+      state.counts?.[0]?.deck !== undefined || this.own.some(c => c.location === DECK) || deck.main.length > 5);
     this.frame = { cards: state.cards, chains: this.chains, used: new Set(mem.used.keys()),
       turn: state.turn, turnPlayer: state.turnPlayer, phase: state.phase, lp: state.lp };
   }
@@ -557,7 +573,7 @@ class Position {
   }
 
   private canMill(count: number, draws = 0) {
-    return this.deckCount >= count + draws + this.scheduledMills() + 1;
+    return (!count || !this.avoidMill) && this.deckCount >= count + draws + this.scheduledMills() + 1;
   }
 
   private interaction(c: Card): number {
@@ -618,6 +634,13 @@ class Position {
       if (persistent && rem > 0) return Math.max(65, publicNegationTargetValue(c, { ...this.frame, targeted }), rem);
     }
     return Math.max(5, publicNegationTargetValue(c, { ...this.frame, targeted }));
+  }
+
+  private shuffleValue(c: Card) {
+    if (c.location !== GY) return -300;
+    if (this.preventDeckout)
+      return c.controller === 0 && c.code && !isExtra(c) && !this.deck.extra.includes(c.code) ? 100 : -300;
+    return graveShuffleTargetValue(c, this.frame);
   }
 
   private graveThreat(c: Card) {
@@ -726,6 +749,7 @@ class Position {
     const guard = guardNormalSummon(c.code, level(c));
     if (guard !== undefined || c.code === C.shigure) return guard ?? -250;
     if (oneOf(c.code, C.wulf, C.felis, ...judgmentDragons)) return -300;
+    if (this.avoidMill && oneOf(c.code, C.raiden, C.merrli, C.reino, C.garoth, C.redTears)) return -120;
     if (c.code === C.reino) return this.deckHas(code => tearFusers.has(code) && !this.uses(code, 1)) ? 195 : 50;
     if (c.code === C.redTears) return this.inDeck(C.engraver) && !this.uses(c.code, 0) ? 177 : 54;
     if (c.code === C.lumina) return this.hand.length > 1 && this.gy.some(x => lightsworn.has(x.code) && level(x) <= 4) ? 185 : 54;
@@ -753,7 +777,7 @@ class Position {
     switch (code) {
       case C.exciton:
         return !this.lethal() && excitonGain(this.state, { code, controller: 0, location: EXTRA }) >= 90 ? 225 : -180;
-      case C.athena: return 178 + 10 * Math.min(2, spare.filter(c => lightsworn.has(c.code)).length);
+      case C.athena: return this.avoidMill ? -60 : 178 + 10 * Math.min(2, spare.filter(c => lightsworn.has(c.code)).length);
       case C.maiden: return !this.uses(code, 1) && this.canMill(6) ? 170 : -60;
       case C.michael: return hasFoe && this.state.lp[0] > 1000 ? 186 : this.scheduledMills() >= this.deckCount - 4 ? -60 : 58;
       case C.enlightenment: return this.state.lp[0] > 2000 ? 254 : hasFoe ? 162 : 74;
@@ -787,10 +811,8 @@ class Position {
         this.has(C.sp, MZ) ? -35 : 143;
       case C.construct: return this.slots() > 1 ? 223 : 193;
       case C.winda: {
-        const plannedFollowup = this.hand.some(c => oneOf(c.code, C.dragon, C.weiss, C.scheiren, C.reino, C.imsety)) ||
-          this.board.some(c => oneOf(c.code, C.raiden, C.lumina, C.maiden, C.vampire, C.sequence) && live(c));
-        return this.has(C.winda, MZ) ? -80 : !this.ours || this.state.phase === MAIN2 ? 267 :
-          this.source === C.schism ? 135 : plannedFollowup ? 165 : this.state.turn === 1 ? 237 : 185;
+        return this.has(C.winda, MZ) || this.deferWinda() ? -80 : !this.ours || this.state.phase === MAIN2 ? 267 :
+          this.source === C.schism ? 135 : this.state.turn === 1 ? 237 : 185;
       }
       case C.apkallone: return this.foeField.some(c => this.negate(c) >= 75) ? 248 : 169;
       case C.wendigo: return 96;
@@ -939,6 +961,12 @@ class Position {
     const faceFoe = this.foes.some(x => live(x) && this.negate(x) > 0);
     const foe = this.liveFoe(x => this.removal(x));
     if (field(c) && disabled(c) || c.location === SZ && this.mem.impermColumns.has(c.sequence)) return -300;
+    if (this.avoidMill && (oneOf(code, C.foolish, C.grass, C.athena, C.raiden) ||
+        gy && oneOf(code, C.kelbek, C.agido, C.squamata, C.saronir) ||
+        !gy && oneOf(code, C.reino, C.redTears, C.tearKash) ||
+        code === C.dragon && c.location === MZ || code === C.construct && !gy && n !== 1 ||
+        code === C.sarcophagus && n !== 1 && !(description === 221 && this.battle) ||
+        hand && code === C.imsety || code === C.lumina && n === 1)) return -300;
     if (GENERIC_HANDTRAPS.has(code)) {
       if ((code === C.fuwalos || code === GENERIC_CODES.purulia || code === GENERIC_CODES.droll) &&
           !guardHandTrapPhase(code, this.ours, this.state.phase, this.state.phase === END)) return -300;
@@ -965,7 +993,10 @@ class Position {
     if (tearFusers.has(code) && gy) return this.fusionOptions(code).length && this.slots() ? 264 - this.summonPenalty(EXTRA) : -170;
     if (shufflers.has(code)) {
       if (hand) return this.hand.some(x => x.code !== code && shufflers.has(x.code)) ? 108 : -90;
-      return this.foeGy.some(x => this.graveThreat(x) >= 145) ? 219 : -170;
+      if (c.location === MZ && this.ours && this.state.turn > 1 && this.state.phase < MAIN2 &&
+          !this.mem.attacked.has(address(c))) return -170;
+      if (this.chains.some(e => e.owner === 0 && shufflers.has(e.card))) return -170;
+      return [...this.gy, ...this.foeGy].some(x => address(x) !== address(c) && this.shuffleValue(x) > 0) ? 219 : -170;
     }
     let summonSource = 0;
     if (code === C.requiem && n !== 1 && !gy) {
@@ -1422,6 +1453,16 @@ class Position {
     return false;
   }
 
+  private deferWinda() {
+    if (!this.ours || !this.main || !this.slots()) return false;
+    if (this.has(C.sarcophagus, SZ) && this.slots() >= 2 &&
+        new Set(this.gy.filter(c => horus.has(c.code)).map(c => c.code)).size >= 2) return true;
+    return !this.avoidMill && (
+      this.hand.some(c => oneOf(c.code, C.dragon, C.weiss, C.scheiren, C.reino, C.imsety) && !this.uses(c.code, 0)) ||
+      this.board.some(c => oneOf(c.code, C.raiden, C.lumina, C.maiden, C.vampire, C.sequence) &&
+        live(c) && !this.uses(c.code, 0)));
+  }
+
   private fusionOptions(source: number, prospective?: Card) {
     const shadow = shaddollSpells.has(source);
     const smith = source === C.sequence || source === C.tract;
@@ -1435,6 +1476,7 @@ class Position {
     const options = [...new Set([...this.deck.extra, ...this.own.filter(c => c.location === EXTRA).map(c => c.code)])].filter(code =>
       this.inDeck(code, EXTRA) && (shadow ? shaddollFusions.has(code) : smith ? smithFusions.has(code) : tearFusionTargets.has(code)));
     return options.filter(code => {
+      if (code === C.winda && this.deferWinda()) return false;
       const size = code === C.kaleido || code === C.desirae ? 3 : 2;
       if (source === C.shaddollFusion && this.extraOpponent() && !this.own.some(c => c.location === DECK)) return true;
       if (tearFusers.has(source)) {
@@ -1571,7 +1613,7 @@ class Position {
         return (c.code === C.engraver || c.code === C.weiss ? 235 : 180) - (this.enlightenmentPartner(id) && judgmentDragons.has(id) ? 170 : 0);
       if (source === C.engraver || source === C.desirae || source === C.fiendsmithLacrima && hint === H.recycle)
         return 230 - this.graveResource(c) + (id === C.lurrie && this.inDeck(C.tract) ? 85 : 0);
-      if (bystials.has(source) || source === C.ariel || shufflers.has(source)) return this.banishCost(c) - 145;
+      if (bystials.has(source) || source === C.ariel) return this.banishCost(c) - 145;
       if (hint === H.summon || source === C.lumina || source === C.weiss || source === C.vampire || source === C.regained ||
           source === C.redTears || source === C.reborn || source === C.fiendsmithLacrima || source === C.falco || source === C.grief)
         return this.revive(c);
@@ -1631,6 +1673,14 @@ class Position {
     if (this.source === C.sp && this.hint === H.fieldFirst && p.opcode === 15 && p.cancelable &&
         effect(this.source, this.desc) !== 1 && !pool.some(c => c.controller === 1) &&
         this.foeGy.some(c => this.graveThreat(c) >= 75)) return this.stop('expand S:P target pool to the graveyard', false);
+    if (shufflers.has(this.source) && pool.every(c => c.location === GY)) {
+      const targets = ranked(pool, c => this.shuffleValue(c));
+      const useful = targets.filter(x => x.score > 0).length;
+      if ((p.finishable || p.cancelable) && (!useful || p.opcode === 26 && selected.length >= 3))
+        return this.stop('no further beneficial shuffle targets', false);
+      const take = p.opcode === 26 ? 1 : Math.max(min, Math.min(max, useful));
+      return this.select(targets.slice(0, take).map(x => x.index), pool, 'shuffle grave resources');
+    }
     const allExtra = pool.length > 0 && pool.every(c => c.location === EXTRA);
     const summon = this.mem.intent?.kind === 'summon' && this.mem.intent.card.code === this.source;
     const fusion = fusionSources.has(this.source) && this.mem.fusion && !allExtra;

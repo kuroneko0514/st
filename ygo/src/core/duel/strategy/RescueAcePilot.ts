@@ -1,3 +1,4 @@
+import { hasLinkSummonZone } from './SharedLinkMaterials.ts';
 import type { NativeAnswer } from '../NativeDuelClient.ts';
 import { artworkCode, artworkDeck, artworkView } from './SharedArtwork.ts';
 import {
@@ -380,12 +381,14 @@ class Policy {
     const different=oneOf(id,C.unicorn,C.phoenix,C.saryuja);
     const min=target===1||id===C.zealantis?1:2;
     const pool=remaining.filter(c=>!c.controller&&face(c)&&this.cost(c,true)>0&&(!fire||c.attribute===4)&&
-      (id!==C.ip||!link(c))&&(id!==C.linkuriboh||c.level===1)&&(id!==C.almiraj||(c.attack??0)<=1000));
+      (id!==C.ip||!link(c)&&!bosses.has(c.code))&&(id!==C.linkuriboh||c.level===1)&&(id!==C.almiraj||(c.attack??0)<=1000));
     let best:Card[]|undefined;
     let value=-Infinity;
     const visit=(start:number,group:Card[],points:number)=>{
       if(points===target){
         if(group.length<min||group.length<selected.length)return;
+        if(id===C.ip&&(!hasLinkSummonZone(this.cards,group)||!this.field.some(x=>face(x)&&!bosses.has(x.code)&&((x.type??0)&32)&&
+          this.cost(x,true)>0&&!group.some(m=>same(m,x)))))return;
         if(id===C.hiita&&!group.some(x=>x.attribute===4))return;
         if(different&&new Set(group.map(x=>x.code)).size!==group.length)return;
         if(this.src===C.ip&&id!==C.ip&&!has(group,C.ip))return;
@@ -424,7 +427,11 @@ class Policy {
       case C.arbitrator:return !this.hydrant||!this.available(C.hq)?107:88;
       case C.whale:case C.raging:return this.princess?108:72;
       case C.accesscode:return this.foes.length?117:60;
-      case C.ip:return spare.filter(x=>!link(x)).length>=2&&!this.princess?85:-100;
+      case C.ip:{
+        const extra=this.cards.filter(x=>!x.controller&&x.location===L.EXTRA);
+        const sp=extra.length?has(extra,C.sp):this.deck.extra.includes(C.sp);
+        return (this.s.turn===1||this.s.phase===256)&&sp&&!this.princess&&spare.length>=3?85:-100;
+      }
       case C.sp:return this.foes.length&&spare.some(link)?120:!this.own&&this.monsters.length?78:-100;
       case C.hiita:return fire.length&&this.cards.some(x=>x.controller&&x.location===L.GY&&x.attribute===4)?101:52;
       case C.wolf:return 63;
@@ -690,9 +697,11 @@ class Policy {
       if(!indices){if(cancelable)return {cancel:true};fail('unsatisfiable tribute or sum')}
       return {indices};
     }
-    if(material&&op===26&&linkDestinations.has(this.src)&&!finishable){
+    if((material&&op===26||op===15&&this.src===C.ip&&this.own&&cards.every(c=>c.location===L.MZ))&&
+      linkDestinations.has(this.src)&&!finishable){
       const plan=this.linkPlan(this.src,cards,selected);
       if(plan){
+        if(op===15&&min===2)return {indices:plan.map(x=>cards.indexOf(x))};
         const next=ranked(plan.slice(selected.length),c=>this.cost(c,true))[0];
         if(next)return {indices:[cards.indexOf(next.item)]};
       }else if(cancelable)return {cancel:true};

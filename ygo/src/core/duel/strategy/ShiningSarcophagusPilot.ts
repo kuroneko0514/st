@@ -1,3 +1,4 @@
+import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { accesscodePower, CardPolicy, goddessMaterials } from './SharedCardPolicy.ts';
 import { spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusMaterial, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
@@ -1273,7 +1274,7 @@ class Policy {
       case C.verte: return spare.filter(x => typed(x, EFFECT)).length >= 2 && this.state.lp[0] > 2000 &&
         this.inDeck(C.redEyesFusion) && this.canUseRedEyesFusion() ? 261 : BLOCK;
       case C.sp: return spare.length >= 2 && (this.opponents.length || !this.live(C.ip)) && !this.live(code) ? 173 : BLOCK;
-      case C.ip: return turn === 1 && spare.length >= 2 && this.inExtra(C.sp) && !this.live(C.sp) ? 177 : BLOCK;
+      case C.ip: return turn === 1 && this.inExtra(C.sp) && !this.live(C.sp) && this.ipMaterials() ? 177 : BLOCK;
       case C.chaosAngel: case C.baronne: case C.disPater:
         return spare.length >= 2 && !this.live(code) ? 265 : BLOCK;
       case C.secreteer: case C.crozo: case C.necroquip:
@@ -1506,6 +1507,16 @@ class Policy {
     return { code: this.m.hintSource, description: desc ?? 0 };
   }
 
+  private ipMaterials() {
+    const free = this.board.filter(x => face(x) && this.keep(x) <= 120);
+    if (free.length < 3) return;
+    return planLinkMaterials(free.filter(c => !typed(c, LINK)), {
+      rating: 2, min: 2,
+      group: materials => hasLinkSummonZone(this.cards, materials) &&
+        free.some(x => !materials.includes(x) && typed(x, EFFECT)),
+    }, c => -this.keep(c));
+  }
+
   private keep(c: Card) {
     if (c.location === MZ && isBoss(c) && !disabled(c)) return 285;
     if (c.code === C.sarcophagus) return this.cabinet && c.location === HAND ? 36 : 275;
@@ -1649,6 +1660,8 @@ class Policy {
 
   private material(c: Card, source: number, selected: readonly Card[]) {
     if (source === C.zeus) return zeusMaterial(c);
+    if (source === C.ip && this.m.intent?.kind === 'summon' &&
+        !this.ipMaterials()?.some(x => slot(x) === slot(c))) return BLOCK;
     const result = this.m.fusionTarget || source;
     const guard = guardBossCostScore(c, source, isBoss);
     if (c.controller === 1) return 285 + this.removal(c, 'send');

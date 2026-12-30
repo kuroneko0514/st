@@ -625,3 +625,98 @@ export function utilitySelection(p:any,purpose:string,f:UtilityFrame,ctx:Utility
   if(pool.length<count)return;
   return {answer:{indices:pool.slice(0,count).map((x:any)=>x.i)},advance:true};
 }
+
+/** Main Deck Maliss names can fuel a banish from the grave. */
+export const MALISS_GRAVE_RESOURCES: ReadonlySet<number> = new Set([
+  32061192, 69272449, 96676583, 20938824, 94722358, 20726052, 57111661, 68337209, 93453053,
+]);
+
+const shuffleStaples = new Set<number>([
+  ...Object.values(HAND_TRAPS), ...Object.values(DRAW_HAND_TRAPS), ...Object.values(NAMED_COUNTERS),
+  DD_CROW, 91800273, 34267821, 97268402, 73642296, 52038441, 17266660, 21074344,
+]);
+const graveFusionNames = new Set([74078255, 37961969, 572850]);
+const graveSelfMovers = new Set([
+  // Self-recovery, self-setting and Metalfoes Fusion's shuffle-before-draw.
+  55273560, 95515789, 29948294, 51339637, 5380979, 2511, 37629703, 66328392, 94845588, 63198739, 73594093,
+  73956664, 84330567, 28226490, 55623480, 5560911, 95440946, 84941194, 47330808, 11335209, 74725513,
+]);
+const shuffleEngines = new Set([
+  ...GRAVE_SHUFFLERS, ...graveFusionNames, ...graveSelfMovers, ...MALISS_GRAVE_RESOURCES,
+  20590515, 20612097, 22669793, 67007102, 68829754, 93191801, 94224458, // Golden Land / Eldlixir
+  4055337, 21441617, 57835716, 94046012, 703897, // Orcust
+  98567237, 35552985, 26434972, 99989863, // Fiendsmith
+]);
+
+/** 120+ identifies a live interruption. Lower positive scores deny future
+ * resources only. A shuffle never pays the opponent's banishment trigger. */
+export function graveShuffleTargetValue(c: UtilityCard, f: UtilityFrame): number {
+  if (c.controller !== 1 || c.location !== 16 || !c.code) return -1000;
+  const code = artworkCode(c.code);
+  if (shuffleStaples.has(code)) return -500;
+  const matches = (t: PublicTarget) => t.controller === 1 && t.location === 16 && t.sequence === c.sequence;
+  const live = f.chains.filter(e => e.owner === 1 && !e.disabled && !e.resolved);
+  if (live.some(e => e.targets?.some(matches))) return 125;
+  const pending = live.find((e: PublicEffect & { graveSource?: PublicTarget }) =>
+    e.location === 16 && artworkCode(e.card) === code &&
+    ('graveSource' in e ? e.graveSource && matches(e.graveSource) : e.sequence === c.sequence));
+  if (pending && (graveFusionNames.has(code) || graveSelfMovers.has(code) ||
+      publicEffectSummonsSource(pending) || publicEffectFusionSummons(pending))) return 120;
+  if (((c.type ?? 0) & 0x4802040) || [84330567, 28226490, 92731385, 68059897, 95454996, 21848500].includes(code))
+    return -500;
+  if (pending) return -300;
+  if (shuffleEngines.has(code)) return 95;
+  const value = publicGraveRemovalValue({ ...c, code }, { cards: f.cards });
+  return value > 45 ? Math.min(value, 110) : -300;
+}
+
+export type BanishFloodgateState = Readonly<{
+  allToBanish: boolean;
+  monstersToBanish: boolean;
+  handDeckMonstersToBanish: boolean;
+  shifterActive: boolean;
+}>;
+
+/** Feed each public native packet once, including its opcode byte. Only
+ * completed, non-negated links create a lingering replacement effect. */
+export class BanishFloodgateTracker {
+  private readonly pending = new Map<number, number>();
+  private shifterUntil = -1;
+  private groundUntil = -1;
+
+  observe(opcode: number, bytes: Uint8Array, turn: number, cards: readonly UtilityCard[] = []): void {
+    if (opcode === 74 || opcode === 40) this.pending.clear();
+    if (opcode === 70 && bytes.length >= 17) {
+      const code = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1, true);
+      this.pending.set(bytes[16], artworkCode(code & 0x7fffffff));
+    }
+    if (![73, 75, 76].includes(opcode)) return;
+    const code = this.pending.get(bytes[1]);
+    this.pending.delete(bytes[1]);
+    if (opcode !== 73) return;
+    if (code === 91800273) this.shifterUntil = turn + 1;
+    if (code === CONTROL_TRAPS.ground) this.groundUntil = turn;
+    // 81674782 also denotes native Dimensional Fissure. A public continuous
+    // spell lives only on the field, unlike the turn-long trap replacement.
+    if (code === 81674782 && !cards.some(c => c.location === 8 && ((c.position ?? 0) & 5) &&
+        c.code === code && ((c.type ?? 0) & 0x20000))) this.groundUntil = turn;
+  }
+
+  detect(cards: readonly (UtilityCard & { disabled?: boolean })[], turn: number): BanishFloodgateState {
+    const shifterActive = turn <= this.shifterUntil;
+    let allToBanish = shifterActive, monstersToBanish = turn <= this.groundUntil, arcLight = false;
+    for (const c of cards) {
+      if (![4, 8].includes(c.location) || !((c.position ?? 0) & 5) || c.disabled || ((c.status ?? 0) & 1)) continue;
+      const id = artworkCode(c.code);
+      if (c.location === 8) {
+        if (id === 30241314) allToBanish = true;
+        if (id === 81674782 || id === 6150044 && !((c.type ?? 0) & 1)) monstersToBanish = true;
+      } else {
+        if (id === 48626373 || id === 58481572 && c.controller === 1) allToBanish = true;
+        if (id === 79606837) arcLight = true;
+      }
+    }
+    monstersToBanish ||= allToBanish;
+    return { allToBanish, monstersToBanish, handDeckMonstersToBanish: monstersToBanish || arcLight, shifterActive };
+  }
+}

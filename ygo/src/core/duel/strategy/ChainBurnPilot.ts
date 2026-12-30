@@ -1,3 +1,4 @@
+import { hasLinkSummonZone, planLinkMaterials } from './SharedLinkMaterials.ts';
 import { CardPolicy } from './SharedCardPolicy.ts';
 import { excitonGain, spentInterruption } from './SharedBreakerPolicy.ts';
 import { zeusBase, zeusGain, zeusReload, zeusWipe } from './SharedZeusPolicy.ts';
@@ -1629,6 +1630,16 @@ class Policy {
     }
   }
 
+  private ipMaterials() {
+    const free = this.board.filter(x => face(x) && !boss(x) && !TIMELORDS.has(x.code));
+    if (free.length < 3) return;
+    return planLinkMaterials(free.filter(c => !(type(c) & LINK)), {
+      rating: 2, min: 2,
+      group: materials => hasLinkSummonZone(this.cards, materials) &&
+        free.some(x => !materials.includes(x) && (type(x) & EFFECT)),
+    }, c => this.materialValue(c, C.ip));
+  }
+
   private extraValue(code: number) {
     switch (code) {
       case C.gustav: return !this.damageLocked && this.state.lp[1] <= (this.m.halfDamage ? 1000 : 2000) ? 1060 : 170;
@@ -1658,7 +1669,8 @@ class Policy {
       case C.sp: return this.foes.length + this.foeBackrow.length ? 235 : 155;
       case C.phoenix: return this.foeBackrow.length && this.hand.length ? 218 : -1;
       case C.unicorn: return this.foes.length + this.foeBackrow.length && this.hand.length ? 224 : -1;
-      case C.ip: return this.board.length >= 2 ? 164 : -1;
+      case C.ip: return (this.state.turn === 1 || this.state.phase === MP2) &&
+        this.availableExtras().some(c => c.code === C.sp) && this.ipMaterials() ? 164 : -1;
       case C.decode: return this.board.length >= 3 ? 158 : -1;
       case C.borrelsword: return this.state.turn > 1 && this.state.phase === MP1 && !this.damageLocked ? 218 : -1;
       case C.underclock: return this.state.turn > 1 && this.foes.length ? 148 : -1;
@@ -2046,6 +2058,8 @@ class Policy {
       if (selected.some(x => x.controller === c.controller)) return TOKEN_BLOCK;
     }
     if (materials && source === C.typhon && !opponent && spentInterruption(c)) return 170;
+    if (materials && source === C.ip && this.m.intent?.kind === 'summon' &&
+        !this.ipMaterials()?.some(x => samePlace(x, c))) return TOKEN_BLOCK;
     const costSource = materials && source === C.sp ? 0 : source;
     const guarded = guardBossCostScore(c, costSource, boss);
     if (guarded !== undefined && !opponent && (materials || c.location === MZ)) return guarded;

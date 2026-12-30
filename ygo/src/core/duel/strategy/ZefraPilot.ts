@@ -49,51 +49,51 @@ import {
 export const ZEFRA = {
   // Core Zefra & Pendulum Main Deck
   zefraath: 29432356,
-  zefraniu: 58990362, // Scale 7, Lv6, searches Zefra S/T
-  zefraxa: 20773176, // Scale 7, Lv5
-  zefraxciton: 22617205, // Scale 7, Lv4
-  zefracore: 95401059, // Scale 7, Lv4
-  zefrathuban: 96223501, // Scale 1, Lv4
-  zefraxi: 21495657, // Scale 1, Lv3, makes Tuner
-  zeframpilica: 57777714, // Scale 1, Lv3, revives Zefra
+  zefraniu: 58990362, // 秘龙星-神数囚牛 · Scale 7, Lv6, searches Zefra S/T
+  zefraxa: 20773176, // 炎兽之影灵衣-神数艾可萨龙 · Scale 7, Lv5
+  zefraxciton: 22617205, // 觉星辉士-神数蝇王 · Scale 7, Lv4
+  zefracore: 95401059, // 绊影依-神数原核 · Scale 7, Lv4
+  zefrathuban: 96223501, // 龙星因士-神数右枢 · Scale 1, Lv4
+  zefraxi: 21495657, // 宝龙星-神数负屃 · Scale 1, Lv3, makes Tuner
+  zeframpilica: 57777714, // 英灵兽使-神数心皮莉佳 · Scale 1, Lv3, revives Zefra
   oracle: 32354768,
   providence: 74580251,
   divineStrike: 35561352,
   zefraWar: 96073342,
-  ninePillars: 57831349,
+  ninePillars: 57831349, // 龙星的九支
   // Endymion & Mythical Beast engine
-  endymion: 3611830, // Scale 8, Lv7
-  jackalKing: 27354732, // Scale 4, Lv6
-  masterCerberus: 53842431, // Scale 4, Lv8
-  servant: 92559258, // Scale 2, Lv3
+  endymion: 3611830, // 创圣魔导王 恩底弥翁 · Scale 8, Lv7
+  jackalKing: 27354732, // 魔导兽 胡狼王 · Scale 4, Lv6
+  masterCerberus: 53842431, // 魔导兽 刻耳柏洛斯尊主 · Scale 4, Lv8
+  servant: 92559258, // 恩底弥翁的仆从 · Scale 2, Lv3
   mastery: 38943357,
   spellPowerGrasp: 75014062,
   upstartGoblin: 70368879,
-  tripleTactics: 25311006,
+  tripleTactics: 25311006, // 三战之才
   // Supreme King & Dragon & Astrograph engine
-  astrograph: 76794549, // Scale 1, Lv7
-  gateZero: 96227613, // Scale 0, Lv7
-  darkwurm: 69610326, // Scale 5, Lv4
+  astrograph: 76794549, // 宙读之魔术士 · Scale 1, Lv7
+  gateZero: 96227613, // 霸王门 零 · Scale 0, Lv7
+  darkwurm: 69610326, // 霸王眷龙 暗黑亚龙 · Scale 5, Lv4
   destrudo: 5560911,
   dragonShrine: 41620959,
   foolish: 81439173,
   terraforming: 73628505,
-  oneForOne: 2295440,
+  oneForOne: 2295440, // 一对一
   // DD / Halq / Auroradon / Yang Zing Tuners
-  kepler: 11609969, // Scale 10, Lv1
+  kepler: 11609969, // DD 魔导贤者 开普勒 · Scale 10, Lv1
   gateContract: 46372010,
-  lamia: 19580308, // Lv1 Tuner
-  jetSynchron: 9742784, // Lv1 Tuner
-  deskbot001: 94693857, // Lv1 Machine Tuner
-  olion: 72291078, // Lv2 Machine Tuner
-  chiwen: 61488417, // Lv1 Yang Zing Tuner
+  lamia: 19580308, // DD 拉弥亚 · Lv1 Tuner
+  jetSynchron: 9742784, // 喷气同调士 · Lv1 Tuner
+  deskbot001: 94693857, // 文具电子人001 · Lv1 Machine Tuner
+  olion: 72291078, // 幻兽机 猎户座飞狮 · Lv2 Machine Tuner
+  chiwen: 61488417, // 光龙星-螭吻 · Lv1 Yang Zing Tuner
   // Raidraptor / Blackwing / PSY-Frame
   zephyros: 14785765,
   singingLanius: 31314549,
   raidersWing: 52159691,
   soulShave: 23581825,
   gamma: 38814750,
-  driver: 49036338,
+  driver: 49036338, // PSY骨架驱动者
   // Extra Deck
   savage: 27548199,
   omega: 74586817,
@@ -110,7 +110,7 @@ export const ZEFRA = {
   electrumite: 24094258,
   halq: 50588353,
   wiseStrix: 36429703,
-  linkuriboh: 41999284,
+  linkuriboh: 41999284, // 连接栗子球
   // Modern Pendulum optional extras
   beyondPendulum: 22125101,
   baronne: 84815190,
@@ -599,7 +599,11 @@ export class ZefraPilot {
       if (id === M.saryuja) Object.assign(base, { rating: 4, min: 3, max: 4, eligible: (x: Card) => !bosses.has(x.code), group: (xs: Card[]) => new Set(xs.map(x => x.code)).size === xs.length });
       if (id === M.apollousa) Object.assign(base, { rating: 4, min: 2, max: 4, eligible: (x: Card) => !bosses.has(x.code) && x.code !== M.auroradonToken, group: (xs: Card[]) => new Set(xs.map(x => x.code)).size === xs.length });
       if (id === M.sp) Object.assign(base, { rating: 2, min: 2, max: 2, eligible: (x: Card) => !!((x.type ?? 0) & 32) && !bosses.has(x.code) });
-      if (id === M.ip) Object.assign(base, { rating: 2, min: 2, max: 2, eligible: (x: Card) => !((x.type ?? 0) & 0x4000000) && !bosses.has(x.code) });
+      if (id === M.ip) {
+        base.max = 2;
+        base.eligible = x => !((x.type ?? 0) & 0x4000000) && !x.link;
+        base.group = materials => spare.some(x => !materials.includes(x) && ((x.type ?? 0) & 32));
+      }
       if (id === M.accesscode) Object.assign(base, { rating: 4, min: 2, max: 4, eligible: (x: Card) => !!((x.type ?? 0) & 32) && !bosses.has(x.code), group: (xs: Card[]) => xs.some(x => ((x.type ?? 0) & 0x4000000) !== 0) });
       const group = base.group;
       base.group = xs => (!group || group(xs)) && hasLinkSummonZone(state.cards, xs);
@@ -609,7 +613,7 @@ export class ZefraPilot {
     const rankExtra = (c: Card): number => {
       const id = c.code;
       if (!affordable(64) && id !== M.accesscode) return -1;
-      if (((c.type ?? 0) & 0x4000000) && (this.linkLocked || !linkPlan(id))) return -1;
+      if (id !== M.ip && ((c.type ?? 0) & 0x4000000) && (this.linkLocked || !linkPlan(id))) return -1;
 
       // 1. Pendulum Link-2 bridges (BEFORE Pendulum Summon! After Pendulum Summon, prioritize Halqifibrax if we have a Tuner!)
       const hasTunerOnField = field.some(isTuner);
@@ -678,7 +682,7 @@ export class ZefraPilot {
         if (!this.directAttackLock && !enemies.length && directDamage < state.lp[1] && damage >= state.lp[1]) return 392;
         return affordable(64) && enemy.some(x => [4, 8].includes(x.location) && remove(x) >= 65) ? 366 : -1;
       }
-      if (id === M.ip) return !has(M.ip, 4) && !this.linkLocked && spare.length >= 2 && (state.turn === 1 || state.phase === 256) && has(M.sp, 64) ? 352 : -1;
+      if (id === M.ip) return !has(M.ip, 4) && !this.linkLocked && spare.length >= 3 && (state.turn === 1 || state.phase === 256) && has(M.sp, 64) && linkPlan(id) ? 352 : -1;
       if (id === M.sp) return !has(M.sp, 4) && !this.linkLocked && spare.length >= 2 && (enemies.length > 0 || state.turn === 1 || state.phase === 256) ? 350 : -1;
       return -1;
     };
@@ -1049,7 +1053,7 @@ export class ZefraPilot {
       if (o.card) {
         this.active = detail(o.card);
         if(o.card.code===M.auroradon)this.auroradonBranch=undefined;
-        if (o.label === '特殊召唤' && ((this.active.type ?? 0) & 0x4000000)) this.materialPlan = linkPlan(o.card.code) ?? [];
+        if (o.label === '特殊召唤' && (this.active.code === M.ip || (this.active.type ?? 0) & 0x4000000)) this.materialPlan = linkPlan(o.card.code) ?? [];
         if (o.label === '灵摆召唤' || (o.label === '特殊召唤' && o.card.location === 8))
           this.pSummoned = this.pendulumSelecting = true;
         if (o.card.code === NAMED_COUNTERS.called && ['发动', '连锁发动'].includes(o.label)) {
@@ -1338,7 +1342,8 @@ export class ZefraPilot {
           return expend(c);
         }
         if (isAttackTarget && curAttacker) return battle(curAttacker, c);
-        if (this.hint === 533) return expend(c) + (this.materialPlan.some(x => slot(x, c)) ? 10000 : 0);
+        if (this.hint === 533 || source === M.ip && loc === 4 && this.active?.location === 64)
+          return expend(c) + (this.materialPlan.some(x => slot(x, c)) ? 10000 : 0);
         if (source === NAMED_COUNTERS.called) {
           if (this.calledTarget) return slot(c, this.calledTarget) && id === this.calledTarget.code ? 1000 : -1000;
           return c.controller === 1 && id === this.announced ? 1000 : -1000;
