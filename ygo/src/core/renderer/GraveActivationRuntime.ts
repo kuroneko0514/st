@@ -285,6 +285,13 @@ export class GraveActivationRuntime {
     }
   }
 
+  refreshSceneInputs(scene: SourceGraveSceneInputs) {
+    if (this.disposed) return;
+    this.scene = scene;
+    for (const instance of this.active) for (const p of instance.particles.values())
+      if ((p.sourceMaterial as THREE.ShaderMaterial).isShaderMaterial)
+        updateSourceGraveScene(p.sourceMaterial as THREE.ShaderMaterial, scene);
+  }
   update(
     delta: number,
     camera: THREE.Camera | undefined,

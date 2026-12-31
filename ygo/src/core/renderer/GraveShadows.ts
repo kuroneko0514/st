@@ -27,7 +27,15 @@ export interface GraveShadowInputs {
 export class GraveShadows {
   readonly direction = sourceGraveLightDirection();
   readonly camera = new THREE.OrthographicCamera();
-  readonly target: THREE.WebGLRenderTarget;
+  target: THREE.WebGLRenderTarget;
+  private retired: THREE.WebGLRenderTarget[] = [];
+  collectReplacements(replacements: Map<THREE.Texture, THREE.Texture>) {
+    for (const target of this.retired) replacements.set(target.depthTexture!, this.inputs.texture);
+  }
+  releaseRetired() {
+    for (const target of this.retired) target.dispose();
+    this.retired.length = 0;
+  }
   readonly material = new THREE.MeshDepthMaterial({
     colorWrite: false, side: THREE.FrontSide, polygonOffset: true,
     polygonOffsetFactor: 2.5, polygonOffsetUnits: 1,
@@ -95,16 +103,16 @@ export class GraveShadows {
     const next = !this.enabled ? 1 : scale === 0.5 ? Math.max(256, Math.round(contract.resolution * 0.5)) : contract.resolution;
     if (next === this.resolution || this.disposed) return;
     this.resolution = next;
-    const oldDepth = this.target.depthTexture;
+    this.retired.push(this.target);
     const depth = new THREE.DepthTexture(next, next, THREE.UnsignedShortType);
     depth.compareFunction = THREE.LessEqualCompare;
     depth.minFilter = depth.magFilter = THREE.LinearFilter;
     depth.generateMipmaps = false;
-    this.target.depthTexture = depth;
-    this.target.setSize(next, next);
+    this.target = new THREE.WebGLRenderTarget(next, next, { depthTexture: depth });
+    this.target.texture.generateMipmaps = false;
     this.inputs.texture = depth;
     this.textureInitialized = false;
-    oldDepth?.dispose();
+    this.renderCounter = 0;
     this.lastRenderedCasterCount = -1;
   }
 
@@ -340,7 +348,7 @@ export class GraveShadows {
     if (this.disposed) return;
     this.disposed = true;
     this._visibleList.length = 0; this._visibleSet.clear(); this.inputs.params.x = 0;
-    this.proxies.clear(); this.scene.clear(); this.material.dispose(); this.target.dispose();
+    this.proxies.clear(); this.scene.clear(); this.material.dispose(); this.target.dispose(); this.releaseRetired();
   }
 }
 

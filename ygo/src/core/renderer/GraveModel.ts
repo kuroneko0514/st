@@ -71,6 +71,7 @@ export interface GraveKitModel {
   effects?: { readonly renderObjects: THREE.Object3D[]; trigger(zone: GraveZone, isIn: boolean): boolean; cancel(zone?: GraveZone): void };
   hints?: { setOn(zone: GraveZone, on: boolean): void };
   activations?: { readonly renderObjects: THREE.Object3D[] };
+  refreshSceneInputs?(scene: SourceGraveSceneInputs): void;
   warmupObjects?(): THREE.Object3D[];
   warmupLibraries?(): import('../cards/CardModelLibrary').CardModelLibrary[];
   setCounts(counts: GraveCounts): void;
@@ -257,6 +258,14 @@ export class GraveModel {
     return this.activations?.warmupObjects() ?? [];
   }
 
+  refreshSceneInputs(scene: SourceGraveSceneInputs) {
+    if (this.disposed) return;
+    for (const material of this.materials.values()) updateSourceGraveScene(material, scene);
+    this.idle?.refreshSceneInputs(scene);
+    this.effects?.refreshSceneInputs(scene);
+    this.activations?.refreshSceneInputs(scene);
+  }
+
   update(scene: SourceGraveSceneInputs, delta = 0, camera?: THREE.Camera, backgroundDelta = delta): void {
     if (!this.disposed)
       for (const material of this.materials.values()) updateSourceGraveScene(material, scene);
@@ -315,6 +324,7 @@ export async function loadGraveModel(
     activationPreview?: boolean;
     effectAudio?: GraveEffectAudio;
     baseURL?: string;
+    kitBaseURL?: string;
     io?: GraveModelIO;
   } = {},
 ): Promise<GraveModel> {

@@ -279,10 +279,14 @@ export class GraveIdleRuntime {
     this.selected = next;
   }
 
+  refreshSceneInputs(scene: SourceGraveSceneInputs) {
+    if (this.disposed) return;
+    for (const material of this.materials) updateSourceGraveScene(material, scene);
+  }
   update(delta: number, camera: THREE.Camera, scene: SourceGraveSceneInputs): void {
     if (this.disposed) return;
     this.group.updateWorldMatrix(true, true);
-    for (const material of this.materials) updateSourceGraveScene(material, scene);
+    this.refreshSceneInputs(scene);
     for (const id of this.prewarmPending) this.particles.get(id)?.prewarm(camera);
     this.prewarmPending.clear();
     for (const particle of this.particles.values()) particle.update(delta, camera);

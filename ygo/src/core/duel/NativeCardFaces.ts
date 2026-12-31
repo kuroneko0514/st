@@ -125,7 +125,7 @@ export class NativeCardFaces {
     const next: 0.25 | 0.5 | 1 = scale === 0.25 || scale === 0.5 ? scale : 1;
     if (next === this.resolutionScale) return;
     this.resolutionScale = next;
-    for (const key of this.cache.keys()) if (key < 0) this.cache.delete(key);
+    this.trimCache();
   }
   getResolutionScale(): 0.25 | 0.5 | 1 {
     return this.resolutionScale;
@@ -163,11 +163,16 @@ export class NativeCardFaces {
   }
   private trimCache() {
     const limit = Math.max(128, this.pinned.size + 32);
-    for (const code of this.cache.keys()) {
+    for (const key of this.cache.keys()) {
       if (this.cache.size <= limit) break;
-      const fieldVariant = this.resolutionScale === 1 ? code > 0 : code < 0;
-      if (!fieldVariant || !this.pinned.has(Math.abs(code))) this.cache.delete(code);
+      const code = key % 0x100000000;
+      if (key !== this.cacheKey(code, this.resolutionScale) || !this.pinned.has(code)) this.cache.delete(key);
     }
+  }
+  // OCG codes are unsigned 32-bit. Keep a separate numeric namespace per print resolution.
+  private cacheKey(code: number, scale: 0.25 | 0.5 | 1) {
+    const variant = scale === 1 ? 0 : scale === 0.5 ? 1 : 2;
+    return code + variant * 0x100000000;
   }
   private cache = new Map<number, Promise<string>>();
   private completePrints = new WeakSet<HTMLCanvasElement>();
@@ -232,8 +237,7 @@ export class NativeCardFaces {
     return this.texture(card, this.resolutionScale);
   }
   private texture(card: Pick<NativeCard, 'code'>, scale: 0.25 | 0.5 | 1): Promise<string> {
-    // Card codes are positive. Keep both variants isolated even during an in-flight quality change.
-    const key = scale === 1 ? card.code : -card.code;
+    const key = this.cacheKey(card.code, scale);
     let face = this.cache.get(key);
     if (!face) {
       face = this.withRenderSlot(() => this.render(card.code, scale))

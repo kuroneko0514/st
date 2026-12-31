@@ -1,3 +1,4 @@
+import { canReuploadTexture } from '../resources/TextureBacking';
 import * as THREE from 'three';
 import type { CardModelLibrary, CardModelView } from '../cards/CardModelLibrary';
 import type { SourceGraveSceneInputs } from './SourceGraveMaterial';
@@ -26,6 +27,7 @@ export class SourceDuelShaderWarmup {
   private preparing = false;
   private compactViews = new Set<CardModelView>();
   private disposed = false;
+  failureCause?: unknown;
   private status = { ready: false, prepared: 0, total: 0, milliseconds: 0, fault: '' };
   inspect() {
     return { ...this.status, retainedViews: this.views.length, retainedMaterials: this.retainedMaterials.size };
@@ -78,6 +80,7 @@ export class SourceDuelShaderWarmup {
     this.preparing = true;
     this.status.prepared = 0;
     this.status.fault = '';
+    this.failureCause = undefined;
     const offscreen = this.offscreen = new THREE.WebGLRenderTarget(1, 1);
     const start = performance.now();
     const budget = new FrameWorkBudget();
@@ -87,7 +90,7 @@ export class SourceDuelShaderWarmup {
       if (material instanceof THREE.ShaderMaterial && material.uniforms) {
         for (const uniform of Object.values(material.uniforms)) {
           const tex = uniform?.value;
-          if (tex instanceof THREE.Texture && !tex.isRenderTargetTexture && !(tex instanceof THREE.DepthTexture) && !uploadedTextures.has(tex)) {
+          if (tex instanceof THREE.Texture && !tex.isRenderTargetTexture && !(tex instanceof THREE.DepthTexture) && canReuploadTexture(tex) && !uploadedTextures.has(tex)) {
             renderer.initTexture(tex);
             uploadedTextures.add(tex);
           }
@@ -161,18 +164,10 @@ export class SourceDuelShaderWarmup {
         const compactViews = this.compactViews;
         const names = prefabNamesFor(lib);
         const filtered = names.length < Object.keys(lib.document.prefabs).length;
+        const filteredMaterials = new Set<THREE.Material>();
+        const ribbons: THREE.Mesh[] = [];
         const includeOffscreen = !(overlay && options.skipOverlayOffscreen);
         try {
-          if (!(overlay && options.deferOverlayTextures) && !filtered) {
-            for (const texture of lib.textures.values()) {
-              const pause = budget.checkpoint(); if (pause) await pause;
-              if (this.disposed) return false;
-              if (!texture.isRenderTargetTexture && !(texture instanceof THREE.DepthTexture) && !uploadedTextures.has(texture)) {
-                renderer.initTexture(texture);
-                uploadedTextures.add(texture);
-              }
-            }
-          }
           for (const name of names) {
             const pause = budget.checkpoint(); if (pause) await pause;
             if (this.disposed) return false;
@@ -181,11 +176,11 @@ export class SourceDuelShaderWarmup {
             else this.views.push(view);
             scene.add(view.group);
             if (!(overlay && options.deferOverlayTextures) && filtered) {
-              for (const material of view.materials ?? []) initMaterialTextures(material);
-              for (const particle of view.particles ?? []) if (particle.sourceMaterial) initMaterialTextures(particle.sourceMaterial);
+              for (const material of view.materials ?? []) filteredMaterials.add(material);
+              for (const particle of view.particles ?? []) if (particle.sourceMaterial) filteredMaterials.add(particle.sourceMaterial);
               for (const trail of view.trails ?? []) {
                 for (const material of Array.isArray(trail.mesh?.material) ? trail.mesh.material : [trail.mesh?.material])
-                  if (material) initMaterialTextures(material);
+                  if (material) filteredMaterials.add(material);
               }
             }
             // SourceCardCloseups.set enables this variant before a field card draws.
@@ -203,9 +198,24 @@ export class SourceDuelShaderWarmup {
               // Three's hasPositionAttribute participates in the program key.
               // Empty warm clones need the same layout flag as the live ribbon.
               trail.mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
-              await compile(trail.mesh, overlay ? scene : target, includeOffscreen);
-              if (this.disposed) return false;
+              ribbons.push(trail.mesh);
             }
+          }
+          // Creating views finalizes sampling and UV variants before upload can close the bitmap.
+          if (!(overlay && options.deferOverlayTextures) && !filtered) {
+            for (const texture of lib.textures.values()) {
+              const pause = budget.checkpoint(); if (pause) await pause;
+              if (this.disposed) return false;
+              if (!texture.isRenderTargetTexture && !(texture instanceof THREE.DepthTexture) && canReuploadTexture(texture) && !uploadedTextures.has(texture)) {
+                renderer.initTexture(texture);
+                uploadedTextures.add(texture);
+              }
+            }
+          }
+          for (const material of filteredMaterials) initMaterialTextures(material);
+          for (const mesh of ribbons) {
+            await compile(mesh, overlay ? scene : target, includeOffscreen);
+            if (this.disposed) return false;
           }
           // Queue a library together so KHR_parallel_shader_compile can work on
           // its programs concurrently; no per-prefab RAF delay in background tabs.
@@ -238,6 +248,7 @@ export class SourceDuelShaderWarmup {
       this.status.ready = !this.disposed;
       return this.status.ready;
     } catch (error) {
+      this.failureCause = error;
       this.status.fault = String(error);
       console.warn('[SourceDuelShaderWarmup]', error);
       return false;

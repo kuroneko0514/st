@@ -1,3 +1,4 @@
+import { canReuploadTexture } from '../resources/TextureBacking';
 import * as THREE from 'three';
 import colorContract from '../../../assets/data/source_grave_color_contract.json' with { type: 'json' };
 import mateDerivativeRepairs from '../../../assets/data/source_mate_derivative_repairs.json' with { type: 'json' };
@@ -103,6 +104,30 @@ interface SceneBinding {
 
 let fastTextureSampling = false;
 let sourceAnisotropy = 8;
+export function getSourceAnisotropy() { return sourceAnisotropy; }
+// Includes detached shader warmup views and pooled effects. Match attachment
+// identity, never overwrite another scene's (or a cinematic stage's) samplers.
+const sceneSamplers = new Set<WeakRef<THREE.ShaderMaterial>>();
+export function rebindSceneSamplers(replacements: Map<THREE.Texture, THREE.Texture>) {
+  if (!replacements.size) return;
+  for (const ref of sceneSamplers) {
+    const material = ref.deref();
+    if (!material) { sceneSamplers.delete(ref); continue; }
+    const bindings = material.userData.sourceSceneBindings as SceneBinding[];
+    for (const binding of bindings) {
+      if (binding.kind !== 'texture') continue;
+      const uniform = material.uniforms[binding.uniform];
+      const next = replacements.get(uniform.value);
+      if (!next) continue;
+      uniform.value = next;
+      material.userData.sourceSceneScratch = undefined;
+      for (const size of bindings) if (size.name === binding.name + '_TexelSize') {
+        const { width, height } = next.image as { width: number; height: number };
+        material.uniforms[size.uniform].value.set(1 / width, 1 / height, width, height);
+      }
+    }
+  }
+}
 const sampledTextures = new Set<WeakRef<THREE.Texture>>();
 const trackedTextures = new WeakSet<THREE.Texture>();
 export function setSourceAnisotropy(limit: 2 | 4 | 8) {
@@ -111,7 +136,7 @@ export function setSourceAnisotropy(limit: 2 | 4 | 8) {
   for (const ref of sampledTextures) {
     const texture = ref.deref();
     if (!texture) sampledTextures.delete(ref);
-    else if (texture.anisotropy !== limit) {
+    else if (texture.anisotropy !== limit && canReuploadTexture(texture)) {
       texture.anisotropy = limit;
       texture.needsUpdate = true;
     }
@@ -533,8 +558,8 @@ export function sourceGraveMaterial(
             trackedTextures.add(value);
             value.addEventListener('dispose', () => sampledTextures.delete(ref));
           }
-          if ((!isCompressed && !value.generateMipmaps) || value.minFilter === THREE.LinearFilter ||
-              value.anisotropy !== sourceAnisotropy) {
+          if (canReuploadTexture(value) && ((!isCompressed && !value.generateMipmaps) || value.minFilter === THREE.LinearFilter ||
+              value.anisotropy !== sourceAnisotropy)) {
             if (!isCompressed) value.generateMipmaps = true;
             if (value.minFilter === THREE.LinearFilter) value.minFilter = THREE.LinearMipmapLinearFilter;
             value.anisotropy = sourceAnisotropy;
@@ -877,6 +902,11 @@ export function sourceGraveMaterial(
   material.userData.sourceRule = rule;
   material.userData.sourcePropertyUniforms = properties;
   material.userData.sourceSceneBindings = sceneBindings;
+  if (sceneBindings.some(binding => binding.kind === 'texture')) {
+    const ref = new WeakRef(material);
+    sceneSamplers.add(ref);
+    material.addEventListener('dispose', () => sceneSamplers.delete(ref));
+  }
   material.userData.sourceShaderFormKey = context.formKey;
   material.userData.sourceMirrorOnceSamplers = context.mirrorOnceSamplers ?? [];
   if (form.noise_lattice_cache) material.userData.sourceHintCellBounds = form.noise_lattice_cache.cell_range;

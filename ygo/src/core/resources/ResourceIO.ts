@@ -23,6 +23,13 @@ export async function readVerifiedResource(file: ResourceFile, options: Resource
       const hit = await cache?.match(key);
       if (hit) {
         const refresh = async (result: Response) => {
+          // Do not rewrite the whole cached body on every hit. The timestamp
+          // persisted with the entry also coalesces touches across workers.
+          const last = Number(hit.headers.get('x-mdpro3-used'));
+          if (last > 0 && Date.now() - last < 60_000) {
+            notice('hit');
+            return result;
+          }
           const headers = new Headers(result.headers);
           headers.set('x-mdpro3-used', String(Date.now()));
           const refreshed = new Response(result.body, { headers });
@@ -63,7 +70,9 @@ export async function readVerifiedResource(file: ResourceFile, options: Resource
         retryable = response.status === 408 || response.status === 429 || response.status >= 500;
         throw Error(`资源加载失败 (${response.status})：${file.url}`);
       }
+      options.signal?.throwIfAborted();
       const result = await verify(response);
+      options.signal?.throwIfAborted();
       if (cache) {
         try { await cache.put(key, result.clone()); notice('stored'); }
         catch (error) { notice('storage', String(error)); } // Verified bytes remain usable after quota/private-mode errors.

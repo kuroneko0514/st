@@ -10,7 +10,7 @@ import type { Card } from '../deck/DeckEditorModel';
 import type { NativeState, NativeCard } from '../duel/NativeDuelClient';
 import { materialKind, materialPlan, chainPlan, cutinBackground, type SummonKind } from '../duel/SourceCinematicPlan';
 import { SourceMonsterCutins, type SourceCutinView } from './SourceMonsterCutin';
-import { graveSceneInputs, sourceFramebufferSize, createSourceGraveMainLight, createDisabledGraveShadow } from './GraveSceneInputs';
+import { clearFarDepth, graveSceneInputs, sourceFramebufferSize, createSourceGraveMainLight, createDisabledGraveShadow } from './GraveSceneInputs';
 import { fieldSoundPlayer } from '../audio/FieldSoundPlayer';
 import { fieldBgmPlayer } from '../audio/FieldBgmPlayer';
 import cutinLayout from '../../../assets/monster-cutins/namebar-layout.json' with { type: 'json' };
@@ -31,7 +31,7 @@ type OptionalEffect = 'cutin' | 'toss' | 'restored' | 'digits' | 'exodia' | 'blu
 type Event = NonNullable<NativeState['fieldEvents']>[number];
 type Entry = { view: CardModelView; life: number; time: number; stage: Stage; start: number; exodia?: ReturnType<SourceExodiaSpine['attach']>; meshTextures?: SourceCinematicMeshTextures };
 const STAGE_IDLE_MS = 30_000;
-type Stage = { scene: THREE.Scene; root: THREE.Group; camera: THREE.PerspectiveCamera | THREE.OrthographicCamera; depth?: THREE.WebGLRenderTarget; lastUsed: number; warming: number };
+type Stage = { scene: THREE.Scene; root: THREE.Group; camera: THREE.PerspectiveCamera | THREE.OrthographicCamera; depth?: THREE.WebGLRenderTarget; retired?: THREE.WebGLRenderTarget[]; farCleared?: boolean; lastUsed: number; warming: number };
 type CinematicCard = NativeCard & { reason?: number };
 
 /** Source Timeline scene, independently projected by ScreenEffect's authored camera.
@@ -73,7 +73,8 @@ export class SourceDuelCinematics {
   onSummonSkip?: (seconds: number) => void;
   private catalog: ReadonlyMap<number, Card> = new Map();
   private faces = new Map<number, WeakRef<THREE.Texture>>();
-  resetFaceCache() { this.faces.clear(); }
+  private faceGeneration = 0;
+  resetFaceCache() { this.faceGeneration++; this.faces.clear(); }
   private eventCursor?: FieldEventCursor;
   private preparedViewer?: number;
   private materials: CinematicCard[] = [];
@@ -438,7 +439,7 @@ export class SourceDuelCinematics {
     }
   }
   private async prepareCard(card: NativeCard, strict = false, signal?: AbortSignal) {
-    const generation = this.deckGeneration;
+    const generation = this.deckGeneration, faceGeneration = this.faceGeneration;
     const fail = (error: unknown) => {
       if (!(error instanceof DOMException && error.name === 'AbortError')) this.fault(error);
       if (strict) throw error;
@@ -448,7 +449,7 @@ export class SourceDuelCinematics {
       this.cards
         .faceTexture(this.input(card))
         .then(t => {
-          if (!t || this.disposed || signal?.aborted || generation !== this.deckGeneration || this.faces.get(card.code)?.deref() === t) return;
+          if (!t || this.disposed || signal?.aborted || generation !== this.deckGeneration || faceGeneration !== this.faceGeneration || this.faces.get(card.code)?.deref() === t) return;
           const code = card.code, ref = new WeakRef(t);
           this.faces.set(code, ref);
           const invalidate = () => {
@@ -596,28 +597,33 @@ export class SourceDuelCinematics {
       if (!stage.depth || stage.warming || stage.depth === target || stage.root.children.length ||
           now - stage.lastUsed < idleMs || this.entries.some(entry => entry.stage === stage) ||
           this.spines.some(spine => spine.stage === stage)) continue;
+      this.releaseRetiredDepth(stage);
       stage.depth.dispose();
       stage.depth = undefined;
     }
+  }
+  resetDepthInitialization() {
+    for (const stage of this.stages.values()) stage.farCleared = false;
+  }
+  private releaseRetiredDepth(stage: Stage) {
+    for (const old of stage.retired ?? []) old.dispose();
+    stage.retired = undefined;
   }
   private stageDepth(stage: Stage) {
     stage.lastUsed = performance.now();
     const scale = this.depthScale ?? 1;
     const x = Math.max(1, Math.round(this.framebuffer.x * scale));
     const y = Math.max(1, Math.round(this.framebuffer.y * scale));
-    if (!stage.depth) {
+    if (!stage.depth || stage.depth.width !== x || stage.depth.height !== y) {
+      if (stage.depth) (stage.retired ??= []).push(stage.depth);
+      stage.farCleared = false;
       const depth = new THREE.WebGLRenderTarget(x, y);
       depth.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedIntType);
       depth.depthTexture.minFilter = depth.depthTexture.magFilter = THREE.NearestFilter;
       depth.depthTexture.generateMipmaps = false;
+      depth.depthTexture.compareFunction = null;
+      depth.depthTexture.wrapS = depth.depthTexture.wrapT = THREE.ClampToEdgeWrapping;
       stage.depth = depth;
-    } else if (stage.depth.width !== x || stage.depth.height !== y) {
-      stage.depth.setSize(x, y);
-      // Uniforms read the texel size before Three binds the resized framebuffer.
-      const texture = stage.depth.depthTexture!;
-      texture.image.width = x;
-      texture.image.height = y;
-      texture.needsUpdate = true;
     }
     return stage.depth;
   }
@@ -1332,7 +1338,12 @@ export class SourceDuelCinematics {
           }
           stage.camera.updateProjectionMatrix();
           const inputs = this.inputs(stage);
+          if (this.depthScale === 0 && !stage.farCleared) {
+            clearFarDepth(renderer, stage.depth!);
+            stage.farCleared = true;
+          }
           for (const e of this.entries) if (e.stage === stage) e.view.updateScene(inputs);
+          this.releaseRetiredDepth(stage);
           // Three allocates the framebuffer on first bind. A stage with no depth readers
           // only needs the input descriptor while constructing its materials.
           const hidden = this.hiddenStageMeshes ??= [];
@@ -1459,7 +1470,7 @@ export class SourceDuelCinematics {
     this.cutins.dispose();
     this.shadow.dispose();
     this.faces.clear();
-    for (const s of this.stages.values()) s.depth?.dispose();
+    for (const s of this.stages.values()) { this.releaseRetiredDepth(s); s.depth?.dispose(); }
     this.stages.clear();
   }
 }

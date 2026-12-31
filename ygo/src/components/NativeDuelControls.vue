@@ -1230,15 +1230,13 @@ const rawInitPercent = computed(() => {
       ? 0
       : 10;
   const sceneTotal = props.initProgress?.total || 10;
-  const sceneScore = (sceneDone / sceneTotal) * 48;
+  const sceneScore = (sceneDone / sceneTotal) * 52;
   const connScore = connected.value ? 10 : 0;
   const deckScore = decksReady.value ? 8 : 0;
   const appScore = props.appearanceBusy ? 0 : 6;
-  const resPending = resProgress.value.active + resProgress.value.queued;
-  const resTotal = resProgress.value.loaded + resPending;
-  const resBonus = resTotal > 0 ? Math.min(4, Math.round((resProgress.value.loaded / resTotal) * 4)) : 0;
-  return Math.max(22, Math.min(96, Math.round(22 + sceneScore + connScore + deckScore + appScore + resBonus)));
+  return Math.max(22, Math.min(96, Math.round(22 + sceneScore + connScore + deckScore + appScore)));
 });
+watch(() => props.initProgress?.initAttemptId, () => { initHighWater.value = 22; });
 const initPercent = computed(() => Math.max(initHighWater.value, rawInitPercent.value));
 watch(
   rawInitPercent,
@@ -1266,14 +1264,9 @@ const initStageText = computed(() => {
 });
 const initDetailText = computed(() => {
   const pending = resProgress.value.active + resProgress.value.queued;
-  if (pending > 0) {
-    const total = resProgress.value.loaded + pending;
-    return `资源载入 ${resProgress.value.loaded} / ${total}`;
-  }
-  if (props.initProgress && props.appearanceBusy) {
-    return `模块 ${props.initProgress.completed} / ${props.initProgress.total}`;
-  }
-  return '';
+  const modules = props.initProgress && props.appearanceBusy
+    ? `核心模块 ${props.initProgress.completed} / ${props.initProgress.total}` : '';
+  return [modules, pending > 0 ? `还有 ${pending} 项处理中` : ''].filter(Boolean).join(' · ');
 });
 async function prepareStart(
   selectedDecks: readonly string[],

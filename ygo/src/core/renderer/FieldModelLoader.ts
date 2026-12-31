@@ -164,6 +164,18 @@ export class FieldModelLoader {
   // 资产存放基准路径 (默认自适应酒馆/开发服务根路径)
   private assetBasePath = assetURL('mats');
 
+  constructor(private readonly signal?: AbortSignal) {
+    if (signal) this.textureLoader.setSignal(signal);
+  }
+
+  private async readJSON(response: Response) {
+    const text = await response.text();
+    this.signal?.throwIfAborted();
+    const value = JSON.parse(text);
+    this.signal?.throwIfAborted();
+    return value;
+  }
+
   public static getInstance(): FieldModelLoader {
     if (!this.instance) {
       this.instance = new FieldModelLoader();
@@ -273,14 +285,15 @@ export class FieldModelLoader {
           const wrapping = [THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.MirroredRepeatWrapping] as const;
           map.wrapS = wrapping[settings?.settings.m_WrapU ?? 0];
           map.wrapT = wrapping[settings?.settings.m_WrapV ?? 0];
-          // Enable hardware trilinear mipmapping + 8x anisotropy in live gameplay so 70-degree
+          // Enable hardware trilinear mipmapping + preset anisotropy in live gameplay so 70-degree
           // oblique field textures stay smooth without minification aliasing; offline parity mode
           // preserves single-mip sampling.
           const fastFieldMip = graveMaterials.getSourceFastTextureSampling() && settings?.settings.m_FilterMode !== 0;
           map.generateMipmaps = fastFieldMip || (settings?.mip_count ?? 1) > 1;
           map.magFilter = settings?.settings.m_FilterMode === 0 ? THREE.NearestFilter : THREE.LinearFilter;
           map.minFilter = map.generateMipmaps ? THREE.LinearMipmapLinearFilter : map.magFilter;
-          map.anisotropy = fastFieldMip ? Math.max(settings?.settings.m_Aniso ?? 1, 8) : (settings?.settings.m_Aniso ?? 1);
+          map.anisotropy = fastFieldMip ? graveMaterials.getSourceAnisotropy()
+            : Math.min(graveMaterials.getSourceAnisotropy(), settings?.settings.m_Aniso ?? 1);
           textures[property] = map;
         }
       // The targeted GPU programs apply raw source UVs; do not apply a second
@@ -311,7 +324,7 @@ export class FieldModelLoader {
       return fallback;
     }
 
-    // 1. 加载漫反射贴图 (严格强制 sRGB 颜色空间并开启 16x 各向异性过滤)
+    // 1. 加载漫反射贴图 (严格强制 sRGB 颜色空间并开启 分档各向异性过滤)
     const textureUrl = `${themePath}/textures/${rule.main_texture}`;
     let texture = this.textureCache.get(textureUrl);
     if (!texture) {
@@ -320,7 +333,7 @@ export class FieldModelLoader {
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
       // 开启最大各向异性过滤，彻底根除 70 度俯视斜切角下地面与石块贴图被 Mipmap 糊化的问题
-      texture.anisotropy = 16;
+      texture.anisotropy = graveMaterials.getSourceAnisotropy();
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.magFilter = THREE.LinearFilter;
       this.textureCache.set(textureUrl, texture);
@@ -424,9 +437,11 @@ export class FieldModelLoader {
     if (cached) return cached;
     let pending = this.modelLoading.get(modelUrl);
     if (!pending) {
-      pending = resourceFetch(modelUrl).then(async response => {
+      pending = resourceFetch(modelUrl, { signal: this.signal }).then(async response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const group = this.objLoader.parse(normalizeUnityObjFaces(await response.text()));
+        const text = await response.text();
+        this.signal?.throwIfAborted();
+        const group = this.objLoader.parse(normalizeUnityObjFaces(text));
         if (!group.children.some(child => (child as THREE.Mesh).isMesh &&
             (child as THREE.Mesh).geometry.getAttribute('position')?.count >= 3))
           throw Error('OBJ contains no triangles');
@@ -457,11 +472,12 @@ export class FieldModelLoader {
     let rules: Record<string, MaterialRule>;
     try {
       {
-        const resp = await resourceFetch(`${themePath}/source_materials_${side}.json`);
+        const resp = await resourceFetch(`${themePath}/source_materials_${side}.json`, { signal: this.signal });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        rules = await resp.json();
+        rules = await this.readJSON(resp);
       }
     } catch (error) {
+      this.signal?.throwIfAborted();
       console.warn(`[FieldModelLoader] Failed to fetch material_rules for ${matId}, using default rules.`, error);
       fallback = true;
       rules = structuredClone(defaultMat01Rules) as unknown as Record<string, MaterialRule>;
@@ -492,9 +508,9 @@ export class FieldModelLoader {
     if (matId === 'Mat_001') {
       nodes = defaultMat01NearFullNodes as unknown as FieldNodeInfo[];
     } else {
-      const response = await resourceFetch(`${themePath}/near_nodes_full.json`);
+      const response = await resourceFetch(`${themePath}/near_nodes_full.json`, { signal: this.signal });
       if (!response.ok) throw new Error(`Missing full near hierarchy for ${matId}: HTTP ${response.status}`);
-      nodes = await response.json();
+      nodes = await this.readJSON(response);
     }
     this.nearNodesCache.set(matId, nodes);
     return nodes;
@@ -512,9 +528,9 @@ export class FieldModelLoader {
     if (matId === 'Mat_001') {
       nodes = defaultMat01FarFullNodes as unknown as FieldNodeInfo[];
     } else {
-      const response = await resourceFetch(`${themePath}/far_nodes_full.json`);
+      const response = await resourceFetch(`${themePath}/far_nodes_full.json`, { signal: this.signal });
       if (!response.ok) throw new Error(`Missing full far hierarchy for ${matId}: HTTP ${response.status}`);
-      nodes = await response.json();
+      nodes = await this.readJSON(response);
     }
     this.farNodesCache.set(matId, nodes);
     return nodes;
@@ -735,9 +751,9 @@ export class FieldModelLoader {
     const key = `${themePath}:${side}`;
     let document = this.originalDocuments.get(key);
     if (!document) {
-      document = resourceFetch(`${themePath}/field_animations_${side}.json`).then(response => {
+      document = resourceFetch(`${themePath}/field_animations_${side}.json`, { signal: this.signal }).then(response => {
         if (!response.ok) throw new Error(`Original Animator document missing: ${key}`);
-        return response.json() as Promise<OriginalFieldDocument>;
+        return this.readJSON(response) as Promise<OriginalFieldDocument>;
       });
       this.originalDocuments.set(key, document);
       const request = document;
@@ -755,10 +771,11 @@ export class FieldModelLoader {
       `SE_FIELD_MAT${soundId}_TAP`,
       `SE_FIELD_MAT${soundId}_TAP_P`,
       `SE_FIELD_MAT${soundId}_TAP_R`,
-    ]);
-    const particleResponse = await resourceFetch(`${themePath}/particles_${side}.json`);
+    ], this.signal);
+    this.signal?.throwIfAborted();
+    const particleResponse = await resourceFetch(`${themePath}/particles_${side}.json`, { signal: this.signal });
     if (!particleResponse.ok) throw new Error(`Original particle document missing: ${matId}:${side}`);
-    const descriptors = (await particleResponse.json()) as SourceParticle[];
+    const descriptors = (await this.readJSON(particleResponse)) as SourceParticle[];
     halfGroup.userData.sourceParticles = await allFieldAssets(
       descriptors
         .filter(source => source.renderer?.m_Enabled)
@@ -798,9 +815,9 @@ export class FieldModelLoader {
   private loadSkin(url: string) {
     let pending = this.skinCache.get(url);
     if (!pending) {
-      pending = resourceFetch(url).then(async response => {
+      pending = resourceFetch(url, { signal: this.signal }).then(async response => {
         if (!response.ok) throw new Error(`Source skinned mesh missing: ${url}`);
-        const data = await response.json();
+        const data = await this.readJSON(response);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3));
         if (data.normal.length) geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normal, 3));
@@ -1049,5 +1066,65 @@ export class FieldModelLoader {
     this.farNodesCache.delete(mat);
     this.rulesCache.delete(`${mat}:near`);
     this.rulesCache.delete(`${mat}:far`);
+  }
+
+  /** Release any cached GPU resources left behind by cancelled or failed scene loads. */
+  public dispose(): void {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    const textures = new Set<THREE.Texture>();
+    const collectModel = (model: THREE.Group) => {
+      model.traverse(object => {
+        const renderable = object as THREE.Mesh;
+        if (renderable.geometry) geometries.add(renderable.geometry);
+        if (renderable.material)
+          for (const material of Array.isArray(renderable.material) ? renderable.material : [renderable.material])
+            if (material) materials.add(material);
+      });
+    };
+    for (const model of this.modelCache.values()) collectModel(model);
+    this.modelCache.clear();
+    for (const pending of this.modelLoading.values()) {
+      void pending.then(model => {
+        const lateGeoms = new Set<THREE.BufferGeometry>();
+        const lateMats = new Set<THREE.Material>();
+        model.traverse(object => {
+          const renderable = object as THREE.Mesh;
+          if (renderable.geometry) lateGeoms.add(renderable.geometry);
+          if (renderable.material)
+            for (const m of Array.isArray(renderable.material) ? renderable.material : [renderable.material])
+              if (m) lateMats.add(m);
+        });
+        for (const g of lateGeoms) g.dispose();
+        for (const m of lateMats) m.dispose();
+      }, () => {});
+    }
+    this.modelLoading.clear();
+    for (const pending of this.skinCache.values()) {
+      void pending.then(asset => asset.geometry.dispose(), () => {});
+    }
+    this.skinCache.clear();
+    for (const texture of this.textureCache.values()) textures.add(texture);
+    this.textureCache.clear();
+    for (const material of this.materialCache.values()) {
+      const texture =
+        (material as THREE.MeshBasicMaterial).map ?? (material as THREE.ShaderMaterial).uniforms?.sourceMap?.value;
+      if (texture) textures.add(texture);
+      const alphaMap = (material as THREE.MeshBasicMaterial).alphaMap;
+      if (alphaMap) textures.add(alphaMap);
+      for (const uniform of Object.values((material as THREE.ShaderMaterial).uniforms ?? {}))
+        if ((uniform.value as THREE.Texture)?.isTexture && !(uniform.value as THREE.DepthTexture).isDepthTexture)
+          textures.add(uniform.value as THREE.Texture);
+      materials.add(material);
+    }
+    this.materialCache.clear();
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+    for (const texture of textures) if (!texture.userData?.nativeBuiltin) texture.dispose();
+    this.originalDocuments.clear();
+    this.nearNodesCache.clear();
+    this.farNodesCache.clear();
+    this.rulesCache.clear();
+    this.assetUsers.clear();
   }
 }

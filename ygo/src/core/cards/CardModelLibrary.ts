@@ -1,3 +1,4 @@
+import { canReuploadTexture } from '../resources/TextureBacking';
 import { resourceFetch } from '../resources/ResourceLoader';
 import { ResourceTextureLoader } from '../resources/ResourceMedia';
 import * as THREE from 'three';
@@ -7,7 +8,7 @@ import type { SourceHierarchyNode } from '../renderer/SourceHierarchy';
 import { graveGeometry } from '../renderer/GraveModel';
 import type { GraveModelDocument, GraveGeometryDocument } from '../renderer/GraveModel';
 import { bindMaterialProperties, sourceMaterial } from '../renderer/SourceMaterial';
-import { ensureGraveShadersForFormKeys, getSourceFastTextureSampling, sourceGraveMaterial, sourceGraveProgram, updateSourceGraveScene } from '../renderer/SourceGraveMaterial';
+import { ensureGraveShadersForFormKeys, getSourceAnisotropy, getSourceFastTextureSampling, sourceGraveMaterial, sourceGraveProgram, updateSourceGraveScene } from '../renderer/SourceGraveMaterial';
 import type { SourceGraveSceneInputs } from '../renderer/SourceGraveMaterial';
 import { bindSourceClip } from '../animation/DamageAnimationPlayer';
 import type { DamageClip } from '../animation/DamageAnimationPlayer';
@@ -105,11 +106,11 @@ interface CardPackage {
 }
 export interface CardModelIO {
   document(url: string): Promise<unknown>;
-  texture(url: string): Promise<THREE.Texture>;
+  readonly signal?: AbortSignal;
+  texture(url: string, flipY?: boolean): Promise<THREE.Texture>;
 }
 // Pending requests are never evicted. Only settled non-shared documents
 // participate in the LRU, so a slow request cannot trigger duplicate fetches.
-const sourceDocuments = new Map<string, Promise<unknown>>();
 const recentDocuments = new Map<string, { value: unknown; bytes: number }>();
 const documentLimit = 16;
 let documentBytes = 0, documentBudget = 24 * 1024 * 1024;
@@ -122,51 +123,61 @@ export function setDocumentBudget(bytes: number) {
   }
 }
 export function inspectDocumentCache() { return { count: recentDocuments.size, bytes: documentBytes, budget: documentBudget }; }
-const browserIO: CardModelIO = {
-  async document(url) {
-    if (recentDocuments.has(url)) {
-      const value = recentDocuments.get(url)!;
-      recentDocuments.delete(url);
-      recentDocuments.set(url, value);
-      return value.value;
-    }
-    const existing = sourceDocuments.get(url);
-    if (existing) return existing;
-    let bytes = 0;
-    const pending = (async () => {
-      const r = await resourceFetch(url);
-      if (!r.ok) throw Error(`Missing card model asset: ${url}`);
-      const response = url.endsWith('.gz') ? new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))) : r;
-      const text = await response.text();
-      bytes = text.length * 3; // Approximate parsed strings, numbers and container overhead.
-      return JSON.parse(text);
-    })();
-    sourceDocuments.set(url, pending);
-    try {
-      const value = await pending;
-      // Shared geometry arrays can be discarded after conversion.
-      if (!url.includes('/shared/') && bytes <= documentBudget) {
-        recentDocuments.set(url, { value, bytes });
-        documentBytes += bytes;
-        setDocumentBudget(documentBudget);
+export function createCardModelIO(signal?: AbortSignal, cache = true): CardModelIO {
+  const sourceDocuments = new Map<string, Promise<unknown>>();
+  return {
+    signal,
+    async document(url) {
+      signal?.throwIfAborted();
+      if (cache && recentDocuments.has(url)) {
+        const value = recentDocuments.get(url)!;
+        recentDocuments.delete(url);
+        recentDocuments.set(url, value);
+        return value.value;
       }
-      return value;
-    } finally {
-      sourceDocuments.delete(url);
-    }
-  },
-  texture: url => new ResourceTextureLoader().loadAsync(url),
-};
-function sourceTexture(texture: THREE.Texture) {
+      const existing = sourceDocuments.get(url);
+      if (existing) return existing;
+      let bytes = 0;
+      const pending = (async () => {
+        const r = await resourceFetch(url, { signal });
+        signal?.throwIfAborted();
+        if (!r.ok) throw Error(`Missing card model asset: ${url}`);
+        const response = url.endsWith('.gz') ? new Response(r.body!.pipeThrough(new DecompressionStream('gzip'), { signal })) : r;
+        const text = await response.text();
+        signal?.throwIfAborted();
+        bytes = text.length * 3; // Approximate parsed strings, numbers and container overhead.
+        return JSON.parse(text);
+      })();
+      sourceDocuments.set(url, pending);
+      try {
+        const value = await pending;
+        // Shared geometry arrays can be discarded after conversion.
+        signal?.throwIfAborted();
+        if (cache && !recentDocuments.has(url) && !url.includes('/shared/') && bytes <= documentBudget) {
+          recentDocuments.set(url, { value, bytes });
+          documentBytes += bytes;
+          setDocumentBudget(documentBudget);
+        }
+        return value;
+      } finally {
+        sourceDocuments.delete(url);
+      }
+    },
+    texture: (url, flipY = true) => new ResourceTextureLoader().setSignal(signal).setDecodeFlipY(flipY).loadAsync(url),
+  };
+}
+const browserIO = createCardModelIO();
+function sourceTexture(texture: THREE.Texture, flipY = false) {
+  if (!canReuploadTexture(texture)) return texture;
   const fastMip = getSourceFastTextureSampling();
   const isCompressed = Boolean((texture as THREE.CompressedTexture).isCompressedTexture);
   const canMip = fastMip && (!isCompressed || texture.mipmaps.length > 1);
   texture.colorSpace = THREE.NoColorSpace;
-  texture.flipY = false;
+  texture.flipY = flipY;
   texture.generateMipmaps = canMip && !isCompressed;
   texture.minFilter = canMip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  if (canMip) texture.anisotropy = Math.max(texture.anisotropy || 1, 8);
+  texture.anisotropy = canMip ? getSourceAnisotropy() : 1;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.needsUpdate = true;
   return texture;
@@ -285,6 +296,7 @@ export class CardModelLibrary {
       throw error;
     });
   }
+  protected uprightTextures(): Iterable<string> { return []; }
   protected selectDocument(document: CardPackage) { return document; }
   private async loadPackage(): Promise<void> {
     const manifest = (await this.io.document(this.base + '/' + this.manifest)) as CardPackage;
@@ -329,6 +341,9 @@ export class CardModelLibrary {
         for (const r of prefab.renderers)
           for (const k of r.materials)
             for (const t of Object.values(this.document.materials[k].textures)) protectorPaths.add(t.image.path);
+    for (const path of this.uprightTextures()) protectorPaths.add(path);
+    if (this.base.endsWith('/card-finish'))
+      for (const path of paths) if (path !== this.document.unknown_front) protectorPaths.add(path);
     const budget = new FrameWorkBudget();
     await ensureGraveShadersForFormKeys(Object.values(this.document.materials).map(m => m.form_key));
     if (this.disposed) throw Error('Card library disposed during shader load');
@@ -338,6 +353,7 @@ export class CardModelLibrary {
         try {
           const document = (await this.io.document(this.base + '/' + path)) as GraveGeometryDocument;
           const pause = budget.checkpoint(); if (pause) await pause;
+          this.io.signal?.throwIfAborted();
           if (this.disposed) return;
           if ((this.base.endsWith('/mates') || this.manifest.startsWith('Grave_')) && (!document.attributes.normal || !document.attributes.uv0)) {
             const keys = Object.values(this.document.prefabs).flatMap(p => [
@@ -422,18 +438,19 @@ export class CardModelLibrary {
         } catch (error) {
           throw Error('Invalid source mesh ' + path + ': ' + String(error), { cause: error });
         }
-        if (this.disposed) g.dispose();
+        if (this.disposed || this.io.signal?.aborted) g.dispose();
         else this.geometries.set(path, g);
       }),
       ...[...paths].map(async path => {
-        const t = sourceTexture(await this.io.texture(this.base + '/' + path));
-        if (protectorPaths.has(path)) t.flipY = true;
-        if (this.disposed) t.dispose();
+        const upright = this.base.endsWith('/protectors') || protectorPaths.has(path);
+        const t = sourceTexture(await this.io.texture(this.base + '/' + path, upright), upright);
+        if (this.disposed || this.io.signal?.aborted) t.dispose();
         else this.textures.set(path, t);
       }),
     ]);
     const error = results.find(r => r.status === 'rejected');
     if (error?.status === 'rejected') throw error.reason;
+    this.io.signal?.throwIfAborted();
     if (this.disposed) throw Error('Card asset load completed after disposal');
   }
   private defaultTexture(name: string): THREE.Texture {

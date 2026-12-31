@@ -213,16 +213,26 @@ export async function initKtx2Support(
   return getKtx2Capabilities();
 }
 
-export function parseKtx2Buffer(buffer: ArrayBuffer): Promise<THREE.CompressedTexture> {
+export function parseKtx2Buffer(buffer: ArrayBuffer, signal?: AbortSignal, timeoutMs = 15_000): Promise<THREE.CompressedTexture> {
   return new Promise((resolve, reject) => {
+    const generation = loaderGeneration;
+    const finish = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      return pendingParses.delete(fail);
+    };
     const fail = (error: unknown) => {
-      if (pendingParses.delete(fail)) reject(error);
+      if (finish()) reject(error);
     };
     const loaded = (texture: THREE.CompressedTexture) => {
-      if (pendingParses.delete(fail)) resolve(texture);
+      if (generation === loaderGeneration && finish()) resolve(texture);
       else texture.dispose();
     };
+    const abort = () => fail(signal?.reason);
+    const timer = setTimeout(() => fail(Error('KTX2 转码超时')), timeoutMs);
     pendingParses.add(fail);
+    if (signal?.aborted) return abort();
+    signal?.addEventListener('abort', abort, { once: true });
     try {
       if (customParser) {
         void customParser(buffer).then(loaded, fail);

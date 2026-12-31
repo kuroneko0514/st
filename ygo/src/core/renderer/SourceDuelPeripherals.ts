@@ -625,6 +625,11 @@ export class SourceDuelPeripherals {
     this.phases.fill(1); this.outcomes = [];
     for (const side of [0, 1] as const) { this.mates[side]?.reset(); this.mates[side]?.playMate('Entry'); this.stands[side]?.reset(); this.stands[side]?.trigger('StartToPhase1'); this.guides[side]?.reset(); this.guides[side]?.trigger('Out'); }
   }
+  refreshSceneInputs(scene: SourceGraveSceneInputs) {
+    if (this.disposed) return;
+    for (const member of [...this.mateViews, ...this.stands, ...this.guides, ...this.effects.map(e => e.view)])
+      if (member) member.view.updateScene(member.library.sceneInputs(scene));
+  }
   update(delta: number, unscaled: number, camera: THREE.Camera, backgroundDelta = delta) {
     if (this.disposed) return;
     this.clock += backgroundDelta;

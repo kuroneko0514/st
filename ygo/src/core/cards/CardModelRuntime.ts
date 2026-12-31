@@ -1,3 +1,4 @@
+import { canReuploadTexture } from '../resources/TextureBacking';
 import { assetURL } from '../resources/ResourceConfig';
 import * as THREE from 'three';
 import { cardTextureInUse, CardModelLibrary, CardModelView, trackCardTexture } from './CardModelLibrary';
@@ -83,20 +84,23 @@ export class CardModelRuntime {
     return !!(this.flights.size || this.actions.size || this.shuffles.size || this.landShakes.length || this.state.moves.length);
   }
   private faceViewer = 0;
-  setQuality(quality: 'high' | 'balanced' | 'performance' | 'low' | 'potato') {
+  setQuality(quality: 'high' | 'balanced' | 'performance' | 'low' | 'potato', refresh = true) {
     const finishesEnabled = quality !== 'potato';
     if (this.finishes && this.finishes.enabled !== finishesEnabled) {
       this.finishes.enabled = finishesEnabled;
-      if (this.loaded) this.refreshFaces();
+      if (refresh && this.loaded) this.refreshFaces();
     }
     this.anisotropy = quality === 'high' ? 16 : quality === 'balanced' ? 8 : 4;
     for (const texture of this.ownedTextures.values()) {
-      if (texture.anisotropy === this.anisotropy) continue;
+      if (texture.anisotropy === this.anisotropy || canReuploadTexture?.(texture) === false) continue;
       texture.anisotropy = this.anisotropy;
       texture.needsUpdate = true;
     }
   }
-  refreshFaces() { this.setFaceResolver(this.resolver); }
+  refreshFaces() {
+    this.faceEpoch++;
+    if (this.loaded) this.syncFaces();
+  }
   readonly group = new THREE.Group();
   private initialization?: Promise<void>;
   get ready(): Promise<void> {
@@ -192,7 +196,8 @@ export class CardModelRuntime {
     let pending = this.textures.get(url);
     if (pending) this.textureOrder.set(url, ++this.textureClock);
     if (!pending) {
-      pending = this.library.io.texture(url).then(texture => {
+      pending = this.library.io.texture(url, false).then(texture => {
+        if (canReuploadTexture?.(texture) === false) return texture;
         texture.colorSpace = THREE.NoColorSpace;
         texture.flipY = false;
         texture.generateMipmaps = true;
@@ -257,7 +262,7 @@ export class CardModelRuntime {
   private fault: string | null = null;
   private resolver: CardFaceResolver | null = null;
   private faceEpoch = 0;
-  private faces = new Map<string, { key: string; texture: THREE.Texture | null }>();
+  private faces = new Map<string, { key: string; code: number; viewer: number; texture: THREE.Texture | null }>();
   private textures = new Map<string, Promise<THREE.Texture>>();
   private ownedTextures = new Map<string, THREE.Texture>();
   private textureOrder = new Map<string, number>();
@@ -325,7 +330,7 @@ export class CardModelRuntime {
     this.group.name = 'SourceDuelCards';
     this.closeups = new SourceCardCloseups(library);
     this.protectors = new SourceCardProtectors(inputs, path =>
-      library.io.texture(assetURL('protectors/' + path.slice('bundled/protectors/'.length))));
+      library.io.texture(assetURL('protectors/' + path.slice('bundled/protectors/'.length)), true));
     this.finishes = new SourceCardFinish3D(presentationLibrary(library.base.replace(/\/cards$/, '/card-finish'), library.io, 0, 'materials.json'), library, inputs);
     this.statusEffects = new SourceCardStatusEffects(presentationLibrary(library.base.replace(/\/cards$/, '/card-status'), library.io, 3, 'card-status.json.gz'), inputs);
     this.position = new SourceCardPosition(presentationLibrary(library.base, library.io, 1, 'position.json.gz'), inputs);
@@ -647,10 +652,13 @@ export class CardModelRuntime {
       const front = showsCardFront(card, this.faceViewer);
       const key = `${front}:${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;
       if (this.faces.get(card.id)?.key === key) continue;
-      const pending = { key, texture: null };
+      const previous = this.faces.get(card.id);
+      const keep = front && this.resolver && previous?.code === card.code &&
+        previous.viewer === this.faceViewer ? previous.texture : null;
+      const pending = { key, code: card.code, viewer: this.faceViewer, texture: keep };
       this.faces.set(card.id, pending);
       const fallback = this.library.textures.get(this.library.document.unknown_front)!;
-      this.applyFace(card.id, fallback);
+      this.applyFace(card.id, keep ?? fallback);
       if (!front || !this.resolver) continue;
       const current = () => !this.disposed && this.faces.get(card.id) === pending;
       void Promise.resolve()
@@ -660,17 +668,17 @@ export class CardModelRuntime {
           const url = await request;
           if (!current()) return;
           if (!url || isIncompleteFaceRequest(request)) {
-            this.faces.delete(card.id);
+            if (keep) pending.key = ''; else this.faces.delete(card.id);
             return;
           }
           const texture = await this.loadCachedTexture(url);
           if (!current()) return;
           this.applyFace(card.id, texture);
-          this.faces.set(card.id, { key, texture });
+          this.faces.set(card.id, { ...pending, texture });
         })
         .catch(() => {
           if (!current()) return;
-          this.faces.delete(card.id);
+          if (keep) pending.key = ''; else this.faces.delete(card.id);
           console.warn('[DuelCards] E_FACE_LOAD');
         });
     }

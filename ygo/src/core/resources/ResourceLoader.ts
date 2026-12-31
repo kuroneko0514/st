@@ -5,6 +5,64 @@ type State = { active: number; queued: number; loaded: number; hits: number; net
 let roots: { assets: string; runtime: string } | undefined;
 let catalogs: { assets: () => Promise<Catalog>; runtime: () => Promise<Catalog> } | undefined;
 let assetPacks: Array<{ prefix: string; root: string }> = [];
+// Worker progress remains a separate cumulative snapshot. A scene owns its own counters.
+export class SceneResourceStats {
+  private reads = new Map<string, { path: string; count: number }>();
+  private counts = {
+    logicalReads: 0, networkAttempts: 0, diskHits: 0, memoryHits: 0, preparedIndexHits: 0,
+    bitmapDecodes: 0, ktx2Reads: 0, fallbacks: 0, failures: 0, transcodeFailures: 0,
+    objectUrlEvictions: 0, cancelledReads: 0,
+  };
+  private finished = false;
+  constructor(readonly initAttemptId: number) {}
+  finish() {
+    this.finished = true;
+    if (currentAttempt === this) currentAttempt = undefined;
+  }
+  add(key: keyof SceneResourceStats['counts'], n = 1) { if (!this.finished) this.counts[key] += n; }
+  read(file: ResourceFile) {
+    if (this.finished) return;
+    const hash = file.sha256 ?? file.url;
+    const row = this.reads.get(hash) ?? { path: file.url.split(/[?#]/)[0], count: 0 };
+    row.count++;
+    this.reads.set(hash, row);
+    this.add('logicalReads');
+  }
+  inspect() {
+    return { initAttemptId: this.initAttemptId, ...this.counts, uniqueHashes: this.reads.size,
+      ktx2Fallbacks: this.counts.fallbacks, ktx2Failures: this.counts.transcodeFailures,
+      topRepeatedResources: [...this.reads.values()].filter(row => row.count > 1)
+        .sort((a, b) => b.count - a.count).slice(0, 12).map(row => ({ ...row })) };
+  }
+}
+export async function trackSceneStep<T>(controller: AbortController, stage: string, task: Promise<T>): Promise<T> {
+  try {
+    const value = await task;
+    controller.signal.throwIfAborted();
+    return value;
+  } catch (cause) {
+    if (!controller.signal.aborted) {
+      const module = stage.replace(/(就绪|加载完成)$/, '');
+      controller.abort(new Error(module + ' · ' + (cause instanceof Error ? cause.message : String(cause)), { cause }));
+    }
+    // Every sibling reports the original module failure, even if its cancellation wins the race.
+    throw controller.signal.reason;
+  }
+}
+let attemptSequence = 0;
+let currentAttempt: SceneResourceStats | undefined;
+const attempts = new WeakMap<AbortSignal, SceneResourceStats>();
+export function beginSceneAttempt(signal: AbortSignal) {
+  const stats = new SceneResourceStats(++attemptSequence);
+  attempts.set(signal, stats);
+  currentAttempt = stats;
+  signal.addEventListener('abort', () => { if (currentAttempt === stats) currentAttempt = undefined; }, { once: true });
+  return stats;
+}
+export function resourceStats(signal?: AbortSignal | null) {
+  return signal ? attempts.get(signal) ?? currentAttempt : currentAttempt;
+}
+
 type SharedRead = {
   controller: AbortController;
   consumers: number;
@@ -126,6 +184,7 @@ export async function resourceCatalog(kind: 'assets' | 'runtime') { return catal
 /** Record already-persisted duel files verified on write without re-reading their bodies on warm start. */
 export function recordPreparedCacheHits(urls: readonly string[]) {
   if (!urls.length) return;
+  currentAttempt?.add('preparedIndexHits', urls.length);
   state.hits += urls.length;
   state.loaded += urls.length;
   for (const url of urls) {
@@ -139,8 +198,10 @@ export async function prepareResource(file: ResourceFile, signal: AbortSignal, r
   signal = AbortSignal.any([signal, lifetime.signal]);
   signal.throwIfAborted();
   const hash = file.sha256;
+  currentAttempt?.read(file);
   const previous = hash && prepared.get(hash);
   if (previous) {
+    currentAttempt?.add('memoryHits');
     sharePrepared(previous, hash!, options?.added);
     return;
   }
@@ -230,7 +291,7 @@ export async function resourceFile(url: string): Promise<ResourceFile | undefine
   }
   return undefined;
 }
-async function limited(file: ResourceFile, signal: AbortSignal, suppliedCache?: Cache) {
+async function limited(file: ResourceFile, signal: AbortSignal, suppliedCache?: Cache, stats = currentAttempt) {
   return withBudget(file, signal, async () => {
     try {
       let persisted = false;
@@ -238,6 +299,8 @@ async function limited(file: ResourceFile, signal: AbortSignal, suppliedCache?: 
       const result = await readVerifiedResource(file, { signal, cache, trustCache: true }, (event, detail) => {
         if (event === 'hit' || event === 'stored') persisted = true;
         if (cache && event === 'stored') scheduleResourceTrim(cache);
+        if (event === 'hit') stats?.add('diskHits');
+        if (event === 'network') stats?.add('networkAttempts');
         readNotice(event, detail);
       });
       signal.throwIfAborted();
@@ -250,14 +313,14 @@ async function limited(file: ResourceFile, signal: AbortSignal, suppliedCache?: 
     }
   });
 }
-async function sharedRead(file: ResourceFile, signal: AbortSignal, cache?: Cache) {
+async function sharedRead(file: ResourceFile, signal: AbortSignal, cache?: Cache, stats = currentAttempt) {
   signal.throwIfAborted();
   const key = file.sha256 ? 'sha256:' + file.sha256 : 'url:' + file.url;
   let entry = pending.get(key);
   if (!entry) {
     const controller = new AbortController();
     const lifetimeSignal = AbortSignal.any([controller.signal, lifetime.signal]);
-    const result = limited(file, lifetimeSignal, cache).finally(() => {
+    const result = limited(file, lifetimeSignal, cache, stats).finally(() => {
       if (pending.get(key) === entry) pending.delete(key);
     });
     entry = { controller, consumers: 0, result };
@@ -297,23 +360,31 @@ export async function resourceFetch(input: RequestInfo | URL, init?: RequestInit
   const request = typeof input === 'string' || input instanceof URL ? undefined : input;
   if ((init?.method ?? request?.method ?? 'GET').toUpperCase() !== 'GET') return fetch(input, init);
   const caller = init?.signal ?? request?.signal;
+  const stats = resourceStats(caller);
   const lifetimeSignal = lifetime.signal;
   let file: ResourceFile | undefined;
   try { file = await raceAbort(resourceFile(url), caller); }
   catch (error) {
+    stats?.add(caller?.aborted ? 'cancelledReads' : 'failures');
     if (!(error instanceof DOMException && error.name === 'AbortError')) {
       failures.set(url, { url }); state.failures[url] = String(error); emit();
     }
     throw error;
   }
   if (!file) return fetch(input, init);
-  const signal = caller ? AbortSignal.any([caller, lifetimeSignal]) : lifetimeSignal;
-  signal.throwIfAborted();
-  const ready = prepared.get(file.sha256!);
-  if (ready) { ready.owners = undefined; state.hits++; state.loaded++; emit(); return new Response(ready.blob); }
-  const { response } = await sharedRead(file, signal);
-  signal.throwIfAborted();
-  return response.clone();
+  stats?.read(file);
+  try {
+    const signal = caller ? AbortSignal.any([caller, lifetimeSignal]) : lifetimeSignal;
+    signal.throwIfAborted();
+    const ready = prepared.get(file.sha256!);
+    if (ready) { stats?.add('memoryHits'); ready.owners = undefined; state.hits++; state.loaded++; emit(); return new Response(ready.blob); }
+    const { response } = await sharedRead(file, signal, undefined, stats);
+    signal.throwIfAborted();
+    return response.clone();
+  } catch (error) {
+    stats?.add(caller?.aborted || lifetimeSignal.aborted ? 'cancelledReads' : 'failures');
+    throw error;
+  }
 }
 type ObjectEntry = { pending: Promise<string>; refs: number; pinned: boolean; bytes: number; url?: string };
 const blobs = new Map<string, ObjectEntry>();
@@ -328,9 +399,13 @@ export function touchResourceObjectURL(url: string): boolean {
   return true;
 }
 export function trimResourceObjectURLs(limit = objectLimit) {
+  // Pinned styles, playing audio and mounted views can temporarily exceed
+  // the soft cap. Only unleased entries are eviction candidates.
+  if (objectBytes <= limit) return;
   for (const [hash, entry] of blobs) {
     if (objectBytes <= limit) break;
     if (entry.refs || entry.pinned || !entry.url) continue;
+    currentAttempt?.add('objectUrlEvictions');
     blobs.delete(hash);
     objectHashes.delete(entry.url);
     objectBytes -= entry.bytes;
@@ -358,6 +433,19 @@ export async function resourceObjectURL(url: string, options: { pin?: boolean } 
   const lease = await acquireResourceObjectURL(url, options.pin);
   if (!options.pin) setTimeout(lease.release, 0);
   return lease.url;
+}
+export function retainResourceObjectURL(url: string) {
+  const hash = objectHashes.get(url);
+  const entry = hash && blobs.get(hash);
+  if (!entry) return;
+  entry.refs++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    entry.refs--;
+    trimResourceObjectURLs();
+  };
 }
 export async function acquireResourceObjectURL(url: string, pin = false) {
   if (!managedResourceURL(url)) return { url, release() {} };
@@ -402,6 +490,7 @@ export async function retryResourceFailures() {
 }
 export function disposeResourceLoader() {
   disposed = true;
+  currentAttempt = undefined;
   lifetime.abort();
   for (const entry of blobs.values()) if (entry.url) URL.revokeObjectURL(entry.url);
   pending.clear();

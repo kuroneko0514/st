@@ -32,11 +32,6 @@ export class SourceCardFinish3D {
       if (models.status === 'rejected') throw models.reason;
       if (programs.status === 'rejected') throw programs.reason;
       this.keys = (library.document as unknown as { keys: Record<string, string> }).keys;
-      // Native mask/normal PNGs are upright, as in DeckFinishRenderer.upload.
-      // Dynamic complete card faces are pre-inverted and use the other library.
-      for (const [path, texture] of library.textures) if (path !== library.document.unknown_front) {
-        texture.flipY = true; texture.needsUpdate = true;
-      }
       this.kira = (library.document as unknown as { overrides: Record<string, { path: string }> }).overrides;
       const ui = programs.value as FinishCatalog;
       const base = (name: string): FinishMaterial => {
@@ -46,7 +41,7 @@ export class SourceCardFinish3D {
       this.catalog = { materials: { ShineStyleUI: base('ShineStyle3D'), RoyalStyleUI: base('RoyalStyle3D') }, overrides: ui.overrides };
       const load = async (base: string, path: string) => {
         if (this.disposed) return false;
-        const texture = await library.io.texture(base + '/' + path);
+        const texture = await library.io.texture(base + '/' + path, true);
         if (this.disposed) {
           texture.dispose();
           return false;
@@ -129,8 +124,13 @@ export class SourceCardFinish3D {
   apply(view: CardModelView, card: Card, texture: THREE.Texture) {
     if (this.disposed) return;
     const key = `${card.id}/${this.finish(card.id)}`;
-    if (this.applied.get(view) !== key) { view.replaceFront(this.material(card)); this.applied.set(view, key); }
-    view.setFace(texture);
+    if (this.applied.get(view) !== key) {
+      const next = this.material(card);
+      view.replaceFront(next);
+      // Install the retained face synchronously, before marking this finish as applied.
+      view.setFace(texture);
+      this.applied.set(view, key);
+    } else view.setFace(texture);
   }
   warmupObjects(): THREE.Object3D[] {
     if (!this.enabled || this.disposed || !this.keys || !this.catalog || !this.normal.document) return [];

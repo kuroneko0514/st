@@ -651,7 +651,7 @@ import BgmSettings from './BgmSettings.vue';
 import DuelPerformanceRecorder from './DuelPerformanceRecorder.vue';
 import extensionManifest from '../extension/manifest.json';
 import { setDocumentBudget } from '../core/cards/CardModelLibrary';
-import { resourceProgress, setResourceCacheBudget, setResourceConcurrency, trimResourceObjectURLs } from '../core/resources/ResourceLoader';
+import { resourceProgress, resourceStats, setResourceCacheBudget, setResourceConcurrency, trimResourceObjectURLs } from '../core/resources/ResourceLoader';
 import { retryMediaResources, setTextureDecodeConcurrency } from '../core/resources/ResourceMedia';
 import { isPositiveTimeScale } from '../core/renderer/SourceFrameClock';
 import type { GraveSide } from '../core/renderer/GraveModel';
@@ -1753,15 +1753,17 @@ function handleKeyDown(e: KeyboardEvent) {
   }
 }
 
-function mountScene(container: HTMLDivElement): DuelScene3D {
+let sceneAttempt: AbortController | undefined;
+function mountScene(container: HTMLDivElement, controller: AbortController): DuelScene3D {
   sceneInitProgress.value = { completed: 0, total: 10, stage: '正在初始化 3D 决斗场…' };
   let created: DuelScene3D | null = null;
   created = new DuelScene3D(
     container,
     { near: nearTheme.value, far: farTheme.value, nearGrave: graveKits.near, farGrave: graveKits.far },
     progress => {
-      if (mounted && (!created || scene3D === created)) sceneInitProgress.value = progress;
+      if (mounted && controller === sceneAttempt && (!created || scene3D === created)) sceneInitProgress.value = progress;
     },
+    controller,
   );
   scene3D = created;
   presentationScale.value = 1;
@@ -1881,13 +1883,18 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
 
 async function initializeScene() {
   if (!mounted || !canvasContainer.value) return;
+  sceneAttempt?.abort();
+  const controller = sceneAttempt = new AbortController();
+  let stage = '创建渲染器';
   sceneError.value = '';
   sceneInitializing.value = true;
   for (const side of graveSides) graveLoading[side] = true;
   try {
-    const scene = mountScene(canvasContainer.value);
+    const scene = mountScene(canvasContainer.value, controller);
+    stage = '场景加载';
     await scene.ready;
     if (!mounted || scene3D !== scene) return;
+    stage = '外观恢复';
     await restoreAccessories(scene);
     if (!mounted || scene3D !== scene) return;
     const kits = scene.inspectGraveKits();
@@ -1896,11 +1903,17 @@ async function initializeScene() {
     }
     graveError.value = '';
   } catch (error) {
-    if (!mounted) return;
-    console.error('[DuelBoard3D] 决斗场初始化失败', error);
-    sceneError.value = '决斗场初始化失败。请重试初始化后再开始决斗。';
+    controller.abort(error);
+    if (!mounted || sceneAttempt !== controller) return;
+    const quality = perfSettings.value.quality;
+    console.error('[DuelBoard3D] 决斗场初始化失败', { stage, quality, attempt: sceneInitProgress.value.initAttemptId,
+      resources: resourceStats(controller.signal)?.inspect() }, error);
+    const detail = (error instanceof Error ? error.message : String(error)).replace(/https?:\/\/\S+/g, '资源文件').slice(0, 120);
+    sceneError.value = `决斗场初始化失败。请重试初始化后再开始决斗。 （${quality} · ${stage} · ${detail}）`;
     disposeScene();
   } finally {
+    if (sceneAttempt !== controller) return;
+    resourceStats(controller.signal)?.finish();
     for (const side of graveSides) graveLoading[side] = false;
     sceneInitializing.value = false;
   }
@@ -1965,6 +1978,7 @@ onMounted(() => {
 });
 
 function disposeScene() {
+  sceneAttempt?.abort();
   backgroundWarmup?.abort();
   backgroundWarmup = null;
   presentEpoch++;

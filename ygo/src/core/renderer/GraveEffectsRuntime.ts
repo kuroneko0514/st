@@ -159,6 +159,10 @@ export class GraveEffectsRuntime {
     for (const [label, spec] of Object.entries(this.pool.document.groups))
       if (!zone || label.startsWith(zone)) for (const id of spec.systems) this.pool.particles.get(id)?.stop(true);
   }
+  refreshSceneInputs(scene: SourceGraveSceneInputs) {
+    if (this.disposed) return;
+    this.pool.refreshSceneInputs(scene);
+  }
   update(delta: number, camera: THREE.Camera, scene: SourceGraveSceneInputs, backgroundDelta = delta): void {
     // Coroutine waits use scaled time; existing field-child particles cancel
     // acceleration. Newly instantiated activation effects retain their own clock.

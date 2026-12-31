@@ -159,6 +159,11 @@ export class SourceGraveKit implements GraveKitModel {
   warmupLibraries() {
     return [this.peripheral.library];
   }
+  refreshSceneInputs(scene: SourceGraveSceneInputs) {
+    if (this.disposed) return;
+    this.peripheral.view.updateScene(this.peripheral.library.sceneInputs(scene));
+    this.activations?.refreshSceneInputs(scene);
+  }
   update(scene: SourceGraveSceneInputs, delta=0, camera?: THREE.Camera, backgroundDelta=delta) {
     if (this.disposed || !camera) return;
     this.backgroundTime += backgroundDelta;
@@ -181,10 +186,10 @@ export class SourceGraveKit implements GraveKitModel {
 }
 
 export async function loadSourceGraveKit(id: string, side: GraveSide, scene: SourceGraveSceneInputs,
-  options: { baseURL?: string; io?: GraveModelIO; effectAudio?: GraveEffectAudio } = {}): Promise<SourceGraveKit> {
+  options: { baseURL?: string; kitBaseURL?: string; io?: GraveModelIO; effectAudio?: GraveEffectAudio } = {}): Promise<SourceGraveKit> {
   if (!GRAVE_KITS.some(kit => kit.id === id) || !['near', 'far'].includes(side)) throw Error(`Unknown Grave kit: ${id}/${side}`);
   const sharedBase = options.baseURL ?? assetURL('graves');
-  const base = (options.io ? sharedBase.replace(/\/graves\/?$/, '/grave-kits') : assetURL('grave-kits')).replace(/\/$/, '');
+  const base = (options.kitBaseURL ?? (options.io ? sharedBase.replace(/\/graves\/?$/, '/grave-kits') : assetURL('grave-kits'))).replace(/\/$/, '');
   const library = new SourcePeripheralLibrary(undefined, id+'_'+side, { base, io: options.io });
   let peripheral: PeripheralView | undefined, model: SourceGraveKit | undefined;
   try {

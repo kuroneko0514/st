@@ -2,7 +2,7 @@ import * as THREE from 'three';
 // Native field shader programs are lazy-loaded via ensureNativeFieldPrograms().
 type AcceptedPrograms = Record<string, { pixel_program: string; vertex_program: string }>;
 import type { SourceMaterialRule } from './SourceMaterial';
-import { getSourceFastTextureSampling, resolveSourceShaderHelpers, type SourceGraveSceneInputs } from './SourceGraveMaterial';
+import { getSourceAnisotropy, getSourceFastTextureSampling, resolveSourceShaderHelpers, type SourceGraveSceneInputs } from './SourceGraveMaterial';
 
 interface Signature { semantic: string; index: number }
 interface Field {
@@ -67,14 +67,14 @@ function acquireSamplerTexture(base: THREE.Texture, sampler: SamplerSettings): {
   const fastMip = getSourceFastTextureSampling() && sampler.m_FilterMode !== 0 && (!isCompressed || base.mipmaps.length > 1);
   const targetMinFilter = fastMip ? THREE.LinearMipmapLinearFilter : targetFilter;
   const targetGenMip = fastMip && !isCompressed;
-  const targetAniso = fastMip ? Math.max(base.anisotropy || 1, 8) : base.anisotropy || 1;
+  const targetAniso = fastMip ? getSourceAnisotropy() : base.anisotropy || 1;
   if (
     base.wrapS === targetWrapS &&
     base.wrapT === targetWrapT &&
     base.magFilter === targetFilter &&
     base.minFilter === targetMinFilter &&
     base.generateMipmaps === targetGenMip &&
-    (base.anisotropy || 1) >= targetAniso
+    (base.anisotropy || 1) === targetAniso
   ) {
     return { texture: base, release: () => {} };
   }

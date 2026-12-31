@@ -97,3 +97,26 @@ export function graveSceneInputs(
     },
   };
 }
+
+/** URP camera depth is a raw point sample, never a comparison sampler. */
+export function clearFarDepth(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget) {
+  const previous = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+  const scissor = renderer.getScissorTest(), autoClear = renderer.autoClear;
+  // Restore both GL values directly so Three's cached state remains valid.
+  const gl = renderer.getContext();
+  const mask = gl.getParameter(gl.DEPTH_WRITEMASK), depth = gl.getParameter(gl.DEPTH_CLEAR_VALUE);
+  try {
+    renderer.autoClear = false;
+    renderer.setRenderTarget(target);
+    renderer.setScissorTest(false);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+  } finally {
+    gl.depthMask(mask);
+    gl.clearDepth(depth);
+    renderer.setRenderTarget(previous, face, mip);
+    renderer.setScissorTest(scissor);
+    renderer.autoClear = autoClear;
+  }
+}

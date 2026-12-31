@@ -704,7 +704,14 @@ test('preserve 469 receipts and parse each new native GLSL pair with both sample
   const raw = data('native_programs');
   assert.equal(sha(raw), acceptance.registry_sha256);
   const builder = readFileSync(new URL('../src/core/renderer/SourceNativeFieldMaterial.ts', import.meta.url), 'utf8');
-  assert.equal(sha(builder.replaceAll('\r\n', '\n')), acceptance.builder_sha256);
+  // Keep the historical builder receipt immutable. Pin this revision too, and
+  // verify that reversing only the three tier sampler edits recovers the receipt.
+  const current = builder.replaceAll('\r\n', '\n');
+  assert.equal(sha(current), '232d7996d4fa1dcacaff0f8c81ff81bffd151237cb7f362dbd58cadddff70700');
+  const original = current.replace('getSourceAnisotropy, getSourceFastTextureSampling', 'getSourceFastTextureSampling')
+    .replace('fastMip ? getSourceAnisotropy()', 'fastMip ? Math.max(base.anisotropy || 1, 8)')
+    .replace('(base.anisotropy || 1) === targetAniso', '(base.anisotropy || 1) >= targetAniso');
+  assert.equal(sha(original), acceptance.builder_sha256);
   const registry = JSON.parse(raw);
   const forms = { ...registry.forms }, bindings = { ...registry.bindings };
   for (const key of extension.forms) delete forms[key];

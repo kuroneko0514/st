@@ -191,11 +191,36 @@ const particleBudgets = {
   potato: { rate: 0, burst: 0, cap: 0, prewarm: 0 },
   performance: { rate: 0.4, burst: 0.5, cap: 96, prewarm: 30 },
 };
+const systems = new Set<WeakRef<SourceParticles>>();
 let particleBudget = particleBudgets.high;
 export function setParticleQuality(quality: keyof typeof particleBudgets) {
+  if (particleBudget === particleBudgets[quality]) return;
   particleBudget = particleBudgets[quality];
+  for (const ref of systems) {
+    const system = ref.deref();
+    if (system) system.syncBudget();
+    else systems.delete(ref);
+  }
 }
 export class SourceParticles {
+  private readonly registration = new WeakRef(this);
+  private budgetPaused = false;
+  syncBudget() {
+    if (this.disposed) return;
+    if (!this.budget.cap) {
+      if (this.budgetPaused) return;
+      const resume = this.playing || !this.wasVisible;
+      this.stop(true);
+      this.budgetPaused = resume;
+    } else if (this.budgetPaused) {
+      this.budgetPaused = false;
+      const config = this.source.config;
+      if (config.playOnAwake && config.looping && !this.managedEmission) {
+        this.wasVisible = false;
+        if (this.visible()) this.play();
+      }
+    }
+  }
   private get budget() {
     // A birth/death/collision may drive other systems even if its own renderer is hidden.
     return this.managedEmission || this.onBirth || this.onDeath || this.onCollision || this.birthListener ||
@@ -504,6 +529,7 @@ export class SourceParticles {
     }
     object.userData.sourcePropertySetters = setters;
     object.userData.sourcePropertyDefaults = defaults;
+    systems.add(this.registration);
   }
   resetAnimationProperties() {
     for (const property of this.animatedProperties) property.parent[property.key] = property.value;
@@ -540,6 +566,7 @@ export class SourceParticles {
   /** Unity StopEmitting keeps existing particles alive; count changes use this
    * without hiding their source parent or clearing their lifetime tail. */
   stop(clear = false) {
+    this.budgetPaused = false;
     this.playing = false;
     this.wasVisible = this.visible();
     if (clear) {
@@ -886,6 +913,8 @@ export class SourceParticles {
   private updateStep(delta: number, camera: THREE.Camera, render: boolean, frameDelta?: number) {
     const visible = this.visible(),
       config = this.source.config;
+    if (!this.budget.cap || this.budgetPaused) this.syncBudget();
+    if (!this.budget.cap) return;
     const limit = this.particleLimit;
     if (this.particles.length > limit) this.particles.length = limit;
     if (!limit || !Number.isFinite(config.simulationSpeed) || config.simulationSpeed < 0 ||
@@ -1328,6 +1357,7 @@ export class SourceParticles {
   dispose(disposeMaterial = true) {
     if (this.disposed) return;
     this.disposed = true;
+    systems.delete(this.registration);
     this.stop(true);
     this.releaseMesh();
     if (disposeMaterial) this.material.dispose();

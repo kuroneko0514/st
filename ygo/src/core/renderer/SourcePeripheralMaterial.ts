@@ -2,7 +2,7 @@ import { resourceFetch } from '../resources/ResourceLoader';
 import { ResourceTextureLoader } from '../resources/ResourceMedia';
 import { assetURL } from "../resources/ResourceConfig";
 import * as THREE from 'three';
-import { CardModelLibrary, type CardModelIO } from '../cards/CardModelLibrary';
+import { CardModelLibrary, createCardModelIO, type CardModelIO } from '../cards/CardModelLibrary';
 import type { SourceGraveSceneInputs } from './SourceGraveMaterial';
 import { SourceSceneReflection } from './SourceSceneReflection';
 import nativeLighting from '../../../assets/cinematics-28/native-lighting.json' with { type: 'json' };
@@ -22,6 +22,7 @@ function mateIO(): CardModelIO {
   };
 }
 const modelPrograms = new Map<string, Promise<unknown>>();
+const scenePrograms = new WeakMap<AbortSignal, typeof modelPrograms>();
 
 /** Default mate uses the original AvatarShader1 and the scene's actual two fill lights.
  * Reflection follows the current web scene (no environment); Unity baked skybox output is unverified. */
@@ -76,31 +77,33 @@ export class SourcePeripheralLibrary extends CardModelLibrary {
     }
     return { ...document, prefabs, materials: Object.fromEntries(Object.entries(document.materials).filter(([key]) => used.has(key))) };
   }
-  async load(): Promise<void> {
-    if (this.model) {
-      const url = this.base + '/shaders.json';
-      let pending = modelPrograms.get(url);
-      if (!pending) {
-        pending = this.io.document(url).catch(error => { modelPrograms.delete(url); throw error; });
-        modelPrograms.set(url, pending);
-      }
-      registerDynamicGravePrograms((await pending) as Record<string, unknown>);
-    }
-    await super.load();
+  protected uprightTextures() {
     // UnityPy exports upright PNGs; these models retain Unity's bottom-origin
     // UVs. Apply the same upload direction to color, normal, specular and effect
     // images, including animated material references in each Mate package.
     // The default package also owns PlayableGuide images; leave those alone.
-    const upright = this.model ? this.textures.keys() : new Set(Object.entries(this.document.prefabs)
+    return this.model ? Object.values(this.document.materials).flatMap(m => Object.values(m.textures).map(t => t.image.path)) : new Set(Object.entries(this.document.prefabs)
       .filter(([name]) => /^(?:[MV]\d|AvatarStand_)/.test(name))
       .flatMap(([, prefab]) => [...prefab.renderers.flatMap(renderer => renderer.materials),
         ...prefab.systems.flatMap(system => system.materials)])
       .flatMap(key => Object.values(this.document.materials[key].textures).map(texture => texture.image.path)));
-    for (const path of upright) {
-      const texture = this.textures.get(path)!;
-      texture.flipY = true;
-      texture.needsUpdate = true;
+  }
+  async load(): Promise<void> {
+    if (this.model) {
+      const url = this.base + '/shaders.json';
+      const signal = this.io.signal;
+      const programs = signal ? scenePrograms.get(signal) ?? new Map<string, Promise<unknown>>() : modelPrograms;
+      if (signal) scenePrograms.set(signal, programs);
+      let pending = programs.get(url);
+      if (!pending) {
+        pending = this.io.document(url).catch(error => { programs.delete(url); throw error; });
+        programs.set(url, pending);
+      }
+      const shaders = await pending;
+      signal?.throwIfAborted();
+      registerDynamicGravePrograms(shaders as Record<string, unknown>);
     }
+    await super.load();
     if (this.model) for (const geometry of this.geometries.values()) {
       for (const [source, attribute] of [['uv','sourceMateUV0'],['uv1','sourceMateUV1']]) {
         // Absent channels 4/5 use Unity's offset-0 UNorm8x4 zero stream.
@@ -114,7 +117,7 @@ export class SourcePeripheralLibrary extends CardModelLibrary {
       library.defaultSubset = 'mate';
       return library;
     }
-    const library = new SourcePeripheralLibrary(this.reflection, model, undefined, this.gpuSkinning);
+    const library = new SourcePeripheralLibrary(this.reflection, model, this.io.signal ? { base: assetURL('mates'), io: createCardModelIO(this.io.signal, false) } : undefined, this.gpuSkinning);
     return library;
   }
   createMesh(geometry: THREE.BufferGeometry, materials: THREE.Material[], skinned = false): THREE.Mesh {
