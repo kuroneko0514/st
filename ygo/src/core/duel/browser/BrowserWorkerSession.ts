@@ -2,10 +2,10 @@
 import { LiveDuel } from './session.mjs';
 import { CoreHost, sha256 } from './core-host.mjs';
 import { Reader, hex, responseBytes, unhex } from './protocol.mjs';
-import { addressKey, visibleCard, type NativeCard, type NativeState, type SourceDuelQuery, type SourceDuelResponse } from '../NativeDuelClient';
-import { nativeDeckKnowledge, updateRevealedCards } from '../NativeDeckKnowledge';
+import type { NativeCard, NativeState, SourceDuelQuery, SourceDuelResponse } from '../NativeDuelClient';
+import { addressKey, sourceConfirmationVisible, sourceLogConfirmBytes, visibleCard } from '../SourceCardAddress';
+import { nativeCoreDeckKnowledge, updateRevealedCards } from '../SourceDeckKnowledgeCore';
 import { buildLiveCardIndex, canInspectLiveCard, projectDisplayCard } from '../SourceCardReference';
-import { sourceConfirmationVisible, sourceLogConfirmBytes } from '../SourceDuelLogCards';
 import { sourceDuelOrderedState } from '../SourceDuelOrderedEvents';
 import { browserDeck, type BrowserDeck } from './BrowserDeck';
 import type { HistoryCursor, BrowserDuelFirstPlayer, BrowserDuelOpponent, BrowserDuelStart } from './BrowserDuelContract';
@@ -736,7 +736,7 @@ export class BrowserWorkerSession extends LiveDuel {
       updateRevealedCards(revealedKnowledge, event, 0);
       if (index >= start) fieldEvents.push(humanPacket(event, revealedKnowledge));
     }
-    const deckKnowledge = nativeDeckKnowledge({ ...state, sourceQueries: undefined, sourceResponses: undefined,
+    const deckKnowledge = nativeCoreDeckKnowledge({ ...state, sourceQueries: undefined, sourceResponses: undefined,
       fieldEvents: history }, 0);
     const ctx = { viewer: 0, liveIndex: buildLiveCardIndex(state.cards), deckKnowledge, revealedKnowledge };
     const cards = state.cards.map(card => {

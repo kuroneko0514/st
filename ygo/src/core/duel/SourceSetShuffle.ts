@@ -1,4 +1,5 @@
-import { addressKey, type NativeCard, type NativeState } from './NativeDuelClient';
+import type { NativeCard, NativeState } from './NativeDuelClient';
+import { addressKey } from './SourceCardAddress';
 type Event = NonNullable<NativeState['fieldEvents']>[number];
 export type SetShuffleMove = { from: NativeCard; to: NativeCard };
 /** DuelMessage.ShuffleSetCard: location, count, old GPS4[], new GPS4[]. */

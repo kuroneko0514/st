@@ -148,14 +148,8 @@ export const zoneName = (location: number) =>
       string
     >
   )[location] ?? '素材';
-export const addressKey = (card: Pick<NativeCard, 'controller' | 'location' | 'sequence'> & Partial<Pick<NativeCard, 'position'>>) =>
-  `${card.controller}/${card.location}/${card.sequence}${card.location & 128 && card.position !== undefined ? '/' + card.position : ''}`;
-export function visibleCard(card: NativeCard, player: number): boolean {
-  if (card.location === 1) return false;
-  if (card.location & 128) return true; // Overlay indices are not face-down battle positions.
-  if (card.controller === player) return true;
-  return [2, 4, 8, 16, 32, 64].includes(card.location) && !!((card.position ?? 0) & 5);
-}
+import { addressKey, visibleCard } from './SourceCardAddress';
+export { addressKey, visibleCard };
 /** DuelMessage.PlayerHint applies Question's restriction to the local viewer, for both graves. */
 export function nativeGraveHint(event: NonNullable<NativeState['fieldEvents']>[number], player: number) {
   if (event.opcode === 5) return false; // DuelMessage.Win clears cantCheckGrave.

@@ -1,4 +1,5 @@
-import { addressKey, visibleCard, type NativeCard, type NativePrompt } from './NativeDuelClient';
+import type { NativeCard, NativePrompt } from './NativeDuelClient';
+import { addressKey, visibleCard } from './SourceCardAddress';
 
 type LiveCardIndex = ReadonlyMap<string, NativeCard>;
 export interface DisplayContext {
