@@ -118,7 +118,7 @@ export class SourceCardBreakRelease {
     }
     // Independent from DESTROY in the original; overrides the final move SE.
     if (plan.release) this.spawn('fxp_sacrifice_rls_001', model, 5);
-    if (plan.sound) void fieldSoundPlayer.playSound(plan.sound);
+    if (plan.sound) void fieldSoundPlayer.playSound(plan.sound, 1, undefined, { scaled: true });
     return plan;
   }
   private connected(node: THREE.Object3D) {

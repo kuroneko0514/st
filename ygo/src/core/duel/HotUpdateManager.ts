@@ -170,7 +170,7 @@ export function describeHotUpdateSource(baseUrl: string): string {
   }
 }
 
-export function resolveHotUpdateBases(settings: DuelHotUpdateSettings = readDuelHotUpdateSettings()): string[] {
+export function resolveHotUpdateBases(settings: DuelHotUpdateSettings = settingsForSession()): string[] {
   const urls: string[] = [];
   const custom = normalizeHotUpdateBaseUrl(settings.customBaseUrl);
   if (custom) urls.push(custom);
@@ -186,25 +186,35 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 }
 
 async function openHotCache(): Promise<Cache | undefined> {
-  if (typeof caches === 'undefined') return undefined;
   try {
-    return await caches.open(HOT_UPDATE_CACHE_NAME);
+    return await globalThis.caches?.open(HOT_UPDATE_CACHE_NAME);
   } catch {
     return undefined;
   }
 }
 
-async function fetchWithTimeout(url: string, timeoutMs: number, init?: RequestInit): Promise<Response> {
+async function fetchWithTimeout<T>(url: string, timeoutMs: number, cache: RequestCache, read: (response: Response) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new DOMException('Hot update request timed out', 'TimeoutError')), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new DOMException('Hot update request timed out', 'TimeoutError');
+      controller.abort(error);
+      reject(error);
+    }, timeoutMs);
+  });
   try {
-    return await fetch(url, {
+    const body = fetch(url, {
       mode: 'cors',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      ...init,
+      cache,
       signal: controller.signal,
+    }).then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status} (${url})`);
+      return read(response);
     });
+    return await Promise.race([body, timeout]);
   } finally {
     clearTimeout(timer);
   }
@@ -235,12 +245,7 @@ async function readVerifiedHotBytes(
   let lastError: unknown = new Error(`Hot update file unavailable: ${fileRef.file}`);
   for (const base of baseUrls) {
     try {
-      const response = await fetchWithTimeout(base + fileRef.file, timeoutMs, { cache: 'default' });
-      if (!response.ok) {
-        lastError = new Error(`HTTP ${response.status} (${base + fileRef.file})`);
-        continue;
-      }
-      const bytes = await response.arrayBuffer();
+      const bytes = await fetchWithTimeout(base + fileRef.file, timeoutMs, 'default', response => response.arrayBuffer());
       if (bytes.byteLength !== fileRef.bytes) {
         lastError = new Error(`Size mismatch for ${fileRef.file}: ${bytes.byteLength} !== ${fileRef.bytes}`);
         continue;
@@ -326,7 +331,20 @@ let activePresets: readonly PilotPresetEntry[] = BUILTIN_PRESETS;
 let activeManifest: HotUpdateManifest | null = null;
 let activeBaseUrls: string[] = [];
 const failedWorkerVersions = new Set<string>();
-let hydrated = false;
+let configGeneration = 0;
+let hydration: Promise<HotUpdateStatus> | undefined;
+let sessionSettings: DuelHotUpdateSettings | undefined;
+
+function settingsForSession() {
+  return sessionSettings ?? readDuelHotUpdateSettings();
+}
+
+function invalidateChecks() {
+  configGeneration++;
+  inflightCheck = null;
+  hydration = undefined;
+}
+
 let inflightCheck: Promise<HotUpdateStatus> | null = null;
 
 const statusListeners = new Set<(status: HotUpdateStatus) => void>();
@@ -370,7 +388,7 @@ export function getActivePilotPresets(): readonly PilotPresetEntry[] {
 }
 
 export function getActiveHotWorkerSpec(): HotWorkerSpec | null {
-  const settings = readDuelHotUpdateSettings();
+  const settings = settingsForSession();
   if (!settings.enabled || !activeManifest || !activeBaseUrls.length) return null;
   if (failedWorkerVersions.has(activeManifest.version)) return null;
   return {
@@ -382,16 +400,21 @@ export function getActiveHotWorkerSpec(): HotWorkerSpec | null {
 }
 
 export function markHotWorkerFailed(version: string): void {
-  if (version) failedWorkerVersions.add(version);
+  if (!version) return;
+  failedWorkerVersions.add(version);
+  if (version === activeManifest?.version) resetHotUpdatesToBuiltin();
 }
 
 export function resetHotUpdatesToBuiltin(): void {
+  invalidateChecks();
   activeManifest = null;
   activeBaseUrls = [];
   activePresets = BUILTIN_PRESETS;
-  resetHotPilotCatalog();
-  resetHotDeckLibrary();
-  const settings = readDuelHotUpdateSettings();
+  resetHotDeckLibrary(() => {
+    resetHotPilotCatalog();
+    return true;
+  });
+  const settings = settingsForSession();
   setStatus({
     state: settings.enabled ? 'builtin' : 'disabled',
     enabled: settings.enabled,
@@ -401,59 +424,78 @@ export function resetHotUpdatesToBuiltin(): void {
   });
 }
 
-async function applyVerifiedManifestData(
+async function prepareManifest(
   manifest: HotUpdateManifest,
   baseUrls: readonly string[],
-  sourceLabel: string,
   cache: Cache | undefined,
-  fromCacheOnly: boolean,
+  current: () => boolean,
   timeoutMs = 8000,
-): Promise<boolean> {
-  const readList = fromCacheOnly ? [] : baseUrls;
-  const decoder = new TextDecoder();
+) {
+  const read = (ref: HotFileRef) => readVerifiedHotBytes(ref, baseUrls, cache, timeoutMs);
   const [catalogBytes, deckBytes, presetBytes] = await Promise.all([
-    readVerifiedHotBytes(manifest.data.pilotCatalog, readList, cache, timeoutMs),
-    readVerifiedHotBytes(manifest.data.deckLibrary, readList, cache, timeoutMs),
-    manifest.data.pilotPresets
-      ? readVerifiedHotBytes(manifest.data.pilotPresets, readList, cache, timeoutMs)
-      : Promise.resolve(null),
+    read(manifest.data.pilotCatalog),
+    read(manifest.data.deckLibrary),
+    manifest.data.pilotPresets ? read(manifest.data.pilotPresets) : null,
   ]);
-  const parsedCatalog = JSON.parse(decoder.decode(catalogBytes)) as PilotMetadata[];
-  const parsedDecks = JSON.parse(decoder.decode(deckBytes)) as OpponentDeckEntry[];
-  const parsedPresets = presetBytes ? JSON.parse(decoder.decode(presetBytes)) : null;
-  if (parsedPresets !== null && !isValidPresetList(parsedPresets)) {
-    throw new Error('Invalid hot-update pilot presets payload');
+  const decoder = new TextDecoder();
+  const catalog = JSON.parse(decoder.decode(catalogBytes)) as PilotMetadata[];
+  const decks = JSON.parse(decoder.decode(deckBytes)) as OpponentDeckEntry[];
+  const presets = presetBytes ? JSON.parse(decoder.decode(presetBytes)) : BUILTIN_PRESETS;
+  if (!isValidPresetList(presets)) throw new Error('Invalid hot-update pilot presets payload');
+  // PilotCatalog constructs its name index after replacing the live array.
+  if (!Array.isArray(catalog) || catalog.some(item => !Array.isArray(item?.aliases) ||
+      item.aliases.some((alias: unknown) => typeof alias !== 'string'))) {
+    throw new Error('Invalid hot-update pilot aliases');
   }
-  if (!applyHotPilotCatalog(parsedCatalog)) {
-    throw new Error('Invalid hot-update pilot catalog payload');
-  }
-  if (!applyHotDeckLibrary(parsedDecks)) {
-    resetHotPilotCatalog();
-    throw new Error('Invalid hot-update deck library payload');
-  }
-  activePresets = parsedPresets ?? BUILTIN_PRESETS;
-  activeManifest = manifest;
-  activeBaseUrls = [...baseUrls];
-  return true;
+
+  // Verify every executable before publication, with bounded concurrency and no retained chunk buffers.
+  const files = [manifest.worker, ...Object.entries(manifest.chunks).map(([file, meta]) =>
+    ({ file, sha256: meta.sha256, bytes: meta.bytes }))];
+  let index = 0;
+  await Promise.all(Array.from({ length: Math.min(6, files.length) }, async () => {
+    while (current() && index < files.length) await read(files[index++]);
+  }));
+  return { manifest, catalog, decks, presets };
 }
 
-/** Synchronously/fast hydrate the last verified hot-update pack from CacheStorage with zero network wait. */
-export async function hydrateCachedHotUpdate(): Promise<HotUpdateStatus> {
-  const settings = readDuelHotUpdateSettings();
-  if (!settings.enabled) {
-    hydrated = true;
+function activatePack(pack: Awaited<ReturnType<typeof prepareManifest>>, bases: readonly string[]) {
+  const { manifest, catalog, decks, presets } = pack;
+  if (failedWorkerVersions.has(manifest.version)) throw Error('Hot worker previously failed');
+  const previous = { activeManifest, activeBaseUrls, activePresets };
+  if (!applyHotDeckLibrary(decks, () => {
+    activeManifest = manifest;
+    activeBaseUrls = [...bases];
+    activePresets = presets;
+    let committed = false;
+    try {
+      committed = applyHotPilotCatalog(catalog);
+      return committed;
+    } finally {
+      if (!committed) ({ activeManifest, activeBaseUrls, activePresets } = previous);
+    }
+  })) throw Error('Invalid hot-update deck library or pilot catalog payload');
+}
+
+/** Restore the whole pack offline. Concurrent checks must wait for the same hydration. */
+export function hydrateCachedHotUpdate(): Promise<HotUpdateStatus> {
+  if (!settingsForSession().enabled) {
     resetHotUpdatesToBuiltin();
-    return getHotUpdateStatus();
+    return Promise.resolve(getHotUpdateStatus());
   }
-  if (hydrated) return getHotUpdateStatus();
-  hydrated = true;
+  if (activeManifest) return Promise.resolve(getHotUpdateStatus());
+  if (hydration) return hydration.then(getHotUpdateStatus);
+  return hydration = hydrate(configGeneration);
+}
+
+async function hydrate(generation: number): Promise<HotUpdateStatus> {
+  const current = () => generation === configGeneration && settingsForSession().enabled;
   const stored = parseStoredManifest();
-  if (!stored) {
-    return setStatus({ state: 'builtin', enabled: true, version: 'builtin', sourceLabel: '内置离线版', error: '' });
-  }
+  if (!stored) return getHotUpdateStatus();
   try {
-    const cache = await openHotCache();
-    await applyVerifiedManifestData(stored.manifest, stored.baseUrls, stored.sourceLabel, cache, true);
+    const pack = await prepareManifest(stored.manifest, [], await openHotCache(), current);
+    if (!current()) return getHotUpdateStatus();
+    activatePack(pack, stored.baseUrls);
+    if (!current()) return getHotUpdateStatus();
     return setStatus({
       state: 'cached',
       enabled: true,
@@ -462,23 +504,26 @@ export async function hydrateCachedHotUpdate(): Promise<HotUpdateStatus> {
       error: '',
     });
   } catch {
-    return setStatus({ state: 'builtin', enabled: true, version: 'builtin', sourceLabel: '内置离线版', error: '' });
+    return getHotUpdateStatus();
   }
 }
 
 /** Fetch the latest hot-update manifest across R2 -> jsDelivr -> GitHub Raw, verify SHA-256, and live-apply. */
 export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeoutMs?: number }): Promise<HotUpdateStatus> {
-  const settings = readDuelHotUpdateSettings();
+  const settings = settingsForSession();
   if (!settings.enabled) {
     resetHotUpdatesToBuiltin();
     return getHotUpdateStatus();
   }
   if (inflightCheck && !options?.force) return inflightCheck;
 
+  const generation = configGeneration;
+  const current = () => generation === configGeneration && inflightCheck === task && settingsForSession().enabled;
   const run = (async (): Promise<HotUpdateStatus> => {
     await hydrateCachedHotUpdate();
     const bases = resolveHotUpdateBases(settings);
     const cache = await openHotCache();
+    if (!current()) return getHotUpdateStatus();
     setStatus({ state: 'checking', enabled: true, error: '' });
 
     const bust = options?.force ? String(Date.now()) : String(Math.floor(Date.now() / 60_000));
@@ -487,15 +532,11 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
     let lastErr = '';
 
     for (let i = 0; i < bases.length; i++) {
+      if (!current()) return getHotUpdateStatus();
       const base = bases[i];
       const perMirrorTimeout = options?.timeoutMs ?? (i === 0 && base.includes('kuroneko521.cc.cd') ? 3500 : 5500);
       try {
-        const resp = await fetchWithTimeout(`${base}manifest.json?t=${bust}`, perMirrorTimeout, { cache: 'no-store' });
-        if (!resp.ok) {
-          lastErr = `${describeHotUpdateSource(base)}: HTTP ${resp.status}`;
-          continue;
-        }
-        const json = await resp.json();
+        const json = await fetchWithTimeout(`${base}manifest.json?t=${bust}`, perMirrorTimeout, 'no-store', r => r.json());
         const valid = validateHotUpdateManifest(json);
         if (!valid) {
           lastErr = `${describeHotUpdateSource(base)}: 清单版本或格式不兼容`;
@@ -509,6 +550,7 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
       }
     }
 
+    if (!current()) return getHotUpdateStatus();
     if (!fetchedManifest) {
       return setStatus({
         state: activeManifest ? 'cached' : 'error',
@@ -523,10 +565,11 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
     const sourceLabel = describeHotUpdateSource(winningBase);
 
     try {
-      await applyVerifiedManifestData(fetchedManifest, orderedBases, sourceLabel, cache, false, options?.timeoutMs ?? 10_000);
+      const pack = await prepareManifest(fetchedManifest, orderedBases, cache, current, options?.timeoutMs ?? 10_000);
+      if (!current()) return getHotUpdateStatus();
+      activatePack(pack, orderedBases);
+      if (!current()) return getHotUpdateStatus();
       saveStoredManifest(fetchedManifest, orderedBases, sourceLabel);
-      // Warm duel-worker entry asynchronously so the next duel starts immediately from CacheStorage.
-      void readVerifiedHotBytes(fetchedManifest.worker, orderedBases, cache, 20_000).catch(() => {});
       return setStatus({
         state: 'updated',
         enabled: true,
@@ -536,6 +579,7 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
         error: '',
       });
     } catch (error) {
+      if (!current()) return getHotUpdateStatus();
       const msg = error instanceof Error ? error.message : String(error);
       return setStatus({
         state: activeManifest ? 'cached' : 'error',
@@ -546,15 +590,16 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
     }
   })();
 
-  inflightCheck = run.finally(() => {
-    if (inflightCheck === run) inflightCheck = null;
+  const task: Promise<HotUpdateStatus> = run.finally(() => {
+    if (inflightCheck === task) inflightCheck = null;
   });
-  return run;
+  inflightCheck = task;
+  return task;
 }
 
 /** Called on duel app boot/connect: immediately restores cached pack, then awaits network check up to waitMs without ever blocking offline play. */
 export async function ensureHotUpdatesReady(options?: { waitMs?: number }): Promise<HotUpdateStatus> {
-  const settings = readDuelHotUpdateSettings();
+  const settings = settingsForSession();
   if (!settings.enabled) {
     resetHotUpdatesToBuiltin();
     return getHotUpdateStatus();
@@ -571,24 +616,33 @@ export async function ensureHotUpdatesReady(options?: { waitMs?: number }): Prom
 }
 
 export function updateHotUpdateSettings(next: DuelHotUpdateSettings): HotUpdateStatus {
-  saveDuelHotUpdateSettings(next);
+  sessionSettings = { enabled: next.enabled, customBaseUrl: next.customBaseUrl.trim().slice(0, 512) };
+  saveDuelHotUpdateSettings(sessionSettings);
   if (!next.enabled) {
     resetHotUpdatesToBuiltin();
     return getHotUpdateStatus();
   }
-  return setStatus({ enabled: true, error: '' });
+  invalidateChecks();
+  return setStatus({
+    state: activeManifest ? 'cached' : 'builtin',
+    enabled: true,
+    error: '',
+    sourceLabel: activeManifest ? currentStatus.sourceLabel : '内置离线版',
+  });
 }
 
 /** Internal test helper to reset module-level hot-update state cleanly. */
 export function _resetHotUpdateManagerForTests(): void {
-  hydrated = false;
-  inflightCheck = null;
+  sessionSettings = undefined;
+  invalidateChecks();
   failedWorkerVersions.clear();
   activeManifest = null;
   activeBaseUrls = [];
   activePresets = BUILTIN_PRESETS;
-  resetHotPilotCatalog();
-  resetHotDeckLibrary();
+  resetHotDeckLibrary(() => {
+    resetHotPilotCatalog();
+    return true;
+  });
   currentStatus = {
     state: 'builtin',
     enabled: true,

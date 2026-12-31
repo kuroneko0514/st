@@ -53,8 +53,8 @@ function cardRow(row: SourceLogSingleCardRow, viewer: number): SourceLogPresente
   return { ...row, card, from, to, ...owner(to.controller, viewer),
     prefab: row.code > 0 ? 'DuelLogSingleCard' : 'DuelLogSingleCard2', live: false,
     // Literal DuelLog predicates: Overlay.position stays a material index in the identity layer.
-    rotation: (to.location & 4) && (to.position & 12) ? 90 : 0,
-    faceDown: row.code > 0 && !(to.position & 5), buttonEnabled: true, previewEnabled: row.code > 0,
+    rotation: !(to.location & 128) && (to.location & 4) && (to.position & 12) ? 90 : 0,
+    faceDown: row.code > 0 && !(to.location & 128) && !(to.position & 5), buttonEnabled: true, previewEnabled: row.code > 0,
     sourceState, toState: from ? sourceLogLocationState(to, viewer) : null,
     reasonAlign: !from && sourceState.icons.length === 1 ? 'left' : 'center' };
 }

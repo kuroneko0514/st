@@ -228,6 +228,7 @@ function createSourceLogTimeline(state: NativeState | null, viewer: number, cata
   const zone = (controller: number, location: number) => [...addresses.values()].filter(c => c.controller === controller && c.location === location);
   const forgetZone = (controller: number, location: number) => {
     for (const c of zone(controller, location)) {
+      if (location === 64 && faceUp(c)) continue;
       addresses.delete(key(c)); ids.delete(c.id);
       const next = fresh(c); if (c.forSelect) put({ ...next, forSelect: true });
     }
@@ -281,7 +282,7 @@ function createSourceLogTimeline(state: NativeState | null, viewer: number, cata
       if (b.length < 6 || b[1] > 1 || b.length !== 6 + b[5] * 8) throw Error('Invalid source log SelectCard');
       for (let i = 0; i < b[5]; i++) {
         const at = 6 + i * 8, p = sourceLogGPS(b, at + 4), c = addresses.get(key(p));
-        if (c) identify(c, v.getInt32(at, true), b[1] === viewer || publicPlace(p));
+        if (c && p.location !== 1) identify(c, v.getInt32(at, true), (b[1] === viewer && p.controller === viewer) || publicPlace(p));
       }
     } else if (opcode === 40) { if (b.length !== 2 || b[1] > 1) throw Error('Invalid source log card NewTurn'); context = { ...context, turn: context.turn + 1 }; }
     else if (opcode === 41) { if (b.length !== 3) throw Error('Invalid source log card NewPhase'); context = { ...context, phase: v.getUint16(1, true) }; }
@@ -334,7 +335,9 @@ function createSourceLogTimeline(state: NativeState | null, viewer: number, cata
       const location = opcode === 33 ? 2 : 64; forgetZone(b[1], location);
       for (let i = 0; i < b[2]; i++) {
         const p = { controller: b[1], location, sequence: i, position: location === 2 ? 1 : 2 };
-        identify(ensure(p), v.getUint32(3 + i * 4, true) & 0x7fffffff, b[1] === viewer);
+        const current = ensure(p);
+        if (location !== 64 || !faceUp(current))
+          identify(current, v.getUint32(3 + i * 4, true) & 0x7fffffff, b[1] === viewer);
       }
     } else if (opcode === 35) {
       if (b.length !== 2 || b[1] > 1) throw Error('Invalid source log card SwapGraveDeck');
@@ -376,7 +379,7 @@ function createSourceLogTimeline(state: NativeState | null, viewer: number, cata
     } else if (opcode === 38) {
       if (b.length !== 7 || b[1] > 1) throw Error('Invalid source log card DeckTop');
       const deck = zone(b[1], 1).sort((a, d) => d.sequence - a.sequence), c = deck[b[2]];
-      if (c) identify(c, v.getInt32(3, true), true);
+      if (c) identify(c, v.getUint32(3, true) & 0x7fffffff, true);
     } else if (opcode === 6 || opcode === 7) {
       for (const { values, address } of sourceCardQueryRows(event, b)) {
         const { code, type } = values;
@@ -390,6 +393,18 @@ function createSourceLogTimeline(state: NativeState | null, viewer: number, cata
           }
           else if (type !== undefined && code === undefined && allowed) put({ ...c, type });
           else put(identify(c, code ?? 0, allowed, type));
+          if (values.overlays && !(p.location & 128)) {
+            const location = p.location | 128, codes = values.overlays;
+            for (const old of zone(p.controller, location)) {
+              if (old.sequence !== p.sequence || codes[old.position] === old.code) continue;
+              addresses.delete(key(old));
+              ids.delete(old.id);
+            }
+            codes.forEach((material, position) => {
+              const slot = { ...p, location, position };
+              if (!addresses.has(key(slot))) identify(fresh(slot), material, true);
+            });
+          }
         }
       }
     } else if (opcode === 162) {

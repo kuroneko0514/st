@@ -25,12 +25,12 @@
       </span>
       <span class="source-select-card" :style="node('Card')">
         <SourceCardPicture :code="card.code" :name="card.code > 0 ? card.name : '未公开卡片'" />
-        <SourceChainLabel v-if="chainNumber && card.code && card.location && !(card.location & 0x800)" :number="chainNumber" :controller="opponent ? 1 : 0" selection />
+        <SourceChainLabel v-if="chainNumber && card.code && card.location && !(card.location & 0x800)" :number="chainNumber" :controller="card.controller" selection />
         <img
           v-if="targeted && !chainNumber && card.code && card.location && !(card.location & 0x800)"
           :src="resourceImageURL(asset('Card/Target'))" :style="node('Card/Target')" alt="当前目标" />
         <img
-          v-if="card.position !== undefined && !(card.position & 5)"
+          v-if="!(card.location & 128) && card.position !== undefined && !(card.position & 5)"
           class="source-state-back"
           :src="resourceImageURL(asset('Card/Back'))"
           :style="node('Card/Back')"
@@ -140,11 +140,11 @@ function node(path: string): CSSProperties {
   };
 }
 const viewer = inject<Readonly<Ref<number>>>('mdpro3-viewer');
-const opponent = computed(() => props.card.controller !== (viewer?.value ?? 0));
+const opponent = computed(() => props.card.controller <= 1 && props.card.controller !== (viewer?.value ?? 0));
 const groupColor = computed(() => (props.card.location & 0x800 ? [0, 0, 0, 1] : opponent.value ? [0.9, 0, 0, 1] : [0.14117648, 0.25882354, 0.56078434, 1]));
 const headColor = computed(() => (props.card.location & 0x800 ? [0, 0, 0, 1] : opponent.value ? [0.9, 0, 0, 1] : [0.14509805, 0.2627451, 0.56078434, 1]));
 const locationIcon = computed(() => {
-  const location = props.card.location;
+  const location = props.card.location & 128 ? 128 : props.card.location;
   const key =
     location & 2
       ? 'locationHand'

@@ -1,6 +1,7 @@
 import { addressKey, visibleCard, type NativeState } from './NativeDuelClient';
+import { nativeSetShuffle } from './SourceSetShuffle';
 import { sourceDuelOrderedState } from './SourceDuelOrderedEvents';
-import { sourceConfirmationVisible, sourceLogCardTimeline, sourceLogConfirmBytes } from './SourceDuelLogCards';
+import { sourceConfirmationVisible, sourceLogBytes, sourceLogCardTimeline, sourceLogConfirmBytes } from './SourceDuelLogCards';
 import { confirmationCards } from './SourceConfirmationPlan';
 
 /** Rebuild the client's Deck card data, not the omniscient native query.
@@ -12,18 +13,20 @@ export function nativeDeckKnowledge(state: NativeState | null, player = 0): Map<
   state = sourceDuelOrderedState(state, player);
   if (!state) return new Map();
   const all = state.fieldEvents ?? [];
-  const history = all.slice(all.findLastIndex(e => e.opcode === 4) + 1);
-  const timeline = history.some(e => e.sourceResponse || e.opcode === 5) ? sourceLogCardTimeline(state, player) : undefined;
+  let start = all.length;
+  while (start && all[start - 1].opcode !== 4) start--;
+  const history = all.slice(start);
+  const timeline = history.some(e => e.sourceSelection) ? sourceLogCardTimeline(state, player) : undefined;
   const events = history.flatMap(e => {
     const erasedCards = (e.sourceResponse || e.opcode === 5) ? timeline?.cleanupAt(e.index)?.erasedCards : undefined;
     if (erasedCards?.length) return [{ ...e, b: new Uint8Array(), v: new DataView(new ArrayBuffer(0)), erasedCards }];
-    if (![10, 11, 12, 15, 16, 20, 21, 22, 23, 25, 26, 30, 31, 32, 34, 38, 50, 90, 162].includes(e.opcode)) return [];
+    if (![25, 30, 31, 32, 34, 35, 38, 50, 90, 162].includes(e.opcode)) return [];
     if (!/^(?:[\da-f]{2})+$/i.test(e.raw)) throw Error('Invalid native Deck knowledge message');
     const b = Uint8Array.from(e.raw.match(/../g)!, x => parseInt(x, 16));
-    const size = e.opcode === 50 ? 17 : e.opcode === 38 ? 7 : [32, 34].includes(e.opcode) ? 2 : undefined;
+    const size = e.opcode === 50 ? 17 : e.opcode === 38 ? 7 : [32, 34, 35].includes(e.opcode) ? 2 : undefined;
     if (b[0] !== e.opcode || (size !== undefined && b.length !== size) ||
         (e.opcode === 90 && b.length !== 3 + b[2] * 4)) throw Error('Invalid native Deck knowledge message');
-    if (e.opcode !== 162 && ((e.opcode === 23 ? b[2] : b[1]) > 1 && e.opcode !== 50))
+    if (e.opcode !== 162 && e.opcode !== 50 && b[1] > 1)
       throw Error('Invalid native Deck knowledge player');
     if (e.opcode === 50 && (b[5] > 1 || b[9] > 1)) throw Error('Invalid native Deck knowledge player');
     if ([30, 31].includes(e.opcode)) confirmationCards(e);
@@ -56,7 +59,7 @@ export function nativeDeckKnowledge(state: NativeState | null, player = 0): Map<
         if (c.location === 1) remember(c.controller, c.sequence, c.code);
     } else if (opcode === 38) {
       remember(b[1], decks[b[1]].length - 1 - b[2], v.getUint32(3, true) & 0x7fffffff);
-    } else if (opcode === 32 || opcode === 34) {
+    } else if (opcode === 32 || opcode === 34 || opcode === 35) {
       decks[b[1]].fill(undefined);
     } else if (opcode === 162) {
       decks.forEach(deck => deck.fill(undefined));
@@ -68,42 +71,73 @@ export function nativeDeckKnowledge(state: NativeState | null, player = 0): Map<
         : [2, 4, 8, 16, 32, 64].includes(from.location) && visibleCard(from, player)
           ? v.getUint32(1, true) & 0x7fffffff : undefined;
       if (b[10] === 1) decks[b[9]].splice(b[11], 0, code);
-    } else if ((opcode === 23 ? b[2] : b[1]) === player) {
-      // Original selection handlers SetCode on their candidates. These are private
-      // to the asked player; never learn the other viewer's Deck search candidates.
-      let at = 0;
-      const read = (count: number, stride: number, codeOffset = 0) => {
-        if (!Number.isInteger(count) || at + count * stride > b.length)
-          throw Error('Invalid native Deck selection');
-        for (let i = 0; i < count; i++) {
-          const p = at + i * stride + codeOffset;
-          if (b[p + 5] === 1) remember(b[p + 4], b[p + 6], v.getUint32(p, true) & 0x7fffffff);
-        }
-        at += count * stride;
-      };
-      if (opcode === 10 || opcode === 11) {
-        at = 2;
-        for (const stride of opcode === 10 ? [11, 8] : [7, 7, 7, 7, 7, 11]) {
-          const count = b[at++];
-          read(count, stride);
-        }
-      } else if (opcode === 12) {
-        at = 2; read(1, 8);
-      } else if (opcode === 16) {
-        at = 12; read(b[2], 14, 2);
-      } else if ([15, 20].includes(opcode)) {
-        at = 6; read(b[5], 8);
-      } else if ([21, 25].includes(opcode)) {
-        at = 3; read(b[2], 7);
-      } else if (opcode === 22 || opcode === 26) {
-        at = 7; read(b[6], opcode === 22 ? 9 : 8);
-        if (opcode === 26) { const count = b[at++]; read(count, 8); }
-      } else if (opcode === 23) {
-        at = 10; read(b[9], 11);
-        const count = b[at++]; read(count, 11);
-      }
+    } else if (opcode === 25 && b[1] === player) {
+      // SortDecktop carries real GPS3 addresses. Search prompts use get_select_sequence
+      // and must never write their temporary indices into the physical deck.
+      if (b.length !== 3 + b[2] * 7) throw Error('Invalid native Deck sort');
+      for (let at = 3; at < b.length; at += 7)
+        if (b[at + 5] === 1) remember(b[at + 4], b[at + 6], v.getUint32(at, true) & 0x7fffffff);
     }
   }
   return new Map(decks.flatMap((deck, controller) => deck.flatMap((code, sequence) =>
     code ? [[addressKey({ controller, location: 1, sequence }), code] as const] : [])));
+}
+
+type FieldEvent = NonNullable<NativeState['fieldEvents']>[number];
+
+/** Apply a single core event in viewer coordinates. A reveal belongs to one
+ * physical slot and print, never to every copy of that print. */
+export function updateRevealedCards(known: Map<string, number>, event: FieldEvent, viewer: number) {
+  const { opcode } = event;
+  if ([4, 5, 162].includes(opcode)) return known.clear();
+  if ([30, 31, 42].includes(opcode)) {
+    if (sourceConfirmationVisible(opcode, viewer, sourceLogConfirmBytes(event))) {
+      for (const c of confirmationCards(event)) {
+        if (![2, 4, 8, 32, 64].includes(c.location)) continue;
+        if (c.code) known.set(addressKey(c), c.code);
+        else known.delete(addressKey(c));
+      }
+    }
+    return;
+  }
+  if (!known.size) return;
+  if (opcode === 36) {
+    for (const { from, to } of nativeSetShuffle(event)!) {
+      known.delete(addressKey(from));
+      known.delete(addressKey(to));
+    }
+  } else if ([33, 35, 39].includes(opcode)) {
+    const player = sourceLogBytes(event)[1];
+    const prefix = player + '/' + (opcode === 33 ? 2 : 64) + '/';
+    for (const key of known.keys()) if (key.startsWith(prefix)) known.delete(key);
+  } else if (opcode === 50 || opcode === 55) {
+    const b = sourceLogBytes(event, [17]);
+    const revoke = (at: number, shift: number) => {
+      const controller = b[at], location = b[at + 1], sequence = b[at + 2];
+      const prefix = controller + '/' + location + '/';
+      if (!shift || ![2, 32, 64].includes(location)) {
+        known.delete(prefix + sequence);
+        return;
+      }
+      // Removing/inserting an item compacts/opens the rest of this pile.
+      const shifted = new Map<string, number>();
+      for (const [key, code] of known) {
+        if (!key.startsWith(prefix)) continue;
+        const index = Number(key.slice(prefix.length));
+        if (index < sequence) continue;
+        known.delete(key);
+        if (shift > 0 || index > sequence) shifted.set(prefix + (index + shift), code);
+      }
+      shifted.forEach((code, key) => known.set(key, code));
+    };
+    revoke(5, opcode === 50 ? -1 : 0);
+    revoke(opcode === 50 ? 9 : 13, opcode === 50 ? 1 : 0);
+  }
+}
+
+export function nativeRevealedCards(state: NativeState | null, viewer = 0): Map<string, number> {
+  const known = new Map<string, number>();
+  if (!state?.session || (state.sourceEventViewer !== undefined && state.sourceEventViewer !== viewer)) return known;
+  for (const event of state.fieldEvents ?? []) updateRevealedCards(known, event, viewer);
+  return known;
 }

@@ -69,7 +69,7 @@ export class SourceXyzPresentation {
       this.parent.add(view.group);
       view.group.position.copy(incoming.position);
       this.effects.push({ view, elapsed: 0, life: 3 });
-      void fieldSoundPlayer.playSound('SE_CARD_XYZ_IN');
+      void fieldSoundPlayer.playSound('SE_CARD_XYZ_IN', 1, undefined, { scaled: true });
       this.incoming.splice(this.incoming.indexOf(incoming), 1);
     }
   }

@@ -91,7 +91,7 @@ export class SourceChainSpots {
     // DuelChainSpot.Play mutes the first Timeline SE_DUELCHAIN_01 occurrence.
     const epoch = this.epoch;
     if (!silent && index !== 1) void fieldSoundPlayer.playSound('SE_DUELCHAIN_01', 1,
-      () => !this.disposed && this.epoch === epoch && this.spots.includes(spot));
+      () => !this.disposed && this.epoch === epoch && this.spots.includes(spot), { scaled: true });
     return spot;
   }
   private resolve(spot: Spot) {

@@ -76,7 +76,7 @@ export class SourceAttackPresentation {
     if (plan.direct) {
       this.add('DuelDirectAtk00');
       const epoch = this.epoch;
-      void fieldSoundPlayer.playSound('SE_DA_TEXT', 1, () => !this.disposed && epoch === this.epoch);
+      void fieldSoundPlayer.playSound('SE_DA_TEXT', 1, () => !this.disposed && epoch === this.epoch, { scaled: true });
     }
     if (plan.finalBlow) {
       // ShowDuelFinalBlowText destroys a previous instance before instantiating.

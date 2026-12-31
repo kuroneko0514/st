@@ -77,6 +77,15 @@ function sumCanFinish(p: NativePrompt, indices: number[], allowMore: boolean): b
   return visit(0, indices.length, target);
 }
 
+// Search for a different optional subset, not another assignment of values
+// to the same cards. Automatic selection only considers none or all.
+export function sourceSumAlternative(p: NativePrompt, all: boolean): boolean {
+  const size = p.cards?.length ?? 0;
+  if (!size) return false;
+  if (all && size === 1) return sumCanFinish(p, [], false);
+  return sumCanFinish(all ? { ...p, max: size - 1 } : { ...p, min: Math.max(1, p.min ?? 0) }, [], true);
+}
+
 export function sourceSumSelectable(p: NativePrompt, indices: number[], index: number): boolean {
   return p.opcode !== 23 || indices.includes(index) || sumCanFinish(p, [...indices, index], true);
 }
@@ -103,7 +112,9 @@ export function sourceFieldSendable(p: NativePrompt, indices: number[], counters
 
 export function sourceFieldAutoSubmit(p: NativePrompt, indices: number[], counters: number[] = []): boolean {
   if (!sourceFieldSelection(p)) return false;
-  if (p.opcode === 22 || (p.opcode === 23 && !p.mode)) return sourceFieldSendable(p, indices, counters);
+  if (p.opcode === 22) return sourceFieldSendable(p, indices, counters);
+  if (p.opcode === 23 && !p.mode) return sourceFieldSendable(p, indices)
+    && !sumCanFinish({ ...p, min: indices.length + 1 }, indices, true);
   if (p.opcode === 20) return indices.length >= (p.max ?? Infinity) && sourceFieldSendable(p, indices);
   return p.opcode !== 23 && indices.length >= (sourceSelectionMax(p) ?? Infinity);
 }

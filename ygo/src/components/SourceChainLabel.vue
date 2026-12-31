@@ -10,17 +10,18 @@ import { resourceImageURL } from '../core/resources/ResourceMedia';
 
 import { assetURL } from "../core/resources/ResourceConfig";
 
-import { computed, onMounted, onBeforeUnmount, onUpdated, ref, type CSSProperties } from 'vue';
+import { computed, inject, type Ref, onMounted, onBeforeUnmount, onUpdated, ref, type CSSProperties } from 'vue';
 import layout from '../../assets/duel-ui/layout.json';
 import { fitSourceText } from './sourceTextBestFit';
 
-const props = defineProps<{ number: number; controller: number; selection?: boolean }>();
+const props = defineProps<{ number: number; controller: number; viewer?: number; selection?: boolean }>();
 const label = computed(() => Number.isSafeInteger(props.number) && props.number > 0 ? props.number : '?');
 const prefix = computed(() => props.selection ? 'PopupDuelSelectCardItem/Card/Chain' : 'GenericCardList/SafeArea/Window/template/ScaleWrap/Card/Chain');
 const part = (suffix: string) => layout.nodes[(prefix.value + suffix) as keyof typeof layout.nodes];
 const circle = computed(() => part(''));
 // The popup keeps its prefab's white Text; only CardListItem.Start assigns side colors.
-const color = computed(() => props.selection ? '#fff' : props.controller === 0 ? '#0ff' : '#f00');
+const viewer = inject<Readonly<Ref<number>>>('mdpro3-viewer');
+const color = computed(() => props.selection ? '#fff' : props.controller === (props.viewer ?? viewer?.value ?? 0) ? '#0ff' : '#f00');
 function node(suffix: string): CSSProperties {
   const n = part(suffix);
   return {

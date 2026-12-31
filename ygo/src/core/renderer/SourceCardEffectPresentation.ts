@@ -87,7 +87,7 @@ export class SourceCardEffectPresentation {
       if (entry.rotation) entry.view.root.rotation.y = entry.rotation;
       this.parent.add(entry.view.group);
       const epoch = this.epoch;
-      void fieldSoundPlayer.playSound(entry.sound, 1, () => !this.disposed && epoch === this.epoch);
+      void fieldSoundPlayer.playSound(entry.sound, 1, () => !this.disposed && epoch === this.epoch, { scaled: true });
       this.history.push({ name: entry.name, time: this.elapsed, position: entry.view.root.position.toArray(), rotation: entry.view.root.rotation.y });
     } catch (error) {
       const index = this.entries.indexOf(entry);

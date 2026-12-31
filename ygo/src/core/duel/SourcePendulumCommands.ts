@@ -12,7 +12,7 @@ export function sourcePendulumCommand(
 ): PendulumCommand | null {
   if (prompt.opcode !== 11) return null;
   const action = value & 0xffff;
-  if (action === 5 && prompt.choices?.some(c => c.value === value && c.descriptionId === 1160))
+  if (action === 5 && prompt.choices?.some(c => c.value === value && (c.descriptionId ?? c.card?.description) === 1160))
     return 'setPendulum';
   if (action === 1 && card && (card.location & 8) && [0, 4].includes(card.sequence) &&
     !!(origin?.type && (origin.type & 0x1000000)) && !((card.position ?? 0) & 10))

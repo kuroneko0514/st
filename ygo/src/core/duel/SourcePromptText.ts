@@ -10,7 +10,7 @@ const word = (b: Uint8Array, at: number) =>
 
 /** Reconstruct UI-only context from the original wire events. The current local
  * service need not restart; old snapshots keep their response IDs and answers. */
-export function sourcePromptState(state: NativeState): NativeState {
+export function sourcePromptState(state: NativeState, viewer = state.opponent === 'manual' ? state.prompt?.player ?? 0 : 0): NativeState {
   if (!state.prompt || (!state.fieldEvents?.length && ![140, 141].includes(state.prompt.opcode))) return state;
   const p: NativePrompt = { ...state.prompt, choices: state.prompt.choices.map(c => ({ ...c })) };
   const names = new Map(state.cards.map(c => [c.code, c.name]));
@@ -52,9 +52,9 @@ export function sourcePromptState(state: NativeState): NativeState {
       const c = state.cards.find(c => c.controller === b[1] && c.location === b[2] && c.sequence === b[3]);
       if (c) context = `「${c.name}」攻击时`;
     } else if (e.opcode === 112) context = '攻击被无效时';
-    else if (e.opcode === 91) context = b[1] === 0 ? '我方受到伤害时' : '对方受到伤害时';
-    else if (e.opcode === 92) context = b[1] === 0 ? '我方生命值回复时' : '对方生命值回复时';
-    else if (e.opcode === 90) context = b[1] === 0 ? '我方抽卡时' : '对方抽卡时';
+    else if (e.opcode === 91) context = b[1] === viewer ? '我方受到伤害时' : '对方受到伤害时';
+    else if (e.opcode === 92) context = b[1] === viewer ? '我方生命值回复时' : '对方生命值回复时';
+    else if (e.opcode === 90) context = b[1] === viewer ? '我方抽卡时' : '对方抽卡时';
     if (e.opcode === p.opcode) current = b;
   }
   const prefix = valid(context) ? context + '，' : '';
@@ -109,9 +109,11 @@ export function sourcePromptState(state: NativeState): NativeState {
     p.hint = `请选择 ${p.count} 个${p.opcode === 140 ? '种族' : '属性'}。`;
   } else if ([15, 20, 23, 26].includes(p.opcode)) p.hint = valid(selection) ? selection : '请选择卡片';
   else if (p.opcode === 18 || p.opcode === 24) {
+    const target = p.card?.code === selectionId ? p.card : state.cards.find(c => c.code === selectionId);
+    const controller = target?.controller ?? p.player;
     p.hint =
       selectionId >= 10000 && names.has(selectionId)
-        ? `请为${p.player === 0 ? '我方' : '对方'}的「${names.get(selectionId)}」选择位置。`
+        ? `请为${controller === viewer ? '我方' : '对方'}的「${names.get(selectionId)}」选择位置。`
         : valid(selection)
           ? selection
           : sourceDescription(570);
@@ -127,6 +129,7 @@ export function sourceCancelAnswer(p: NativePrompt | null): NativeAnswer | null 
     const decline = p.choices.find(c => c.value < 0);
     return decline ? { value: decline.value } : null;
   }
+  if (p.kind === 'sort' && p.opcode === 25) return { cancel: true };
   // SelectUnselect: the original treats finishable as exitable as well.
   return p.cancelable || (p.opcode === 26 && p.finishable) ? { cancel: true } : null;
 }

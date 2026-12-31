@@ -343,7 +343,7 @@ export class DuelCardRuntime {
         if (this.moves.has(event.id) || this.completed.has(event.id)) return false;
         const card = this.cards.get(event.cardId);
         if (!card || !same(card, event.from)) throw new Error('Stale card move');
-        if (event.position !== undefined && !integer(event.position, 15)) throw new Error('Invalid move position');
+        if (event.position !== undefined && !integer(event.position, event.to.location & CardLocation.Overlay ? 255 : 15)) throw new Error('Invalid move position');
         if (
           event.motion &&
           (!Number.isFinite(event.motion.duration) ||

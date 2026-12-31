@@ -41,7 +41,7 @@ export class PeripheralView {
     // while preserving its authored scale; stands retain their source TRS.
     if (/^[MV]\d/.test(name)) { this.view.root.position.set(0,0,0); this.view.root.quaternion.identity(); }
     const prefab = this.view.prefab as Prefab;
-    this.hasAudioEvents = prefab.original.clips.some(clip =>
+    this.hasAudioEvents = (prefab.original.clips as EventClip[]).some(clip =>
       (clip.events ?? []).some(e => ['PlayAnimationEventSe', 'NewEvent'].includes(e.functionName) && Boolean(e.data)),
     );
     for (let i=0; i<prefab.systems.length; i++) {
@@ -281,7 +281,7 @@ export class PeripheralView {
     // CardModelView already applies cardSceneInputs(scene) to these same uniforms
     // and updates the complete hierarchy after posing. Do each operation once.
     this.skin(true);
-    this.trails.forEach(t => t.update(delta, camera));
+    this.trails.forEach(t => t.update(animationDelta, camera));
   }
   get skinning() { return { gpu: this.skins.filter(s => !!s.gpuBounds).length, cpu: this.skins.filter(s => !s.gpuBounds).length }; }
   get shaderObjects(): THREE.Object3D[] { return this.trails.map(trail => trail.mesh); }
@@ -585,7 +585,7 @@ export class SourceDuelPeripherals {
   }
   update(delta: number, unscaled: number, camera: THREE.Camera, backgroundDelta = delta) {
     if (this.disposed) return;
-    this.clock += delta;
+    this.clock += backgroundDelta;
     this.animationFrame++;
     const stepFar = this.animationThrottle <= 1 || (this.animationFrame % this.animationThrottle === 1);
     let farDelta = delta;
@@ -610,7 +610,7 @@ export class SourceDuelPeripherals {
       this.guides[side]?.update(delta, camera, inputs);
       if (this.matesEnabled) {
         this.premium[side]?.update(delta, unscaled);
-        this.randomDelay[side] -= delta; if (this.randomDelay[side] <= 0) this.mateAction(side, 'Random');
+        this.randomDelay[side] -= backgroundDelta; if (this.randomDelay[side] <= 0) this.mateAction(side, 'Random');
         // These views are children of the field sockets in DuelBGManager;
         // SetBgTimeScale traverses them too. Guide and swap effects are separate roots.
         if (side === 0 || stepFar) {

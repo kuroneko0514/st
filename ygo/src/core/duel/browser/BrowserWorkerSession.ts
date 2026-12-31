@@ -2,7 +2,10 @@
 import { LiveDuel } from './session.mjs';
 import { CoreHost, sha256 } from './core-host.mjs';
 import { Reader, hex, responseBytes, unhex } from './protocol.mjs';
-import type { NativeState, SourceDuelQuery, SourceDuelResponse } from '../NativeDuelClient';
+import { addressKey, visibleCard, type NativeCard, type NativeState, type SourceDuelQuery, type SourceDuelResponse } from '../NativeDuelClient';
+import { nativeDeckKnowledge, updateRevealedCards } from '../NativeDeckKnowledge';
+import { buildLiveCardIndex, canInspectLiveCard, projectDisplayCard } from '../SourceCardReference';
+import { sourceConfirmationVisible, sourceLogConfirmBytes } from '../SourceDuelLogCards';
 import { sourceDuelOrderedState } from '../SourceDuelOrderedEvents';
 import { browserDeck, type BrowserDeck } from './BrowserDeck';
 import type { HistoryCursor, BrowserDuelFirstPlayer, BrowserDuelOpponent, BrowserDuelStart } from './BrowserDuelContract';
@@ -122,11 +125,42 @@ function flipSourceQuery(entry: SourceDuelQuery): SourceDuelQuery {
   };
 }
 
+const promptOpcodes = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 132, 140, 141, 142, 143]);
+
+/** Offsets include the opcode. Each group count precedes its records.
+ * SELECT_CHAIN has two flag bytes before code, TRIBUTE ends in release value. */
+function visitPromptCards(b: Uint8Array, visit: (code: number, gps4: boolean, description?: number) => void) {
+  let at = 2;
+  const group = (stride: number, gps4 = false, effect = false) => {
+    const count = b[at++];
+    if (count === undefined || at + count * stride > b.length) throw Error('Truncated prompt group');
+    for (let i = 0; i < count; i++, at += stride) visit(at, gps4, effect ? at + 7 : undefined);
+  };
+  switch (b[0]) {
+    case 10: group(11, false, true); group(8); break;
+    case 11:
+      for (let i = 0; i < 5; i++) group(7);
+      group(11, false, true);
+      break;
+    case 12: visit(2, true, 10); break;
+    case 15: case 20: at = 5; group(8, b[0] === 15); break;
+    case 16:
+      if (b.length !== 12 + b[2] * 14) throw Error('Invalid SELECT_CHAIN');
+      for (at = 12; at < b.length; at += 14) visit(at + 2, true, at + 10);
+      break;
+    case 21: case 25: group(7); break;
+    case 22: at = 6; group(9); break;
+    case 23: at = 9; group(11); group(11); break;
+    case 26: at = 6; group(8, true); group(8, true); break;
+  }
+}
+
 /** Project the core packets that the shared perspective adapter leaves untouched. */
 function projectSeatPackets<T extends { opcode: number; raw: string }>(message: T): T {
   const { opcode, raw } = message;
-  if (opcode !== 4 && opcode !== 15) return message;
+  if (opcode !== 4 && opcode !== 162 && !promptOpcodes.has(opcode)) return message;
   const bytes = unhex(raw);
+  const flip = (at: number) => { if (bytes[at] <= 1) bytes[at] ^= 1; };
   if (opcode === 4 && (bytes.length === 18 || bytes.length === 19)) {
     const lp = bytes.length - 16;
     // The high nibble carries the player type; seat values use the low nibble.
@@ -136,13 +170,63 @@ function projectSeatPackets<T extends { opcode: number; raw: string }>(message: 
       bytes.copyWithin(offset, offset + 4, offset + 8);
       bytes.set(first, offset + 4);
     }
-  } else if (opcode === 15 && bytes.length === 6 + bytes[5] * 8) {
-    bytes[1] ^= 1;
-    for (let at = 10; at < bytes.length; at += 8) {
-      if (bytes[at] <= 1) bytes[at] ^= 1;
-    }
+  } else if (opcode === 162) {
+    let at = 2;
+    const seatBlock = () => {
+      const start = at;
+      at += 4;
+      for (let i = 0; i < 7; i++) if (bytes[at++]) at += 2;
+      for (let i = 0; i < 8; i++) if (bytes[at++]) at++;
+      at += 6;
+      return bytes.slice(start, at);
+    };
+    const first = seatBlock(), second = seatBlock();
+    if (at + 1 + bytes[at] * 15 !== bytes.length) throw Error('Invalid RELOAD_FIELD');
+    bytes.set(second, 2);
+    bytes.set(first, 2 + second.length);
+    for (at++; at < bytes.length; at += 15) { flip(at + 4); flip(at + 8); }
+  } else if (promptOpcodes.has(opcode)) {
+    // PLACE/DISFIELD masks are relative to the asking player (player ^ bit>>4).
+    flip(opcode === 23 ? 2 : 1);
+    visitPromptCards(bytes, at => flip(at + 4));
   } else return message;
   return { ...message, raw: hex(bytes) };
+}
+
+type FieldEvent = NonNullable<NativeState['fieldEvents']>[number];
+
+/** Preserve packet lengths and event indices so playback and cursor merging
+ * still address the original core boundaries. Never edit the export history. */
+function humanPacket(event: FieldEvent, revealed: ReadonlyMap<string, number>): FieldEvent {
+  const { opcode } = event;
+  if (![31, 33, 39, 50, 54, 90].includes(opcode) && !promptOpcodes.has(opcode)) return event;
+  const b = unhex(event.raw);
+  if (opcode === 31) {
+    const packet = sourceLogConfirmBytes(event);
+    if (sourceConfirmationVisible(opcode, 0, packet)) return event;
+    for (let at = packet.start; at < b.length; at += 7) b.fill(0, at, at + 4);
+  } else if ([33, 39, 90].includes(opcode)) {
+    if (b[1] === 0) return event;
+    for (let at = 3; at < b.length; at += 4)
+      if (opcode !== 90 || !(b[at + 3] & 128)) b.fill(0, at, at + 4);
+  } else if (opcode === 54) {
+    if (b[5] !== 0) b.fill(0, 1, 5);
+  } else if (opcode === 50) {
+    const location = b[10];
+    if (b[9] !== 0 && !(location & (16 | 128)) && (location === 1 || !(b[12] & 5))) b.fill(0, 1, 5);
+  } else {
+    const player = b[opcode === 23 ? 2 : 1];
+    const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    visitPromptCards(b, (at, gps4, description) => {
+      const card = { code: view.getUint32(at, true) & 0x7fffffff, name: '', controller: b[at + 4],
+        location: b[at + 5], sequence: b[at + 6], position: gps4 ? b[at + 7] : undefined };
+      if (card.location === 1 && player === 0 && (opcode === 25 || !card.controller)) return;
+      if (visibleCard(card, 0) || card.location === 16 || revealed.get(addressKey(card)) === card.code) return;
+      b.fill(0, at, at + 4);
+      if (description !== undefined) b.fill(0, description, description + 4);
+    });
+  }
+  return { ...event, raw: hex(b) };
 }
 
 function normalizeOpponent(opponent: BrowserDuelStart['opponent']): BrowserDuelOpponent {
@@ -224,6 +308,7 @@ export class BrowserWorkerSession extends LiveDuel {
   requestedStrategy: string;
   firstPlayer: 'player' | 'opponent';
   opponentName?: string;
+  readonly blindBox: boolean;
   /** True when the opponent goes first (Core seat 0 = opponent, Core seat 1 = player). */
   readonly swapSeats: boolean;
   readonly humanCoreSeat: 0 | 1;
@@ -251,6 +336,7 @@ export class BrowserWorkerSession extends LiveDuel {
     this.options = (5 << 16) | (input.noShuffle ? 0x10 : 0);
     this.requestedStrategy = this.opponent === 'pilot' ? validateStrategySelection(input.strategy) : 'auto';
     this.opponentName = input.opponentName?.trim() || undefined;
+    this.blindBox = input.blindBox === true;
 
     const random = new HostRandom(input.seed);
     this.coreSeed = random.next();
@@ -301,7 +387,9 @@ export class BrowserWorkerSession extends LiveDuel {
         humanSeat: game.humanCoreSeat,
         seed: game.coreSeed,
       });
-      game.host = await CoreHost.create(assets.data, extraScripts ?? {});
+      // The pinned host accepts optional preload scripts in addition to data.
+      const createHost: (data: typeof assets.data, scripts?: typeof extraScripts) => ReturnType<typeof CoreHost.create> = CoreHost.create;
+      game.host = await createHost(assets.data, extraScripts);
       game.duel = game.host.createDuel(game.coreSeed);
       if (extraScripts) {
         for (const scriptName of Object.keys(extraScripts)) {
@@ -420,7 +508,8 @@ export class BrowserWorkerSession extends LiveDuel {
     if (this.opponent !== 'pilot' || !this.pilot) return null;
     const deckLabel = this.pilotMatch?.entry?.displayName
       ?? (this.pilot.tier === 'combo' ? '展开库辅助 · ComboAssisted' : '通用策略 · SharedDefault');
-    const name = this.opponentName ? `${this.opponentName} · ${deckLabel.split(' · ')[0]}` : deckLabel;
+    const name = this.blindBox ? this.opponentName ?? '神秘对手'
+      : this.opponentName ? `${this.opponentName} · ${deckLabel.split(' · ')[0]}` : deckLabel;
     return {
       name,
       decisions: this.aiDecisions,
@@ -626,7 +715,48 @@ export class BrowserWorkerSession extends LiveDuel {
 
   nativeState(from?: HistoryCursor): NativeState {
     if (from && from.viewer !== this.humanCoreSeat) from = undefined;
-    return this.buildNativeState(this.projectedMessages(from?.fieldEvents), from, this.queryViewer());
+    const messages = this.projectedMessages(this.opponent === 'pilot' ? 0 : from?.fieldEvents);
+    const state = this.buildNativeState(messages, from, this.queryViewer());
+    // LiveDuel.decorate replaces the numeric idle effect with catalog text.
+    if (state.prompt?.opcode === 11) {
+      state.prompt.choices.forEach((choice, i) => {
+        const id = this.prompt?.choices[i]?.card?.description;
+        if (typeof id === 'number') choice.descriptionId = id;
+      });
+    }
+    if (this.opponent !== 'pilot') return state;
+
+    // A delta can begin after CONFIRM. Replay the earlier grants without
+    // emitting any of the prefix or using the other seat's private queries.
+    const revealedKnowledge = new Map<string, number>();
+    const history = state.fieldEvents!;
+    const start = from?.fieldEvents ?? 0;
+    const fieldEvents: FieldEvent[] = [];
+    for (const [index, event] of history.entries()) {
+      updateRevealedCards(revealedKnowledge, event, 0);
+      if (index >= start) fieldEvents.push(humanPacket(event, revealedKnowledge));
+    }
+    const deckKnowledge = nativeDeckKnowledge({ ...state, sourceQueries: undefined, sourceResponses: undefined,
+      fieldEvents: history }, 0);
+    const ctx = { viewer: 0, liveIndex: buildLiveCardIndex(state.cards), deckKnowledge, revealedKnowledge };
+    const cards = state.cards.map(card => {
+      if (card.controller === 0 || canInspectLiveCard(card, ctx)) return card;
+      const { controller, location, sequence, position } = card;
+      return { controller, location, sequence, position, code: 0, name: '未公开卡片' };
+    });
+    const prompt = state.prompt;
+    if (prompt) {
+      const project = (c: NativeCard) => c.controller === 0 ? c : projectDisplayCard(c, ctx);
+      for (const key of ['cards', 'selected', 'mandatory'] as const)
+        if (prompt[key]) prompt[key] = prompt[key].map(project);
+      if (prompt.card) prompt.card = project(prompt.card);
+      prompt.choices = prompt.choices.map(choice => {
+        if (!choice.card) return choice;
+        const card = project(choice.card);
+        return card.code ? { ...choice, card } : { value: choice.value, card, label: '未公开卡片' };
+      });
+    }
+    return { ...state, cards, fieldEvents };
   }
 
   async contractExport(format: 'proof' | 'full') {

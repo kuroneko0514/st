@@ -244,7 +244,7 @@ export class SourcePhaseBanner {
   }
   private sound(name: string) {
     const epoch = this.epoch;
-    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch);
+    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch, { scaled: true });
   }
   private sampleRect(tracks: RectTrack[], time: number) {
     for (const track of tracks) {

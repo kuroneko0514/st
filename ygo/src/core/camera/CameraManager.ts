@@ -32,7 +32,7 @@ export class DuelCameraManager {
 
   private motion: {
     kind: 'sequence';
-    startTime: number;
+    clock: { startTime: number } | { elapsedMs: number };
     duration: number;
     startPos: THREE.Vector3;
     endPos: THREE.Vector3;
@@ -218,7 +218,7 @@ export class DuelCameraManager {
   public playAttackSurge(onHit?: () => void): void {
     if (this.viewMode !== CameraViewMode.MasterDuel3D) return;
 
-    this.playFocus(CameraSettings.ATTACK_SURGE_Z, 150, 100, 300, t => Math.sin(t * Math.PI * 0.5), () => {
+    this.playFocus('wall', CameraSettings.ATTACK_SURGE_Z, 150, 100, 300, t => Math.sin(t * Math.PI * 0.5), () => {
       this.shake(true);
       onHit?.();
     });
@@ -231,17 +231,17 @@ export class DuelCameraManager {
   public playConfirmFocus(side: 'near' | 'far', duration = 1200): void {
     if (this.viewMode !== CameraViewMode.MasterDuel3D) return;
 
-    this.playFocus(side === 'near' ? CameraSettings.CONFIRM_NEAR_Z : CameraSettings.CONFIRM_FAR_Z,
+    this.playFocus('duel', side === 'near' ? CameraSettings.CONFIRM_NEAR_Z : CameraSettings.CONFIRM_FAR_Z,
       250, duration, 250, t => 1 - (1 - t) ** 2);
   }
 
-  private playFocus(z: number, approach: number, hold: number, retreat: number,
+  private playFocus(clock: 'wall' | 'duel', z: number, approach: number, hold: number, retreat: number,
     easing: (t: number) => number, onArrival?: () => void): void {
     if (this.disposed) return;
     const look = this.currentLookAt.clone();
     this.motion = {
       kind: 'sequence',
-      startTime: performance.now(),
+      clock: clock === 'wall' ? { startTime: performance.now() } : { elapsedMs: 0 },
       duration: approach,
       startPos: this.currentBasePosition.clone(),
       endPos: new THREE.Vector3(0, 95, z),
@@ -298,7 +298,7 @@ export class DuelCameraManager {
 
     this.motion = {
       kind: 'sequence',
-      startTime: performance.now(),
+      clock: { startTime: performance.now() },
       duration: 1600,
       startPos: introStartPos,
       endPos: endPos,
@@ -340,8 +340,9 @@ export class DuelCameraManager {
       this.currentLookAt.copy(b.look).add(this.currentBasePosition).sub(b.start);
       if (b.time >= hit + 0.6) this.motion = null;
     } else if (motion) {
-      const now = performance.now();
-      const elapsed = Math.max(0, now - motion.startTime);
+      const elapsed = 'elapsedMs' in motion.clock
+        ? (motion.clock.elapsedMs += deltaTime * 1000)
+        : Math.max(0, performance.now() - motion.clock.startTime);
       const progress = Math.min(1, elapsed / motion.duration);
       const eased = motion.easing(progress);
       this.currentBasePosition.lerpVectors(motion.startPos, motion.endPos, eased);
@@ -351,10 +352,10 @@ export class DuelCameraManager {
         const retreat = motion.returnAfter;
         if (retreat) {
           if (motion.arrivedAt === undefined) {
-            motion.arrivedAt = now;
+            motion.arrivedAt = 'elapsedMs' in motion.clock ? motion.duration : elapsed;
             retreat.onArrival?.();
           }
-          const returning = now - motion.arrivedAt - retreat.hold;
+          const returning = elapsed - motion.arrivedAt - retreat.hold;
           if (returning >= 0 && this.motion === motion) {
             const t = Math.min(1, returning / retreat.duration);
             const ease = 1 - (1 - t) ** 2;

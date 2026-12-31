@@ -149,7 +149,7 @@ export class SourceSpecialFinalAttack {
       throw error;
     }
   }
-  private sound(name: string) { const epoch = this.epoch; void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch); }
+  private sound(name: string) { const epoch = this.epoch; void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch, { scaled: true }); }
   private pose(a: Attack) {
     const t = a.time, f = a.family, timing = timings[f], sign = a.card.controller ? -1 : 1;
     const base = new THREE.Vector3(0, sign === 1 ? 0 : 180, 0), face = new THREE.Vector3(0, a.yaw, 0);

@@ -42,7 +42,7 @@
                   :src="resourceImageURL(asset('template/ScaleWrap/Card/Target'))"
                   :style="node('template/ScaleWrap/Card/Target')" alt="当前目标" />
                 <img
-                  v-if="card.code && card.position !== undefined && !(card.position & 5)"
+                  v-if="card.code && !(card.location & 128) && card.position !== undefined && !(card.position & 5)"
                   :src="resourceImageURL(asset('template/ScaleWrap/Card/Back'))"
                   :style="node('template/ScaleWrap/Card/Back')"
                   alt="非公开表示"

@@ -140,13 +140,16 @@ function choosePostReportAction(action: 'standby' | 'close') {
 }
 async function send() {
   const current = selectedReport.value, target = props.target;
-  if (!props.canSend || !current || !target || loading.value || sending.value || sent.value) return;
-  await submitDuelBattleReportDraft(draft.value, async action => {
+  if (disposed || !props.canSend || !current || !target || loading.value || sending.value || sent.value) return;
+  const session = props.state.session, sendRevision = revision, submitted = draft.value;
+  if (current.session !== session) return;
+  await submitDuelBattleReportDraft(submitted, async action => {
     const result = await sendDuelBattleReport(current, action, target);
     console.info('[MDPro3-ST] Battle report delivery confirmed', result);
     return result;
   });
-  if ((draft.value.status === 'sent' || draft.value.status === 'already-sent') && inHostedFrame) {
+  if (disposed || sendRevision !== revision || session !== props.state.session) return;
+  if ((submitted.status === 'sent' || submitted.status === 'already-sent') && inHostedFrame) {
     const mode = readPostReportWindowAction();
     if (mode === 'standby' || mode === 'close') {
       applyPostReportWindowAction(mode);

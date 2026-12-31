@@ -134,8 +134,8 @@ export class DuelScene3D {
       timeScale: this.timeScale,
       playbackSpeed: this.playbackSpeed,
       duelSpeed: this.duelSpeed,
-      effectiveSpeed: this.nativePresentation ? this.duelSpeed : this.playbackSpeed,
-      playbackPaused: this.playbackPaused,
+      effectiveSpeed: this.effectiveDuelRate,
+      playbackPaused: this.presentationPaused,
       bulletTime: this.bulletTime ? { ...this.bulletTime } : null,
     };
   }
@@ -190,15 +190,36 @@ export class DuelScene3D {
   private timeScale = 1.0;
   private playbackSpeed = 1;
   private duelSpeed = 1;
-  private playbackPaused = false;
-  /** OcgCoreUI.OnStop/OnPlay: hold incoming message playback; live animations continue. */
-  public setPlaybackPaused(paused: boolean): void { this.playbackPaused = paused; }
+  private presentationPaused = false;
+  public onPresentationRate?: (timeScale: number) => void;
+  public onRecoveryError?: (error: unknown) => void;
+
+  private get effectiveDuelRate() {
+    return (this.nativePresentation ? this.duelSpeed : this.playbackSpeed) * (this.timeScale ?? 1);
+  }
+
+  private syncDuelRate() {
+    fieldSoundPlayer?.setPlaybackSpeed?.(this.effectiveDuelRate);
+    this.onPresentationRate?.(this.timeScale);
+  }
+
+  public setPlaybackPaused(paused: boolean): void {
+    this.presentationPaused = paused;
+    fieldSoundPlayer?.setPresentationPaused?.(paused);
+  }
+
   /** ReplayAcc and DuelAcc share source handlers but retain independent state. */
   public setPlaybackSpeed(speed: number): void {
-    if (isPositiveTimeScale(speed)) this.playbackSpeed = speed;
+    if (isPositiveTimeScale(speed)) {
+      this.playbackSpeed = speed;
+      if (!this.nativePresentation) this.syncDuelRate();
+    }
   }
   public setDuelSpeed(speed: number): void {
-    if (isPositiveTimeScale(speed)) this.duelSpeed = speed;
+    if (isPositiveTimeScale(speed)) {
+      this.duelSpeed = speed;
+      if (this.nativePresentation) this.syncDuelRate();
+    }
   }
   private bulletTime: { scale: number; duration: number; elapsed: number } | null = null;
   private eventCleanup?: () => void;
@@ -264,13 +285,13 @@ export class DuelScene3D {
       hintPreview: true,
       activationPreview: true,
       effectAudio: (name, isCurrent) => {
-        void fieldSoundPlayer.playSound(name, 1, isCurrent);
+        void fieldSoundPlayer.playSound(name, 1, isCurrent, { clock: 'background' });
       },
       baseURL: `${this.fieldModelLoader.getAssetBasePath().replace(/\/mats$/, '')}/graves`,
     }),
   );
   public readonly cards = new DuelCardRuntime(this.graveSlots, name => {
-    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed);
+    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed, { clock: name === 'SE_DUEL_SELECT' ? 'ui' : 'duel' });
   });
   public readonly messages = new DuelMessageSession(duelCardAPI);
   public readonly cardModels: CardModelRuntime;
@@ -283,7 +304,12 @@ export class DuelScene3D {
   public readonly interactions: SourceDuelInteractions;
   public readonly ready: Promise<void>;
   public initialization: 'loading' | 'ready' | 'failed' = 'loading';
-  public nativePresentation = false;
+  private _nativePresentation = false;
+  public get nativePresentation(): boolean { return this._nativePresentation; }
+  public set nativePresentation(value: boolean) {
+    this._nativePresentation = value;
+    this.syncDuelRate();
+  }
   public onPhaseClick?: () => void;
   public onPresentationStep?: (delta: number) => void;
   get phaseButtonInView() {
@@ -422,9 +448,6 @@ export class DuelScene3D {
     void initKtx2Support(this.renderer);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
-    this.renderer.setSize(w, h);
-    this.lastViewportWidth = w;
-    this.lastViewportHeight = h;
     this.gpuProfile = new DuelGpuProfile(this.renderer.getContext());
     this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
     this.renderer.info.autoReset = false;
@@ -473,6 +496,7 @@ export class DuelScene3D {
       new CardModelLibrary(`${this.fieldModelLoader.getAssetBasePath().replace(/\/mats$/, '')}/cards`),
     );
 
+    this.commitViewport(w, h);
     this.prepareSourceShaders(0, true);
     const gpuSkinning = new URLSearchParams(window.location.search).get('skinning') !== 'cpu';
     this.peripherals = new SourceDuelPeripherals(this.boardGroup, () => this.graveInputs(), new SourcePeripheralLibrary(this.sceneReflection, undefined, undefined, gpuSkinning));
@@ -650,7 +674,6 @@ export class DuelScene3D {
 
     // 8. 事件监听与渲染循环
     this.setupEvents();
-    this.cameraManager.updateAspect(w, h);
     (window as any).__DUEL_SCENE__ = this;
     DuelFieldAPI.getInstance().registerScene(this);
     this.unbindCards = duelCardAPI.bind(this.cards, this.messages, this.cardModels);
@@ -725,15 +748,15 @@ export class DuelScene3D {
     };
 
     this.orchestrator.onPlaySound = (soundName, volume) => {
-      void fieldSoundPlayer.playSound(soundName, volume ?? 1.0);
+      const clock = /^SE_FIELD_MAT/i.test(soundName) ? 'background' : 'duel';
+      void fieldSoundPlayer.playSound(soundName, volume ?? 1.0, undefined, { clock });
     };
 
     this.orchestrator.onInitialize = () => {
       this.timeScale = 1;
       this.bulletTime = null;
-      this.playbackPaused = false;
-      this.playbackSpeed = 1;
-      this.duelSpeed = 1;
+      fieldSoundPlayer?.stopDuelSounds?.();
+      this.syncDuelRate();
       this.duelEffects.clear();
       this.chainSpots.clear();
       this.peripherals.reset();
@@ -1034,16 +1057,18 @@ export class DuelScene3D {
     if (this.disposed || !isPositiveTimeScale(scale) || !isPositiveTimeScale(duration)) return;
     this.timeScale = scale;
     this.bulletTime = { scale, duration, elapsed: 0 };
+    this.syncDuelRate();
   }
 
   private updateBulletTime(scaledDelta: number): void {
     const tween = this.bulletTime;
-    if (!tween) return;
+    if (!tween || scaledDelta <= 0) return;
     tween.elapsed += scaledDelta;
     const progress = Math.min(1, tween.elapsed / tween.duration);
     const weight = progress * progress;
     this.timeScale = tween.scale * (1 - weight) + weight;
     if (progress === 1) this.bulletTime = null;
+    this.syncDuelRate();
   }
 
   private setupLights(): void {
@@ -1650,12 +1675,38 @@ export class DuelScene3D {
     return this.cameraManager;
   }
 
+  private commitViewport(width: number, height: number) {
+    this.renderer.setSize(width, height);
+    this.cameraManager.updateAspect(width, height);
+    this.cardModels.hand.setViewport(height);
+    this.lastViewportWidth = width;
+    this.lastViewportHeight = height;
+  }
+
   private setupEvents(): void {
     const el = this.container;
-    this.cardModels.hand.setViewport(el.clientHeight || window.innerHeight);
-
-    const onPointerMove = (e: MouseEvent) => {
-      if (e.type === 'mousedown' && e.button === 0 && this.cinematics.skipSummon()) return;
+    const hand = this.cardModels.hand;
+    const previousTouchAction = el.style.touchAction;
+    el.style.touchAction = 'pan-y';
+    let pointer: number | undefined;
+    const releasePointer = () => {
+      const id = pointer;
+      pointer = undefined;
+      if (id !== undefined && el.hasPointerCapture?.(id)) el.releasePointerCapture(id);
+    };
+    const cancelPointer = (event?: PointerEvent) => {
+      if (event && event.pointerId !== pointer) return;
+      releasePointer();
+      hand.cancel();
+    };
+    this.cancelHandPointer = cancelPointer;
+    const onPointerMove = (e: PointerEvent) => {
+      if (!e.isPrimary || (pointer !== undefined && e.pointerId !== pointer)) return;
+      if (e.type === 'pointerup' && pointer === e.pointerId) {
+        hand.end(e.clientX);
+        releasePointer();
+      }
+      if (e.type === 'pointerdown' && e.button === 0 && this.cinematics.skipSummon()) return;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
 
@@ -1664,7 +1715,7 @@ export class DuelScene3D {
 
       this.mouse.x = x;
       this.mouse.y = y;
-      if (e.type === 'mousemove' && this.cardModels.hand.layout.pressing) {
+      if (e.type === 'pointermove' && pointer === e.pointerId && hand.layout.pressing) {
         const dragging = this.cardModels.hand.layout.isDragging;
         this.cardModels.hand.move(e.clientX);
         if (this.cardModels.hand.layout.isDragging) {
@@ -1677,8 +1728,13 @@ export class DuelScene3D {
       // 严格 1:1 对齐 MDPro3.UserInput.UpdateHoverObject: 仅进行屏幕射线检测拾取，摄像机绝对刚性静止
       this.raycaster.setFromCamera(this.mouse, this.camera);
       const card = this.cardModels.pick(this.raycaster);
-      if (e.type === 'mousedown' && e.button === 0) this.cardModels.hand.begin(card, e.clientX);
-      if (e.type === 'mouseup' && e.button === 0) this.cardModels.hand.end(e.clientX);
+      if (e.type === 'pointerdown' && e.button === 0) {
+        hand.layout.setViewer(this.nativePresentation ? this.cinematics.tossViewer : 0);
+        if (hand.begin(card, e.clientX)) {
+          pointer = e.pointerId;
+          el.setPointerCapture?.(pointer);
+        }
+      }
       if (card) this.cardModels.hand.reveal(card.controller);
       this.confirmations.select(card);
       this.cardModels.hand.hover(card?.location === 2 ? card.id : null);
@@ -1798,30 +1854,13 @@ export class DuelScene3D {
         }
         return;
       }
-      if (!sizeChanged) return;
-      this.lastViewportWidth = w;
-      this.lastViewportHeight = h;
-      if (!this.contextLost) this.renderer.setSize(w, h);
+      if (!sizeChanged || this.contextLost) return;
+      this.commitViewport(w, h);
       this.invalidateFieldCaptures();
-      this.cameraManager.updateAspect(w, h);
-      this.cardModels.hand.setViewport(h);
     };
     const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => onResize()) : undefined;
     resizeObserver?.observe(el);
-    const onOutsideMove = (event: MouseEvent) => {
-      if (this.cardModels.hand.layout.pressing && !el.contains(event.target as Node)) {
-        const dragging = this.cardModels.hand.layout.isDragging;
-        this.cardModels.hand.move(event.clientX);
-        if (!dragging && this.cardModels.hand.layout.isDragging) {
-          this.onCardDismiss?.();
-          this.confirmations.select(null);
-        }
-      }
-    };
-    const onRelease = (event: MouseEvent) => {
-      if (event.button === 0) this.cardModels.hand.end(event.clientX);
-    };
-    const onBlur = () => this.cardModels.hand.cancel();
+    const onBlur = () => cancelPointer();
     const onLeave = () => {
       this.cardModels.hand.hover(null);
       this.interactions.hover(null);
@@ -1837,6 +1876,7 @@ export class DuelScene3D {
       const hidden = typeof document !== 'undefined' && Boolean(document.hidden);
       if (hidden === this.pageHidden) return;
       this.pageHidden = hidden;
+      if (hidden) cancelPointer();
       if (!hidden && this.hostVisible) this.resetFrameClockAfterHidden();
     };
     const onHostMessage = (event: MessageEvent) => {
@@ -1848,31 +1888,33 @@ export class DuelScene3D {
       }
     };
 
-    el.addEventListener('mousemove', onPointerMove);
-    el.addEventListener('mousedown', onPointerMove);
-    el.addEventListener('mouseup', onPointerMove);
-    el.addEventListener('mouseleave', onLeave);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerdown', onPointerMove);
+    el.addEventListener('pointerup', onPointerMove);
+    el.addEventListener('pointerleave', onLeave);
     el.addEventListener('click', onClick);
     window.addEventListener('resize', onResize);
-    window.addEventListener('mousemove', onOutsideMove);
-    window.addEventListener('mouseup', onRelease);
+    el.addEventListener('pointercancel', cancelPointer);
+    el.addEventListener('lostpointercapture', cancelPointer);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('message', onHostMessage);
     this.eventCleanup = () => {
-      el.removeEventListener('mousemove', onPointerMove);
-      el.removeEventListener('mousedown', onPointerMove);
-      el.removeEventListener('mouseup', onPointerMove);
-      el.removeEventListener('mouseleave', onLeave);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerdown', onPointerMove);
+      el.removeEventListener('pointerup', onPointerMove);
+      el.removeEventListener('pointerleave', onLeave);
       el.removeEventListener('click', onClick);
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('mousemove', onOutsideMove);
-      window.removeEventListener('mouseup', onRelease);
+      el.removeEventListener('pointercancel', cancelPointer);
+      el.removeEventListener('lostpointercapture', cancelPointer);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('message', onHostMessage);
       resizeObserver?.disconnect();
-      this.cardModels.hand.cancel();
+      cancelPointer();
+      this.cancelHandPointer = undefined;
+      el.style.touchAction = previousTouchAction;
     };
   }
 
@@ -1880,6 +1922,9 @@ export class DuelScene3D {
     const next = Boolean(visible);
     if (next === this.hostVisible) return;
     this.hostVisible = next;
+    if (!next) this.cancelHandPointer?.();
+    fieldBgmPlayer.setHostVisible(next);
+    fieldSoundPlayer.setHostVisible(next);
     if (next && !this.pageHidden) this.resetFrameClockAfterHidden();
   }
 
@@ -1889,8 +1934,12 @@ export class DuelScene3D {
     this.drsLastAdjustAt = this.lastTime;
   }
 
+  private cancelHandPointer?: () => void;
+
   /** Session/viewer/resync boundary: UI owner calls before presenting the new frame. */
   public resetHandInteraction(): void {
+    this.cancelHandPointer?.();
+    this.cardModels.hand.layout.setViewer(this.nativePresentation ? this.cinematics.tossViewer : 0);
     this.cardModels.hand.reset();
   }
 
@@ -2110,6 +2159,7 @@ export class DuelScene3D {
   private async withContext<T>(run: (generation: number) => Promise<T>): Promise<T> {
     for (;;) {
       while (this.contextBarrier) await this.contextBarrier;
+      if (this.recoveryError) throw Error(this.recoveryError);
       if (this.disposed || this.contextLost || this.initialization === 'failed') throw Error('场景上下文不可用');
       const generation = this.contextGeneration;
       try {
@@ -2124,13 +2174,13 @@ export class DuelScene3D {
   private onContextLost = (event: Event) => this.pauseContext(event);
   private pauseContext(event: Event) {
     event.preventDefault();
-    if (this.disposed) return;
+    if (this.disposed || this.recoveryError) return;
     this.contextGeneration++;
     this.reflectedCutinPrograms = new WeakSet();
-    if (this.contextBarrier) return;
+    if (this.contextBarrier && this.contextLost) return;
     this.contextLost = true;
     this.recovering = true;
-    this.contextBarrier = new Promise<void>(resolve => { this.resumeContext = resolve; });
+    this.contextBarrier ??= new Promise<void>(resolve => { this.resumeContext = resolve; });
     this.gpuProfile.dispose();
     this.shaderWarmup.dispose();
     this.cinematicWarmup.dispose();
@@ -2148,11 +2198,12 @@ export class DuelScene3D {
 
   private onContextRestored = () => { void this.restoreContext(); };
   private async restoreContext() {
-    if (this.disposed || !this.contextLost) return;
+    if (this.disposed || !this.contextLost || this.recoveryError) return;
     const generation = this.contextGeneration;
     const current = () => !this.disposed && generation === this.contextGeneration;
     try {
       await initKtx2Support(this.renderer);
+      if (!current()) return;
       await restoreResourceTextures(current);
       if (!current()) return;
       this.shaderWarmup = new SourceDuelShaderWarmup();
@@ -2162,20 +2213,23 @@ export class DuelScene3D {
       this.renderer.setTransparentSort(sourceChainSpotTransparentSort);
       this.pendingPixelRatio = null;
       this.pendingResize = null;
+      this.contextLost = false;
       this.applyPixelRatioBounds(false);
       const rw = this.container.clientWidth || window.innerWidth;
       const rh = this.container.clientHeight || window.innerHeight;
-      this.lastViewportWidth = rw;
-      this.lastViewportHeight = rh;
-      this.renderer.setSize(rw, rh);
-      this.contextLost = false;
+      this.commitViewport(rw, rh);
       this.invalidateFieldCaptures();
-      this.unblockContext();
       this.prepareSourceShaders(0, true);
-      // An interrupted initial warmup retries through withContext itself.
-      if (this.initialization === 'ready') await this.prepareSceneShaders(generation);
-      else await this.ready;
-      if (!current()) return;
+      if (this.initialization === 'ready') {
+        await this.prepareSceneShaders(generation);
+        if (!current()) return;
+        this.unblockContext();
+      } else {
+        // Initial shader warmup itself waits on this barrier.
+        this.unblockContext();
+        await this.ready;
+        if (!current()) return;
+      }
       if (this.restoreCinematics) await this.warmCinematics();
       if (!current()) return;
       this.lastTime = performance.now();
@@ -2183,10 +2237,13 @@ export class DuelScene3D {
       this.recovering = false;
     } catch (error) {
       if (!current()) return;
-      this.recoveryError = String(error);
+      this.recoveryError = 'WebGL 恢复失败：' + String(error);
+      this.contextGeneration++;
+      this.recovering = false;
       this.contextLost = true;
       this.unblockContext();
       console.error('[DuelScene3D] WebGL 恢复失败，对局已暂停', error);
+      this.onRecoveryError?.(error);
     }
   }
 
@@ -2227,7 +2284,8 @@ export class DuelScene3D {
 
     const loop = (currentTime: number) => {
       if (this.disposed) return;
-      if (this.recovering || this.pageHidden || !this.hostVisible) {
+      if (this.recoveryError) return;
+      if (this.recovering || this.contextLost || this.pageHidden || !this.hostVisible) {
         this.wasRenderSuspended = true;
         if (!this.disposed) this.animationFrameId = requestAnimationFrame(loop);
         return;
@@ -2260,11 +2318,7 @@ export class DuelScene3D {
           surfaceChanged = true;
         }
         if (nextSize && (nextSize.width !== this.lastViewportWidth || nextSize.height !== this.lastViewportHeight)) {
-          this.lastViewportWidth = nextSize.width;
-          this.lastViewportHeight = nextSize.height;
-          this.renderer.setSize(nextSize.width, nextSize.height);
-          this.cameraManager.updateAspect(nextSize.width, nextSize.height);
-          this.cardModels.hand.setViewport(nextSize.height);
+          this.commitViewport(nextSize.width, nextSize.height);
           surfaceChanged = true;
         }
         if (surfaceChanged) this.invalidateFieldCaptures();
@@ -2276,18 +2330,21 @@ export class DuelScene3D {
       // The first RAF timestamp can precede performance.now() at registration.
       const unscaledDelta = Math.max(0, currentTime - this.lastTime) / 1000;
       const speed = this.nativePresentation ? this.duelSpeed : this.playbackSpeed;
-      const { delta, backgroundDelta: fieldDelta } = sourceDuelFrame(unscaledDelta, this.timeScale, speed);
+      const frame = sourceDuelFrame(unscaledDelta, this.presentationPaused ? 1 : this.timeScale, speed);
+      const duelDelta = this.presentationPaused ? 0 : frame.delta;
+      const fieldDelta = frame.backgroundDelta;
       this.lastTime = currentTime;
-      this.updateBulletTime(delta);
+      fieldSoundPlayer?.advanceDuelClock?.(duelDelta);
+      this.updateBulletTime(duelDelta);
 
       // 更新摄像机插值、视差与震屏
-      this.cameraManager.update(delta);
+      this.cameraManager.update(duelDelta);
       this.cachedInputs = undefined;
 
       // 天球穹顶跟随摄像机水平移动，并进行微速恒星自转（保证视线始终在天幕内，杜绝死黑穿帮）
       if (this.celestialSphere) {
         this.celestialSphere.position.set(this.camera.position.x, 0, this.camera.position.z);
-        this.celestialSphere.rotation.y += delta * 0.003;
+        this.celestialSphere.rotation.y += fieldDelta * 0.003;
       }
 
       // 更新所有格子 Shader Uniforms (脉冲呼吸)
@@ -2297,7 +2354,7 @@ export class DuelScene3D {
       });
 
       // 更新材质自身声明的动态效果
-      this.updateDynamicMaterials(delta);
+      this.updateDynamicMaterials(fieldDelta);
       if (this.nearFieldGroup) this.fieldModelLoader.updateOriginal(this.nearFieldGroup, fieldDelta, this.camera);
       if (this.farFieldGroup) {
         const farInterval =
@@ -2318,10 +2375,10 @@ export class DuelScene3D {
           }
         }
       }
-      this.peripherals.update(delta, unscaledDelta, this.camera, fieldDelta);
+      this.peripherals.update(duelDelta, unscaledDelta, this.camera, fieldDelta);
       this.frameProfile.phase('fields');
       const simulate = (step: number) => {
-        if (this.nativePresentation && !this.playbackPaused) this.onPresentationStep?.(step);
+        if (this.nativePresentation && !this.presentationPaused) this.onPresentationStep?.(step);
         this.frameProfile.phase('playback');
         this.cardModels.update(this.nativePresentation || !this.messages.isPaused ? step : 0);
         this.frameProfile.phase('cards');
@@ -2331,22 +2388,23 @@ export class DuelScene3D {
         this.duelEffects.update(step, this.camera);
         this.chainSpots.update(step, this.camera);
         this.cinematics.update(step);
-        this.interactions.update(step / speed, this.camera);
+        const backgroundStep = this.presentationPaused ? fieldDelta : step / speed;
+        this.interactions.update(backgroundStep, this.camera);
         this.confirmations.update(step, this.camera);
         this.frameProfile.phase('effects');
         if (this.graveSlots.current('near') || this.graveSlots.current('far')) {
           const inputs = this.graveInputs();
-          this.graveSlots.current('near')?.update(inputs, step, this.camera, step / speed);
-          this.graveSlots.current('far')?.update(inputs, step, this.camera, step / speed);
+          this.graveSlots.current('near')?.update(inputs, step, this.camera, backgroundStep);
+          this.graveSlots.current('far')?.update(inputs, step, this.camera, backgroundStep);
         }
         this.frameProfile.phase('graves');
       };
       // Do not consume a replay while its actual card geometry is loading.
-      if (this.cardModels.isReady) this.messages.advance(delta, simulate);
-      else simulate(delta);
+      if (!this.presentationPaused && this.cardModels.isReady) this.messages.advance(duelDelta, simulate);
+      else simulate(duelDelta);
       // Offscreen shadow/opaque/depth passes run strictly once per rendered frame,
       // decoupled from message timeline substeps.
-      this.prepareSourceShaders(delta);
+      this.prepareSourceShaders(duelDelta);
       this.cardModels.updateScene(this.graveInputs());
       this.frameProfile.phase('sceneInputs');
 
@@ -2367,9 +2425,12 @@ export class DuelScene3D {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.animationFrameId) {
+    fieldSoundPlayer?.stopDuelSounds?.();
+    fieldSoundPlayer?.setPresentationPaused?.(false);
+    fieldSoundPlayer?.setPlaybackSpeed?.(1);
+    if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = 0;
+      this.animationFrameId = null;
     }
     try {
       this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);

@@ -11,7 +11,7 @@ export class SourceShuffleSounds {
     for (const group of this.groups) {
       group.time += delta;
       while (group.next < source.sounds.length && source.sounds[group.next].at <= group.time + 1e-9)
-        void fieldSoundPlayer.playSound(source.sounds[group.next++].name, 1, () => this.epoch === epoch);
+        void fieldSoundPlayer.playSound(source.sounds[group.next++].name, 1, () => this.epoch === epoch, { scaled: true });
     }
     this.groups = this.groups.filter(g => g.next < source.sounds.length);
   }

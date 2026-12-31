@@ -46,6 +46,7 @@
           :root="root"
           :stop="lifePreviewStop"
           :change="state?.lifeChange"
+          :speed="accelerating ? (accelerationSpeed ?? 2) : 1"
         />
       </div>
       <button
@@ -499,7 +500,7 @@
             :style="
               chainEffectOptions || prompt.opcode === 14 || prompt.kind === 'bits'
                 ? {
-                    height: `calc(${Math.min(800, (prompt.kind === 'bits' ? 175 : pileSelection && chainEffectOptions ? 140 : 75) + (chainEffectOptions ? (chainSelectedGroup?.effects.length ?? 0) : prompt.choices.length) * 90)}px * var(--u))`,
+                    height: `calc(${Math.min(800, (prompt.kind === 'bits' ? 175 : chainEffectOptions ? 140 : 75) + (chainEffectOptions ? (chainSelectedGroup?.effects.length ?? 0) : prompt.choices.length) * 90)}px * var(--u))`,
                   }
                 : popupCardCount
                   ? {
@@ -583,8 +584,8 @@
                 >
                   {{ choice.effect || choice.label }}
                 </SourceEffectChoice>
-                <div v-if="pileSelection?.kind === 'activate'" class="source-confirm-row source-pile-back">
-                  <button type="button" @click="backToPileCards">返回卡片列表</button>
+                <div v-if="pileSelection?.kind === 'activate' || prompt.opcode === 16" class="source-confirm-row source-pile-back">
+                  <button type="button" @click="backToPileCards">返回选卡</button>
                 </div>
               </div>
               <div v-else-if="prompt.opcode === 14" class="source-choice-list">
@@ -634,7 +635,7 @@
                 <div class="source-card-strip">
                   <div
                     v-for="({ card, index: i, locked }, slot) in selectionEntries"
-                    :key="prompt.id + ':' + addressKey(card)"
+                    :key="prompt.id + ':' + slot + ':' + addressKey(card)"
                     class="source-candidate"
                   >
                     <SourceSelectCardItem
@@ -650,7 +651,7 @@
                       :group-end="!sameGroup(card, selectionEntries[slot + 1]?.card)"
                       :unavailable="selectionLimited(i)"
                       @preview="emit('preview', card)"
-                      @select-start="emit('select-start', $event)"
+                      @select-start="card.location !== 1 || prompt.opcode === 25 ? emit('select-start', $event) : undefined"
                       @choose="i >= 0 && chooseCandidate(card, i)"
                     />
                     <label v-if="prompt.kind === 'counters'"
@@ -776,7 +777,8 @@ import {
   selectionMonsterStats,
 } from '../core/duel/SourceDuelPresentation';
 import SourceCardPicture from './SourceCardPicture.vue';
-import { nativeDeckKnowledge } from '../core/duel/NativeDeckKnowledge';
+import { buildLiveCardIndex, canInspectLiveCard, projectDisplayCard } from '../core/duel/SourceCardReference';
+import { nativeDeckKnowledge, nativeRevealedCards } from '../core/duel/NativeDeckKnowledge';
 import { nativeCardHints } from '../core/duel/SourceCardHints';
 import { NativeCardRelations } from '../core/duel/NativeCardRelations';
 import { nativeAttachedEffects, attachedEffectCards } from '../core/duel/SourceAttachedEffects';
@@ -920,15 +922,21 @@ const menu = ref(false),
 const prompt = computed(() => {
   const p = props.state?.prompt;
   if (!p) return null;
-  const hidden = p.card && !canInspect(p.card);
+  const card = p.card && displayCard(p.card);
+  const hidden = card && !card.code;
   return {
     ...p,
-    card: p.card ? displayCard(p.card) : p.card,
+    card,
+    cards: p.cards?.map(displayCard),
+    selected: p.selected?.map(displayCard),
+    mandatory: p.mandatory?.map(displayCard),
     hint: hidden ? '未公开卡片' : p.hint,
     choices: (p.choices ?? []).map((choice, index) => {
-      if (choice.card && !canInspect(choice.card))
-        return { ...choice, card: displayCard(choice.card), label: '未公开卡片', effect: '' };
-      if (hidden && !choice.card && choice.effect)
+      if (choice.card) {
+        const card = displayCard(choice.card);
+        return card.code ? { ...choice, card } : { ...choice, card, label: '未公开卡片', effect: '' };
+      }
+      if (hidden && choice.effect)
         return { ...choice, label: `选项 ${index + 1}`, effect: '' };
       return choice;
     }),
@@ -962,29 +970,36 @@ function closePileSelection() {
   popupHidden.value = false;
 }
 function canInspect(card: NativeCard) {
-  if (!Number.isSafeInteger(card.code) || card.code <= 0) return false;
-  if (card.location === 0 || (card.location & (128 | 2048))) return true;
-  if (card.location === 1) return deckKnowledge.value.get(addressKey(card)) === card.code;
-  return visibleCard(card, viewerSeat.value);
+  if (typeof canInspectLiveCard === 'function') return canInspectLiveCard(card, displayContext.value);
+  // Without a frame resolver, grant only visibility proven by the reference itself.
+  return Number.isSafeInteger(card.code) && card.code > 0 && visibleCard(card, viewerSeat.value);
 }
+const liveIndex = computed(() => buildLiveCardIndex(props.state?.cards ?? []));
+const revealedKnowledge = computed(() => props.state?.fieldEvents?.length
+  ? nativeRevealedCards(props.state, viewerSeat.value) : undefined);
+const displayContext = computed(() => ({
+  viewer: viewerSeat.value,
+  liveIndex: liveIndex.value,
+  prompt: props.state?.prompt,
+  get revealedKnowledge() { return revealedKnowledge.value; },
+  get deckKnowledge() { return deckKnowledge.value; },
+  catalog: cardCatalog.value,
+}));
 function displayCard(card: NativeCard): NativeCard {
-  if (canInspect(card)) {
-    const origin = cardCatalog.value.get(card.code);
-    if (origin && (!card.name || !card.description)) {
-      return { ...card, name: card.name || origin.name, description: card.description || origin.desc };
-    }
-    return card;
-  }
-  const { controller, location, sequence, position, available } = card;
-  return { controller, location, sequence, position, available, code: 0, name: '未公开卡片' };
+  if (typeof projectDisplayCard === 'function') return projectDisplayCard(card, displayContext.value);
+  if (canInspect(card)) return card;
+  const { controller, location, sequence, position } = card;
+  return { controller, location, sequence, position, code: 0, name: '未公开卡片' };
 }
 const canPreview = computed(() => {
   const card = props.preview;
   if (!card || !canInspect(card)) return false;
   // A field preview may outlive the snapshot that opened it. Log entries are historical.
-  if (toRaw(card) === logPreview.value || ![4, 8, 32, 64].includes(card.location)) return true;
-  const current = props.state?.cards.find(c => addressKey(c) === addressKey(card));
-  return !current || (current.code === card.code && canInspect(current));
+  if (toRaw(card) === logPreview.value || ![2, 4, 8, 32, 64].includes(card.location)) return true;
+  const current = typeof buildLiveCardIndex === 'function'
+    ? liveIndex.value.get(addressKey(card))
+    : props.state?.cards.find(c => addressKey(c) === addressKey(card));
+  return current ? current.code === card.code && canInspect(current) : !props.state?.session;
 });
 const drawerCards = computed(() => props.knownCards
   .filter((c: NativeCard) => canInspect(c) && (!props.cantCheckGrave || c.location !== 16))
@@ -1014,7 +1029,7 @@ function openCardInfo() {
   restoreLogAfterList = restoreLogAfterAttached = false;
   showCards.value = showAttached.value = false;
   emit('close-list');
-  fullInfo.value = { ...props.preview };
+  fullInfo.value = { ...displayCard(props.preview) };
 }
 watch([() => props.state?.session, () => props.viewer, () => props.showSetup, canPreview, () => props.preview?.code], () => {
   fullInfo.value = null;
@@ -1210,15 +1225,18 @@ watch(
 // CardListItem.OnClick opens only CardDescription; pile actions belong to the zone.
 const allActions = computed(() => {
   if (logPreview.value || props.preview?.location === 0 || (props.listZone && props.preview?.location === props.listZone.location && props.preview.controller === props.listZone.controller)) return [];
+  const preview = props.preview;
+  if (!preview || (preview.code && !canPreview.value)) return [];
   const p = prompt.value, index = props.fieldCandidate, card = index == null ? undefined : props.candidates[index];
   if (sourceFieldSelection(p)) {
-    if (!p || index == null || !card || !props.preview || addressKey(card) !== addressKey(props.preview)) return [];
+    if (!p || index == null || !card || addressKey(card) !== addressKey(preview)
+      || displayCard(card).code !== preview.code) return [];
     const available = p.kind === 'counters'
       ? props.counters.reduce((a: number, b: number) => a + b, 0) < (p.count ?? 0) && (props.counters[index] ?? 0) < (card.available ?? 0)
       : !selectionUnavailable(index);
     return available ? [{ value: -3, label: '选择', card }] : [];
   }
-  return cardChoices(p, props.preview).map(c => ({
+  return cardChoices(p, preview).filter(c => c.card?.code === preview.code).map(c => ({
       ...c,
       label: prompt.value ? pendulumCommandLabel(commandSkin(prompt.value, c.value, props.preview ?? undefined,
         cardCatalog.value.get(props.preview?.code ?? 0))) ?? c.label : c.label,
@@ -1251,7 +1269,7 @@ function closeCardActions() {
 }
 function chooseAction(value: number) {
   const p = prompt.value;
-  if (!p || props.busy) return;
+  if (!p || props.busy || !allActions.value.some(c => c.value === value)) return;
   if (value === -3 && fieldSelection.value && props.fieldCandidate != null) {
     emit('field-select', props.fieldCandidate);
     return;
@@ -1261,7 +1279,10 @@ function chooseAction(value: number) {
   else sendAnswer({ value });
 }
 function chooseActionEffect(value: number) {
+  const current = actionEffects.value.find(c => c.value === value)?.card;
   actionEffects.value = [];
+  if (!current || !allActions.value.some(c => c.value === value && c.card?.code === current.code
+    && addressKey(c.card) === addressKey(current))) return;
   sendAnswer({ value });
 }
 const promptModal = ref<HTMLElement | null>(null);
@@ -1292,16 +1313,25 @@ function fitHeading() {
   const fit = layout.value?.nodes['PopupDuelSelectCard/Window/Base/front/Top/Title']?.fontFit;
   if (promptHeading.value?.isConnected && fit) fitSourceText(promptHeading.value, fit, unit.value);
 }
-const selectionEntries = computed(() => [
-  ...(prompt.value?.mandatory ?? [])
-    .filter((c: NativeCard) => !props.candidates.some((a: NativeCard) => addressKey(a) === addressKey(c)))
-    .map((card: NativeCard) => ({ card: displayCard(card), index: -1, locked: true })),
-  ...props.candidates.map((card: NativeCard, index: number) => ({
-    card: displayCard(card),
-    index,
-    locked: !!prompt.value?.mandatory?.some((c: NativeCard) => addressKey(c) === addressKey(card)),
-  })),
-]);
+// A 3D hit on a confirmed set card can arrive as an anonymous address.
+watch(() => [props.fieldCandidate, props.preview] as const, ([index, preview]) => {
+  if (index == null || !preview || preview.code || logPreview.value) return;
+  const candidate = props.candidates[index];
+  if (!candidate || addressKey(candidate) !== addressKey(preview)) return;
+  const projected = displayCard(candidate);
+  if (projected.code) emit('preview', projected);
+});
+const selectionEntries = computed(() => {
+  const candidates = props.candidates.map(displayCard);
+  const mandatory = prompt.value?.mandatory ?? [];
+  // PLAYER_NONE material references can collide across different hosts.
+  const matches = (a: NativeCard, b: NativeCard) => a.controller <= 1 && addressKey(a) === addressKey(b);
+  return [
+    ...mandatory.filter(c => !candidates.some(a => matches(a, c)))
+      .map(card => ({ card, index: -1, locked: true })),
+    ...candidates.map((card, index) => ({ card, index, locked: mandatory.some(c => matches(card, c)) })),
+  ];
+});
 const sameGroup = (a: NativeCard, b?: NativeCard) => !!b && a.controller === b.controller && a.location === b.location;
 const popupHeading = computed(() => {
   const p = prompt.value;
@@ -1355,7 +1385,7 @@ function confirmChainCard() {
   else chainEffectOptions.value = true;
 }
 function backToPileCards() {
-  if (!chainEffectOptions.value || pileSelection.value?.kind !== 'activate') return false;
+  if (!chainEffectOptions.value || (pileSelection.value?.kind !== 'activate' && prompt.value?.opcode !== 16)) return false;
   chainEffectOptions.value = false;
   chainClickTime = -Infinity;
   void fieldSoundPlayer.playSound('SE_DUEL_CANCEL');

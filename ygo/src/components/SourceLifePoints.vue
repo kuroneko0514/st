@@ -23,14 +23,14 @@
 </template>
 <script setup lang="ts">
 import { assetStyles } from '../core/resources/ResourceConfig';
-import { ref, watch, onBeforeUnmount, type CSSProperties } from 'vue';
+import { ref, watch, computed, inject, reactive, toRefs, onBeforeUnmount, type CSSProperties } from 'vue';
 import { gsap } from 'gsap';
 import layout from '../../assets/duel-ui/layout.json';
 import { lifePointPose, lpChangeDuration, displayLifePoints } from '../core/duel/SourceLifePointMotion';
 import { fieldSoundPlayer } from '../core/audio/FieldSoundPlayer';
 import type { NativeLifeChange } from '../core/duel/NativeDuelClient';
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{
+const input = defineProps<{
   value: number;
   session: string;
   side: number; // visual side, 0 is local
@@ -39,14 +39,26 @@ const props = defineProps<{
   root: HTMLElement | null;
   stop?: number;
   change?: NativeLifeChange;
+  speed?: number;
+  paused?: boolean;
+  presentationPaused?: boolean;
+  timeScale?: number;
 }>();
-type Entry = { id: number; from: number; to: number; time: number; sounded: boolean };
+// Native message dispatch is normally paused. Only the presentation clock holds LP.
+const clock = inject<{ presentationPaused: boolean; timeScale: number }>('duelPresentation');
+const props = reactive({
+  ...toRefs(input),
+  presentationPaused: computed(() => input.presentationPaused ?? clock?.presentationPaused ?? false),
+  timeScale: computed(() => input.timeScale ?? clock?.timeScale ?? 1),
+});
+type Entry = { countFrom: number; id: number; from: number; to: number; time: number; sounded: boolean };
 const entries = ref<Entry[]>([]),
   display = ref(displayLifePoints(props.value)),
   lpScale = ref(1),
   lpColor = ref('white');
 let tween: gsap.core.Tween | undefined;
 let sequence = 0;
+const pending: NativeLifeChange[] = [];
 const pose = (e: Entry) =>
   lifePointPose(e.time, props.side, (props.root?.clientWidth ?? 1920) / props.unit, e.from, e.to);
 const color = (e: Entry) => (e.to < e.from ? [255, 0, 0] : [0, 178.5, 255]);
@@ -65,13 +77,22 @@ function popupStyle(e: Entry): CSSProperties {
     WebkitTextStroke: `${((_OutlineWidth * _ScaleRatioA * _GradientScale * p.fontSize) / layout.lpText.pointSize) * props.unit}px black`,
   };
 }
+function effectiveSpeed() {
+  if (props.presentationPaused) return 0;
+  const speed = typeof props.speed === 'number' && Number.isFinite(props.speed) && props.speed > 0 ? props.speed : 1;
+  return speed * (props.timeScale ?? 1);
+}
 function clear() {
+  pending.length = 0;
   tween?.kill();
   tween = undefined;
   entries.value = [];
   lpScale.value = 1;
   lpColor.value = 'white';
 }
+watch(effectiveSpeed, () => {
+  tween?.timeScale?.(effectiveSpeed());
+});
 watch(
   () => [props.session, props.value, props.change?.id, props.player ?? props.side] as const,
   ([session, value, changeId, player], previous) => {
@@ -87,43 +108,55 @@ watch(
       }
       return;
     }
-    clear();
-    display.value = displayLifePoints(props.change.from);
-    const entry: Entry = { id: ++sequence, from: props.change.from, to: props.change.to, time: 0, sounded: false };
-    entries.value.push(entry);
-    const target = entries.value.at(-1)!;
-    // SE_COST_DAMAGE belongs to FieldOrchestrator; this component owns LP counting sounds.
-    tween = gsap.to(target, {
-      time: props.stop ?? lpChangeDuration,
-      duration: props.stop ?? lpChangeDuration,
-      ease: 'none',
-      onUpdate: () => {
-        if (entries.value[0] !== target) return;
-        const p = pose(target);
-        if (!p.countStarted) return;
-        display.value = p.life;
-        lpScale.value = p.lpScale;
-        lpColor.value = `rgb(${color(target).map(c => 255 + (c - 255) * p.tint).join(',')})`;
-        if (!target.sounded) {
-          target.sounded = true;
-          void fieldSoundPlayer.playSound(
-            `SE_LP_${entry.to < entry.from ? 'COUNT' : 'RECOVERY'}_${props.side ? 'RIVAL' : 'PLAYER'}`,
-            1, () => entries.value[0] === target,
-          );
-        }
-      },
-      onComplete: () => {
-        if (entries.value[0] !== target || props.stop !== undefined) return;
-        tween = undefined;
-        entries.value = [];
-        display.value = displayLifePoints(value);
-        lpScale.value = 1;
-        lpColor.value = 'white';
-      },
-    });
+    // Keep an unread popup on screen. Once counting starts we can retarget
+    // immediately from the visible value without replaying its sound.
+    if (entries.value.length && (!entries.value[0].sounded || pending.length)) {
+      pending.push(props.change);
+    } else animateChange(props.change);
   },
   { immediate: true },
 );
+function animateChange(change: NativeLifeChange) {
+  tween?.kill();
+  const entry: Entry = {
+    id: ++sequence, from: change.from, to: change.to, countFrom: display.value, time: 0, sounded: false,
+  };
+  entries.value = [entry];
+  const target = entries.value[0];
+  // SE_COST_DAMAGE belongs to FieldOrchestrator; this component owns LP counting sounds.
+  tween = gsap.to(target, {
+    time: props.stop ?? lpChangeDuration,
+    duration: props.stop ?? lpChangeDuration,
+    ease: 'none',
+    onUpdate: () => {
+      if (entries.value[0] !== target) return;
+      const p = pose({ ...target, from: target.countFrom });
+      if (!p.countStarted) return;
+      display.value = p.life;
+      lpScale.value = p.lpScale;
+      lpColor.value = `rgb(${color(target).map(c => 255 + (c - 255) * p.tint).join(',')})`;
+      if (!target.sounded) {
+        target.sounded = true;
+        void fieldSoundPlayer.playSound(
+          `SE_LP_${entry.to < entry.from ? 'COUNT' : 'RECOVERY'}_${props.side ? 'RIVAL' : 'PLAYER'}`,
+          1, () => entries.value[0] === target,
+          { clock: 'duel' },
+        );
+      }
+    },
+    onComplete: () => {
+      if (entries.value[0] !== target || props.stop !== undefined) return;
+      tween = undefined;
+      entries.value = [];
+      display.value = displayLifePoints(entry.to);
+      lpScale.value = 1;
+      lpColor.value = 'white';
+      const next = pending.shift();
+      if (next) animateChange(next);
+    },
+  });
+  tween?.timeScale?.(effectiveSpeed());
+}
 onBeforeUnmount(clear);
 </script>
 <style scoped>

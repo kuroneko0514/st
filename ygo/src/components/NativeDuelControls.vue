@@ -13,7 +13,7 @@
       <progress class="init-native-progress" :max="preload.total || 1" :value="preload.completed"></progress>
       <span class="init-meta">{{ preload.completed }} / {{ preload.total }} 项<span v-if="preload.totalBytes"> · {{ Math.round(preload.bytes / 1048576) }} / {{ Math.round(preload.totalBytes / 1048576) }} MB</span></span>
       <p class="init-hint">准备完成后开始决斗。未预见的临时素材仍会自动补载。</p>
-      <button type="button" @click="preloadController?.abort()">取消准备</button>
+      <button type="button" @click="cancelPreparation">取消准备</button>
     </div>
   </section>
   <div
@@ -111,7 +111,7 @@
     <template #setup>
       <p v-if="!connected">{{ error || '正在准备决斗…' }}</p>
       <button v-if="!connected" @click="connect">重新连接</button>
-      <form v-else @submit.prevent="start">
+      <form v-else @submit.prevent="start()">
         <label
           >对手<select v-model="opponent" :disabled="busy">
             <option value="pilot">{{ capabilities.strategy ? '独立 AI（自动匹配）' : '服务端 AI' }}</option>
@@ -202,6 +202,7 @@
       :value="state?.lp[side] ?? 8000"
       :session="state?.session ?? ''"
       :side="side"
+      :speed="accelerating ? accelerationSpeed : 1"
       :unit="debugLifeUnit"
       :root="debugLifeRoot"
       :change="state?.lifeChange"
@@ -238,6 +239,8 @@
   <div v-if="debug && lifePreviewState" class="effect-popup-preview">
     <SourceDuelUI
       :state="lifePreviewState"
+      :accelerating="accelerating"
+      :acceleration-speed="accelerationSpeed"
       :life-preview-stop="lifeFreeze ? 0.45 : undefined"
       :busy="false"
       error=""
@@ -257,7 +260,7 @@
     />
     <button class="close-effect-preview" @click="lifePreviewState = null">关闭生命值预览</button>
   </div>
-  <aside v-show="debug" class="native-controls" aria-label="原生决斗控制">
+  <aside v-if="debug" class="native-controls" aria-label="原生决斗控制">
     <details v-if="debug">
       <summary>墓地套件</summary>
       <slot name="grave-kits" />
@@ -412,7 +415,7 @@
         <button @click="refresh" :disabled="busy">同步局面</button>
         <button v-if="state?.session" @click="download" :disabled="busy">导出记录</button>
       </div>
-      <form v-if="setup" class="native-setup" @submit.prevent="start">
+      <form v-if="setup" class="native-setup" @submit.prevent="start()">
         <label
           >对手<select v-model="opponent" :disabled="busy">
             <option value="pilot">{{ capabilities.strategy ? '独立 AI（自动匹配）' : '服务端 AI' }}</option>
@@ -471,24 +474,24 @@
           {{ state.counts[side]?.['16'] ?? 0 }} · 除外 {{ state.counts[side]?.['32'] ?? 0 }}
         </div>
         <p v-if="state.ai" class="native-meta">{{ state.ai.name }} · 已响应 {{ state.ai.decisions }} 次</p>
-        <template v-if="prompt && !state.winner && !state.fault">
+        <template v-if="debugPrompt && !state.winner && !state.fault">
           <h3>{{ promptTitle }}</h3>
-          <p v-if="prompt.card">{{ prompt.card.name }} · {{ cardAddress(prompt.card) }}</p>
-          <p v-if="prompt.hint && ![10, 11, 18, 19].includes(prompt.opcode) && !prompt.hint.includes('%ls')">
-            {{ prompt.hint }}
+          <p v-if="debugPrompt.card">{{ debugPrompt.card.name }} · {{ cardAddress(debugPrompt.card) }}</p>
+          <p v-if="debugPrompt.hint && ![10, 11, 18, 19].includes(debugPrompt.opcode) && !debugPrompt.hint.includes('%ls')">
+            {{ debugPrompt.hint }}
           </p>
-          <p v-if="prompt.retry" class="native-error">核心要求重新选择，请检查条件。</p>
-          <p v-if="prompt.kind === 'places'">点击场地中高亮区域，或使用下方区域按钮。</p>
-          <p v-if="prompt.kind === 'cards'">
-            数量条件 {{ prompt.min }}–{{ prompt.max
-            }}<template v-if="prompt.target"> · 目标值 {{ prompt.target }}</template>
+          <p v-if="debugPrompt.retry" class="native-error">核心要求重新选择，请检查条件。</p>
+          <p v-if="debugPrompt.kind === 'places'">点击场地中高亮区域，或使用下方区域按钮。</p>
+          <p v-if="debugPrompt.kind === 'cards'">
+            数量条件 {{ debugPrompt.min }}–{{ debugPrompt.max
+            }}<template v-if="debugPrompt.target"> · 目标值 {{ debugPrompt.target }}</template>
           </p>
-          <p v-if="prompt.mandatory?.length">必选：{{ prompt.mandatory.map(c => c.name).join('、') }}</p>
-          <p v-if="prompt.kind === 'sort'">按目标顺序逐张点击，再提交。</p>
+          <p v-if="debugPrompt.mandatory?.length">必选：{{ debugPrompt.mandatory.map(c => c.name).join('、') }}</p>
+          <p v-if="debugPrompt.kind === 'sort'">按目标顺序逐张点击，再提交。</p>
           <fieldset :disabled="busy" class="native-options">
-            <template v-if="prompt.kind === 'choice'">
+            <template v-if="debugPrompt.kind === 'choice'">
               <button
-                v-for="(choice, i) in prompt.choices"
+                v-for="(choice, i) in debugPrompt.choices"
                 :key="i"
                 @click="answer({ value: choice.value })"
                 @mouseenter="preview = choice.card ?? null"
@@ -499,9 +502,9 @@
                 ><small v-if="choice.effect">{{ choice.effect }}</small>
               </button>
             </template>
-            <template v-else-if="prompt.kind === 'places'">
+            <template v-else-if="debugPrompt.kind === 'places'">
               <button
-                v-for="(place, i) in prompt.places"
+                v-for="(place, i) in debugPrompt.places"
                 :key="i"
                 :aria-pressed="selected.includes(i)"
                 @click="toggle(i)"
@@ -509,9 +512,9 @@
                 {{ cardAddress(place) }}
               </button>
             </template>
-            <template v-else-if="prompt.kind === 'bits'">
+            <template v-else-if="debugPrompt.kind === 'bits'">
               <button
-                v-for="(choice, i) in prompt.choices"
+                v-for="(choice, i) in debugPrompt.choices"
                 :key="i"
                 :aria-pressed="selected.includes(i)"
                 @click="toggle(i)"
@@ -519,11 +522,11 @@
                 {{ choice.label }}
               </button>
             </template>
-            <SourceAnnounceCard v-else-if="prompt.kind === 'announce'" :key="prompt.id"
-              :prompt="prompt" :busy="busy" @answer="answer" @preview="preview = $event" />
+            <SourceAnnounceCard v-else-if="debugPrompt.kind === 'announce'" :key="debugPrompt.id"
+              :prompt="debugPrompt" :busy="busy" @answer="answer" @preview="preview = $event" />
             <template v-else>
-              <div v-for="(card, i) in candidates" :key="i">
-                <label v-if="prompt.kind === 'counters'"
+              <div v-for="(card, i) in candidates.map(debugCard)" :key="i">
+                <label v-if="debugPrompt.kind === 'counters'"
                   >{{ card.name }}（最多 {{ card.available }}）<input
                     :value="counters[i]"
                     @input="setCounter(i, Number(($event.target as HTMLInputElement).value))"
@@ -533,18 +536,18 @@
                 /></label>
                 <button v-else :aria-pressed="selected.includes(i)" @click="toggle(i)" @mouseenter="preview = card">
                   {{ selected.includes(i) ? `${selected.indexOf(i) + 1}. ` : '' }}{{ card.name
-                  }}<small>{{ cardAddress(card) }}{{ i >= (prompt.cards?.length ?? 0) ? ' · 已选素材' : '' }}</small>
+                  }}<small>{{ cardAddress(card) }}{{ i >= (debugPrompt.cards?.length ?? 0) ? ' · 已选素材' : '' }}</small>
                 </button>
               </div>
             </template>
-            <button v-if="!['choice', 'announce'].includes(prompt.kind)" :disabled="!!validation" @click="answer(selection)">
+            <button v-if="!['choice', 'announce'].includes(debugPrompt.kind)" :disabled="!!validation" @click="answer(selection)">
               提交选择（{{ selected.length }}）
             </button>
-            <button v-if="prompt.cancelable || prompt.finishable" @click="answer({ cancel: true })">
-              {{ prompt.finishable ? '完成素材选择' : '取消选择' }}
+            <button v-if="debugPrompt.cancelable || debugPrompt.finishable" @click="answer({ cancel: true })">
+              {{ debugPrompt.finishable ? '完成素材选择' : '取消选择' }}
             </button>
           </fieldset>
-          <small v-if="validation && !['choice', 'toggle', 'announce'].includes(prompt.kind)">{{ validation }}</small>
+          <small v-if="validation && !['choice', 'toggle', 'announce'].includes(debugPrompt.kind)">{{ validation }}</small>
         </template>
         <details>
           <summary>手牌与公开卡片</summary>
@@ -560,9 +563,9 @@
             </button>
           </div>
         </details>
-        <div v-if="preview" class="native-preview">
-          <strong>{{ preview.name }}</strong>
-          <p>{{ preview.description }}</p>
+        <div v-if="debugPreview" class="native-preview">
+          <strong>{{ debugPreview.name }}</strong>
+          <p>{{ debugPreview.description }}</p>
         </div>
         <details>
           <summary>最近过程（{{ state.messageCount }} 条消息）</summary>
@@ -596,6 +599,8 @@ import {
   type NativeState,
   type DuelStartOptions,
 } from '../core/duel/NativeDuelClient';
+import { nativeDeckKnowledge } from '../core/duel/NativeDeckKnowledge';
+import { buildLiveCardIndex, projectDisplayCard } from '../core/duel/SourceCardReference';
 import { createFieldDuelClient } from '../core/duel/FieldDuelClient';
 import { useDeckEditorStore } from '../core/deck/DeckEditorStore';
 import { emptyDeck, parseYdk, writeYdk } from '../core/deck/DeckEditorModel';
@@ -617,6 +622,7 @@ import SourceDuelUI from './SourceDuelUI.vue';
 import SourceDuelBattleReport from './SourceDuelBattleReport.vue';
 import { captureBattleReportChat, type BattleReportChatTarget } from '../core/duel/DuelBattleReportChat';
 import type { DuelBattleReportInput } from '../core/duel/DuelBattleReport';
+import { BrowserDuelClient } from '../core/duel/browser/BrowserDuelClient';
 import { BrowserDuelError } from '../core/duel/browser/BrowserDuelContract';
 import type { DuelPreloadProgress, DuelPreloadNotify } from '../core/resources/DuelPreload';
 import { onResourceProgress, resourceProgress } from '../core/resources/ResourceLoader';
@@ -853,7 +859,7 @@ async function previewLife(side: number, delta: number) {
     lp = [...before.lp];
   lp[side] = Math.max(0, to);
   lifePreviewState.value = { ...before, lp, lifeChange: { id: before.session, player: side, from, to, delta } };
-  if (delta < 0) void fieldSoundPlayer.playSound('SE_COST_DAMAGE');
+  if (delta < 0) void fieldSoundPlayer.playSound('SE_COST_DAMAGE', 1, undefined, { clock: 'duel' });
 }
 const cinematicSample = ref('fusion'),
   cinematicCount = ref(2),
@@ -877,7 +883,6 @@ const info = shallowRef<NativeInfo | null>(null),
 const autoStartParam = new URLSearchParams(location.search).get('autostart') === '1';
 const connected = computed(() => !!info.value),
   setup = ref(!autoStartParam),
-  pendingAutoStart = ref(false),
   seed = ref(savedSetup.seed),
   noShuffle = ref(savedSetup.noShuffle);
 const capabilities = computed(() => {
@@ -919,11 +924,30 @@ const directiveStrength = ref<'' | DuelStrengthTier>('');
 const blindOpponentDeck = ref(false);
 const lastPickedDeckId = ref('');
 const lastChatDirectiveKey = ref('');
-const directiveStatus = ref('');
+type DrawStatus = { prefix: string; name: string; poolSize: number; strength: string; turn: string };
+const directiveResult = shallowRef<string | DrawStatus>('');
 const hosted = window.parent !== window && new URLSearchParams(location.search).get('hosted') === '1';
 const hostContextReady = ref(!hosted);
 const pendingLaunchDirective = shallowRef<DuelLaunchRequest>();
+type AutoStart = Pick<DuelLaunchRequest, 'requestId' | 'targetKey'> & { generation: number };
+const pendingAutoStart = shallowRef<AutoStart>();
+let launchGeneration = 0;
 let lastLaunchRequestId = 0;
+function invalidateLaunch() {
+  launchGeneration++;
+  if (pendingAutoStart.value || pendingLaunchDirective.value) setup.value = true;
+  pendingAutoStart.value = undefined;
+  pendingLaunchDirective.value = undefined;
+}
+function cancelPreparation() {
+  invalidateLaunch();
+  preloadController?.abort();
+  setup.value = true;
+}
+function currentLaunch(token: AutoStart, target = refreshChatTarget()) {
+  return !disposed && token.targetKey === target?.key && token.generation === launchGeneration
+    && token.requestId === lastLaunchRequestId && !state.value?.session && !state.value?.winner && !reportExport;
+}
 let explicitDirectiveActive = false;
 let applyingAutoSetup = false;
 const manualSetupEdited = ref(false);
@@ -964,11 +988,11 @@ function refreshChatTarget(notifiedKey?: string | null) {
   // A queued B update may arrive after the host has already switched back to A.
   const missedSwitch = notifiedKey !== undefined && notifiedKey !== (target?.key ?? null);
   if (missedSwitch || target?.key !== currentChat.value?.key) {
-    pendingLaunchDirective.value = undefined;
+    invalidateLaunch();
     explicitDirectiveActive = false;
     lastChatDirectiveKey.value = '';
     lastPickedDeckId.value = '';
-    directiveStatus.value = '';
+    directiveResult.value = '';
     withAutoSetup(() => {
       directiveInput.value = manualInput();
       directiveStrength.value = manualStrength();
@@ -986,6 +1010,39 @@ function refreshChatTarget(notifiedKey?: string | null) {
   return target;
 }
 
+const BROWSER_DECK_LIB_KEY = 'mdpro3-st.deck-library.v1';
+
+function loadActiveBrowserPlayerDeck(): boolean {
+  try {
+    const raw = localStorage.getItem(BROWSER_DECK_LIB_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as {
+      selected?: unknown;
+      decks?: Record<string, { name?: unknown; main?: unknown; extra?: unknown; side?: unknown }>;
+    } | null;
+    const selectedKey = typeof parsed?.selected === 'string' ? parsed.selected : '';
+    const entry = selectedKey && parsed?.decks && typeof parsed.decks === 'object' ? parsed.decks[selectedKey] : undefined;
+    if (!entry || !Array.isArray(entry.main)) return false;
+    const toIds = (list: unknown) =>
+      Array.isArray(list) ? list.map(Number).filter(n => Number.isInteger(n) && n > 0) : [];
+    const main = toIds(entry.main);
+    if (main.length === 0) return false;
+    const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : '自定义卡组';
+    const text = writeYdk({
+      ...emptyDeck(name),
+      main,
+      extra: toIds(entry.extra),
+      side: toIds(entry.side),
+    });
+    if (!text.trim()) return false;
+    setDeck(0, CUSTOM_DUEL_DECK, text);
+    return true;
+  } catch (cause) {
+    console.warn('[NativeDuel] 浏览器卡组库读取失败', cause);
+    return false;
+  }
+}
+
 function applyDirective(raw: string, strength?: DuelStrengthTier) {
   withAutoSetup(() => {
     directiveInput.value = raw;
@@ -997,7 +1054,7 @@ function syncDirectiveFromChat(autoRoll = false, manual = false) {
   const target = refreshChatTarget();
   const hit = readLatestTavernDirective();
   if (!hit || hit.targetKey !== target?.key) {
-    if (manual) directiveStatus.value = '未在最近的 AI 聊天楼层中检测到 <ygo-duel> 指令。';
+    if (manual) directiveResult.value = '未在最近的 AI 聊天楼层中检测到 <ygo-duel> 指令。';
     return;
   }
   const key = `${hit.targetKey}:${hit.messageIndex}:${hit.directive.raw}`;
@@ -1009,18 +1066,17 @@ function syncDirectiveFromChat(autoRoll = false, manual = false) {
   }
   if (manual || autoRoll) applyDirective(hit.directive.raw, hit.directive.strength);
   if (autoRoll && opponent.value === 'pilot') {
-    withAutoSetup(() => rollOpponentDeck());
     const fromFloor = `第 ${hit.messageIndex + 1} 楼${hit.author ? `（${hit.author}）` : ''}`;
-    directiveStatus.value = `已从${fromFloor}读取｜${directiveStatus.value}`;
+    withAutoSetup(() => rollOpponentDeck(`已从${fromFloor}读取｜`));
   } else {
-    directiveStatus.value = `已检测到第 ${hit.messageIndex + 1} 楼的决斗指令，点击“从最新 AI 楼层读取”应用。`;
+    directiveResult.value = `已检测到第 ${hit.messageIndex + 1} 楼的决斗指令，点击“从最新 AI 楼层读取”应用。`;
   }
 }
 
 function onManualOpponentDeckChange() {
   opponentName.value = '';
   lastPickedDeckId.value = '';
-  directiveStatus.value = '';
+  directiveResult.value = '';
   void loadDeck(1);
 }
 
@@ -1031,7 +1087,7 @@ function rerollOpponentDeck() {
   else rollOpponentDeck();
 }
 
-function rollOpponentDeck() {
+function rollOpponentDeck(prefix = '') {
   const raw = directiveInput.value.trim();
   const parsed = parseDuelDirective(raw);
   const deckQuery = parsed ? parsed.deckQuery : raw || undefined;
@@ -1052,17 +1108,14 @@ function rollOpponentDeck() {
   firstPlayer.value = capabilities.value.firstPlayer ? picked.resolvedFirstPlayer : 'player';
   lastPickedDeckId.value = picked.entry.id;
 
-  const who = opponentName.value ? `对手：${opponentName.value}｜` : '';
   const turnText = firstPlayer.value === 'opponent' ? '对手先手'
     : capabilities.value.firstPlayer ? '我方先手' : '本机服务固定我方先手';
   const strengthNote = picked.requestedStrength
     ? (picked.strengthMatched ? `${picked.requestedStrength}` : `${picked.entry.strength}（已按主题放宽强度）`)
     : picked.entry.strength;
-  if (blindOpponentDeck.value) {
-    directiveStatus.value = `${who}已从 ${picked.poolSize} 副候选卡组中随机抽定（${strengthNote} · ${turnText}）`;
-  } else {
-    directiveStatus.value = `${who}抽中：${picked.entry.name} [${strengthNote}]（池内 ${picked.poolSize} 副 · ${turnText}）`;
-  }
+  directiveResult.value = {
+    prefix, name: picked.entry.name, poolSize: picked.poolSize, strength: strengthNote, turn: turnText,
+  };
 }
 const confidenceText: Record<'high' | 'medium' | 'low' | 'none', string> = {
   high: '高置信',
@@ -1070,6 +1123,15 @@ const confidenceText: Record<'high' | 'medium' | 'low' | 'none', string> = {
   low: '混轴接近',
   none: '兜底',
 };
+const directiveStatus = computed(() => {
+  const result = directiveResult.value;
+  if (typeof result === 'string') return result;
+  const { prefix, name, poolSize, strength, turn } = result;
+  const who = opponentName.value ? `对手：${opponentName.value}｜` : '';
+  return prefix + who + (blindOpponentDeck.value
+    ? `已从 ${poolSize} 副候选卡组中随机抽定（${strength} · ${turn}）`
+    : `抽中：${name} [${strength}]（池内 ${poolSize} 副 · ${turn}）`);
+});
 const opponentMatchLabel = computed(() => {
   if (opponent.value !== 'pilot' || !capabilities.value.strategy) return '';
   if (botStrategy.value === 'default') return '策略：强制使用通用兜底 · SharedDefault';
@@ -1228,6 +1290,40 @@ watch(cantCheckGrave, blocked => {
   if (blocked) sourceList.value = null;
 });
 const candidates = computed(() => [...(prompt.value?.cards ?? []), ...(prompt.value?.selected ?? [])]);
+const debugIndex = computed(() => buildLiveCardIndex(state.value?.cards ?? []));
+const debugDeckKnowledge = computed(() => nativeDeckKnowledge(state.value, view.value));
+function debugCard(card: NativeCard) {
+  return projectDisplayCard(card, {
+    viewer: view.value,
+    liveIndex: debugIndex.value,
+    deckKnowledge: card.location === 1 ? debugDeckKnowledge.value : undefined,
+  });
+}
+const debugPrompt = computed(() => {
+  const p = prompt.value;
+  if (!p) return null;
+  const card = p.card && debugCard(p.card);
+  const hidden = card && !card.code;
+  return {
+    ...p,
+    card,
+    hint: hidden ? '未公开卡片' : p.hint,
+    mandatory: p.mandatory?.map(debugCard),
+    choices: p.choices.map((choice, index) => {
+      const card = choice.card && debugCard(choice.card);
+      if (card && !card.code) return { ...choice, card, label: card.name, effect: '' };
+      if (!card && hidden && choice.effect) return { ...choice, label: `选项 ${index + 1}`, effect: '' };
+      return { ...choice, card };
+    }),
+  };
+});
+const debugPreview = computed(() => {
+  const card = preview.value;
+  if (!card) return null;
+  const current = debugIndex.value.get(addressKey(card));
+  if (current && current.code !== card.code) return null;
+  return debugCard(current ?? card);
+});
 const knownCards = computed(() => state.value?.cards.filter(c => visibleCard(c, view.value)) ?? []);
 const selection = computed<NativeAnswer>(() => ({
   indices: selected.value,
@@ -1424,39 +1520,6 @@ async function loadDeck(side: number) {
 function retryDeckLoads() {
   for (const [side, failure] of deckErrors.value.entries()) if (failure) void loadDeck(side);
 }
-const BROWSER_DECK_LIB_KEY = 'mdpro3-st.deck-library.v1';
-
-function loadActiveBrowserPlayerDeck(): boolean {
-  try {
-    const raw = localStorage.getItem(BROWSER_DECK_LIB_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as {
-      selected?: unknown;
-      decks?: Record<string, { name?: unknown; main?: unknown; extra?: unknown; side?: unknown }>;
-    } | null;
-    const selectedKey = typeof parsed?.selected === 'string' ? parsed.selected : '';
-    const entry = selectedKey && parsed?.decks && typeof parsed.decks === 'object' ? parsed.decks[selectedKey] : undefined;
-    if (!entry || !Array.isArray(entry.main)) return false;
-    const toIds = (list: unknown) =>
-      Array.isArray(list) ? list.map(Number).filter(n => Number.isInteger(n) && n > 0) : [];
-    const main = toIds(entry.main);
-    if (main.length === 0) return false;
-    const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : '自定义卡组';
-    const text = writeYdk({
-      ...emptyDeck(name),
-      main,
-      extra: toIds(entry.extra),
-      side: toIds(entry.side),
-    });
-    if (!text.trim()) return false;
-    setDeck(0, CUSTOM_DUEL_DECK, text);
-    return true;
-  } catch (cause) {
-    console.warn('[NativeDuel] 浏览器卡组库读取失败', cause);
-    return false;
-  }
-}
-
 async function connect() {
   await run(async () => {
     info.value = await client.connect();
@@ -1484,22 +1547,24 @@ async function connect() {
     }
   });
 }
-async function start() {
+type SessionOptions = DuelStartOptions & { blindBox?: boolean };
+async function start(token?: AutoStart) {
   const target = refreshChatTarget();
-  if (props.appearanceBusy || !decksReady.value) return;
+  if (props.appearanceBusy || !decksReady.value || (token && !currentLaunch(token, target))) return;
   await run(async () => {
     const selectedDecks = (loadedDecks.value as LoadedDeck[]).map(deck => deck.text);
     try {
       await startSession(selectedDecks, opponent.value, botStrategy.value, {
         firstPlayer: firstPlayer.value, opponentName: opponentName.value || undefined,
-      }, target);
+        blindBox: opponent.value === 'pilot' && blindOpponentDeck.value,
+      }, target, token);
     } catch (cause) {
       if (!disposed && (!state.value?.session || state.value.winner)) setup.value = true;
       throw cause;
     }
   });
 }
-const reportBinding = shallowRef<{ session: string; target: BattleReportChatTarget | null; options: DuelStartOptions }>();
+const reportBinding = shallowRef<{ session: string; target: BattleReportChatTarget | null; options: SessionOptions }>();
 const currentChat = shallowRef(captureBattleReportChat());
 const battleReportTarget = computed(() =>
   reportBinding.value?.session === state.value?.session ? reportBinding.value?.target ?? null : null);
@@ -1518,9 +1583,10 @@ async function readBattleReport() {
   }
 }
 async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', strategy: string,
-  options: DuelStartOptions, target: BattleReportChatTarget | null) {
+  options: SessionOptions, target: BattleReportChatTarget | null, token?: AutoStart) {
   const supported = capabilities.value;
-  const startOptions: DuelStartOptions = {
+  const startOptions: SessionOptions = {
+    blindBox: options.blindBox,
     firstPlayer: supported.firstPlayer ? options.firstPlayer : undefined,
     opponentName: supported.opponentName ? options.opponentName : undefined,
   };
@@ -1534,8 +1600,16 @@ async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', s
     botStrategy: strategy,
     hintText,
   });
+  if (token && !currentLaunch(token)) {
+    if (!disposed) setup.value = true;
+    return;
+  }
   startingDuel.value = true;
   try {
+    // The field adapter copies only firstPlayer and opponentName from the options.
+    if ('worker' in client && client.worker instanceof BrowserDuelClient) {
+      client.worker.fieldBlindBox = startOptions.blindBox === true;
+    }
     const next = await client.start(selectedDecks, mode, startSeed, shuffleDisabled,
       supported.strategy && mode === 'pilot' ? strategy : undefined, startOptions);
     if (disposed) return;
@@ -1729,7 +1803,7 @@ function submitAction(responseId: string, actionId: string) {
 defineExpose({
   sourceSelectionStart,
   openPhases: () => sourceUI.value?.openPhases(),
-  openAppearance: () => { setup.value = true; },
+  openAppearance: cancelPreparation,
   chooseZone,
   submitAction,
   inspectCard,
@@ -1739,6 +1813,38 @@ defineExpose({
     inspected.value = null;
     preview.value = null;
   },
+});
+function minimizeHostWindow() {
+  if (hosted && window.parent !== window) {
+    window.parent.postMessage({ type: 'mdpro3-duel:minimize' }, location.origin);
+  }
+}
+function closeHostWindow() {
+  if (hosted && window.parent !== window) {
+    window.parent.postMessage({ type: 'mdpro3-duel:close' }, location.origin);
+  }
+}
+const hostDuelActive = computed(
+  () =>
+    hosted &&
+    props.active !== false &&
+    !props.debug &&
+    connected.value &&
+    !error.value &&
+    !setup.value &&
+    !preload.value &&
+    !showInitBanner.value &&
+    Boolean(state.value?.session) &&
+    !state.value?.winner,
+);
+let reportedDuelActive = false;
+function postDuelActive(active: boolean) {
+  if (!hosted || window.parent === window || active === reportedDuelActive) return;
+  reportedDuelActive = active;
+  window.parent.postMessage({ type: 'mdpro3-duel:duel-active', active }, location.origin);
+}
+watch(hostDuelActive, active => {
+  if (!disposed) postDuelActive(active);
 });
 function onHostMessage(event: MessageEvent) {
   if (window.parent === window || event.origin !== location.origin || event.source !== window.parent) return;
@@ -1789,8 +1895,7 @@ function syncHostSetup() {
   const target = refreshChatTarget();
   if (!target || busy.value || !connected.value) return;
   const pending = pendingLaunchDirective.value;
-  const activeSession = Boolean(state.value?.session && !state.value?.winner);
-  if (pending && pending.targetKey === target.key && !activeSession) {
+  if (pending && pending.targetKey === target.key) {
     explicitDirectiveActive = true;
     pendingLaunchDirective.value = undefined;
     manualSetupEdited.value = false;
@@ -1801,49 +1906,27 @@ function syncHostSetup() {
       rollOpponentDeck();
     });
     setup.value = false;
-    pendingAutoStart.value = true;
+    pendingAutoStart.value = { requestId: pending.requestId, targetKey: pending.targetKey, generation: ++launchGeneration };
   } else if (setup.value && hostContextReady.value && !explicitDirectiveActive) {
     syncDirectiveFromChat(!manualSetupEdited.value, false);
   }
 }
-function minimizeHostWindow() {
-  if (hosted && window.parent !== window) {
-    window.parent.postMessage({ type: 'mdpro3-duel:minimize' }, location.origin);
-  }
-}
-function closeHostWindow() {
-  if (hosted && window.parent !== window) {
-    window.parent.postMessage({ type: 'mdpro3-duel:close' }, location.origin);
-  }
-}
-const hostDuelActive = computed(
-  () =>
-    hosted &&
-    props.active !== false &&
-    !props.debug &&
-    connected.value &&
-    !error.value &&
-    !setup.value &&
-    !preload.value &&
-    !showInitBanner.value &&
-    Boolean(state.value?.session) &&
-    !state.value?.winner,
-);
-let reportedDuelActive = false;
-function postDuelActive(active: boolean) {
-  if (!hosted || window.parent === window || active === reportedDuelActive) return;
-  reportedDuelActive = active;
-  window.parent.postMessage({ type: 'mdpro3-duel:duel-active', active }, location.origin);
-}
-watch(hostDuelActive, active => {
-  if (!disposed) postDuelActive(active);
-});
 watch([setup, busy, connected, hostContextReady, pendingLaunchDirective], syncHostSetup);
+// Reject launches synchronously, even during a busy final frame or a delayed connection.
+// The normal ACK still retires the request at the host. Only explicit setup/rematch replaces a session.
+watch([pendingLaunchDirective, () => state.value?.session, () => state.value?.winner], () => {
+  if (state.value?.session || state.value?.winner || reportExport) {
+    pendingLaunchDirective.value = undefined;
+    pendingAutoStart.value = undefined;
+  }
+}, { flush: 'sync' });
 watch([pendingAutoStart, connected, decksReady, () => props.appearanceBusy, busy], () => {
-  if (disposed || !pendingAutoStart.value) return;
+  const token = pendingAutoStart.value;
+  if (disposed || !token) return;
   if (!connected.value || !decksReady.value || props.appearanceBusy || busy.value) return;
-  pendingAutoStart.value = false;
-  void start();
+  if (!currentLaunch(token)) return;
+  pendingAutoStart.value = undefined;
+  void start(token);
 });
 onMounted(() => {
   try {
@@ -1858,6 +1941,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   disposed = true;
+  invalidateLaunch();
   postDuelActive(false);
   offResProgress();
   selectionLifecycle.clear();

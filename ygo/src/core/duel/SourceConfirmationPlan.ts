@@ -6,7 +6,7 @@ export function deckTopMessage(event: Event) {
   if (!/^[\da-f]{14}$/i.test(event.raw)) throw Error('Invalid native DeckTop');
   const b = Uint8Array.from(event.raw.match(/../g)!, x => parseInt(x, 16));
   if (b[0] !== 38 || b[1] > 1) throw Error('Invalid native DeckTop');
-  return { controller: b[1], offset: b[2], code: new DataView(b.buffer).getInt32(3, true) };
+  return { controller: b[1], offset: b[2], code: new DataView(b.buffer).getUint32(3, true) & 0x7fffffff };
 }
 /** Legacy ocgcore writes player/count followed by code32/GPS3. YRP2 adds one byte. */
 export function confirmationCards(event: Event): NativeCard[] {

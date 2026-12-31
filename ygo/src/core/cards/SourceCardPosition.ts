@@ -36,7 +36,7 @@ export class SourceCardPosition {
       view.node('Sword1').quaternion.setFromEuler(sourceCardEuler([90, 0, 0]));
       view.node('Sword2').quaternion.setFromEuler(sourceCardEuler([90, 0, 0]));
     } else view.node('Defense').scale.setScalar(3);
-    void fieldSoundPlayer.playSound(entry.attack ? 'SE_DISP_ATTACK' : 'SE_DISP_DEFENS', 0.6);
+    void fieldSoundPlayer.playSound(entry.attack ? 'SE_DISP_ATTACK' : 'SE_DISP_DEFENS', 0.6, undefined, { scaled: true });
     this.sample(view, entry);
   }
   private sample(view: CardModelView, entry: Entry) {

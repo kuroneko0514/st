@@ -32,7 +32,7 @@ export class SourceCardMaterialPresentation {
     if (face) view.setFace(face);
     this.effects.push({ view, elapsed: 0, life: view.prefab.duration, cardId: card.id });
     const epoch = this.epoch;
-    void fieldSoundPlayer.playSound(plan.sound, 1, () => this.epoch === epoch);
+    void fieldSoundPlayer.playSound(plan.sound, 1, () => this.epoch === epoch, { scaled: true });
     return true;
   }
   setFace(id: string, texture: THREE.Texture) {

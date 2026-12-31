@@ -17,10 +17,10 @@ export async function readVerifiedResource(file: ResourceFile, options: Resource
     return new Response(bytes, { headers, status: 200 });
   };
   let cache: Cache | undefined = options.cache;
-  if (file.sha256 && options.persistent !== false && (cache || typeof caches !== 'undefined')) {
+  if (file.sha256 && options.persistent !== false) {
     try {
-      if (!cache) cache = await caches.open(cacheName);
-      const hit = await cache.match(key);
+      if (!cache && typeof caches !== 'undefined') cache = await caches.open(cacheName);
+      const hit = await cache?.match(key);
       if (hit) {
         const refresh = async (result: Response) => {
           const headers = new Headers(result.headers);
@@ -36,7 +36,7 @@ export async function readVerifiedResource(file: ResourceFile, options: Resource
           return refresh(hit);
         }
         try { return refresh(await verify(hit)); }
-        catch { await cache.delete(key); notice('corrupt'); }
+        catch { notice('corrupt'); await cache?.delete(key); }
       }
     } catch (error) { notice('storage', String(error)); cache = undefined; }
   }
@@ -90,21 +90,25 @@ let storagePersistRequested = false;
 
 /** Reuse a single Cache handle per CacheStorage instance to avoid repeated caches.open() overhead. */
 export function openResourceCache(): Promise<Cache | undefined> {
-  if (typeof caches === 'undefined') return Promise.resolve(undefined);
-  if (!storagePersistRequested && typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
-    storagePersistRequested = true;
-    void navigator.storage.persist().catch(() => {});
+  try {
+    const storage = globalThis.caches;
+    if (!storage) return Promise.resolve(undefined);
+    if (!storagePersistRequested && typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
+      storagePersistRequested = true;
+      void navigator.storage.persist().catch(() => {});
+    }
+    let pending = openedResourceCaches.get(storage);
+    if (!pending) {
+      pending = storage.open(RESOURCE_CACHE_NAME).catch(() => {
+        if (openedResourceCaches.get(storage) === pending) openedResourceCaches.delete(storage);
+        return undefined;
+      });
+      openedResourceCaches.set(storage, pending);
+    }
+    return pending;
+  } catch {
+    return Promise.resolve(undefined);
   }
-  const storage = caches;
-  let pending = openedResourceCaches.get(storage);
-  if (!pending) {
-    pending = storage.open(RESOURCE_CACHE_NAME).catch(() => {
-      if (openedResourceCaches.get(storage) === pending) openedResourceCaches.delete(storage);
-      return undefined;
-    });
-    openedResourceCaches.set(storage, pending);
-  }
-  return pending;
 }
 
 /** Read the set of already-persisted SHA-256 keys in one CacheStorage scan for warm-start preload. */

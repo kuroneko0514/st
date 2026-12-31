@@ -1,5 +1,6 @@
 import { addressKey, placeZone, type NativeCard, type NativeState } from './NativeDuelClient';
 import { nativeDisabledPlaces, type DisabledPlace } from './SourceDisabledPlaces';
+import { buildLiveCardIndex, resolveLiveCardReference } from './SourceCardReference';
 import { sourceSumSelectable } from './SourceSelection';
 
 export type InteractionAddress = Pick<NativeCard, 'controller' | 'location' | 'sequence' | 'position'>;
@@ -51,25 +52,30 @@ export function nativeInteractionState(
       return zone ? [{ zone, card, selected: indices.includes(i) }] : [];
     });
   if (p && ['cards', 'tribute', 'sum', 'toggle', 'sort', 'counters'].includes(p.kind)) {
+    const liveIndex = buildLiveCardIndex(state.cards);
+    const geometry = (card: NativeCard): InteractionAddress => {
+      const { controller, location, sequence, position } = resolveLiveCardReference(card, liveIndex);
+      return { controller, location, sequence, position: position ?? 1 };
+    };
     const candidates = [...(p.cards ?? []), ...(p.selected ?? [])];
     result.cards = candidates.map((card, i) => {
-      const position = state.cards.find(c => addressKey(c) === addressKey(card))?.position ?? card.position ?? 1;
+      const preselected = p.kind === 'toggle' && i >= (p.cards?.length ?? 0);
       const selected =
         p.kind === 'counters'
           ? (counters[i] ?? 0) > 0
-          : indices.includes(i) || (p.kind === 'toggle' && i >= (p.cards?.length ?? 0));
+          : indices.includes(i) || preselected;
       const limit = [15, 20].includes(p.opcode) && p.max !== undefined && p.max > 1 && indices.length >= p.max;
       return {
-        card: { ...card, position },
+        card: geometry(card),
         selected,
-        selectable: !selected && !limit && sourceSumSelectable(p, indices, i),
-        preselected: p.kind === 'toggle' && i >= (p.cards?.length ?? 0),
+        selectable: preselected || (!selected && !limit && sourceSumSelectable(p, indices, i)),
+        preselected,
         amount: p.kind === 'counters' ? (counters[i] ?? 0) : undefined,
       };
     });
     for (const card of p.mandatory ?? [])
       if (!result.cards.some(c => addressKey(c.card) === addressKey(card)))
-        result.cards.push({ card, selected: true, selectable: false, preselected: true });
+        result.cards.push({ card: geometry(card), selected: true, selectable: false, preselected: true });
   }
   return result;
 }

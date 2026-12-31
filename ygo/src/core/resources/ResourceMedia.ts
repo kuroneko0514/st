@@ -7,6 +7,7 @@ import {
   resolveManagedKtx2URL,
   resourceFetch,
   resourceObjectURL,
+  touchResourceObjectURL,
   retryResourceFailures,
 } from './ResourceLoader';
 import {
@@ -42,7 +43,12 @@ export function resourceImageURL(input?: string | null): string | undefined {
   if (!managedResourceURL(input)) return input;
   const url = absolute(input);
   const ready = images.get(url);
-  if (!ready && !started.has(url)) {
+  if (ready) {
+    if (touchResourceObjectURL(ready)) return ready;
+    images.delete(url);
+    started.delete(url);
+  }
+  if (!started.has(url)) {
     const epoch = mediaEpoch;
     started.add(url);
     void resourceObjectURL(url).then(
@@ -50,7 +56,7 @@ export function resourceImageURL(input?: string | null): string | undefined {
       () => { if (epoch === mediaEpoch) failed.add(url); },
     );
   }
-  return ready;
+  return undefined;
 }
 /** Reactive inline CSS follows the same verified image lifetime as Vue img/src. */
 export function resourceCSSURL(input?: string | null): string {
@@ -78,7 +84,8 @@ export async function resolveResourceCSS(css: string): Promise<string> {
   const matches = [...css.matchAll(/url\(\s*(?:(["'])(mdpro3-asset:[\s\S]*?)\1|(mdpro3-asset:[^\s)]+))\s*\)/g)];
   const replacements = await Promise.all(matches.map(async match => {
     const path = (match[2] ?? match[3]).slice('mdpro3-asset:'.length);
-    return serializeCSSURL(await resourceObjectURL(new URL(assetURL(path), pageBase()).href));
+    // Installed stylesheets keep the literal URL and cannot request a replacement after eviction.
+    return serializeCSSURL(await resourceObjectURL(new URL(assetURL(path), pageBase()).href, { pin: true }));
   }));
   let index = 0;
   return css.replace(/url\(\s*(?:(["'])(mdpro3-asset:[\s\S]*?)\1|(mdpro3-asset:[^\s)]+))\s*\)/g, () => replacements[index++]);
@@ -180,7 +187,7 @@ async function tryLoadKtx2Texture(source: string, expectedFlipY: boolean): Promi
     if (!hasHardwareKtx2Support()) return null;
     return await parseKtx2Buffer(buffer);
   } catch (error) {
-    if (!hasHardwareKtx2Support()) return null;
+    if (!hasHardwareKtx2Support() || (error instanceof DOMException && error.name === 'AbortError')) return null;
     console.warn('[ResourceMedia] KTX2 纹理加载失败，回退至原图:', ktx2Url, error);
     return null;
   }
@@ -453,11 +460,11 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
       });
       void (async () => {
         const compressed = await tryLoadKtx2Texture(source, flipY ?? true);
+        if (disposed) {
+          compressed?.dispose();
+          return;
+        }
         if (compressed) {
-          if (disposed) {
-            compressed.dispose();
-            return;
-          }
           applyCompressedToTextureAndClones(compressed);
           onLoad?.(texture);
           return;

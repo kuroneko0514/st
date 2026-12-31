@@ -89,6 +89,7 @@ export class SourceDuelCinematics {
   private deckKeys?: Set<number>;
   // Avoid rewarming a budget victim on every unchanged field snapshot.
   private budgetVictims = new Set<number>();
+  private cutinGeneration = 0;
   public cutinEnabled = true;
   public cardEffectsEnabled = true;
   public summonEffectsEnabled = true;
@@ -113,7 +114,8 @@ export class SourceDuelCinematics {
 
   /** Immediately release cached Spine cut-in views, templates, and atlas VRAM. */
   public unloadCutins(): void {
-    for (const s of this.spines) s.view.dispose();
+    this.cutinGeneration++;
+    for (const s of this.spines) this.releaseCutin(s.view);
     this.spines = [];
     for (const view of this.warmCutins.values()) view.dispose();
     this.warmCutins.clear();
@@ -372,15 +374,18 @@ export class SourceDuelCinematics {
   }
   private async prepareCutin(card: NativeCard, signal?: AbortSignal): Promise<void> {
     const code = card.code, key = this.cutins.originalCode(code);
+    const cutinGeneration = this.cutinGeneration;
     const existing = this.cutinRenderReady.get(key);
     const epoch = this.epoch, generation = this.deckGeneration;
     const check = () => {
       signal?.throwIfAborted();
-      if (this.disposed || epoch !== this.epoch || generation !== this.deckGeneration)
+      if (!this.cutinEnabled || cutinGeneration !== this.cutinGeneration ||
+          this.disposed || epoch !== this.epoch || generation !== this.deckGeneration)
         throw new DOMException('演出准备已取消', 'AbortError');
     };
+    check();
     if (existing) {
-      try { await existing; return; }
+      try { await existing; check(); return; }
       catch (error) {
         check();
         // Another deck may have owned the pending compile for this alias.
@@ -394,7 +399,7 @@ export class SourceDuelCinematics {
       check();
       if (!this.prepareCutinRender) return;
       const view = await this.cutins.create(code);
-      if (!view) throw Error('Missing cut-in ' + code);
+      if (!view) { check(); throw Error('Missing cut-in ' + code); }
       const templates = new Map<string, CardModelView>();
       try {
         check();
@@ -437,6 +442,7 @@ export class SourceDuelCinematics {
             template.reset();
           }
         }
+        check();
         this.cutinTemplates.set(key, templates);
         for (const template of templates.values()) this.reusable.add(template);
         this.warmCutins.set(key, view);
@@ -449,6 +455,7 @@ export class SourceDuelCinematics {
     this.cutinRenderReady.set(key, pending);
     try {
       await pending;
+      check();
       this.budgetVictims.delete(key);
       this.trimCutins();
     } catch (error) {
@@ -614,6 +621,7 @@ export class SourceDuelCinematics {
               sound.name,
               1,
               () => !this.disposed && this.entries.some(e => e.view === view),
+              { scaled: true },
             );
         }, view);
     return view;
@@ -701,11 +709,16 @@ export class SourceDuelCinematics {
       }
     }
     if (resolve === undefined && plan.count >= 3) {
-      this.later(0.0166, () => void fieldSoundPlayer.playSound('SE_DUELCHAIN_STACK02'));
+      this.later(0.0166, () => void fieldSoundPlayer.playSound('SE_DUELCHAIN_STACK02', 1, undefined, { scaled: true }));
       this.later(
         0.767,
         () =>
-          void fieldSoundPlayer.playSound('SE_DUEL_CHAIN_NUMEFF_0' + (plan.count === 3 ? 1 : plan.count === 4 ? 2 : 3)),
+          void fieldSoundPlayer.playSound(
+            'SE_DUEL_CHAIN_NUMEFF_0' + (plan.count === 3 ? 1 : plan.count === 4 ? 2 : 3),
+            1,
+            undefined,
+            { scaled: true },
+          ),
       );
     }
     return view.prefab.duration - plan.start;
@@ -853,11 +866,11 @@ export class SourceDuelCinematics {
   }
   private async showCutin(card: CinematicCard) {
     if (!this.cutinEnabled || !this.cutins.has(card.code)) return 0;
-    const epoch = this.epoch,
+    const epoch = this.epoch, generation = this.cutinGeneration,
       warm = this.warmCutins.get(this.cutins.originalCode(card.code)),
       spine = warm && !this.spines.some(s => s.view === warm) ? warm : await this.cutins.create(card.code);
     if (!spine) return 0;
-    if (epoch !== this.epoch || this.disposed) {
+    if (!this.cutinEnabled || generation !== this.cutinGeneration || epoch !== this.epoch || this.disposed) {
       this.releaseCutin(spine);
       return 0;
     }
@@ -1054,7 +1067,7 @@ export class SourceDuelCinematics {
     const side = toss.player === this.tossViewer ? 0 : 1;
     const variant = Math.floor(Math.random() * 2) + 1; // Original cosmetic variation, never a result roll.
     const epoch = this.epoch;
-    void fieldSoundPlayer.playSound(coin ? 'SE_COIN_THROW' : 'SE_DICE_ROLL', 1, () => !this.disposed && epoch === this.epoch);
+    void fieldSoundPlayer.playSound(coin ? 'SE_COIN_THROW' : 'SE_DICE_ROLL', 1, () => !this.disposed && epoch === this.epoch, { scaled: true });
     toss.values.forEach((value, i) => {
       const view = this.spawn(coin ? `DuelCoinToss118000${variant}` : side ? 'DuelDiceEn' : 'DuelDice', life, 0, undefined, this.tossLibrary);
       view.group.position.x = -(toss.values.length - 1) * (coin ? 8 : 5) + i * (coin ? 16 : 10);
@@ -1069,7 +1082,7 @@ export class SourceDuelCinematics {
       }
       this.later(coin ? 2 : 0.6, () => {
         void fieldSoundPlayer.playSound(coin ? value ? 'SE_COIN_DECIDE' : 'SE_COIN_DECIDE_02' : 'SE_DICE_DECIDE', 1,
-          () => !this.disposed && this.entries.some(e => e.view === view));
+          () => !this.disposed && this.entries.some(e => e.view === view), { scaled: true });
       });
     });
     this.later(coin ? 2 : 0.6, text);
@@ -1135,7 +1148,7 @@ export class SourceDuelCinematics {
         gate.clock = loop.start; gate.view.seek(loop.start);
       }
       for (const sound of gate.view.prefab.audio ?? []) if (sound.start >= gate.clock && sound.start < gate.clock + dt)
-        void fieldSoundPlayer.playSound(sound.name, 1, () => !!this.pendulumGate);
+        void fieldSoundPlayer.playSound(sound.name, 1, () => !!this.pendulumGate, { scaled: true });
       gate.view.update(dt, this.cards.presentationCamera(), this.cards.presentationInputs());
       gate.clock += dt;
       if (gate.time >= 4) { gate.meshTextures.dispose(); gate.view.dispose(); this.pendulumGate = undefined; }

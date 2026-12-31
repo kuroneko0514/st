@@ -147,6 +147,9 @@ export function soundNamesForAssetPaths(paths: Iterable<string>): string[] {
   return [...names];
 }
 
+type SoundClock = 'duel' | 'background' | 'ui';
+type SoundOptions = { scaled?: boolean; clock?: SoundClock };
+
 export class FieldSoundPlayer {
   private static instance: FieldSoundPlayer;
   private static readonly MAX_PCM_BYTES = 24 * 1024 * 1024;
@@ -159,12 +162,16 @@ export class FieldSoundPlayer {
   private isMuted = false;
 
   // 原厂 AudioManager.cs 0.1s 去重节流记录
-  private lastSeName = '';
-  private lastSeTime = 0;
+  private lastSound = new Map<SoundClock, { name: string; seconds: number }>();
+  private duelEpoch = 0;
+  private duelClockSeconds = 0;
+  private lastWallTime = performance.now();
+  private sceneDriven = false;
 
   // Web Audio 上下文与缓存
   private audioCtx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private duelGain: GainNode | null = null;
   private bufferCache: Map<string, AudioBuffer> = new Map();
   private loadingPromises: Map<string, Promise<AudioBuffer | null>> = new Map();
   private urlBuffers: Map<string, AudioBuffer> = new Map();
@@ -179,10 +186,28 @@ export class FieldSoundPlayer {
   private audioPool: Map<string, HTMLAudioElement[]> = new Map();
   private fallbackRequests = new WeakMap<HTMLAudioElement, symbol>();
   private activeSources = new Set<AudioBufferSourceNode>();
+  private scaledSources = new Set<AudioBufferSourceNode>();
+  private scaledFallbackAudios = new Set<HTMLAudioElement>();
+  private playbackSpeed = 1;
   private seEpoch = 0;
   private lifetime = 0;
   private static readonly MAX_FALLBACK_SOURCES = 16;
-  private get hidden() { return typeof document !== 'undefined' && document.hidden; }
+  private presentationPaused = false;
+  private hostVisible = true;
+  private activeFallbacks = new Map<HTMLAudioElement, { volumeScale: number; clock: SoundClock; suspended: boolean }>();
+  private get hidden() { return !this.hostVisible || (typeof document !== 'undefined' && document.hidden); }
+
+  private setFallbackRate(audio: HTMLAudioElement, rate: number) {
+    // Basic media shims lack HTMLMediaElement's extended rate controls.
+    const safeRate = Math.max(0.5, Math.min(4, rate));
+    try {
+      audio.playbackRate = 'defaultPlaybackRate' in audio || 'preservesPitch' in audio
+        ? Math.max(0.0625, Math.min(5, rate)) : safeRate;
+    } catch {
+      try { audio.playbackRate = safeRate; }
+      catch (error) { console.debug('[FieldSoundPlayer] HTMLAudio playbackRate unsupported', error); }
+    }
+  }
   private maxPoolSizePerSound = 4;
   private isUnlocked = false;
   private suspendedByVisibility = false;
@@ -234,6 +259,8 @@ export class FieldSoundPlayer {
         this.masterGain = this.audioCtx.createGain();
         this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
         this.masterGain.connect(this.audioCtx.destination);
+        this.duelGain = this.audioCtx.createGain();
+        this.duelGain.connect(this.masterGain);
       }
     } catch (e) {
       console.warn('[FieldSoundPlayer] Web Audio API init failed, falling back to HTMLAudio:', e);
@@ -265,24 +292,51 @@ export class FieldSoundPlayer {
 
   private setupVisibilityLifecycle(): void {
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        this.resetSESource();
-        this.clearFallback();
-        if (this.audioCtx?.state === 'running') {
-          this.suspendedByVisibility = true;
-          void this.audioCtx.suspend().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
-        }
-      } else if (this.suspendedByVisibility) {
-        this.suspendedByVisibility = false;
-        if (this.audioCtx?.state === 'suspended' && this.isUnlocked && !this.isMuted) {
-          void this.audioCtx.resume().catch(error => console.debug('[FieldSoundPlayer] Audio context state change failed', error));
-        }
-      }
-    };
-    this.visibilityHandler = onVisibilityChange;
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (document.hidden) onVisibilityChange();
+    this.visibilityHandler = () => this.syncVisibility();
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+    this.syncVisibility();
+  }
+
+  public setHostVisible(visible: boolean): void {
+    this.hostVisible = visible;
+    this.syncVisibility();
+  }
+
+  private syncVisibility() {
+    if (this.suspendedByVisibility === this.hidden) return;
+    this.duelTime();
+    this.suspendedByVisibility = this.hidden;
+    this.syncVolume();
+    this.syncSources();
+    const ctx = this.audioCtx;
+    if (!ctx || ctx.state === 'closed') return;
+    // Queue resume even when suspend has not settled yet.
+    if (this.hidden && ctx.state === 'running' && ctx.suspend) {
+      this.resumeOnVisible = true;
+      void ctx.suspend().catch(error => console.debug('[FieldSoundPlayer] suspend failed', error));
+    } else if (!this.hidden && this.resumeOnVisible) {
+      this.resumeOnVisible = false;
+      void ctx.resume().catch(error => console.debug('[FieldSoundPlayer] resume failed', error));
+    }
+  }
+  private resumeOnVisible = false;
+
+  private syncVolume() {
+    const muted = this.isMuted || this.hidden;
+    if (this.masterGain) this.masterGain.gain.value = muted ? 0 : this.masterVolume;
+    for (const [audio, { volumeScale }] of this.activeFallbacks) {
+      audio.muted = muted;
+      audio.volume = Math.max(0, Math.min(1, volumeScale * this.masterVolume));
+    }
+  }
+
+  public setPresentationPaused(paused: boolean) {
+    if (this.presentationPaused === paused) return;
+    this.duelTime();
+    this.presentationPaused = paused;
+    // A source held at rate zero can still output its last sample.
+    if (this.duelGain) this.duelGain.gain.value = paused ? 0 : 1;
+    this.syncSources();
   }
 
   public setBasePath(path: string): void {
@@ -307,6 +361,7 @@ export class FieldSoundPlayer {
    * 设置主音效音量 (0.0 ~ 1.0) 并持久化
    */
   public setVolume(vol: number): void {
+    if (!Number.isFinite(vol)) return;
     this.masterVolume = Math.max(0, Math.min(1, vol));
     if (typeof window !== 'undefined') {
       try {
@@ -315,9 +370,7 @@ export class FieldSoundPlayer {
         console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
       }
     }
-    if (this.masterGain) {
-      this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
-    }
+    this.syncVolume();
   }
 
   public getVolume(): number {
@@ -333,14 +386,82 @@ export class FieldSoundPlayer {
         console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
       }
     }
-    if (this.masterGain) {
-      this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
-    }
+    this.syncVolume();
     return this.isMuted;
   }
 
   public getIsMuted(): boolean {
     return this.isMuted;
+  }
+
+  /** Before a scene takes over, integrate wall time in segments at the previous rate. */
+  private duelTime(): number {
+    if (!this.sceneDriven) {
+      const now = performance.now();
+      if (!this.presentationPaused && !this.suspendedByVisibility) this.duelClockSeconds += Math.max(0, now - this.lastWallTime) * this.playbackSpeed / 1000;
+      this.lastWallTime = now;
+    }
+    return this.duelClockSeconds;
+  }
+
+  public advanceDuelClock(deltaSeconds: number): void {
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) return;
+    this.sceneDriven = true;
+    if (!this.presentationPaused && !this.hidden) this.duelClockSeconds += deltaSeconds;
+  }
+
+  /** Unknown HTML media durations cannot safely be sought. null means the cue has expired. */
+  private duelOffset(requestedDuelTime: number, duration: number): number | null {
+    if (!Number.isFinite(duration) || duration <= 0) return 0;
+    const offset = this.duelTime() - requestedDuelTime;
+    if (duration <= 0.5) return offset > 0.25 ? null : 0;
+    if (offset >= duration) return null;
+    return offset > 0.04 ? offset : 0;
+  }
+
+  /**
+   * 同步决斗演出加速倍率，实时调节所有决斗时间轴音效的播放速率以保持音画同步
+   */
+  public setPlaybackSpeed(speed: number): void {
+    if (!Number.isFinite(speed) || speed <= 0) return;
+    this.duelTime();
+    this.playbackSpeed = speed;
+    this.syncSources();
+  }
+
+  private syncSources() {
+    const speed = this.presentationPaused || this.hidden ? 0 : this.playbackSpeed;
+    const now = this.audioCtx?.currentTime;
+    for (const source of this.scaledSources) {
+      try {
+        if (source.playbackRate) {
+          if (typeof source.playbackRate.setValueAtTime === 'function' && Number.isFinite(now)) {
+            source.playbackRate.setValueAtTime(speed, now!);
+          } else {
+            source.playbackRate.value = speed;
+          }
+        }
+      } catch (error) {
+        console.debug('[FieldSoundPlayer] Could not update playbackRate', error);
+      }
+    }
+    for (const [audio, entry] of this.activeFallbacks) {
+      const duel = entry.clock === 'duel';
+      if (duel) this.setFallbackRate(audio, this.playbackSpeed);
+      const suspend = this.hidden || (duel && this.presentationPaused);
+      if (suspend === entry.suspended) continue;
+      entry.suspended = suspend;
+      if (suspend) audio.pause();
+      else void audio.play().catch(error => {
+        if (this.activeFallbacks.get(audio) !== entry || entry.suspended) return;
+        this.finishFallback(audio);
+        console.debug('[FieldSoundPlayer] HTMLAudio resume failed', error);
+      });
+    }
+  }
+
+  public getPlaybackSpeed(): number {
+    return this.playbackSpeed;
   }
 
   private estimateBufferBytes(buf: AudioBuffer): number {
@@ -475,68 +596,100 @@ export class FieldSoundPlayer {
     return loadPromise;
   }
 
+  private startWebAudioBuffer(
+    buffer: AudioBuffer,
+    volumeScale: number,
+    scaled: boolean,
+    requestedDuelTime?: number,
+  ): boolean {
+    if (!this.audioCtx || !this.masterGain) return false;
+    const rate = scaled ? (this.presentationPaused ? 0 : this.playbackSpeed) : 1;
+    const offset = scaled && requestedDuelTime !== undefined ? this.duelOffset(requestedDuelTime, buffer.duration) : 0;
+    if (offset === null) return false;
+    const source = this.audioCtx.createBufferSource();
+    source.buffer = buffer;
+    if (source.playbackRate) {
+      if (typeof source.playbackRate.setValueAtTime === 'function' && Number.isFinite(this.audioCtx.currentTime)) {
+        source.playbackRate.setValueAtTime(rate, this.audioCtx.currentTime);
+      } else {
+        source.playbackRate.value = rate;
+      }
+    }
+    const gainNode = this.audioCtx.createGain();
+    gainNode.gain.value = Math.max(0, Math.min(1, volumeScale));
+    source.connect(gainNode);
+    gainNode.connect(scaled && this.duelGain ? this.duelGain : this.masterGain);
+    if (offset > 0) source.start(0, offset);
+    else source.start(0);
+    this.activeSources.add(source);
+    if (scaled) this.scaledSources.add(source);
+    source.onended = () => {
+      this.activeSources.delete(source);
+      this.scaledSources.delete(source);
+      source.disconnect();
+      gainNode.disconnect();
+    };
+    return true;
+  }
+
   /**
    * 播放场地原版音效
    * 严格 1:1 遵循 MDPro3 AudioManager.PlaySE:
-   * - 0.1s 同名音效拦截
+   * - 0.1s 同名音效拦截（决斗加速音效按倍率折算，匹配 Unity Time.time）
    * - 遵循 masterVolume 与 volumeScale 调节
-   * - 支持多音轨微秒级零延迟混音
+   * - 支持多音轨微秒级零延迟混音，决斗演出音效随加速倍率同步播放速率与冷加载偏移
    */
   public async playSound(
     soundName: string,
     volumeScale: number = 1.0,
     isCurrent: () => boolean = () => true,
+    options?: SoundOptions,
   ): Promise<boolean> {
-    const epoch = this.seEpoch, current = isCurrent;
-    isCurrent = () => !this.hidden && !this.lifetime && epoch === this.seEpoch && current();
-    if (typeof window === 'undefined' || !soundName) return false;
-    if (!packagedSounds.has(soundName) || !isCurrent()) return false;
-    if (this.isMuted || this.masterVolume <= 0) return false;
+    const clock = options?.clock ?? (options?.scaled ? 'duel' : 'ui');
+    const scaled = clock === 'duel';
+    const epoch = this.seEpoch, duelEpoch = this.duelEpoch;
+    const current = () => !this.hidden && !this.lifetime && epoch === this.seEpoch &&
+      (!scaled || duelEpoch === this.duelEpoch) && isCurrent();
+    if (typeof window === 'undefined' || !packagedSounds.has(soundName) || this.invalidSounds.has(soundName)) return false;
+    if (this.isMuted || this.masterVolume <= 0 || !current()) return false;
 
-    const now = performance.now();
-    // 1:1 原厂 AudioManager.cs 0.1s 防重复拦截
-    if (this.lastSeName === soundName && now - this.lastSeTime < 100) {
-      return false;
-    }
-    this.lastSeName = soundName;
-    this.lastSeTime = now;
+    const seconds = scaled ? this.duelTime() : performance.now() / 1000;
+    const last = this.lastSound.get(clock);
+    if (last?.name === soundName && seconds - last.seconds < 0.1 - 1e-9) return false;
 
-    // 已知无效文件 (404) 直接快速跳过
-    if (this.invalidSounds.has(soundName)) {
-      return false;
-    }
-
-    // 优先采用 Web Audio API (无延迟、无实例池限制、零爆音)
-    if (this.audioCtx && this.masterGain) {
-      try {
-        if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
-        if (!isCurrent()) return false;
-        const buffer = await this.loadBuffer(soundName);
-        if (!isCurrent() || this.invalidSounds.has(soundName)) return false;
-        if (buffer && this.audioCtx && this.masterGain) {
-          const source = this.audioCtx.createBufferSource();
-          source.buffer = buffer;
-          const gainNode = this.audioCtx.createGain();
-          gainNode.gain.value = Math.max(0, Math.min(1, volumeScale));
-          source.connect(gainNode);
-          gainNode.connect(this.masterGain);
-          source.start(0);
-          this.activeSources.add(source);
-          source.onended = () => {
-            this.activeSources.delete(source);
-            source.disconnect();
-            gainNode.disconnect();
-          };
-          return true;
+    // Reserve while loading to suppress concurrent duplicates. Only successful starts keep the slot.
+    const request = { name: soundName, seconds };
+    this.lastSound.set(clock, request);
+    let started = false;
+    try {
+      if (this.audioCtx && this.masterGain) {
+        try {
+          const cached = this.audioCtx.state === 'running' && this.bufferCache.get(soundName);
+          if (cached) {
+            const url = this.resolveSoundUrl(soundName);
+            if (url) this.touchUrlBuffer(url, cached);
+            started = this.startWebAudioBuffer(cached, volumeScale, scaled);
+            return started;
+          }
+          if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
+          if (!current()) return false;
+          const buffer = await this.loadBuffer(soundName);
+          if (!current() || this.invalidSounds.has(soundName)) return false;
+          if (buffer && this.audioCtx && this.masterGain) {
+            started = this.startWebAudioBuffer(buffer, volumeScale, scaled, seconds);
+            return started;
+          }
+        } catch (error) {
+          console.warn('[FieldSoundPlayer] Web Audio playback failed, trying HTMLAudio', soundName, error);
         }
-      } catch (error) {
-        console.warn('[FieldSoundPlayer] Web Audio playback failed, trying HTMLAudio', soundName, error);
       }
-    }
 
-    // 降级方案：HTMLAudioElement
-    if (!isCurrent()) return false;
-    return this.playFallback(soundName, volumeScale, isCurrent);
+      if (!current()) return false;
+      started = await this.playFallback(soundName, volumeScale, current, clock, seconds);
+      return started;
+    } finally {
+      if (!started && this.lastSound.get(clock) === request) this.lastSound.delete(clock);
+    }
   }
 
   public async preload(names: string[]): Promise<void> {
@@ -561,27 +714,54 @@ export class FieldSoundPlayer {
     );
   }
 
-  /** AudioManager.ResetSESource toggles the SE source; BGM has its own player. */
-  public resetSESource(): void {
-    this.seEpoch++;
-    this.lastSeName = '';
-    for (const source of this.activeSources) {
+  private stopSources(sources: Set<AudioBufferSourceNode>): void {
+    for (const source of sources) {
       try {
         source.stop();
       } catch (error) {
         console.debug('[FieldSoundPlayer] Could not stop audio source', error);
       }
+      this.activeSources.delete(source);
     }
-    this.activeSources.clear();
+    sources.clear();
+  }
+
+  /** A resync or suspended scene invalidates pending cues without cutting UI or field audio. */
+  public stopDuelSounds(): void {
+    this.duelEpoch++;
+    this.lastSound.delete('duel');
+    this.sceneDriven = false;
+    this.lastWallTime = performance.now();
+    this.stopSources(this.scaledSources);
+    for (const audio of this.scaledFallbackAudios) {
+      this.finishFallback(audio);
+    }
+    this.scaledFallbackAudios.clear();
+  }
+
+  /** AudioManager.ResetSESource toggles the SE source; BGM has its own player. */
+  public resetSESource(): void {
+    this.seEpoch++;
+    this.lastSound.clear();
+    this.stopSources(this.activeSources);
+    this.scaledSources.clear();
+    for (const audio of this.activeFallbacks.keys()) this.finishFallback(audio);
     for (const pool of this.audioPool.values()) for (const audio of pool) {
       audio.pause();
       audio.currentTime = 0;
     }
   }
 
-  private releaseFallback(audio: HTMLAudioElement) {
+  private finishFallback(audio: HTMLAudioElement) {
     this.fallbackRequests.delete(audio);
+    this.activeFallbacks.delete(audio);
+    this.scaledFallbackAudios.delete(audio);
+    audio.onended = audio.onerror = audio.onloadedmetadata = null;
     audio.pause();
+  }
+
+  private releaseFallback(audio: HTMLAudioElement) {
+    this.finishFallback(audio);
     // Object URLs are shared and revoked by ResourceLoader.
     audio.removeAttribute?.('src');
     audio.load?.();
@@ -594,6 +774,7 @@ export class FieldSoundPlayer {
 
   public dispose(): void {
     this.lifetime++;
+    this.playbackSpeed = 1;
     this.resetSESource();
     this.removeUnlockListeners();
     if (this.visibilityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
@@ -614,6 +795,8 @@ export class FieldSoundPlayer {
     this.pcmBytes = 0;
     if (this.masterGain) {
       try {
+        this.duelGain?.disconnect();
+        this.duelGain = null;
         this.masterGain.disconnect();
       } catch (error) {
         console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
@@ -630,11 +813,18 @@ export class FieldSoundPlayer {
     }
   }
 
-  private async playFallback(soundName: string, volumeScale: number, isCurrent: () => boolean): Promise<boolean> {
+  private async playFallback(
+    soundName: string,
+    volumeScale: number,
+    isCurrent: () => boolean,
+    clock: SoundClock,
+    requestedDuelTime = this.duelTime(),
+  ): Promise<boolean> {
     const url = this.resolveSoundUrl(soundName);
     if (!url || typeof Audio === 'undefined') return false;
     if (this.hidden || !isCurrent()) return false;
-    const idle = (a: HTMLAudioElement) => !this.fallbackRequests.has(a) && (a.paused || a.ended);
+    const scaled = clock === 'duel';
+    const idle = (a: HTMLAudioElement) => !this.activeFallbacks.has(a) && !this.fallbackRequests.has(a) && (a.paused || a.ended);
     const pool = this.audioPool.get(soundName) ?? [];
     let audio = pool.find(idle);
     // Reserve synchronously before resolving the shared URL.
@@ -664,6 +854,7 @@ export class FieldSoundPlayer {
       fresh = true;
     }
 
+    if (this.activeFallbacks.has(audio)) this.finishFallback(audio);
     const request = Symbol(soundName);
     this.fallbackRequests.set(audio, request);
     try {
@@ -675,16 +866,39 @@ export class FieldSoundPlayer {
         fresh = false;
       }
       if (!isCurrent() || this.hidden) return false;
-      const finalVol = this.isMuted ? 0 : Math.max(0, Math.min(1, volumeScale * this.masterVolume));
-      audio.volume = finalVol;
-      audio.currentTime = 0;
-      await audio.play();
-      if (this.hidden || !isCurrent() || this.fallbackRequests.get(audio) !== request) {
-        if (this.fallbackRequests.get(audio) === request) audio.pause();
-        return false;
+      const entry = { volumeScale, clock, suspended: scaled && this.presentationPaused };
+      const element = audio;
+      const seek = () => {
+        const offset = scaled ? this.duelOffset(requestedDuelTime, element.duration) : 0;
+        if (offset === null) return false;
+        element.currentTime = offset;
+        return true;
+      };
+      if (!seek()) return false;
+      this.activeFallbacks.set(audio, entry);
+      if (scaled) this.scaledFallbackAudios.add(audio);
+      this.syncVolume();
+      this.setFallbackRate(audio, scaled ? this.playbackSpeed : 1);
+      const finish = () => {
+        if (this.activeFallbacks.get(element) === entry) this.finishFallback(element);
+      };
+      audio.onended = audio.onerror = finish;
+      if (scaled && !Number.isFinite(audio.duration)) {
+        audio.onloadedmetadata = () => {
+          if (this.activeFallbacks.get(element) !== entry) return;
+          element.onloadedmetadata = null;
+          try { if (!seek()) finish(); } catch { finish(); }
+        };
       }
+      if (!entry.suspended) await audio.play();
+      if (this.activeFallbacks.get(audio) !== entry) return false;
+      if (entry.suspended) audio.pause();
+      else if (!isCurrent()) { finish(); return false; }
       return true;
     } catch (err) {
+      if (this.fallbackRequests.get(audio) !== request) return false;
+      if (this.activeFallbacks.get(audio)?.suspended) return true;
+      this.finishFallback(audio);
       console.warn('[FieldSoundPlayer] HTMLAudio playback failed', soundName, err);
       const mediaCode = audio.error?.code;
       if (isCurrent() && (isPermanentSoundFailure(err) || mediaCode === 3 || mediaCode === 4)) {

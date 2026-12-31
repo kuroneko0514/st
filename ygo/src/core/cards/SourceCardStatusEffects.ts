@@ -17,7 +17,7 @@ export class SourceCardStatusEffects {
     const view = this.library.create(`fxp_cardparm_${kind}_001`, this.inputs());
     owner.node('Effects').add(view.group);
     entries.set(kind, { view, elapsed: 0 });
-    void fieldSoundPlayer.playSound(kind === 'up' ? 'SE_BUFF_ATTACK' : kind === 'down' ? 'SE_DEBUFF_ATTACK' : 'SE_BUFF_CHANGE');
+    void fieldSoundPlayer.playSound(kind === 'up' ? 'SE_BUFF_ATTACK' : kind === 'down' ? 'SE_DEBUFF_ATTACK' : 'SE_BUFF_CHANGE', 1, undefined, { scaled: true });
   }
   update(delta: number, camera: THREE.PerspectiveCamera) {
     for (const [owner, entries] of this.entries) {

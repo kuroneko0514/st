@@ -11,6 +11,8 @@ const REQUEST_TIMEOUT_MS: Record<BrowserDuelMethod, number> = {
 };
 /** One worker realm per duel. Session changes cancel old calls before a new realm exists. */
 export class BrowserDuelClient implements BrowserDuelPort {
+  // BrowserFieldClient rebuilds the payload on each start, including hot-worker fallback.
+  fieldBlindBox = false;
   private worker?: Worker;
   private runId = '';
   private nextId = 0;
@@ -48,6 +50,8 @@ export class BrowserDuelClient implements BrowserDuelPort {
     this.stop('E_CONTEXT_CHANGED', 'The chat or character context changed'); this.context = context;
   }
   async start(input: BrowserDuelStart, overrideMakeWorker?: (url: URL) => Worker): Promise<NativeState> {
+    if (input.blindBox === undefined && this.fieldBlindBox) input = { ...input, blindBox: true };
+    const anonymousName = input.blindBox === true ? input.opponentName?.trim() || '神秘对手' : undefined;
     this.stop('E_REPLACED', 'A new duel replaced the old worker');
     setWorkerResourceProgress();
     let worker: Worker | undefined;
@@ -68,6 +72,10 @@ export class BrowserDuelClient implements BrowserDuelPort {
         if (data.revision < this.revision) { request.reject(new BrowserDuelError('E_REVISION', 'An obsolete state revision arrived')); return; }
         if (request.method === 'export') { request.resolve(data.result); return; }
         let state = data.result as NativeState;
+        // Older hot workers may ignore blindBox. Keep their snapshots safe for the UI too.
+        if (anonymousName && state?.ai && state.ai.name !== anonymousName) {
+          state = { ...state, ai: { ...state.ai, name: anonymousName } };
+        }
         const recover = () => {
           if (request.full) request.reject(new BrowserDuelError('E_HISTORY', 'Invalid full duel history'));
           else this.call('state', undefined, true).then(request.resolve, request.reject);

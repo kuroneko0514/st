@@ -100,7 +100,7 @@ export class SourceBlueEyesFinalAttack {
   }
   private sound(name: string) {
     const epoch = this.epoch;
-    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch);
+    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch, { scaled: true });
   }
   private pose(a: Attack) {
     const t = a.time, sign = a.card.controller === 0 ? 1 : -1, base = new THREE.Vector3(0, sign === 1 ? 0 : 180, 0);

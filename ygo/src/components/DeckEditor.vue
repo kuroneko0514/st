@@ -498,6 +498,7 @@ import {
   cardScale,
   cloneDeck,
   compareCards,
+  compareDefense,
   countCard,
   describeRace,
   describeType,
@@ -601,13 +602,12 @@ const filtered = computed(() => {
   return items.sort((a, b) => {
     const key = sort.value;
     const direction = key.endsWith('Up') ? 1 : -1;
+    if (key.startsWith('def')) return compareDefense(a, b, direction) || compareCards(a, b, filter.query);
     const primary = key.startsWith('level')
       ? cardLevel(a) - cardLevel(b)
       : key.startsWith('atk')
         ? a.atk - b.atk
-        : key.startsWith('def')
-          ? a.def - b.def
-          : 0;
+        : 0;
     return primary * direction || compareCards(a, b, filter.query);
   });
 });
@@ -615,6 +615,9 @@ const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / p
 const pageCards = computed(() => filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
 watch([filter, sort, activeTab, () => store.banName], () => {
   page.value = 0;
+});
+watch(pageCount, count => {
+  page.value = Math.max(0, Math.min(page.value, count - 1));
 });
 watch(page, () => {
   collectionScroll.value?.scrollTo({ top: 0 });
@@ -772,6 +775,7 @@ function duplicate() {
   next.deckId = '';
   store.commit(next);
   store.selectedKey = '';
+  pendingProtectorCover = null;
   menu.value = false;
   notify('已复制；保存后成为独立卡组');
 }
@@ -798,15 +802,18 @@ async function deleteCurrentDeck() {
 }
 const saving = ref(false);
 let pendingProtectorCover: { id: number; label: string } | null = null;
+watch(() => store.draftGeneration, () => { pendingProtectorCover = null; }, { flush: 'sync' });
 async function save() {
   if (saving.value) return false;
   saving.value = true;
   try {
+    const cover = pendingProtectorCover;
+    const generation = store.draftGeneration;
     await store.save();
-    if (pendingProtectorCover && store.selectedKey) {
-      syncProtectorPreferences(pendingProtectorCover.id, pendingProtectorCover.label);
-      pendingProtectorCover = null;
+    if (cover && generation === store.draftGeneration && store.saved[store.selectedKey]?.protector === cover.id) {
+      syncProtectorPreferences(cover.id, cover.label);
     }
+    if (pendingProtectorCover === cover) pendingProtectorCover = null;
     notify('卡组已保存到当前浏览器');
     return true;
   } catch (cause) {
@@ -1074,7 +1081,6 @@ function selectProtector(item: ProtectorOption) {
   next.protector = item.id;
   store.commit(next);
   pendingProtectorCover = { id: item.id, label: item.name };
-  syncProtectorPreferences(item.id, item.name);
   notify(`已更换卡组卡套：${item.name}`);
   closeDialog();
 }
@@ -1172,6 +1178,7 @@ function importDeck() {
   });
 }
 function keyboard(event: KeyboardEvent) {
+  if (dialog.value?.open) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
     void save();
@@ -1225,6 +1232,7 @@ onMounted(() => {
   void store.initialize(base);
 });
 onUnmounted(() => {
+  pendingProtectorCover = null;
   invalidateImportRead();
   cancelPointer();
   observer?.disconnect();

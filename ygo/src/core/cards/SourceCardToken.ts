@@ -19,13 +19,13 @@ export class SourceCardToken {
     if (face) view.setFace(face);
     model.group.visible = false;
     this.effects.at(-1)!.model = model;
-    void fieldSoundPlayer.playSound('SE_CARD_TOKEN_SUMMON');
+    void fieldSoundPlayer.playSound('SE_CARD_TOKEN_SUMMON', 1, undefined, { scaled: true });
     return .5;
   }
   out(card: DuelCardInput, model: CardModelView) {
     this.spawn('fxp_bff_tokese_001', card, model.root.position, 3);
     model.dispose();
-    void fieldSoundPlayer.playSound('SE_CARD_TOKEN_BREAK');
+    void fieldSoundPlayer.playSound('SE_CARD_TOKEN_BREAK', 1, undefined, { scaled: true });
     return .2;
   }
   private spawn(name: string, card: DuelCardInput, position: THREE.Vector3, life: number) {

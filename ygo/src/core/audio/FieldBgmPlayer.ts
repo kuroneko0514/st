@@ -24,6 +24,16 @@ const SILENT_UNLOCK_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAE
 
 export type BgmPreviewStatus = 'idle' | 'loading' | 'playing' | 'error';
 
+function readPreference(key: string): string | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage?.getItem(key) ?? null; }
+  catch { return null; }
+}
+
+function writePreference(key: string, value: string): void {
+  try { if (typeof window !== 'undefined') window.localStorage?.setItem(key, value); }
+  catch { /* Storage may be blocked in an embedded game. Keep the in-memory settings. */ }
+}
+
 function defaultFixedSetId(): string {
   return typeof DEFAULT_FIXED_BGM_SET_ID === 'string' && DEFAULT_FIXED_BGM_SET_ID ? DEFAULT_FIXED_BGM_SET_ID : 'std_03';
 }
@@ -243,20 +253,19 @@ export class FieldBgmPlayer {
    * 恢复本地保存的音量、静音与选曲偏好
    */
   private restoreStoredSettings(): void {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
     try {
-      const storedVol = localStorage.getItem('mdpro3_bgm_volume');
+      const storedVol = readPreference('mdpro3_bgm_volume');
       if (storedVol !== null) {
         const val = parseFloat(storedVol);
         if (!isNaN(val) && val >= 0 && val <= 1) {
           this.masterVolume = val;
         }
       }
-      const storedMute = localStorage.getItem('mdpro3_bgm_muted');
+      const storedMute = readPreference('mdpro3_bgm_muted');
       if (storedMute !== null) {
         this.isMuted = storedMute === 'true';
       }
-      const storedSettings = localStorage.getItem(BGM_SETTINGS_STORAGE_KEY);
+      const storedSettings = readPreference(BGM_SETTINGS_STORAGE_KEY);
       if (storedSettings !== null) {
         this.bgmSettings = normalizeDuelBgmSettings(JSON.parse(storedSettings));
       }
@@ -365,8 +374,15 @@ export class FieldBgmPlayer {
     document.addEventListener('visibilitychange', onVisibilityChange);
   }
 
+  private hostVisible = true;
+  public setHostVisible(visible: boolean): void {
+    if (this.hostVisible === visible) return;
+    this.hostVisible = visible;
+    this.syncPlayback();
+  }
+
   private get suspended() {
-    return this.disposed || this.isMuted || this.masterVolume === 0 || (typeof document !== 'undefined' && document.hidden);
+    return this.disposed || !this.hostVisible || this.isMuted || this.masterVolume === 0 || (typeof document !== 'undefined' && document.hidden);
   }
 
   private syncPlayback() {
@@ -470,9 +486,9 @@ export class FieldBgmPlayer {
     this.bgmSettings = normalized;
     if (changed) this.reserved = undefined;
 
-    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(BGM_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+        writePreference(BGM_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
         if (typeof CustomEvent === 'function') {
           window.dispatchEvent(new CustomEvent(BGM_SETTINGS_EVENT, { detail: normalized }));
         }
@@ -529,15 +545,20 @@ export class FieldBgmPlayer {
     this.removeUnlockListeners();
     if (this.isMuted) {
       this.isMuted = false;
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-        try { localStorage.setItem('mdpro3_bgm_muted', 'false'); } catch {}
-      }
+      writePreference('mdpro3_bgm_muted', 'false');
     }
     if (this.masterVolume === 0) {
       this.masterVolume = 0.5;
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-        try { localStorage.setItem('mdpro3_bgm_volume', this.masterVolume.toFixed(2)); } catch {}
-      }
+      writePreference('mdpro3_bgm_volume', this.masterVolume.toFixed(2));
+    }
+    if (this.activeBgmName === trackName && this.currentBgmName === trackName &&
+        !this.pendingBgm && !this.deferredBgm &&
+        this.audio && !this.audio.paused && !this.audio.ended) {
+      this.loadToken++;
+      this.desiredBgmName = trackName;
+      this.previewStatus = 'playing';
+      this.notify();
+      return;
     }
     const directUrl = assetURL(`audio/bgm/${trackName}.ogg`);
     if (typeof window !== 'undefined' && /^https?:\/\//i.test(directUrl)) {
@@ -795,13 +816,7 @@ export class FieldBgmPlayer {
     if (!Number.isFinite(vol)) return;
     const wasSilent = this.masterVolume === 0;
     this.masterVolume = Math.max(0, Math.min(1, vol));
-    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('mdpro3_bgm_volume', this.masterVolume.toFixed(2));
-      } catch (error) {
-        console.warn('[FieldBgmPlayer] Could not save preferences', error);
-      }
-    }
+    writePreference('mdpro3_bgm_volume', this.masterVolume.toFixed(2));
     if (wasSilent !== (this.masterVolume === 0)) this.syncPlayback();
     else if (this.audio && !this.suspended && this.fadeAnimationId === null) {
       this.audio.volume = this.masterVolume;
@@ -818,13 +833,7 @@ export class FieldBgmPlayer {
    */
   public toggleMute(): boolean {
     this.isMuted = !this.isMuted;
-    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('mdpro3_bgm_muted', String(this.isMuted));
-      } catch (error) {
-        console.warn('[FieldBgmPlayer] Could not save preferences', error);
-      }
-    }
+    writePreference('mdpro3_bgm_muted', String(this.isMuted));
     this.syncPlayback();
     this.notify();
     return this.isMuted;

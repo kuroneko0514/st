@@ -106,6 +106,12 @@ export function fitPrintText(
   }
 }
 
+// Keep placeholder provenance on the request without retaining its DataURL.
+const incompleteFaces = new WeakSet<Promise<string>>();
+export function isIncompleteFaceRequest(request: unknown): boolean {
+  return request instanceof Promise && incompleteFaces.has(request);
+}
+
 /** Original OCG assets + prefab coordinates. Browser font layout is not TMP. */
 export class NativeCardFaces {
   private resolutionScale: 0.5 | 1 = 1;
@@ -241,6 +247,9 @@ export class NativeCardFaces {
           if (this.isCompletePrint(canvas)) {
             this.completeTextures.set(url, card.code);
             if (this.completeTextures.size > 128) this.completeTextures.delete(this.completeTextures.keys().next().value!);
+          } else if (face) {
+            incompleteFaces.add(face);
+            if (this.cache.get(card.code) === face) this.cache.delete(card.code);
           }
           return url;
         })

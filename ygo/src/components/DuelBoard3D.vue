@@ -12,17 +12,17 @@
     <div ref="canvasContainer" class="md-canvas-container"></div>
     <div v-if="sceneError || retryingScene" class="scene-recovery" role="status">
       <span>{{ retryingScene ? '正在重新初始化决斗场…' : sceneError }}</span>
-      <button type="button" :disabled="retryingScene" @click="retrySceneInitialization()">重试初始化</button>
+      <button type="button" :disabled="retryingScene" @click="retrySceneInitialization()">{{ nativeState ? '重建 3D 场景并重同步' : '重试初始化' }}</button>
     </div>
     <div v-if="nativeMode && tossResults.length" class="source-toss-results" role="status" aria-label="投掷结果">
       <p v-for="result in tossResults" :key="result.index">{{ tossText(result, tossViewer) }}</p>
     </div>
     <GraveCardList v-if="cardRuntime && (!nativeMode || showDebug)" :runtime="cardRuntime" />
     <DuelReplayControls v-if="messageSession && !nativeMode" :session="messageSession"
-      :playback-paused="playbackPaused" :playback-speed="playbackSpeed"
+      :playback-paused="presentationPaused" :playback-speed="playbackSpeed"
       @pause="pausePlayback" @resume="resumePlayback" @set-speed="setPlaybackSpeed" />
     <NativeDuelControls
-      v-if="nativeMode && cardRuntime"
+      v-if="nativeMode && (cardRuntime || nativeState)"
       ref="nativeControls"
       :active="props.active"
       :debug="showDebug"
@@ -38,7 +38,7 @@
       :confirmation-card="confirmationPreview"
       :muted="isBgmMuted"
       :field-info="fieldInfo"
-      :playback-paused="playbackPaused"
+      :playback-paused="presentationPaused"
       :acceleration-speed="duelAcc"
       :accelerating="duelAccelerating"
       :playback-controls="true"
@@ -55,10 +55,7 @@
       @state="applyNativeState"
       @selection-start="applyNativeSelection"
       @places="setNativePlaces"
-      @interaction="
-        scene3D?.interactions.setState($event);
-        scene3D?.confirmations.select($event.inspected);
-      "
+      @interaction="setNativeInteraction"
       @busy="onNativeBusy"
     >
       <template #display-settings>
@@ -586,12 +583,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, shallowRef, onMounted, onUnmounted, computed, watch } from 'vue';
+import { ref, reactive, shallowRef, provide, onMounted, onUnmounted, computed, watch } from 'vue';
 import GraveCardList from './GraveCardList.vue';
 import DuelReplayControls from './DuelReplayControls.vue';
 import NativeDuelControls from './NativeDuelControls.vue';
 import { prepareDuelBytes, streamBackgroundDuelFiles, type DuelPreloadNotify } from '../core/resources/DuelPreload';
 import SourceConfirmDialog from './SourceConfirmDialog.vue';
+import type { NativeInteractionState } from '../core/duel/NativeInteractionState';
 import { NativeFieldBridge } from '../core/duel/NativeFieldBridge';
 import { nativeCardFaces } from '../core/duel/NativeCardFaces';
 import { nativePhase, type NativeState, type NativeCard } from '../core/duel/NativeDuelClient';
@@ -673,6 +671,7 @@ function syncSceneActive(isActive: boolean) {
     startLoop?: () => void;
   };
   if (!isActive) {
+    fieldSoundPlayer.stopDuelSounds();
     if (internal.animationFrameId !== null) {
       cancelAnimationFrame(internal.animationFrameId);
       internal.animationFrameId = null;
@@ -780,7 +779,12 @@ const nativeFaces = nativeCardFaces;
 let nativeState: NativeState | null = null;
 let playablePrompt = '';
 const fieldInfo = shallowRef<SourceFieldInfo[]>([]);
-const playbackPaused = ref(false), playbackSpeed = ref(1), introActive = ref(false);
+const presentationPaused = ref(false), playbackSpeed = ref(1), introActive = ref(false);
+const presentationScale = ref(1), hostVisible = ref(true);
+provide('duelPresentation', reactive({
+  presentationPaused: computed(() => presentationPaused.value || !hostVisible.value || !!sceneError.value),
+  timeScale: presentationScale,
+}));
 // OcgCoreUI.OnAcc / SettingServantUI.InitializeAcc: DuelAcc is independent
 // of ReplayAcc. Prefab sliders allow 1..5; DuelBGManager defaults AutoAcc off.
 const storedDuelAcc = readDuelPreference('mdpro3-DuelAcc');
@@ -813,13 +817,13 @@ function flushPresentationWaits() {
 }
 function pausePlayback() {
   if (introActive.value) return;
-  playbackPaused.value = true; scene3D?.setPlaybackPaused(true);
+  presentationPaused.value = true; scene3D?.setPlaybackPaused(true);
   nativeBridge?.playback?.setPaused(true);
   if (!nativeMode.value) messageSession.value?.setPaused(true);
   capturePresentationDiagnostics();
 }
 function resumePlayback() {
-  playbackPaused.value = false; scene3D?.setPlaybackPaused(false);
+  presentationPaused.value = false; scene3D?.setPlaybackPaused(false);
   nativeBridge?.playback?.setPaused(false);
   if (!nativeMode.value) messageSession.value?.setPaused(false);
   capturePresentationDiagnostics();
@@ -853,7 +857,7 @@ function performanceRecordingContext() {
     nearField: nearTheme.value, farField: farTheme.value,
     mates: scene3D?.peripherals.inspect().choices, graveKits: { ...graveKits },
     turn: nativeState?.turn, phase: nativeState?.phase, messageCount: nativeState?.messageCount,
-    accelerating: duelAccelerating.value, duelAcc: duelAcc.value, paused: playbackPaused.value,
+    accelerating: duelAccelerating.value, duelAcc: duelAcc.value, paused: presentationPaused.value,
     render: scene3D?.inspectPerformance(),
     resources: { active: resources.active, queued: resources.queued, loaded: resources.loaded,
       hits: resources.hits, network: resources.network, retries: resources.retries } };
@@ -1010,9 +1014,9 @@ async function presentNativeState(
   const scene = scene3D;
   if (!nativeBridge || !scene) return;
   const epoch = ++presentEpoch;
+  flushPresentationWaits();
   await scene.ready;
   if (epoch !== presentEpoch || scene3D !== scene || !nativeBridge) return;
-  flushPresentationWaits();
   const chainViewerChanged = tossViewer.value !== player;
   tossViewer.value = player;
   scene3D.cinematics.tossViewer = player;
@@ -1024,75 +1028,88 @@ async function presentNativeState(
   scene3D.nativePresentation = true;
   const newDuel = !resync && !!state.session && nativeState?.session !== state.session;
   const resetChainSpots = resync || nativeState?.session !== state.session;
-  if (newDuel) { resumePlayback(); setDuelAccelerating(false); introActive.value = true; fieldBgmPlayer.stopBgm(); }
-  if (resetChainSpots || chainViewerChanged) scene3D.resetHandInteraction();
-  if (resetChainSpots) {
-    playablePrompt = '';
-    scene3D.peripherals.endGuide();
-    scene3D.duelEffects.clear();
-    scene3D.chainSpots.clear();
-    scene3D.cinematics.clear();
-    closeConfirmation();
-    scene3D.confirmations.rebuild(state);
-  }
-  let statusCards = resync || nativeState?.session !== state.session ? state.cards : nativeState.cards;
-  scene3D.duelEffects.seedCards(statusCards);
-  scene3D.cinematics.seedState(resync || nativeState?.session !== state.session ? state : nativeState);
-  scene3D.confirmations.seedCards(resync || nativeState?.session !== state.session ? state.cards : nativeState.cards);
+  const previousState = !resetChainSpots && nativeState ? nativeState : state;
+  let statusCards = previousState.cards;
   nativeState = state;
-  scene3D.cinematics.onSummonSkip = seconds => nativeBridge?.playback?.advancePresentation(seconds);
-  if (nativeBridge.playback) {
-    nativeBridge.playback.onPosition = card => scene3D!.cardModels.presentPosition(card);
-    nativeBridge.playback.cardType = code => scene3D!.cardModels.cardType(code);
-    nativeBridge.playback.onToken = (kind, card) => kind === 'in'
-      ? scene3D!.cardModels.presentTokenIn(card) : scene3D!.cardModels.presentTokenOut(card);
-  }
-  nativeBridge.onEvent = (event, next) => {
-    if (scene3D?.frameProfile.capture.active && ![6, 7].includes(event.opcode))
-      scene3D.frameProfile.capture.mark('duel-message', { index: event.index, opcode: event.opcode,
-        turn: state.turn, phase: state.phase });
-    scene3D?.peripherals.event(event, code => scene3D!.cardModels.cardType(code));
-    if (event.opcode === 40) scene3D?.peripherals.setPlayableGuide(parseInt(event.raw.slice(2, 4), 16) === 0);
-    else if (event.opcode === 3) scene3D?.peripherals.setPlayableGuide(false);
-    else if (event.opcode === 5) scene3D?.peripherals.endGuide();
-    // MSG_ATTACK only declares the attack; response windows precede MSG_BATTLE's motion.
-    else if (event.opcode === 111) scene3D?.peripherals.mateAction(
-      parseInt(event.raw.slice(2, 4), 16) as 0 | 1, 'Attack');
-    const ordinary = scene3D?.duelEffects.event(event, state, next) ?? 0;
-    const cinematic = scene3D?.cinematics.event(event, state, next) ?? 0;
-    scene3D?.chainSpots.event(event, event.opcode === 72 ? scene3D.cinematics.chainResolveDelay : 0);
-    const confirmation = scene3D?.confirmations.event(event, state) ?? 0;
-    return confirmation instanceof Promise ? confirmation : Math.max(ordinary, cinematic, confirmation);
-  };
-  const catalog = await nativeFaces.catalog();
-  if (scene3D === scene) {
+  try {
+    introActive.value = newDuel;
+    scene.phaseButton.visible = !newDuel;
+    if (newDuel) { resumePlayback(); setDuelAccelerating(false); fieldBgmPlayer.stopBgm(); }
+    if (resetChainSpots || chainViewerChanged) scene3D.resetHandInteraction();
+    if (resetChainSpots) {
+      playablePrompt = '';
+      scene3D.peripherals.endGuide();
+      scene3D.duelEffects.clear();
+      scene3D.chainSpots.clear();
+      scene3D.cinematics.clear();
+      closeConfirmation();
+      scene3D.confirmations.rebuild(state);
+    }
+    scene3D.duelEffects.seedCards(statusCards);
+    scene3D.cinematics.seedState(previousState);
+    scene3D.confirmations.seedCards(previousState.cards);
+    scene3D.cinematics.onSummonSkip = seconds => nativeBridge?.playback?.advancePresentation(seconds);
+    if (nativeBridge.playback) {
+      nativeBridge.playback.onPosition = card => scene3D!.cardModels.presentPosition(card);
+      nativeBridge.playback.cardType = code => scene3D!.cardModels.cardType(code);
+      nativeBridge.playback.onToken = (kind, card) => kind === 'in'
+        ? scene3D!.cardModels.presentTokenIn(card) : scene3D!.cardModels.presentTokenOut(card);
+    }
+    nativeBridge.onEvent = (event, next) => {
+      if (scene3D?.frameProfile.capture.active && ![6, 7].includes(event.opcode))
+        scene3D.frameProfile.capture.mark('duel-message', { index: event.index, opcode: event.opcode,
+          turn: state.turn, phase: state.phase });
+      scene3D?.peripherals.event(event, code => scene3D!.cardModels.cardType(code));
+      if (event.opcode === 40) scene3D?.peripherals.setPlayableGuide(parseInt(event.raw.slice(2, 4), 16) === 0);
+      else if (event.opcode === 3) scene3D?.peripherals.setPlayableGuide(false);
+      else if (event.opcode === 5) scene3D?.peripherals.endGuide();
+      // MSG_ATTACK only declares the attack; response windows precede MSG_BATTLE's motion.
+      else if (event.opcode === 111) scene3D?.peripherals.mateAction(
+        parseInt(event.raw.slice(2, 4), 16) as 0 | 1, 'Attack');
+      const ordinary = scene3D?.duelEffects.event(event, state, next) ?? 0;
+      const cinematic = scene3D?.cinematics.event(event, state, next) ?? 0;
+      scene3D?.chainSpots.event(event, event.opcode === 72 ? scene3D.cinematics.chainResolveDelay : 0);
+      const confirmation = scene3D?.confirmations.event(event, state) ?? 0;
+      return confirmation instanceof Promise ? confirmation : Math.max(ordinary, cinematic, confirmation);
+    };
+    const catalog = await nativeFaces.catalog();
+    if (epoch !== presentEpoch || scene3D !== scene) return;
     scene.cardModels.setStatusCatalog(catalog);
     scene.duelEffects.setCatalog(catalog);
     scene.cinematics.setCatalog(catalog);
     scene.confirmations.setCatalog(catalog);
-  }
-  if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
-  await Promise.all([scene3D.cinematics.prepare(state), scene3D.confirmations.prepare(state)]);
-  if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
-  if (newDuel) {
-    const initial = sourceDuelStartState(state);
-    nativeBridge.apply(initial, player);
-    scene3D.duelEffects.seedCards(initial.cards);
-    scene3D.cinematics.seedState(initial);
-    scene3D.confirmations.seedCards(initial.cards);
-    statusCards = initial.cards;
-    scene3D.phaseButton.visible = false;
-    // DuelBGManager enables AutoAcc after loading, before the deck/DUEL presentation.
-    setDuelAccelerating(duelAutoAcc.value);
-    await waitPresentation(scene3D.cardModels.decks.showEntrance());
     if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
-    const startDuration = await scene3D.cinematics.startDuel();
+    await Promise.all([scene3D.cinematics.prepare(state), scene3D.confirmations.prepare(state)]);
     if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
-    await waitPresentation(startDuration);
-    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
-    introActive.value = false;
-    scene3D.phaseButton.visible = true;
-    fieldBgmPlayer.playBgmNormal(nearTheme.value, typeof farTheme !== 'undefined' ? farTheme.value : undefined);
+    if (newDuel) {
+      const initial = sourceDuelStartState(state);
+      nativeBridge.apply(initial, player);
+      scene3D.duelEffects.seedCards(initial.cards);
+      scene3D.cinematics.seedState(initial);
+      scene3D.confirmations.seedCards(initial.cards);
+      statusCards = initial.cards;
+      // DuelBGManager enables AutoAcc after loading, before the deck/DUEL presentation.
+      setDuelAccelerating(duelAutoAcc.value);
+      await waitPresentation(scene3D.cardModels.decks.showEntrance());
+      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+      const startDuration = await scene3D.cinematics.startDuel();
+      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+      await waitPresentation(startDuration);
+      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+      fieldBgmPlayer.playBgmNormal(nearTheme.value, typeof farTheme !== 'undefined' ? farTheme.value : undefined);
+    }
+  } catch (error) {
+    if (epoch !== presentEpoch || scene3D !== scene) return;
+    console.error('[DuelBoard3D] 决斗演出准备失败', error);
+    sceneError.value = '决斗演出准备失败，请重建场景以同步当前对局。';
+    nativeBridge?.playback?.cancel();
+    return;
+  } finally {
+    if (epoch === presentEpoch && scene3D === scene) {
+      introActive.value = false;
+      scene.phaseButton.visible = nativeMode.value;
+      flushPresentationWaits();
+    }
   }
   if (resetChainSpots) scene3D.cardModels.setDisquietState(state, player);
   nativeBridge.onFrame = frame => {
@@ -1136,7 +1153,15 @@ function bindNativeFaces() {
     return nativeFaces.get(source ?? { ...card, name: card.name ?? '' });
   });
 }
+let nativeInteraction: NativeInteractionState | undefined;
+function setNativeInteraction(interaction: NativeInteractionState) {
+  nativeInteraction = interaction;
+  scene3D?.interactions.setState(interaction);
+  scene3D?.confirmations.select(interaction.inspected);
+}
+let selectableZones: string[] = [];
 function setNativePlaces(zones: string[]) {
+  selectableZones = [...zones];
   scene3D?.setSelectableZones(zones, nativeState?.prompt?.id);
 }
 function toggleNativeMode() {
@@ -1147,6 +1172,7 @@ function toggleNativeMode() {
   scene3D?.messages.setPaused(true);
   scene3D?.messages.cancel();
   nativeBridge?.clear();
+  nativeInteraction = undefined;
   setNativePlaces([]);
   if (scene3D) {
     scene3D.resetHandInteraction();
@@ -1607,7 +1633,7 @@ function resetCamera() {
 }
 
 function handleKeyDown(e: KeyboardEvent) {
-  if (!props.active) return;
+  if (!props.active || e.repeat || e.isComposing || e.defaultPrevented) return;
   if ((e.target as HTMLElement)?.closest('input, textarea, select, button, [contenteditable=true]')) return;
   if (nativeMode.value && e.code !== 'Space') return;
   if (e.code === 'Space') {
@@ -1644,6 +1670,21 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
     },
   );
   scene3D = created;
+  presentationScale.value = 1;
+  created.setHostVisible(hostVisible.value);
+  created.onPresentationRate = scale => {
+    if (scene3D === created) presentationScale.value = scale;
+  };
+  created.onRecoveryError = () => {
+    if (!mounted || scene3D !== created) return;
+    sceneError.value = 'WebGL 恢复失败，请重建 3D 场景。';
+    presentEpoch++;
+    introActive.value = false;
+    flushPresentationWaits();
+    nativeBridge?.playback?.cancel();
+    closeConfirmation();
+    fieldSoundPlayer.stopDuelSounds();
+  };
   liveAntialias.value = scene3D.getLiveAntialias();
   weakGpu.value = scene3D.isWeakGpu();
   syncSceneActive(props.active);
@@ -1662,7 +1703,7 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
   scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
   scene3D.cinematics.diceEnabled = tossEnabled.value.dice;
   scene3D.setPlaybackSpeed(playbackSpeed.value);
-  scene3D.setPlaybackPaused(playbackPaused.value);
+  scene3D.setPlaybackPaused(presentationPaused.value);
   scene3D.setDuelSpeed(duelAccelerating.value ? duelAcc.value : 1);
   scene3D.setDebugZones(!nativeMode.value || showDebug.value);
   scene3D.phaseButton.visible = nativeMode.value;
@@ -1779,7 +1820,17 @@ async function retrySceneInitialization(resourcesRetried = false) {
   retryingScene.value = true;
   try {
     if (!resourcesRetried) await retryMediaResources();
+    if (!mounted) return;
+    disposeScene();
     await initializeScene();
+    if (mounted && scene3D && !sceneError.value && nativeMode.value && nativeState) {
+      nativeBridge?.playback?.setPaused(presentationPaused.value);
+      await presentNativeState(nativeState, tossViewer.value, true, () => {});
+      if (!sceneError.value && scene3D && nativeMode.value) {
+        setNativePlaces(selectableZones);
+        if (nativeInteraction) setNativeInteraction(nativeInteraction);
+      }
+    }
   } catch (error) {
     console.error('[DuelBoard3D] 重试资源失败', error);
     sceneError.value = '资源重试失败。请检查资源是否可用，再重试初始化。';
@@ -1795,8 +1846,18 @@ function onResourcesRetried() {
   } else void retrySceneInitialization(true);
 }
 
+// Track visibility even while the renderer is being rebuilt.
+function onHostVisibility(event: MessageEvent) {
+  if (event.source !== window.parent || event.origin !== location.origin) return;
+  if (event.data?.type !== 'mdpro3-duel:host-visibility' || typeof event.data.visible !== 'boolean') return;
+  hostVisible.value = event.data.visible;
+  fieldBgmPlayer.setHostVisible(hostVisible.value);
+  fieldSoundPlayer.setHostVisible(hostVisible.value);
+}
+
 onMounted(() => {
   mounted = true;
+  window.addEventListener('message', onHostVisibility);
   window.addEventListener('keydown', handleKeyDown);
   window.addEventListener('mdpro3:resources-retried', onResourcesRetried);
   window.addEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
@@ -1837,6 +1898,7 @@ function disposeScene() {
 
 onUnmounted(() => {
   mounted = false;
+  window.removeEventListener('message', onHostVisibility);
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('mdpro3:resources-retried', onResourcesRetried);
   window.removeEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
@@ -1856,7 +1918,7 @@ defineExpose({
 <style scoped>
 .scene-recovery {
   position: absolute;
-  z-index: 101;
+  z-index: 10000;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);

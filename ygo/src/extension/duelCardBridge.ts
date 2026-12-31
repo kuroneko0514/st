@@ -9,12 +9,17 @@ export const DEFAULT_PLAYER_DECK_LABEL = '待选卡组';
 const CARD_SELECTOR = '[data-ygo-duel-card]';
 const FIRST_LABEL = { player: '我方', opponent: '对手', random: '随机' };
 
+function playerStorage(): Storage | undefined {
+  try { return window.localStorage; }
+  catch { return undefined; }
+}
+
 /**
  * Reads the player's currently selected deck name from the Deck Editor storage first,
  * falling back to the last duel setup's P1 deck name, and finally a clean placeholder.
  */
 export function readActivePlayerDeckName(
-  storage: Pick<Storage, 'getItem'> | null | undefined = typeof localStorage !== 'undefined' ? localStorage : null,
+  storage: Pick<Storage, 'getItem'> | null | undefined = playerStorage(),
 ): string {
   if (!storage) return DEFAULT_PLAYER_DECK_LABEL;
   try {

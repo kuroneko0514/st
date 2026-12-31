@@ -1,3 +1,4 @@
+/// <reference path="../../env.d.ts" />
 import { ResourceTextureLoader } from '../resources/ResourceMedia';
 import { resourceFetch } from '../resources/ResourceLoader';
 import { assetURL } from "../resources/ResourceConfig";
@@ -417,7 +418,7 @@ export class FieldModelLoader {
   /**
    * 加载指定 OBJ 网格模型并进行几何缓存
    */
-  private async loadModelMesh(meshName: string, themePath: string): Promise<THREE.Group> {
+  private async loadModelMesh(meshName: string, themePath: string, optional = false): Promise<THREE.Group> {
     const modelUrl = `${themePath}/models/${meshName}.obj`;
     const cached = this.modelCache.get(modelUrl);
     if (cached) return cached;
@@ -426,16 +427,21 @@ export class FieldModelLoader {
       pending = resourceFetch(modelUrl).then(async response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const group = this.objLoader.parse(normalizeUnityObjFaces(await response.text()));
-        if (group.children.some(child => (child as THREE.Mesh).geometry?.getAttribute('position')?.count))
-          this.modelCache.set(modelUrl, group);
+        if (!group.children.some(child => (child as THREE.Mesh).isMesh &&
+            (child as THREE.Mesh).geometry.getAttribute('position')?.count >= 3))
+          throw Error('OBJ contains no triangles');
+        this.modelCache.set(modelUrl, group);
         return group;
-      }).catch(error => {
-        console.warn(`[FieldModelLoader] Failed to load mesh from ${modelUrl}, fallback to empty placeholder:`, error);
-        return new THREE.Group();
       }).finally(() => this.modelLoading.delete(modelUrl));
       this.modelLoading.set(modelUrl, pending);
     }
-    return pending;
+    try {
+      return await pending;
+    } catch (error) {
+      if (!optional) throw new Error(`Failed to load required field mesh: ${modelUrl}`, { cause: error });
+      console.warn(`[FieldModelLoader] Skipping optional decoration ${modelUrl}`, error);
+      return new THREE.Group();
+    }
   }
 
   /**
@@ -447,6 +453,7 @@ export class FieldModelLoader {
       return this.rulesCache.get(key)!;
     }
     const themePath = `${this.assetBasePath}/${matId}`;
+    let fallback = false;
     let rules: Record<string, MaterialRule>;
     try {
       {
@@ -456,7 +463,8 @@ export class FieldModelLoader {
       }
     } catch (error) {
       console.warn(`[FieldModelLoader] Failed to fetch material_rules for ${matId}, using default rules.`, error);
-      rules = defaultMat01Rules as unknown as Record<string, MaterialRule>;
+      fallback = true;
+      rules = structuredClone(defaultMat01Rules) as unknown as Record<string, MaterialRule>;
     }
     if (!/^Mat_00[12]$/.test(matId)) {
       await ensureNativeFieldPrograms();
@@ -468,7 +476,7 @@ export class FieldModelLoader {
       if (binding && binding.shader === (rule as unknown as SourceMaterialRule).shader)
         (rule as unknown as SourceMaterialRule).native_field = binding;
     }
-    this.rulesCache.set(key, rules);
+    if (!fallback) this.rulesCache.set(key, rules);
     return rules;
   }
 
@@ -618,7 +626,11 @@ export class FieldModelLoader {
           if (materials.some(m => m.userData.requiresStaticSourceTangent))
             attachFieldTangents(source.geometry, node.mesh, tangents);
           visualObject.add(new THREE.Mesh(source.geometry, materials));
-        } else visualObject = (await this.loadModelMesh(targetMesh, themePath)).clone(true);
+        } else {
+          // Only explicitly decorative debris can be absent. Unknown meshes may carry the board.
+          const optional = (node.mesh_name ?? node.mesh) === 'stoneDebri01';
+          visualObject = (await this.loadModelMesh(targetMesh, themePath, optional)).clone(true);
+        }
         if (materials.some(material => material.userData.requiresStaticSourceTangent)) {
           if (node.skin || !node.geometry) throw new Error(`Source tangent material requires static source geometry: ${node.name}`);
           visualObject.traverse(object => {

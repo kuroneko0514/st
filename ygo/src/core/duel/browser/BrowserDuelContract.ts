@@ -15,6 +15,8 @@ export interface BrowserDuelStart {
   firstPlayer?: BrowserDuelFirstPlayer;
   /** Optional display name for the opposing duelist (e.g., from <ygo-duel> directive). */
   opponentName?: string;
+  /** Omit the matched deck and strategy from the displayed opponent name. */
+  blindBox?: boolean;
   /** Original YDK input. Rules/database validation stays at the worker boundary. */
   decks?: readonly [string, string];
   noShuffle?: boolean;

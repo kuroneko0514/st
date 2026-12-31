@@ -83,7 +83,7 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
   let suppressFavoriteWatch = false;
   let openedRevision: string | undefined;
   let librarySnapshot: Library = { decks: {} };
-  let draftGeneration = 0;
+  const draftGeneration = ref(0);
   let lastBackupKey = STORAGE_CORRUPT_BACKUP;
 
   function backupCorruptPayload(payload: string): boolean {
@@ -216,7 +216,7 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
             suppressFavoriteWatch = false;
             persistFavorites(migrated);
           }
-          if (!dirty.value && !draftGeneration && typeof root.selected === 'string' && root.selected) {
+          if (!dirty.value && !draftGeneration.value && typeof root.selected === 'string' && root.selected) {
             const selected = Object.hasOwn(decks, root.selected) ? root.selected : Object.keys(decks)[0];
             if (selected) load(decks[selected], selected);
           }
@@ -266,7 +266,7 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
   }
   function load(next: Deck, key = '', asDraft = false) {
     const snapshot = cloneDeck(next);
-    draftGeneration++;
+    draftGeneration.value++;
     draft.value = { deck: snapshot, past: [], future: [] };
     selectedKey.value = key;
     openedRevision = key ? revisionOf(librarySnapshot, key) : undefined;
@@ -313,14 +313,15 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
   async function save() {
     try {
       assertLibraryReady();
+      if (!deck.value.name.trim()) throw Error('请填写卡组名称后再保存。');
       const next = DeckSchema.parse(deck.value);
       const previousContent = JSON.stringify(deck.value);
       const savedContent = JSON.stringify(next);
       const selected = selectedKey.value;
-      const generation = draftGeneration;
+      const generation = draftGeneration.value;
       const expected = selected ? openedRevision : undefined;
       await writeLibrary(() => {
-        if (generation !== draftGeneration || selected !== selectedKey.value) {
+        if (generation !== draftGeneration.value || selected !== selectedKey.value) {
           throw Error('当前卡组已切换，请重新保存。');
         }
         const key = selected || crypto.randomUUID();
@@ -346,7 +347,7 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
         if (selectedKey.value === key && openedRevision === expected) {
           // A deleted record can no longer serve as a discard baseline.
           if (dirty.value) {
-            draftGeneration++;
+            draftGeneration.value++;
             selectedKey.value = '';
             openedRevision = undefined;
             baseline.value = '';
@@ -368,8 +369,8 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
     return true;
   }
   function discardDraft() {
-    const restored = baseline.value ? DeckSchema.parse(JSON.parse(baseline.value)) : emptyDeck();
-    draftGeneration++;
+    const restored = baseline.value ? cloneDeck(JSON.parse(baseline.value)) : emptyDeck();
+    draftGeneration.value++;
     draft.value = { deck: restored, past: [], future: [] };
     baseline.value = JSON.stringify(deck.value);
   }
@@ -378,6 +379,7 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
     banlists,
     samples,
     draft,
+    draftGeneration,
     deck,
     saved,
     selectedKey,

@@ -26,6 +26,11 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const node = document.createElement(tag); node.textContent = text; return node;
 }
 
+function cacheStorage(): CacheStorage | undefined {
+  try { return window.caches; }
+  catch { return undefined; }
+}
+
 /** Called by the host's manifest hook. No game, network or model request at activation. */
 export function onActivate(): void {
   if (cleanup) return;
@@ -49,11 +54,12 @@ export function onActivate(): void {
   const row = element('div'); row.className = 'mdpro3-duel-settings-actions'; row.append(save, reset);
   body.append(element('small', '作者：千叶の堕天圣'), launch, label, input, row,
     element('small', `资源版本：${RESOURCE_VERSION}。地址变更在结束并重新打开后生效。`), status);
-  details.append(body); panel.append(details); container.append(panel);
+  details.append(body); panel.append(details);
 
   let dialog: HTMLDialogElement | undefined, frame: HTMLIFrameElement | undefined;
   let header: HTMLElement | undefined, headerToggle: HTMLButtonElement | undefined;
   let frameStandaloneDeck = false;
+  let duelActive = false;
   let gameLifetime: AbortController | undefined;
   let lastFocus: HTMLElement | null = null;
   let pendingLaunchDirective: DuelLaunchRequest | undefined;
@@ -68,7 +74,8 @@ export function onActivate(): void {
     prewarmController = undefined;
   };
   const runIdlePrewarm = async (manifestURL: string, signal: AbortSignal) => {
-    if (signal.aborted || dialog || typeof caches === 'undefined' || typeof fetch !== 'function' || !window.crypto?.subtle) return;
+    const caches = cacheStorage();
+    if (signal.aborted || dialog || !caches || typeof fetch !== 'function' || !window.crypto?.subtle) return;
     if (location.protocol === 'https:' && new URL(manifestURL).protocol === 'http:') return;
     if (typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
       void navigator.storage.persist().catch(() => {});
@@ -182,14 +189,14 @@ export function onActivate(): void {
     }
   };
   const scheduleIdlePrewarm = () => {
-    if (dialog || prewarmController || prewarmTimer !== undefined) return;
-    if (typeof caches === 'undefined' || typeof fetch !== 'function' || !window.crypto?.subtle) return;
+    if (lifetime.signal.aborted || dialog || prewarmController || prewarmTimer !== undefined) return;
+    if (!cacheStorage() || typeof fetch !== 'function' || !window.crypto?.subtle) return;
     if (typeof document.querySelector !== 'function' || !document.querySelector('[data-ygo-duel-card]')) return;
     const manifestURL = readSettings(context().extensionSettings[EXTENSION_ID]).manifestURL;
     if (prewarmedManifests.has(manifestURL)) return;
     prewarmTimer = window.setTimeout(() => {
       prewarmTimer = undefined;
-      if (dialog || prewarmController || prewarmedManifests.has(manifestURL)) return;
+      if (lifetime.signal.aborted || dialog || prewarmController || prewarmedManifests.has(manifestURL)) return;
       const ctrl = new AbortController();
       prewarmController = ctrl;
       void runIdlePrewarm(manifestURL, ctrl.signal).catch(() => {}).finally(() => {
@@ -205,7 +212,7 @@ export function onActivate(): void {
     syncDuelCardsInRoot(document, {
       playerDeck: readActivePlayerDeckName(),
       playerName: typeof current.name1 === 'string' ? current.name1 : undefined,
-      duelRunning: Boolean(dialog),
+      duelRunning: duelActive,
       chat: current.chat ?? [],
     });
     scheduleIdlePrewarm();
@@ -228,7 +235,9 @@ export function onActivate(): void {
   const setDuelActive = (active: boolean) => {
     if (!dialog) return;
     if (active) setHeaderExpanded(false);
+    duelActive = active;
     dialog.setAttribute('data-duel-active', active ? 'true' : 'false');
+    syncRenderedDuelCards();
   };
   const minimize = () => {
     if (!dialog) return;
@@ -244,6 +253,7 @@ export function onActivate(): void {
     pendingLaunchDirective = undefined;
     frameReady = false;
     frameStandaloneDeck = false;
+    duelActive = false;
     if (frame) {
       try { (frame.contentWindow as GameWindow | null)?.__MDPRO3_DISPOSE_GAME__?.(); }
       catch (error) { console.warn('[MDPro3-ST] Game cleanup failed; removing its browsing context', error); }
@@ -252,8 +262,10 @@ export function onActivate(): void {
     header = undefined; headerToggle = undefined;
     dialog?.close(); dialog?.remove(); dialog = undefined;
     launch.textContent = '打开决斗'; status.textContent = '本局已结束并关闭。重新打开将创建新的游戏。';
-    syncRenderedDuelCards();
-    lastFocus?.focus();
+    if (!lifetime.signal.aborted) {
+      syncRenderedDuelCards();
+      lastFocus?.focus();
+    }
   };
   const saveAddress = (value: string) => {
     try {
@@ -263,8 +275,6 @@ export function onActivate(): void {
       status.textContent = frame ? '地址已保存；结束并重新打开后生效，本局继续使用原地址。' : '地址已保存。';
     } catch (error) { status.textContent = error instanceof Error ? error.message : String(error); }
   };
-  listen(save, 'click', () => saveAddress(input.value));
-  listen(reset, 'click', () => saveAddress(DEFAULT_MANIFEST));
   const postFrameContext = () => {
     try {
       const targetKey = nativeChatTargetKey(context());
@@ -282,15 +292,17 @@ export function onActivate(): void {
     postFrameContext();
   };
   const hostEvents: Array<[string, () => void]> = [];
-  if (host.eventSource?.on && host.eventTypes) {
-    for (const key of ['MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_SWIPED', 'CHAT_CHANGED']) {
-      const eventName = host.eventTypes[key];
-      if (!eventName) continue;
-      host.eventSource.on(eventName, notifyFrameChatUpdated);
-      hostEvents.push([eventName, notifyFrameChatUpdated]);
+  const showDuelWindow = (current: HTMLDialogElement) => {
+    if (!current.open) {
+      setHeaderExpanded(false);
+      current.showModal();
     }
-  }
-  const openDuelWindow = (directiveText?: string | null, targetKey?: string, openDeckEditor = false) => {
+    postHostVisibility(true);
+    launch.textContent = '继续决斗';
+    status.textContent = '游戏已打开。首次使用会按需下载并校验资源。';
+  };
+  const openDuelWindow = (action: 'resume' | 'appearance' | 'deck' | 'launch', directiveText?: string, targetKey?: string) => {
+    const openDeckEditor = action === 'deck';
     cancelIdlePrewarm();
     try {
       if (!window.isSecureContext || !window.crypto?.subtle || typeof Worker === 'undefined' || typeof WebAssembly === 'undefined')
@@ -298,6 +310,7 @@ export function onActivate(): void {
       if (typeof HTMLDialogElement === 'undefined' || typeof HTMLDialogElement.prototype.showModal !== 'function')
         throw Error('当前浏览器缺少对话框支持，请升级浏览器后重试。');
       lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : launch;
+      if (dialog && action === 'resume') return showDuelWindow(dialog);
       if (dialog && frameStandaloneDeck && !openDeckEditor) {
         end();
       }
@@ -346,42 +359,22 @@ export function onActivate(): void {
       } else if (openDeckEditor && frame?.contentWindow) {
         setDuelActive(false);
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-deck-editor' }, location.origin);
-      } else if (!openDeckEditor && !directiveText && frame?.contentWindow) {
+      } else if (action === 'appearance' && frame?.contentWindow) {
         setDuelActive(false);
         frame.contentWindow.postMessage({ type: 'mdpro3-duel:open-appearance' }, location.origin);
       }
-      if (!dialog.open) {
-        setHeaderExpanded(false);
-        dialog.showModal();
-      }
-      postHostVisibility(true);
-      launch.textContent = '继续决斗';
+      showDuelWindow(dialog);
       if (directiveText && targetKey) {
         pendingLaunchDirective = {
           type: 'mdpro3-duel:launch-directive', requestId: ++nextLaunchRequestId, directive: directiveText, targetKey,
         };
       }
       notifyFrameChatUpdated();
-      status.textContent = '游戏已打开。首次使用会按需下载并校验资源。';
     } catch (error) { status.textContent = error instanceof Error ? error.message : String(error); }
   };
-  listen(launch, 'click', () => openDuelWindow(null));
-  listen(document, 'click', event => {
-    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ygo-duel-launch]') : null;
-    if (!target) return;
-    event.preventDefault();
-    const card = target.closest<HTMLElement>('[data-ygo-duel-card]');
-    try {
-      const current = context();
-      const targetKey = nativeChatTargetKey(current);
-      const directive = readDuelCardDirective(card, current.chat ?? []);
-      if (directive && targetKey) openDuelWindow(directive.raw, targetKey);
-    } catch (error) { console.warn('[MDPro3-ST] 决斗卡片指令读取失败', error); }
-  });
-  listen(window, 'storage', syncRenderedDuelCards);
   let cardSyncTimer: number | undefined;
   const scheduleCardSync = () => {
-    if (cardSyncTimer !== undefined) return;
+    if (lifetime.signal.aborted || cardSyncTimer !== undefined) return;
     cardSyncTimer = window.setTimeout(() => {
       cardSyncTimer = undefined;
       syncRenderedDuelCards();
@@ -391,54 +384,9 @@ export function onActivate(): void {
   const cardObserver = typeof MutationObserver !== 'undefined' && chatRoot
     ? new MutationObserver(scheduleCardSync)
     : undefined;
-  cardObserver?.observe(chatRoot!, { childList: true, subtree: true });
-  syncRenderedDuelCards();
-  function parseFrameMessage(data: unknown) {
-    if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype) return;
-    const { type, targetKey, requestId, active } = data as Record<string, unknown>;
-    const size = Reflect.ownKeys(data).length;
-    if (!Object.hasOwn(data, 'type')) return;
-    if (type === 'mdpro3-duel:minimize' || type === 'mdpro3-duel:close' || type === 'mdpro3-duel:ready') {
-      if (size === 1) return { type } as const;
-    } else if (type === 'mdpro3-duel:duel-active' && size === 2 &&
-        Object.hasOwn(data, 'active') && typeof active === 'boolean') {
-      return { type, active } as const;
-    } else if (type === 'mdpro3-duel:launch-ack' && size === 3 &&
-        Object.hasOwn(data, 'targetKey') && Object.hasOwn(data, 'requestId') &&
-        typeof targetKey === 'string' && targetKey.length > 0 && targetKey.length <= 2048 &&
-        typeof requestId === 'number' && Number.isSafeInteger(requestId) && requestId > 0) {
-      return { type, targetKey, requestId } as const;
-    }
-  }
-  listen(window, 'message', event => {
-    const message = event as MessageEvent;
-    if (message.origin !== location.origin) return;
-    if (message.data && typeof message.data === 'object') {
-      const msgType = (message.data as { type?: unknown }).type;
-      if (msgType === 'mdpro3-duel:open-deck-editor') {
-        openDuelWindow(null, undefined, true);
-        return;
-      }
-      if (msgType === 'mdpro3-duel:open-appearance') {
-        openDuelWindow(null, undefined, false);
-        return;
-      }
-    }
-    if (!frame?.contentWindow || message.source !== frame.contentWindow) return;
-    const data = parseFrameMessage(message.data);
-    if (data?.type === 'mdpro3-duel:minimize') minimize();
-    else if (data?.type === 'mdpro3-duel:close') end();
-    else if (data?.type === 'mdpro3-duel:duel-active') setDuelActive(data.active);
-    else if (data?.type === 'mdpro3-duel:ready') {
-      frameReady = true;
-      postFrameContext();
-    } else if (data?.type === 'mdpro3-duel:launch-ack' &&
-        pendingLaunchDirective && data.targetKey === pendingLaunchDirective.targetKey &&
-        data.requestId === pendingLaunchDirective.requestId) {
-      pendingLaunchDirective = undefined;
-    }
-  });
-  cleanup = () => {
+  const dispose = () => {
+    if (lifetime.signal.aborted) return;
+    lifetime.abort();
     cancelIdlePrewarm();
     if (cardSyncTimer !== undefined) { window.clearTimeout(cardSyncTimer); cardSyncTimer = undefined; }
     cardObserver?.disconnect();
@@ -447,10 +395,91 @@ export function onActivate(): void {
       catch (error) { console.warn('[MDPro3-ST] 宿主事件解绑失败', error); }
     }
     hostEvents.length = 0;
-    lifetime.abort(); end(); panel.remove(); cleanup = undefined;
+    try { end(); }
+    finally { panel.remove(); cleanup = undefined; }
   };
-  listen(window, 'pagehide', () => cleanup?.());
-  console.info('[MDPro3-ST] Extension activated', EXTENSION_VERSION);
+  try {
+    container.append(panel);
+    listen(save, 'click', () => saveAddress(input.value));
+    listen(reset, 'click', () => saveAddress(DEFAULT_MANIFEST));
+    listen(launch, 'click', () => openDuelWindow('resume'));
+    listen(document, 'click', event => {
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ygo-duel-launch]') : null;
+      if (!target) return;
+      event.preventDefault();
+      const card = target.closest<HTMLElement>('[data-ygo-duel-card]');
+      try {
+        const current = context();
+        const targetKey = nativeChatTargetKey(current);
+        const directive = readDuelCardDirective(card, current.chat ?? []);
+        if (!directive || !targetKey) return;
+        if (duelActive) openDuelWindow('resume');
+        else openDuelWindow('launch', directive.raw, targetKey);
+      } catch (error) { console.warn('[MDPro3-ST] 决斗卡片指令读取失败', error); }
+    });
+    listen(window, 'storage', syncRenderedDuelCards);
+    if (host.eventSource?.on && host.eventTypes) {
+      for (const key of ['MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_SWIPED', 'CHAT_CHANGED']) {
+        const eventName = host.eventTypes[key];
+        if (!eventName) continue;
+        hostEvents.push([eventName, notifyFrameChatUpdated]);
+        host.eventSource.on(eventName, notifyFrameChatUpdated);
+      }
+    }
+    cardObserver?.observe(chatRoot!, { childList: true, subtree: true });
+    syncRenderedDuelCards();
+    function parseFrameMessage(data: unknown) {
+      if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype) return;
+      const { type, targetKey, requestId, active } = data as Record<string, unknown>;
+      const size = Reflect.ownKeys(data).length;
+      if (!Object.hasOwn(data, 'type')) return;
+      if (type === 'mdpro3-duel:minimize' || type === 'mdpro3-duel:close' || type === 'mdpro3-duel:ready') {
+        if (size === 1) return { type } as const;
+      } else if (type === 'mdpro3-duel:duel-active' && size === 2 &&
+          Object.hasOwn(data, 'active') && typeof active === 'boolean') {
+        return { type, active } as const;
+      } else if (type === 'mdpro3-duel:launch-ack' && size === 3 &&
+          Object.hasOwn(data, 'targetKey') && Object.hasOwn(data, 'requestId') &&
+          typeof targetKey === 'string' && targetKey.length > 0 && targetKey.length <= 2048 &&
+          typeof requestId === 'number' && Number.isSafeInteger(requestId) && requestId > 0) {
+        return { type, targetKey, requestId } as const;
+      }
+    }
+    listen(window, 'message', event => {
+      const message = event as MessageEvent;
+      if (message.origin !== location.origin) return;
+      if (message.data && typeof message.data === 'object') {
+        const msgType = (message.data as { type?: unknown }).type;
+        if (msgType === 'mdpro3-duel:open-deck-editor') {
+          openDuelWindow('deck');
+          return;
+        }
+        if (msgType === 'mdpro3-duel:open-appearance') {
+          openDuelWindow('appearance');
+          return;
+        }
+      }
+      if (!frame?.contentWindow || message.source !== frame.contentWindow) return;
+      const data = parseFrameMessage(message.data);
+      if (data?.type === 'mdpro3-duel:minimize') minimize();
+      else if (data?.type === 'mdpro3-duel:close') end();
+      else if (data?.type === 'mdpro3-duel:duel-active') setDuelActive(data.active);
+      else if (data?.type === 'mdpro3-duel:ready') {
+        frameReady = true;
+        postFrameContext();
+      } else if (data?.type === 'mdpro3-duel:launch-ack' &&
+          pendingLaunchDirective && data.targetKey === pendingLaunchDirective.targetKey &&
+          data.requestId === pendingLaunchDirective.requestId) {
+        pendingLaunchDirective = undefined;
+      }
+    });
+    cleanup = dispose;
+    listen(window, 'pagehide', dispose);
+    console.info('[MDPro3-ST] Extension activated', EXTENSION_VERSION);
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
 export function onEnable(): void { onActivate(); }
 export function onDisable(): void { cleanup?.(); }

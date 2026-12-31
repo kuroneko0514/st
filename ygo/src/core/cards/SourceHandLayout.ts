@@ -4,6 +4,12 @@ import { sourceCardPosition } from './SourceCardMotion';
 /** OcgCore.HandOffset uses screen pixels; Main.unity's Canvas scales by height. */
 export class SourceHandLayout {
   private cards: DuelCardInput[] = [];
+  private viewer = 0;
+  setViewer(player: number) {
+    if (player === this.viewer) return;
+    this.reset();
+    this.viewer = player;
+  }
   private height = 1080;
   private fov = 30;
   private mobile = false;
@@ -18,11 +24,11 @@ export class SourceHandLayout {
     if (cards === this.cards && fov === this.fov) return false;
     this.cards = cards;
     this.fov = fov;
-    const count = cards.filter(c => c.controller === 0 && c.location === 2 && !c.temporary).length;
+    const count = cards.filter(c => c.controller === this.viewer && c.location === 2 && !c.temporary).length;
     if (count <= 10) {
       this.cancel();
       this.offset = this.committed = 0;
-    } else if (this.press && (count !== this.press.count || !cards.some(c => c.id === this.press!.id && c.location === 2 && c.controller === 0 && !c.temporary))) {
+    } else if (this.press && (count !== this.press.count || !cards.some(c => c.id === this.press!.id && c.location === 2 && c.controller === this.viewer && !c.temporary))) {
       this.cancel();
     }
     return true;
@@ -32,12 +38,12 @@ export class SourceHandLayout {
     this.cancel();
     this.height = height;
     this.mobile = mobile;
-    this.hidden[0] = false; // RefreshHandCardPositionInstant, OcgCore.cs:1843.
+    this.hidden[this.viewer] = false; // RefreshHandCardPositionInstant, OcgCore.cs:1843.
   }
   begin(card: DuelCardInput | null, x: number): boolean {
     this.suppressClick = false;
-    const count = this.cards.filter(c => c.controller === 0 && c.location === 2 && !c.temporary).length;
-    if (!card || card.controller !== 0 || card.location !== 2 || count <= 10) return false;
+    const count = this.cards.filter(c => c.controller === this.viewer && c.location === 2 && !c.temporary).length;
+    if (!card || card.temporary || card.controller !== this.viewer || card.location !== 2 || count <= 10) return false;
     this.press = { x, count, id: card.id };
     return true;
   }
@@ -54,7 +60,7 @@ export class SourceHandLayout {
     this.suppressClick = this.offset !== this.committed;
     this.committed = this.offset;
     this.press = null;
-    if (this.dragging) this.hidden[0] = false;
+    if (this.dragging) this.hidden[this.viewer] = false;
     this.dragging = false;
   }
   cancel() {
@@ -83,11 +89,12 @@ export class SourceHandLayout {
     this.hidden[controller] = false; // GameCard.LateUpdate clears on any card hover.
   }
   position(card: DuelCardInput, count = this.cards.filter(c => c.controller === card.controller && c.location === 2 && !c.temporary).length) {
-    return sourceCardPosition(card, count, this.fov, 0, {
-      offset: this.offset * 0.038 * 1080 / this.height,
+    const position = sourceCardPosition(card, count, this.fov, 0, {
       hidden: this.hidden[card.controller],
       mobile: this.mobile,
     });
+    if (card.location === 2 && card.controller === this.viewer) position.x += this.offset * 0.038 * 1080 / this.height;
+    return position;
   }
   reset() {
     this.suppressClick ||= this.pressing;

@@ -13,10 +13,16 @@ export function nativeSetShuffle(event: Event): SetShuffleMove[] | null {
       throw Error('Invalid native shuffled card address');
     return { controller: b[at], location: b[at + 1], sequence: b[at + 2], position: b[at + 3], code: 0, name: '' };
   };
-  const moves = Array.from({ length: count }, (_, i) => {
-    const from = gps(3 + i * 4), at = 3 + (count + i) * 4;
-    return { from, to: b[at + 1] ? gps(at) : { ...from } };
+  const sources = Array.from({ length: count }, (_, i) => gps(3 + i * 4));
+  const targets = sources.map((_, i) => {
+    const at = 3 + (count + i) * 4;
+    return b.subarray(at, at + 4).some(Boolean) ? gps(at) : undefined;
   });
+  // A zero GPS hides the destination. Reserve every explicit slot before filling gaps.
+  const explicit = new Set(targets.flatMap(to => to ? [addressKey(to)] : []));
+  const remaining = sources.filter(from => !explicit.has(addressKey(from)));
+  let next = 0;
+  const moves = sources.map((from, i) => ({ from, to: targets[i] ?? { ...remaining[next++] } }));
   for (const side of ['from', 'to'] as const)
     if (new Set(moves.map(m => addressKey(m[side]))).size !== count) throw Error('Duplicate shuffled card address');
   return moves;

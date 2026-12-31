@@ -40,8 +40,12 @@ export function onDeckLibraryChange(listener: () => void): () => void {
   };
 }
 
+function cleanKeywords(values: unknown): string[] {
+  return Array.isArray(values) ? values.filter((v): v is string => typeof v === 'string' && !!v.trim()) : [];
+}
+
 /** Hot-swap the active opponent DeckLibrary in place so story directives and random draws use updated decks without reinstalling the extension. */
-export function applyHotDeckLibrary(entries: readonly OpponentDeckEntry[]): boolean {
+export function applyHotDeckLibrary(entries: readonly OpponentDeckEntry[], activate?: () => boolean): boolean {
   if (!Array.isArray(entries) || entries.length === 0) return false;
   const valid: OpponentDeckEntry[] = [];
   const seen = new Set<string>();
@@ -62,22 +66,40 @@ export function applyHotDeckLibrary(entries: readonly OpponentDeckEntry[]): bool
       return false;
     }
     seen.add(item.id);
-    valid.push(item);
+    valid.push({
+      ...item,
+      archetype: typeof item.archetype === 'string' ? item.archetype : '',
+      aliases: cleanKeywords(item.aliases),
+      tags: cleanKeywords(item.tags),
+      ...(item.exclusiveOpponents !== undefined && { exclusiveOpponents: cleanKeywords(item.exclusiveOpponents) }),
+    });
   }
-  liveDeckLibrary.splice(0, liveDeckLibrary.length, ...valid);
+  return replaceDeckLibrary(valid, activate);
+}
+
+export function resetHotDeckLibrary(activate?: () => boolean): void {
+  replaceDeckLibrary(BUILTIN_DECK_LIBRARY, activate);
+}
+
+// Stage decks before PilotCatalog publishes its synchronous change event. A rejected
+// catalog never publishes either event and leaves the previous array contents intact.
+function replaceDeckLibrary(entries: readonly OpponentDeckEntry[], activate?: () => boolean): boolean {
+  const previous = liveDeckLibrary.splice(0, liveDeckLibrary.length, ...entries);
   deckLibraryVersion++;
+  let committed = false;
+  try {
+    committed = activate ? activate() : true;
+    if (!committed) return false;
+  } finally {
+    if (!committed) {
+      liveDeckLibrary.splice(0, liveDeckLibrary.length, ...previous);
+      deckLibraryVersion--;
+    }
+  }
   for (const listener of deckLibraryListeners) {
     try { listener(); } catch { /* ignore listener errors */ }
   }
   return true;
-}
-
-export function resetHotDeckLibrary(): void {
-  liveDeckLibrary.splice(0, liveDeckLibrary.length, ...BUILTIN_DECK_LIBRARY);
-  deckLibraryVersion++;
-  for (const listener of deckLibraryListeners) {
-    try { listener(); } catch { /* ignore listener errors */ }
-  }
 }
 
 export type OpponentMatchReason = 'exact' | 'alias' | 'tag' | 'character' | 'random' | 'fallback';
@@ -116,6 +138,7 @@ export interface OpponentDeckPickResult {
 }
 
 function norm(text: string): string {
+  if (typeof text !== 'string') return '';
   return text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}☆★+|]+/gu, '');
 }
 

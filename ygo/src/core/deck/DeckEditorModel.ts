@@ -35,9 +35,11 @@ export const DeckSchema = z.object({
   grave: z.number().int().default(1100001),
   stand: z.number().int().default(1110001),
   mate: z.number().int().default(1000001),
+  mate_base: z.number().int().optional(),
   deckId: metadataId,
   userId: metadataId,
 });
+const DraftSchema = DeckSchema.extend({ name: z.string().max(100) });
 export type Deck = z.infer<typeof DeckSchema>;
 export interface Banlist {
   name: string;
@@ -46,7 +48,7 @@ export interface Banlist {
 }
 export const noBanlist: Banlist = { name: '无（N/A）', quantities: {}, whitelist: false };
 export const emptyDeck = (name = '新卡组'): Deck => DeckSchema.parse({ name, main: [], extra: [], side: [] });
-export const cloneDeck = (deck: Deck): Deck => DeckSchema.parse(deck);
+export const cloneDeck = (deck: Deck): Deck => DraftSchema.parse(deck);
 export const isExtra = (c: Card) => (c.type & (0x40 | 0x2000 | 0x800000 | 0x4000000)) !== 0;
 export const cardLevel = (c: Card) => c.level & 0xff;
 export const cardScale = (c: Card) => (c.level >>> 24) & 0xff;
@@ -97,7 +99,7 @@ export function parseBanlists(text: string, db?: ReadonlyMap<number, Card>): Ban
   return [noBanlist, ...result];
 }
 
-const metadata = ['protector', 'case', 'field', 'grave', 'stand', 'mate'] as const;
+const metadata = ['protector', 'case', 'field', 'grave', 'stand', 'mate', 'mate_base'] as const;
 function decodeBase64Uint32LE(encoded: string): number[] {
   const normalized = encoded.trim().replace(/-/g, '+').replace(/_/g, '/');
   if (!normalized) return [];
@@ -161,8 +163,7 @@ export function parseYdk(text: string, name = '导入卡组'): Deck {
       if (section === 'pickup') deck.pickup = [];
       continue;
     }
-    // The editor has no mate base field. Keep its IDs out of playable sections.
-    if (section === 'mate_base' || !line || /^#(?![+-]?\d)/.test(line)) continue;
+    if (!line || /^#(?![+-]?\d)/.test(line)) continue;
     const value = line.replace(/^#/, '');
     const id = /^-?\d+$/.test(value) ? Number(value) : NaN;
     const fail = (reason: string) => Error(`YDK 第 ${index + 1} 行：${reason}（${line}）`);
@@ -192,7 +193,7 @@ export function writeYdk(deck: Deck): string {
   if (deck.userId) lines.push('###' + deck.userId.replace(/[\r\n]/g, ''));
   for (const s of sections) lines.push(s === 'side' ? '!side' : '#' + s, ...deck[s].map(String));
   lines.push('#pickup', ...deck.pickup.map(id => '#' + id));
-  for (const key of metadata) lines.push('#' + key, '#' + deck[key]);
+  for (const key of metadata) if (deck[key] !== undefined) lines.push('#' + key, '#' + deck[key]);
   return lines.join('\n') + '\n';
 }
 
@@ -366,11 +367,19 @@ function normalizeSearchQuery(query: string): string {
   return lastNormQuery;
 }
 
+export function compareDefense(a: Card, b: Card, direction: 1 | -1): number {
+  const linkA = !!(a.type & 0x4000000);
+  const linkB = !!(b.type & 0x4000000);
+  if (linkA || linkB) return Number(linkA) - Number(linkB);
+  return (a.def - b.def) * direction;
+}
+
 export function matchesCard(c: Card, f: CardFilter, ban: Banlist): boolean {
   if (c.type & 0x4000) return false;
   if (f.type && (c.type & f.type) !== f.type) return false;
   if (f.race && (c.race & f.race) === 0) return false;
   if (f.attribute && c.attribute !== f.attribute) return false;
+  if (f.defense.trim() && (c.type & 0x4000000)) return false;
   if (f.scale.trim() && !(c.type & 0x1000000)) return false;
   if (f.pool && !(c.ot & f.pool)) return false;
   if (f.limit !== '' && quantity(c, ban) !== Number(f.limit)) return false;

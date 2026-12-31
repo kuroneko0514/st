@@ -171,10 +171,10 @@ export class SourceDuelConfirmations {
     if (!action) return;
     this.history.push({ kind: deck ? 'deck' : 'confirm', code: card.code });
     this.history = this.history.slice(-16);
-    if (!deck) void fieldSoundPlayer.playSound('SE_CARDVIEW_02');
+    if (!deck) void fieldSoundPlayer.playSound('SE_CARDVIEW_02', 1, undefined, { scaled: true });
     this.later(deck ? 0.2 : 0.1, () => {
       if (!action.alive()) return;
-      if (deck) void fieldSoundPlayer.playSound('SE_CARDVIEW_02');
+      if (deck) void fieldSoundPlayer.playSound('SE_CARDVIEW_02', 1, undefined, { scaled: true });
       this.flash(card, deck, action.view.node(deck ? 'Turn' : 'Offset'));
     });
   }
@@ -264,14 +264,15 @@ export class SourceDuelConfirmations {
     if ([30, 31].includes(event.opcode)) {
       const revealed = confirmationCards(event).map(c => {
         const origin = this.catalog.get(c.code);
-        const existing = this.addresses.get(addressKey(c)) ?? state.cards.find(s => addressKey(s) === addressKey(c));
+        const atAddress = this.addresses.get(addressKey(c)) ?? state.cards.find(s => addressKey(s) === addressKey(c));
+        const existing = c.code > 0 && atAddress?.code === c.code ? atAddress : undefined;
         const byCode = state.cards.find(s => s.code === c.code);
         return {
           ...origin,
           ...existing,
           ...c,
-          name: byCode?.name || origin?.name || '',
-          description: c.description || existing?.description || byCode?.description || origin?.desc || '',
+          name: existing?.name || origin?.name || byCode?.name || '',
+          description: c.description || existing?.description || origin?.desc || byCode?.description || '',
         };
       });
       if (event.opcode === 31 && revealed.length > 3 && this.onDialog) {
@@ -309,7 +310,7 @@ export class SourceDuelConfirmations {
             ? this.cards.presentAction(this.input(target), 'target') : undefined;
           // RandomSelected uses the actual model root, including hand count/FOV; it never confirms a face.
           this.flash(target, false, random ? action?.view.root : undefined, random);
-          void fieldSoundPlayer.playSound('SE_CEMETERY_CARD');
+          void fieldSoundPlayer.playSound('SE_CEMETERY_CARD', 1, undefined, { scaled: true });
         });
       }
       return count * 0.5;

@@ -1,5 +1,6 @@
 import { assetURL } from "../resources/ResourceConfig";
 import { visibleCard, type NativeCard } from './NativeDuelClient';
+import { hasDisplayGrant } from './SourceCardReference';
 import type { Card } from '../deck/DeckEditorModel';
 import rawLayout from '../../../assets/card-expand/layout.json' with { type: 'json' };
 
@@ -9,11 +10,16 @@ export interface SourceExpandPose { scale: number; y: number; z: number; rx: num
 export type SourceExpandAction = 'zoom' | 'cancel' | 'background';
 export const expandURL = (file: string) => assetURL('card-expand/') + file;
 /** CardExpand.Show(Card) reads current HasType; CardRawImageHandler renders by unchanged Id. */
-export function sourceCardExpand(card: NativeCard, origin?: Card, rushStyle = false, viewer?: number) {
+export function sourceCardExpand(card: NativeCard, origin?: Card, rushStyle = false, viewer?: number, knownCode?: number) {
   // Existing callers pass projected cards (including explicitly revealed cards).
   // Raw snapshots require the viewer. Unknown cards must ignore stale catalog data.
   const virtual = card.location === 0 || !!(card.location & 0x800);
-  const known = !!card.code && (virtual || viewer === undefined || visibleCard(card, viewer));
+  // A copied hand preview can retain the field's default pose (1) after a
+  // seat change. Only the core's EFFECT_PUBLIC pose (5) proves a raw hand public.
+  const rawVisible = viewer === undefined || (card.location === 2 && card.controller !== viewer
+    ? card.position === 5 : visibleCard(card, viewer));
+  const known = !!card.code && (virtual || rawVisible
+    || knownCode === card.code || hasDisplayGrant(card, viewer));
   const code = known ? card.code : 0;
   const pendulum = known && !!((card.type ?? origin?.type ?? 0) & 0x1000000);
   const rush = rushStyle || code >= 120000000 && code < 130000000;

@@ -35,6 +35,8 @@ interface Ktx2LoaderLike {
 
 const KTX2_MAGIC = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
 
+let loaderGeneration = 0;
+const pendingParses = new Set<(error: unknown) => void>();
 let preferKtx2 = true;
 let activeLoader: Ktx2LoaderLike | null = null;
 let loaderPending: Promise<Ktx2LoaderLike | null> | null = null;
@@ -140,13 +142,12 @@ export async function initKtx2Support(
   transcoderPath = defaultTranscoderPath(),
 ): Promise<Readonly<Ktx2Capabilities>> {
   activeTranscoderPath = transcoderPath;
-  if (activeLoader) {
-    activeLoader.dispose();
-    activeLoader = null;
-  }
+  disposeKtx2Support();
+  const generation = loaderGeneration;
   loaderPending = (async () => {
     try {
       const mod = await import('three/examples/jsm/loaders/KTX2Loader.js');
+      if (generation !== loaderGeneration) return null;
       const loader = new mod.KTX2Loader() as unknown as Ktx2LoaderLike;
       loader.setTranscoderPath(transcoderPath);
       loader.detectSupport(renderer);
@@ -172,6 +173,7 @@ export async function initKtx2Support(
       activeLoader = loader;
       return loader;
     } catch (error) {
+      if (generation !== loaderGeneration) return null;
       capabilities = {
         initialized: true,
         supported: false,
@@ -192,14 +194,32 @@ export async function initKtx2Support(
 }
 
 export function parseKtx2Buffer(buffer: ArrayBuffer): Promise<THREE.CompressedTexture> {
-  if (customParser) return customParser(buffer);
-  const loaderPromise = activeLoader ? Promise.resolve(activeLoader) : loaderPending;
-  if (!loaderPromise) return Promise.reject(new Error('KTX2Loader 尚未初始化'));
-  return loaderPromise.then(loader => {
-    if (!loader) throw new Error('当前 GPU 不支持硬件压缩纹理');
-    return new Promise<THREE.CompressedTexture>((resolve, reject) => {
-      loader.parse(buffer, resolve, reject);
-    });
+  return new Promise((resolve, reject) => {
+    const fail = (error: unknown) => {
+      if (pendingParses.delete(fail)) reject(error);
+    };
+    const loaded = (texture: THREE.CompressedTexture) => {
+      if (pendingParses.delete(fail)) resolve(texture);
+      else texture.dispose();
+    };
+    pendingParses.add(fail);
+    try {
+      if (customParser) {
+        void customParser(buffer).then(loaded, fail);
+      } else if (activeLoader) {
+        activeLoader.parse(buffer, loaded, fail);
+      } else if (loaderPending) {
+        void loaderPending.then(loader => {
+          if (!pendingParses.has(fail)) return;
+          if (!loader) throw new Error('当前 GPU 不支持硬件压缩纹理');
+          loader.parse(buffer, loaded, fail);
+        }).catch(fail);
+      } else {
+        fail(new Error('KTX2Loader 尚未初始化'));
+      }
+    } catch (error) {
+      fail(error);
+    }
   });
 }
 
@@ -259,6 +279,11 @@ export function applyCompressedTextureToTarget(
 }
 
 export function disposeKtx2Support(): void {
+  loaderGeneration++;
+  // WorkerPool.dispose terminates workers without settling queued transcodes.
+  const error = new DOMException('KTX2Loader disposed', 'AbortError');
+  for (const reject of pendingParses) reject(error);
+  customParser = null;
   activeLoader?.dispose();
   activeLoader = null;
   loaderPending = null;
@@ -282,11 +307,8 @@ export function setKtx2TestDriver(
     parse?: (buffer: ArrayBuffer) => Promise<THREE.CompressedTexture>;
   } | null,
 ): void {
-  if (!driver) {
-    customParser = null;
-    disposeKtx2Support();
-    return;
-  }
+  disposeKtx2Support();
+  if (!driver) return;
   customParser = driver.parse ?? null;
   capabilities = {
     initialized: true,

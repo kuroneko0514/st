@@ -10,7 +10,7 @@ import { sourceSummonPlan, sourceBattlePlan, type EffectCardData } from '../duel
 import type { CardModelRuntime } from '../cards/CardModelRuntime';
 import type { Card } from '../deck/DeckEditorModel';
 import type { DuelCardInput } from '../cards/DuelCardRuntime';
-import type { NativeState } from '../duel/NativeDuelClient';
+import { addressKey, type NativeState } from '../duel/NativeDuelClient';
 
 /** Original summon prefab and ShowAttackLine's nine authored points. */
 export class SourceDuelEffects {
@@ -43,7 +43,7 @@ export class SourceDuelEffects {
   private shuffleSounds = new SourceShuffleSounds();
   private sound(name: string, active?: () => boolean) {
     const epoch = this.epoch;
-    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch && (!active || active()));
+    void fieldSoundPlayer.playSound(name, 1, () => !this.disposed && epoch === this.epoch && (!active || active()), { scaled: true });
   }
   seedCards(cards: NativeState['cards']) {
     this.addresses = new Map(cards.map(c => [`${c.controller}/${c.location}/${c.sequence}`, c.code]));
@@ -219,7 +219,8 @@ export class SourceDuelEffects {
       id: `effect:${id}:${card.controller}/${card.location}/${card.sequence}`,
     });
     const metadata = (id: number, card: ReturnType<typeof gps>) => {
-      const known = state.cards?.find(c => c.code === id),
+      const known = state.cards?.find(c => c.code === id && addressKey(c) === addressKey(card))
+          ?? state.cards?.find(c => c.code === id),
         print = this.catalog.get(id),
         markers = known?.linkMarker ?? (print && (print.type & 0x4000000) ? print.def : undefined);
       return {
@@ -267,7 +268,7 @@ export class SourceDuelEffects {
       this.counterSoundIndex = event.index;
       if (this.addresses.has(`${b[3]}/${b[4]}/${b[5]}`)) {
         const epoch = this.counterSoundEpoch;
-        void fieldSoundPlayer.playSound('SE_CARD_COUNTER', 1, () => !this.disposed && epoch === this.counterSoundEpoch);
+        void fieldSoundPlayer.playSound('SE_CARD_COUNTER', 1, () => !this.disposed && epoch === this.counterSoundEpoch, { scaled: true });
       }
       return 0;
     }

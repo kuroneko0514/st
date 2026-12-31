@@ -23,6 +23,7 @@ import { SourceFieldInfoModel, type SourceFieldInfo } from './SourceFieldInfoMod
 import { addressKey, type NativeCard, type NativeState } from '../duel/NativeDuelClient';
 import { nativeCardRecords, type CardCounter } from '../duel/SourceCardHints';
 import type { Card } from '../deck/DeckEditorModel';
+import { isIncompleteFaceRequest } from '../duel/NativeCardFaces';
 import {
   sourceCardPosition,
   sourceCardRotation,
@@ -620,22 +621,31 @@ export class CardModelRuntime {
     for (const card of this.state.cards) {
       const key = `${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;
       if (this.faces.get(card.id)?.key === key) continue;
-      this.faces.set(card.id, { key, texture: null });
+      const pending = { key, texture: null };
+      this.faces.set(card.id, pending);
       const fallback = this.library.textures.get(this.library.document.unknown_front)!;
       this.applyFace(card.id, fallback);
       if (!card.code || !this.resolver) continue;
-      const epoch = this.faceEpoch;
+      const current = () => !this.disposed && this.faces.get(card.id) === pending;
       void Promise.resolve()
-        .then(() => this.resolver?.({ ...card }))
-        .then(async url => {
-          if (!url || this.disposed || epoch !== this.faceEpoch || this.faces.get(card.id)?.key !== key) return;
+        .then(async () => {
+          if (!current()) return;
+          const request = this.resolver?.({ ...card });
+          const url = await request;
+          if (!current()) return;
+          if (!url || isIncompleteFaceRequest(request)) {
+            this.faces.delete(card.id);
+            return;
+          }
           const texture = await this.loadCachedTexture(url);
-          if (this.disposed || epoch !== this.faceEpoch || this.faces.get(card.id)?.key !== key) return;
-          this.faces.set(card.id, { key, texture });
+          if (!current()) return;
           this.applyFace(card.id, texture);
+          this.faces.set(card.id, { key, texture });
         })
         .catch(() => {
-          if (!this.disposed) console.warn('[DuelCards] E_FACE_LOAD');
+          if (!current()) return;
+          this.faces.delete(card.id);
+          console.warn('[DuelCards] E_FACE_LOAD');
         });
     }
   }
