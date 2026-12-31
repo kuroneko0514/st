@@ -130,6 +130,7 @@ export interface DuelStartCapabilities {
   strategy: boolean;
 }
 export interface DuelStartOptions {
+  blindBox?: boolean;
   firstPlayer?: 'player' | 'opponent' | 'random';
   opponentName?: string;
 }

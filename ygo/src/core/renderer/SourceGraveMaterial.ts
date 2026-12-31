@@ -102,6 +102,21 @@ interface SceneBinding {
 }
 
 let fastTextureSampling = false;
+let sourceAnisotropy = 8;
+const sampledTextures = new Set<WeakRef<THREE.Texture>>();
+const trackedTextures = new WeakSet<THREE.Texture>();
+export function setSourceAnisotropy(limit: 2 | 4 | 8) {
+  if (sourceAnisotropy === limit) return;
+  sourceAnisotropy = limit;
+  for (const ref of sampledTextures) {
+    const texture = ref.deref();
+    if (!texture) sampledTextures.delete(ref);
+    else if (texture.anisotropy !== limit) {
+      texture.anisotropy = limit;
+      texture.needsUpdate = true;
+    }
+  }
+}
 /** Opt-in hardware trilinear/anisotropic sampling for live gameplay.
  * Replaces 4x software D3D11 WARP texelFetch/shadow emulation with native GPU texture()
  * so oblique 3D fields/cards/mates gain hardware mipmaps + anisotropy (zero texture jaggies)
@@ -512,10 +527,19 @@ export function sourceGraveMaterial(
       ) {
         const canMip = !isCompressed || value.mipmaps.length > 1;
         if (canMip) {
-          if (!isCompressed && !value.generateMipmaps) value.generateMipmaps = true;
-          if (value.minFilter === THREE.LinearFilter) value.minFilter = THREE.LinearMipmapLinearFilter;
-          if ((value.anisotropy || 1) < 8) value.anisotropy = 8;
-          value.needsUpdate = true;
+          if (!trackedTextures.has(value)) {
+            const ref = new WeakRef(value);
+            sampledTextures.add(ref);
+            trackedTextures.add(value);
+            value.addEventListener('dispose', () => sampledTextures.delete(ref));
+          }
+          if ((!isCompressed && !value.generateMipmaps) || value.minFilter === THREE.LinearFilter ||
+              value.anisotropy !== sourceAnisotropy) {
+            if (!isCompressed) value.generateMipmaps = true;
+            if (value.minFilter === THREE.LinearFilter) value.minFilter = THREE.LinearMipmapLinearFilter;
+            value.anisotropy = sourceAnisotropy;
+            value.needsUpdate = true;
+          }
         }
       }
       const validMinFilter = fastTextureSampling

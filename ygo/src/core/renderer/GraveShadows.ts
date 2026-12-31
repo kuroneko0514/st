@@ -43,6 +43,12 @@ export class GraveShadows {
   private disposed = false;
   private enabled = true;
   private textureInitialized = false;
+  private requestedScale: 0.5 | 1 = 1;
+  resetInitialization() {
+    this.textureInitialized = false;
+    this.renderCounter = 0;
+    this.lastRenderedCasterCount = -1;
+  }
   private resolution = contract.resolution;
   private renderInterval = 1;
   private renderCounter = 0;
@@ -65,6 +71,7 @@ export class GraveShadows {
     const next = Boolean(enabled);
     if (next === this.enabled) return;
     this.enabled = next;
+    this.setResolutionScale(this.requestedScale);
     if (!next) {
       this.inputs.params.x = 0;
     } else {
@@ -84,7 +91,8 @@ export class GraveShadows {
 
   /** Scale shadow map resolution (0.5 => 1024x1024 = 4x fewer shadow pixels on weak GPUs). */
   setResolutionScale(scale: 0.5 | 1): void {
-    const next = scale === 0.5 ? Math.max(256, Math.round(contract.resolution * 0.5)) : contract.resolution;
+    this.requestedScale = scale;
+    const next = !this.enabled ? 1 : scale === 0.5 ? Math.max(256, Math.round(contract.resolution * 0.5)) : contract.resolution;
     if (next === this.resolution || this.disposed) return;
     this.resolution = next;
     const oldDepth = this.target.depthTexture;

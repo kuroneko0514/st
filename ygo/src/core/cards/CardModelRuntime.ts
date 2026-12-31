@@ -1,6 +1,7 @@
 import { assetURL } from '../resources/ResourceConfig';
 import * as THREE from 'three';
 import { cardTextureInUse, CardModelLibrary, CardModelView, trackCardTexture } from './CardModelLibrary';
+import { showsCardFront } from './DuelCardRuntime';
 import type { DuelCardInput, DuelCardRuntime, DuelCardView } from './DuelCardRuntime';
 import type { SourceGraveSceneInputs } from '../renderer/SourceGraveMaterial';
 import { SourceCardAction, type SourceCardActionKind, type SourceBattleAction } from './SourceCardAction';
@@ -77,6 +78,17 @@ const visible = (object: THREE.Object3D) => {
  * It never emits callbacks or infers moves from count differences. Coordinates
  * remain in the source board frame; DuelScene owns the single X reflection. */
 export class CardModelRuntime {
+  private anisotropy = 16;
+  private faceViewer = 0;
+  setQuality(quality: 'high' | 'balanced' | 'performance') {
+    this.anisotropy = quality === 'high' ? 16 : quality === 'balanced' ? 8 : 4;
+    for (const texture of this.ownedTextures.values()) {
+      if (texture.anisotropy === this.anisotropy) continue;
+      texture.anisotropy = this.anisotropy;
+      texture.needsUpdate = true;
+    }
+  }
+  refreshFaces() { this.setFaceResolver(this.resolver); }
   readonly group = new THREE.Group();
   private initialization?: Promise<void>;
   get ready(): Promise<void> {
@@ -127,6 +139,10 @@ export class CardModelRuntime {
   }
   private landShakes: SourceCardLandShake[] = [];
   setDisquietState(state: NativeState, viewer = state.sourceEventViewer ?? 0) {
+    if (this.faceViewer !== viewer) {
+      this.faceViewer = viewer;
+      if (this.loaded) this.syncFaces();
+    }
     this.disquiet.setState(state, viewer);
     if (this.loaded) this.disquiet.sync(this.state.cards, this.normal);
   }
@@ -175,7 +191,8 @@ export class CardModelRuntime {
         texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
-        texture.anisotropy = 16;
+        if (this.anisotropy === 16) texture.anisotropy = 16;
+        else texture.anisotropy = this.anisotropy;
         texture.needsUpdate = true;
         if (this.disposed) texture.dispose();
         else {
@@ -496,7 +513,7 @@ export class CardModelRuntime {
     };
     // The logical destination may already be private. This texture belongs only
     // to the visible move and must not restore identity in the card/query state.
-    if (from.code && !flight.sourceTexture) void this.faceTexture(from).then(texture => {
+    if (showsCardFront(from, this.faceViewer) && !flight.sourceTexture) void this.faceTexture(from).then(texture => {
       if (!texture || this.disposed || this.flights.get(move.id) !== flight) return;
       flight.sourceTexture = texture;
       if (!flight.card.code) {
@@ -619,13 +636,14 @@ export class CardModelRuntime {
   private syncFaces(): void {
     this.finishes.refresh();
     for (const card of this.state.cards) {
-      const key = `${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;
+      const front = showsCardFront(card, this.faceViewer);
+      const key = `${front}:${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;
       if (this.faces.get(card.id)?.key === key) continue;
       const pending = { key, texture: null };
       this.faces.set(card.id, pending);
       const fallback = this.library.textures.get(this.library.document.unknown_front)!;
       this.applyFace(card.id, fallback);
-      if (!card.code || !this.resolver) continue;
+      if (!front || !this.resolver) continue;
       const current = () => !this.disposed && this.faces.get(card.id) === pending;
       void Promise.resolve()
         .then(async () => {

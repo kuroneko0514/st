@@ -175,7 +175,7 @@ async function decodeScaledBitmap(
 }
 
 async function tryLoadKtx2Texture(source: string, expectedFlipY: boolean): Promise<THREE.CompressedTexture | null> {
-  if (!isPreferKtx2Enabled() || !hasHardwareKtx2Support()) return null;
+  if (!isPreferKtx2Enabled?.() || !hasHardwareKtx2Support?.()) return null;
   const ktx2Url = await resolveManagedKtx2URL(source);
   if (!ktx2Url) return null;
   try {

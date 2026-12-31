@@ -16,6 +16,14 @@ export const CardLocation = {
   Pendulum: 512,
   Search: 2048,
 } as const;
+export function showsCardFront(card: { code: number; controller: number; location: number; position?: number }, viewer = 0) {
+  if (!card.code) return false;
+  if (card.location & 128) return true;
+  if (card.location === 2 && card.controller === viewer) return true;
+  if (card.location === 1 || card.location === 64 || card.location === 2) return !!((card.position ?? 0) & 5);
+  return !((card.position ?? 1) & 10);
+}
+
 export interface CardAddress {
   controller: 0 | 1;
   location: number;
@@ -502,6 +510,16 @@ export class DuelCardRuntime {
     if (!this.list) return;
     if (this.list.filter && !this.listGroups().includes(this.list.filter)) this.list.filter = null;
     if (!this.listCards().some(card => card.id === this.list!.selectedCardId)) this.list.selectedCardId = null;
+  }
+  actionAnchor(address: { controller: number; location: number; sequence: number }) {
+    let current: Readonly<DuelCardInput> | undefined;
+    let handCount = 0;
+    for (const card of this.cards.values()) {
+      if (card.controller !== address.controller) continue;
+      if (card.location === CardLocation.Hand) handCount++;
+      if (card.location === address.location && card.sequence === address.sequence) current = card;
+    }
+    return { current, handCount };
   }
   inspect() {
     return identityValue({

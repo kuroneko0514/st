@@ -110,19 +110,21 @@ export class BrowserFieldClient implements FieldDuelClient {
         throw Error('旧版远端 Worker 仅支持自动匹配或青眼策略');
       }
     }
-    const run = ++this.run;
-    this.started = false;
     const startPayload = {
       decks: [decks[0], decks[1]] as [string, string],
       opponent: normalizedOpponent as 'manual' | 'pilot',
       strategy: resolvedStrategy,
       firstPlayer: extra?.firstPlayer,
       opponentName: extra?.opponentName,
+      ...(extra?.blindBox ? { blindBox: true } : {}),
       seed,
       noShuffle,
       resources: resourceReceipt(),
     };
     const hotSpec = this.multiStrategy ? getActiveHotWorkerSpec() : null;
+    const run = ++this.run;
+    this.session = undefined;
+    this.started = false;
     let state: NativeState;
     if (hotSpec) {
       try {
@@ -146,6 +148,7 @@ export class BrowserFieldClient implements FieldDuelClient {
       state = await this.worker.start(startPayload);
     }
     if (run !== this.run) throw new DOMException('决斗已结束或被替换', 'AbortError');
+    this.session = state.session;
     this.started = true;
     return state;
   }
@@ -168,7 +171,20 @@ export class BrowserFieldClient implements FieldDuelClient {
     return this.worker.inspect();
   }
 
+  // Retire only the worker that belongs to this launch. Keep the connected deck catalog.
+  discardSession(session: string) {
+    if (this.session !== session) return;
+    this.session = undefined;
+    this.started = false;
+    this.run++;
+    this.worker.dispose();
+  }
+
+  private session?: string;
+  get sessionInvalidated() { return !this.started && this.run > 0; }
+
   dispose() {
+    this.session = undefined;
     this.run++;
     this.decks.clear();
     this.controller.abort();

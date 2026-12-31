@@ -267,7 +267,7 @@ function buildDuelPreloadFiles(
 
 /** A bounded common duel pack plus these decks. Never select the entire art/model library. */
 export function duelPreloadPlan(assets: Catalog, runtime: Catalog, codes: readonly number[],
-  mats: readonly string[], bgms: readonly string[], windbot: boolean, appearance?: DuelPreloadAppearance) {
+  mats: readonly string[], bgms: readonly string[], _windbot: boolean, appearance?: DuelPreloadAppearance) {
   const { selectedPaths } = selectDuelAssetPaths(assets, codes, mats, bgms, appearance);
   return buildDuelPreloadFiles(assets, runtime, selectedPaths);
 }
@@ -314,7 +314,7 @@ export async function streamBackgroundDuelFiles(
 }
 
 export async function prepareDuelBytes(decks: readonly string[], mats: readonly string[], bgms: readonly string[],
-  windbot: boolean, notify: DuelPreloadNotify, signal: AbortSignal, appearance?: DuelPreloadAppearance) {
+  _windbot: boolean, notify: DuelPreloadNotify, signal: AbortSignal, appearance?: DuelPreloadAppearance) {
   notify({ stage: '正在核对本局核心资源', completed: 0, total: 0, bytes: 0, totalBytes: 0 });
   const [assets, runtime] = await Promise.all([resourceCatalog('assets'), resourceCatalog('runtime')]);
   const codes = duelCardCodes(decks);
@@ -380,7 +380,7 @@ export async function prepareDuelBytes(decks: readonly string[], mats: readonly 
     if (signal.aborted) throw new DOMException('开局准备已取消', 'AbortError');
     if (failures.length) throw failures[0];
     commitPrepared(added);
-    return { codes, files, backgroundFiles, soundNames, progress };
+    return { codes, files, backgroundFiles, soundNames, progress, release: unpin };
   } catch (error) {
     rollback();
     throw error;

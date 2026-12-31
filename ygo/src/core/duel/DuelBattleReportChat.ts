@@ -6,6 +6,29 @@ import {
   type NativeTavernContext,
 } from './TavernChatBridge';
 
+export class UnknownReportWrite extends Error {
+  readonly status = 'unknown';
+  constructor(cause?: unknown) {
+    super('战报保存结果不确定，已保留草稿。请重新载入本局聊天并核对后再发送。', { cause });
+  }
+}
+
+// A rejected native save may have persisted remotely. Never infer failure from
+// the local rollback. Keep the fence across iframe reopens in this tab.
+const uncertainWrites = new Set<string>();
+function uncertain(key: string) {
+  try { return uncertainWrites.has(key) || sessionStorage.getItem(key) === 'unknown'; }
+  catch { return uncertainWrites.has(key); }
+}
+function markUncertain(key: string, value: boolean) {
+  if (value) uncertainWrites.add(key);
+  else uncertainWrites.delete(key);
+  try {
+    if (value) sessionStorage.setItem(key, 'unknown');
+    else sessionStorage.removeItem(key);
+  } catch { /* Storage may be unavailable in embedded contexts. */ }
+}
+
 export interface BattleReportChatTarget { key: string }
 export interface BattleReportChatHost {
   target(): BattleReportChatTarget | null;
@@ -63,7 +86,15 @@ export function createNativeTavernChatHost(
         if (!isActive()) {
           throw Error('当前聊天已切换，请回到本局所属的聊天再发送。');
         }
-        await ctx.saveChat();
+        try {
+          await ctx.saveChat();
+        } catch (cause) {
+          // A pre-dispatch rejection is safe to retry. Transport failures
+          // (including timeouts and lost responses) have no such guarantee.
+          if ((cause as { persisted?: boolean } | null)?.persisted === false ||
+              (cause instanceof Error && cause.message === 'offline')) throw cause;
+          throw new UnknownReportWrite(cause);
+        }
       } catch (error) {
         const idx = chatRef.lastIndexOf(entry);
         if (idx >= 0) chatRef.splice(idx, 1);
@@ -172,6 +203,7 @@ export function sendDuelBattleReport(
     if (host.target()?.key !== targetKey) return Promise.reject(Error('当前聊天已切换，请回到本局所属的聊天再发送。'));
   } catch (error) { return Promise.reject(error); }
   const key = JSON.stringify([targetKey, session]);
+  const fence = 'mdpro3:report-pending:' + key;
   const previous = pending.get(key);
   if (previous) return previous;
   const formatted = battleReportMessage(report, action);
@@ -188,15 +220,23 @@ export function sendDuelBattleReport(
       });
     };
     check();
-    if (exists()) return 'already-sent';
+    if (exists()) {
+      markUncertain(fence, false);
+      return 'already-sent';
+    }
+    if (uncertain(fence)) throw new UnknownReportWrite();
     check();
     try {
       await host.create(formatted, session, targetKey);
     }
     catch (error) {
+      if (error instanceof UnknownReportWrite) markUncertain(fence, true);
       // A host RPC may reject after the message was saved. A retry must not duplicate it.
       check();
-      if (exists()) return 'already-sent';
+      if (exists()) {
+        markUncertain(fence, false);
+        return 'already-sent';
+      }
       throw error;
     }
     return 'sent';

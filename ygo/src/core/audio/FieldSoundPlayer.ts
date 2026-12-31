@@ -152,7 +152,7 @@ type SoundOptions = { scaled?: boolean; clock?: SoundClock };
 
 export class FieldSoundPlayer {
   private static instance: FieldSoundPlayer;
-  private static readonly MAX_PCM_BYTES = 24 * 1024 * 1024;
+  private pcmBudget = 24 * 1024 * 1024;
   private static readonly MAX_CONCURRENT_DECODES = 4;
   private static readonly MAX_PRELOAD_SOUNDS = 24;
   private customBasePath: string | null = null;
@@ -306,6 +306,12 @@ export class FieldSoundPlayer {
     if (this.suspendedByVisibility === this.hidden) return;
     this.duelTime();
     this.suspendedByVisibility = this.hidden;
+    if (this.hidden) {
+      this.seEpoch++;
+      this.lastSound.clear();
+      this.clearFallback();
+      this.trimPcm(0);
+    }
     this.syncVolume();
     this.syncSources();
     const ctx = this.audioCtx;
@@ -479,7 +485,7 @@ export class FieldSoundPlayer {
 
   private rememberBuffer(url: string, soundName: string, buf: AudioBuffer): void {
     const bytes = this.estimateBufferBytes(buf);
-    if (bytes > FieldSoundPlayer.MAX_PCM_BYTES) return;
+    if (bytes > this.pcmBudget) return;
     const prev = this.urlBuffers.get(url);
     if (prev) {
       this.pcmBytes = Math.max(0, this.pcmBytes - this.estimateBufferBytes(prev));
@@ -487,7 +493,17 @@ export class FieldSoundPlayer {
     }
     this.urlBuffers.set(url, buf);
     this.pcmBytes += bytes;
-    while (this.pcmBytes > FieldSoundPlayer.MAX_PCM_BYTES && this.urlBuffers.size > 1) {
+    this.bufferCache.set(soundName, buf);
+    this.trimPcm();
+  }
+
+  public setPcmBudget(bytes: number) {
+    if (!Number.isFinite(bytes)) return;
+    this.pcmBudget = Math.max(0, bytes);
+    this.trimPcm();
+  }
+  public trimPcm(limit = this.pcmBudget) {
+    while (this.pcmBytes > limit && this.urlBuffers.size) {
       const oldestUrl = this.urlBuffers.keys().next().value;
       if (oldestUrl === undefined) break;
       const evicted = this.urlBuffers.get(oldestUrl);
@@ -499,7 +515,6 @@ export class FieldSoundPlayer {
         }
       }
     }
-    this.bufferCache.set(soundName, buf);
   }
 
   private async acquireDecodeSlot(): Promise<void> {
@@ -545,7 +560,9 @@ export class FieldSoundPlayer {
 
     const ctx = this.audioCtx, lifetime = this.lifetime;
     if (!ctx) return null;
-    const stale = () => ctx !== this.audioCtx || lifetime !== this.lifetime || ctx.state === 'closed';
+    const epoch = this.seEpoch;
+    const stale = () => ctx !== this.audioCtx || lifetime !== this.lifetime || ctx.state === 'closed' ||
+      this.hidden || epoch !== this.seEpoch;
     const loadPromise = (async () => {
       try {
         let decodePromise = this.urlLoading.get(url);
@@ -692,7 +709,7 @@ export class FieldSoundPlayer {
     }
   }
 
-  public async preload(names: string[]): Promise<void> {
+  public async preload(names: string[], signal?: AbortSignal): Promise<void> {
     if (!this.audioCtx || this.audioCtx.state === 'closed') return;
     const unique = [...new Set(names.filter(name => packagedSounds.has(name) && !this.invalidSounds.has(name)))];
     let selected = unique;
@@ -706,6 +723,7 @@ export class FieldSoundPlayer {
     await Promise.all(
       Array.from({ length: workers }, async () => {
         for (;;) {
+          if (signal?.aborted) return;
           const next = selected[cursor++];
           if (!next) return;
           await this.loadBuffer(next);
@@ -824,7 +842,8 @@ export class FieldSoundPlayer {
     if (!url || typeof Audio === 'undefined') return false;
     if (this.hidden || !isCurrent()) return false;
     const scaled = clock === 'duel';
-    const idle = (a: HTMLAudioElement) => !this.activeFallbacks.has(a) && !this.fallbackRequests.has(a) && (a.paused || a.ended);
+    const idle = (a: HTMLAudioElement) => !this.fallbackRequests.has(a) &&
+      !this.activeFallbacks.get(a)?.suspended && (a.paused || a.ended);
     const pool = this.audioPool.get(soundName) ?? [];
     let audio = pool.find(idle);
     // Reserve synchronously before resolving the shared URL.

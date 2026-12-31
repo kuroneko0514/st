@@ -6,6 +6,11 @@ import { hostedMaterials, nativeCardSwap } from './NativeCardSwap';
 import { nativeSetShuffle } from './SourceSetShuffle';
 
 type Event = NonNullable<NativeState['fieldEvents']>[number];
+export type PresentationResult =
+  | { status: 'completed' }
+  | { status: 'cancelled' }
+  | { status: 'failed'; error: unknown };
+
 type Step = { run: () => void; delay: number; packet?: true };
 type ResponseAddress = { controller: number; location: number; sequence: number; position?: number };
 export type NativeResponsePlan = { erasedCards: readonly ResponseAddress[] } | { selectedCard: ResponseAddress };
@@ -17,8 +22,9 @@ const ordered = (location: number) => [1, 2, 16, 32, 64].includes(location);
 export class NativeDuelPlayback {
   private steps: Step[] = [];
   private wait = 0;
-  private done?: () => void;
-  private failed?: (error: unknown) => void;
+  private done?: (result: PresentationResult) => void;
+  private outcome?: PresentationResult;
+  get result() { return this.outcome; }
   private cards: DuelCardInput[] = [];
   private generation = 0;
   private player = 0;
@@ -61,6 +67,9 @@ export class NativeDuelPlayback {
     this.tick(0);
   }
   cancel() {
+    this.finish({ status: 'cancelled' });
+  }
+  private finish(result: PresentationResult) {
     this.generation++;
     this.resumeBody = undefined;
     this.held = false;
@@ -69,11 +78,29 @@ export class NativeDuelPlayback {
     this.wait = 0;
     const done = this.done;
     this.done = undefined;
-    this.failed = undefined;
-    done?.();
+    if (done) {
+      this.outcome = result;
+      done(result);
+    }
   }
-  start(previous: NativeState, next: NativeState, player: number, cards = projectCards(previous, player)): Promise<void> {
+  // Historical bridge callers expect a rejected promise on malformed packets.
+  async start(previous: NativeState, next: NativeState, player: number, cards?: DuelCardInput[]) {
+    const result = await this.startResult(previous, next, player, cards);
+    if (result.status === 'failed') throw result.error;
+    return result;
+  }
+  startResult(previous: NativeState, next: NativeState, player: number, cards?: DuelCardInput[]): Promise<PresentationResult> {
     this.cancel();
+    this.outcome = undefined;
+    try {
+      return this.begin(previous, next, player, cards ?? projectCards(previous, player));
+    } catch (error) {
+      this.finish({ status: 'failed', error });
+      this.outcome = { status: 'failed', error };
+      return Promise.resolve(this.outcome);
+    }
+  }
+  private begin(previous: NativeState, next: NativeState, player: number, cards: DuelCardInput[]): Promise<PresentationResult> {
     this.player = player;
     this.history = [];
     this.cards = cards.map(card => ({ ...card }));
@@ -90,11 +117,11 @@ export class NativeDuelPlayback {
     });
     if (!this.steps.length) {
       this.cards = [];
-      return Promise.resolve();
+      this.outcome = { status: 'completed' };
+      return Promise.resolve(this.outcome);
     }
-    return new Promise((resolve, reject) => {
+    return new Promise(resolve => {
       this.done = resolve;
-      this.failed = reject;
       this.tick(0);
     });
   }
@@ -124,22 +151,14 @@ export class NativeDuelPlayback {
         }
       }
       if (!this.held && !this.paused && !this.steps.length && this.wait <= 1e-9) {
-        const done = this.done;
-        this.cards = [];
-        this.wait = 0;
-        this.done = undefined;
-        this.failed = undefined;
-        done?.();
+        this.finish({ status: 'completed' });
       }
     } catch (error) {
       if (generation === this.generation) this.fail(error);
     }
   }
   private fail(error: unknown) {
-    const reject = this.failed;
-    this.done = undefined;
-    this.cancel();
-    reject?.(error);
+    this.finish({ status: 'failed', error });
   }
   private sync() {
     this.api.dispatch({ type: 'card-data', cards: this.cards });

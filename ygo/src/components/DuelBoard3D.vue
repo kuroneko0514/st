@@ -22,12 +22,14 @@
       :playback-paused="presentationPaused" :playback-speed="playbackSpeed"
       @pause="pausePlayback" @resume="resumePlayback" @set-speed="setPlaybackSpeed" />
     <NativeDuelControls
-      v-if="nativeMode && (cardRuntime || nativeState)"
+      v-if="nativeMode && controlsMounted"
       ref="nativeControls"
-      :active="props.active"
+      :active="sceneActive"
+      :quality="perfSettings.quality"
       :debug="showDebug"
       :appearance-busy="sceneInitializing || !!sceneError || isLoadingNear || isLoadingFar || graveLoading.near || graveLoading.far || mateLoading || protectorLoading"
       :init-progress="sceneInitProgress"
+      :presentation-fault="!!sceneError"
       :present="presentNativeState"
       :prepare-duel="prepareDuelStart"
       :phase-ready="phaseReady"
@@ -591,6 +593,7 @@ import { prepareDuelBytes, streamBackgroundDuelFiles, type DuelPreloadNotify } f
 import SourceConfirmDialog from './SourceConfirmDialog.vue';
 import type { NativeInteractionState } from '../core/duel/NativeInteractionState';
 import { NativeFieldBridge } from '../core/duel/NativeFieldBridge';
+import type { PresentationResult } from '../core/duel/NativeDuelPlayback';
 import { nativeCardFaces } from '../core/duel/NativeCardFaces';
 import { nativePhase, type NativeState, type NativeCard } from '../core/duel/NativeDuelClient';
 import { duelCardAPI } from '../core/cards/DuelCardAPI';
@@ -614,7 +617,8 @@ import {
   DUEL_POST_REPORT_ACTION_EVENT,
   DUEL_POST_REPORT_ACTION_KEY,
   FIELD_APPEARANCE_KEY,
-  presetPerformanceSettings,
+  devicePerformanceSettings,
+  resolveEffectivePerformanceSettings,
   readDuelHotUpdateSettings,
   readDuelPerformanceSettings,
   readDuelPreference,
@@ -643,8 +647,8 @@ import ProtectorSettings from './ProtectorSettings.vue';
 import BgmSettings from './BgmSettings.vue';
 import DuelPerformanceRecorder from './DuelPerformanceRecorder.vue';
 import extensionManifest from '../extension/manifest.json';
-import { resourceProgress } from '../core/resources/ResourceLoader';
-import { retryMediaResources } from '../core/resources/ResourceMedia';
+import { resourceProgress, setResourceConcurrency, trimResourceObjectURLs } from '../core/resources/ResourceLoader';
+import { retryMediaResources, setTextureDecodeConcurrency } from '../core/resources/ResourceMedia';
 import { isPositiveTimeScale } from '../core/renderer/SourceFrameClock';
 import type { GraveSide } from '../core/renderer/GraveModel';
 import {
@@ -663,31 +667,24 @@ let mounted = false;
 const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true });
 let scene3D: DuelScene3D | null = null;
 let backgroundWarmup: AbortController | null = null;
+const controlsMounted = ref(false);
+const pageVisible = ref(!document.hidden);
+const hostVisible = ref(true);
+const sceneActive = computed(() => props.active && hostVisible.value && pageVisible.value);
+function onPageVisibility() { pageVisible.value = !document.hidden; }
 function syncSceneActive(isActive: boolean) {
-  if (!scene3D) return;
-  const internal = scene3D as unknown as {
-    animationFrameId: number | null;
-    disposed?: boolean;
-    startLoop?: () => void;
-  };
   if (!isActive) {
+    backgroundWarmup?.abort();
+    backgroundWarmup = null;
     fieldSoundPlayer.stopDuelSounds();
-    if (internal.animationFrameId !== null) {
-      cancelAnimationFrame(internal.animationFrameId);
-      internal.animationFrameId = null;
-    }
-    scene3D.cardModels.setInfoHeld(false);
-    scene3D.resetHandInteraction();
-  } else if (!internal.disposed && internal.animationFrameId === null) {
-    internal.startLoop?.();
-  }
+    fieldSoundPlayer.trimPcm(0);
+    trimResourceObjectURLs(0);
+    scene3D?.suspend();
+    scene3D?.cardModels.setInfoHeld(false);
+    scene3D?.resetHandInteraction();
+  } else scene3D?.resume();
 }
-watch(
-  () => props.active,
-  isActive => {
-    syncSceneActive(isActive);
-  },
-);
+watch(sceneActive, syncSceneActive, { flush: 'sync' });
 const cardRuntime = shallowRef<DuelCardRuntime | null>(null);
 const messageSession = shallowRef<DuelMessageSession | null>(null);
 let unbindFieldListener: (() => void) | null = null;
@@ -711,7 +708,8 @@ function setCloseupEnabled(value: boolean) {
   if (scene3D) scene3D.cardModels.closeups.enabled = value;
 }
 const emit = defineEmits<{ 'debug-view': [value: boolean]; deck: [] }>();
-const perfSettings = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
+const savedPerf = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
+const perfSettings = computed(() => resolveEffectivePerformanceSettings(savedPerf.value, new URLSearchParams(window.location.search)));
 const postReportAction = ref<PostReportWindowAction>(readPostReportWindowAction());
 const hotUpdateSettings = ref<DuelHotUpdateSettings>(readDuelHotUpdateSettings());
 const hotUpdateStatus = ref<HotUpdateStatus>(getHotUpdateStatus());
@@ -740,16 +738,25 @@ function onPostReportActionSync(event?: Event) {
   if (event instanceof StorageEvent && event.key !== null && event.key !== DUEL_POST_REPORT_ACTION_KEY) return;
   postReportAction.value = readPostReportWindowAction();
 }
+watch(() => perfSettings.value.quality, quality => {
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const [fetches, decodes, pcmMiB] = quality === 'performance' ? [2, 1, 6]
+    : quality === 'balanced' ? [4, 2, 12] : [6, mobile ? 2 : 4, 24];
+  setResourceConcurrency(fetches);
+  setTextureDecodeConcurrency(decodes);
+  nativeCardFaces.setMaxConcurrentRenders(mobile || quality === 'performance' ? 1 : 2);
+  fieldSoundPlayer.setPcmBudget(pcmMiB * 1024 * 1024);
+}, { immediate: true, flush: 'sync' });
 function applyPerfSettings(next: DuelPerformanceSettings) {
-  perfSettings.value = { ...next };
-  saveDuelPerformanceSettings(perfSettings.value);
+  savedPerf.value = { ...next };
+  saveDuelPerformanceSettings(next);
   scene3D?.applyPerformanceSettings(perfSettings.value);
 }
 function applyPerfPreset(preset: RenderQualityPreset) {
-  applyPerfSettings(presetPerformanceSettings(preset));
+  applyPerfSettings(devicePerformanceSettings(preset));
 }
 function updatePerfSetting<K extends keyof DuelPerformanceSettings>(key: K, value: DuelPerformanceSettings[K]) {
-  applyPerfSettings({ ...perfSettings.value, [key]: value });
+  applyPerfSettings({ ...savedPerf.value, [key]: value });
 }
 watch(
   [nativeMode, showDebug],
@@ -762,6 +769,7 @@ watch(
   { immediate: true },
 );
 const nativeControls = ref<{
+  restorePresentation(): Promise<boolean>;
   openPhases(): void;
   openAppearance(): void;
   chooseZone(zone: string): void;
@@ -780,9 +788,9 @@ let nativeState: NativeState | null = null;
 let playablePrompt = '';
 const fieldInfo = shallowRef<SourceFieldInfo[]>([]);
 const presentationPaused = ref(false), playbackSpeed = ref(1), introActive = ref(false);
-const presentationScale = ref(1), hostVisible = ref(true);
+const presentationScale = ref(1);
 provide('duelPresentation', reactive({
-  presentationPaused: computed(() => presentationPaused.value || !hostVisible.value || !!sceneError.value),
+  presentationPaused: computed(() => presentationPaused.value || !sceneActive.value || !!sceneError.value),
   timeScale: presentationScale,
 }));
 // OcgCoreUI.OnAcc / SettingServantUI.InitializeAcc: DuelAcc is independent
@@ -1005,18 +1013,40 @@ function updateSourcePhase(state: NativeState) {
     sourcePhaseBelow(state),
   );
 }
+let interruptPresentation: ((result: PresentationResult) => void) | undefined;
 async function presentNativeState(
+  state: NativeState, player: number, resync: boolean, onFrame: (frame: NativeState) => void,
+): Promise<PresentationResult> {
+  const scene = scene3D;
+  if (!scene || !nativeBridge) return { status: 'cancelled' };
+  if (scene.faulted) return { status: 'failed', error: sceneError.value };
+  interruptPresentation?.({ status: 'cancelled' });
+  const epoch = ++presentEpoch;
+  const interrupted = new Promise<PresentationResult>(resolve => { interruptPresentation = resolve; });
+  try {
+    return await Promise.race([playNativeState(epoch, state, player, resync, onFrame), interrupted]);
+  } catch (error) {
+    if (epoch !== presentEpoch || scene3D !== scene) return { status: 'cancelled' };
+    console.error('[DuelBoard3D] 决斗演出失败', error);
+    sceneError.value = '决斗演出失败，请重建场景以同步当前对局。';
+    nativeBridge?.playback?.cancel();
+    return { status: 'failed', error };
+  } finally {
+    if (epoch === presentEpoch) interruptPresentation = undefined;
+  }
+}
+async function playNativeState(
+  epoch: number,
   state: NativeState,
   player: number,
   resync: boolean,
   onFrame: (frame: NativeState) => void,
-) {
+): Promise<PresentationResult> {
   const scene = scene3D;
-  if (!nativeBridge || !scene) return;
-  const epoch = ++presentEpoch;
+  if (!nativeBridge || !scene) return { status: 'cancelled' } as const;
   flushPresentationWaits();
   await scene.ready;
-  if (epoch !== presentEpoch || scene3D !== scene || !nativeBridge) return;
+  if (epoch !== presentEpoch || scene3D !== scene || !nativeBridge) return { status: 'cancelled' };
   const chainViewerChanged = tossViewer.value !== player;
   tossViewer.value = player;
   scene3D.cinematics.tossViewer = player;
@@ -1030,7 +1060,6 @@ async function presentNativeState(
   const resetChainSpots = resync || nativeState?.session !== state.session;
   const previousState = !resetChainSpots && nativeState ? nativeState : state;
   let statusCards = previousState.cards;
-  nativeState = state;
   try {
     introActive.value = newDuel;
     scene.phaseButton.visible = !newDuel;
@@ -1073,14 +1102,14 @@ async function presentNativeState(
       return confirmation instanceof Promise ? confirmation : Math.max(ordinary, cinematic, confirmation);
     };
     const catalog = await nativeFaces.catalog();
-    if (epoch !== presentEpoch || scene3D !== scene) return;
+    if (epoch !== presentEpoch || scene3D !== scene) return { status: 'cancelled' };
     scene.cardModels.setStatusCatalog(catalog);
     scene.duelEffects.setCatalog(catalog);
     scene.cinematics.setCatalog(catalog);
     scene.confirmations.setCatalog(catalog);
-    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
     await Promise.all([scene3D.cinematics.prepare(state), scene3D.confirmations.prepare(state)]);
-    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
     if (newDuel) {
       const initial = sourceDuelStartState(state);
       nativeBridge.apply(initial, player);
@@ -1091,19 +1120,13 @@ async function presentNativeState(
       // DuelBGManager enables AutoAcc after loading, before the deck/DUEL presentation.
       setDuelAccelerating(duelAutoAcc.value);
       await waitPresentation(scene3D.cardModels.decks.showEntrance());
-      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
       const startDuration = await scene3D.cinematics.startDuel();
-      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
       await waitPresentation(startDuration);
-      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+      if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
       fieldBgmPlayer.playBgmNormal(nearTheme.value, typeof farTheme !== 'undefined' ? farTheme.value : undefined);
     }
-  } catch (error) {
-    if (epoch !== presentEpoch || scene3D !== scene) return;
-    console.error('[DuelBoard3D] 决斗演出准备失败', error);
-    sceneError.value = '决斗演出准备失败，请重建场景以同步当前对局。';
-    nativeBridge?.playback?.cancel();
-    return;
   } finally {
     if (epoch === presentEpoch && scene3D === scene) {
       introActive.value = false;
@@ -1122,8 +1145,11 @@ async function presentNativeState(
     onFrame(frame);
     updateSourcePhase(frame);
   };
+  const playback = nativeBridge.playback;
+  const priorResult = playback?.result;
   state = await nativeBridge.present(state, player, resync);
-  if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return;
+  if (playback?.result !== priorResult && playback?.result?.status === 'cancelled') return playback.result;
+  if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
   scene3D.peripherals.syncState(state, code => scene3D!.cardModels.cardType(code), resync || newDuel);
   if (resetChainSpots || chainViewerChanged) scene3D.chainSpots.rebuild(state);
   scene3D.cardModels.setStatusCards(state.cards);
@@ -1135,6 +1161,7 @@ async function presentNativeState(
   scene3D.cardModels.setDisquietState(state, player);
   scene3D.cardModels.setCounterState(state, player);
   updateSourcePhase(state);
+  return { status: 'completed' };
 }
 function applyNativeSelection(state: NativeState, player: number) {
   nativeBridge?.selection(state, player);
@@ -1148,10 +1175,7 @@ function onNativeBusy(value: boolean) {
   if (value && scene3D) duelCardAPI.dispatch({ type: 'clear-response' });
 }
 function bindNativeFaces() {
-  duelCardAPI.setFaceResolver(card => {
-    const source = nativeState?.cards.find(c => c.code === card.code);
-    return nativeFaces.get(source ?? { ...card, name: card.name ?? '' });
-  });
+  duelCardAPI.setFaceResolver(card => nativeFaces.getFieldFace(card));
 }
 let nativeInteraction: NativeInteractionState | undefined;
 function setNativeInteraction(interaction: NativeInteractionState) {
@@ -1166,6 +1190,8 @@ function setNativePlaces(zones: string[]) {
 }
 function toggleNativeMode() {
   presentEpoch++;
+  interruptPresentation?.({ status: 'cancelled' });
+  interruptPresentation = undefined;
   introActive.value = false;
   flushPresentationWaits();
   nativeMode.value = !nativeMode.value;
@@ -1211,6 +1237,7 @@ const cameraMode = ref<CameraViewMode>(CameraViewMode.MasterDuel3D);
 // 双侧场地状态 (48 款完全独立，零关联)
 const nearTheme = ref(savedAppearance.near);
 const farTheme = ref(savedAppearance.far);
+let releaseSessionPins: (() => void) | undefined;
 async function prepareDuelStart(
   decks: readonly string[],
   windbot: boolean,
@@ -1267,93 +1294,108 @@ async function prepareDuelStart(
   backgroundWarmup = null;
   const result = await prepareDuelBytes(decks, [nearTheme.value, targetFarField],
     fieldBgmPlayer.reserveDuelBgm(nearTheme.value, targetFarField), windbot, notify, signal, appearance);
-  if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+  try {
+    if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
 
-  if (autoApplied) {
-    notify({ ...result.progress, stage: '正在布置对手场地与外观' });
-    applyingAutoOpponent = true;
-    try {
-      if (duelFieldAPI.getOpponentField().id !== targetFarField) {
-        try {
-          await duelFieldAPI.setOpponentField(targetFarField);
-          farTheme.value = duelFieldAPI.getOpponentField().id;
-        } catch (cause) {
-          console.warn('[OpponentAppearance] 对手场地切换失败，沿用当前场地', targetFarField, cause);
-        }
-      }
-      if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
-      const tasks: Array<Promise<unknown>> = [];
-      if (graveKits.far !== targetFarGrave) {
-        tasks.push(
-          scene.setGraveKit('far', targetFarGrave)
-            .then(ok => { if (ok) graveKits.far = targetFarGrave; })
-            .catch(cause => console.warn('[OpponentAppearance] 对手墓地套件切换失败', targetFarGrave, cause)),
-        );
-      }
-      tasks.push((async () => {
-        if (scene.peripherals.inspect().choices[1].stand !== targetFarStand) {
-          const farModel = standFarPrefab(targetFarStand);
-          if (farModel) {
-            await scene.peripherals.replace(1, 'stand', targetFarStand, farModel)
-              .catch(cause => console.warn('[OpponentAppearance] 对手伴侣台切换失败', targetFarStand, cause));
+    if (autoApplied) {
+      notify({ ...result.progress, stage: '正在布置对手场地与外观' });
+      applyingAutoOpponent = true;
+      try {
+        if (duelFieldAPI.getOpponentField().id !== targetFarField) {
+          try {
+            await duelFieldAPI.setOpponentField(targetFarField);
+            farTheme.value = duelFieldAPI.getOpponentField().id;
+          } catch (cause) {
+            console.warn('[OpponentAppearance] 对手场地切换失败，沿用当前场地', targetFarField, cause);
           }
         }
-        if (perfSettings.value.matesEnabled && scene.peripherals.inspect().choices[1].mate !== targetFarMate) {
-          const model = mateModelPrefab(targetFarMate);
-          if (model) {
-            await scene.peripherals.replace(1, 'mate', targetFarMate, model)
-              .catch(cause => console.warn('[OpponentAppearance] 对手桌宠切换失败', targetFarMate, cause));
-          }
+        if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+        const tasks: Array<Promise<unknown>> = [];
+        if (graveKits.far !== targetFarGrave) {
+          tasks.push(
+            scene.setGraveKit('far', targetFarGrave)
+              .then(ok => { if (ok) graveKits.far = targetFarGrave; })
+              .catch(cause => console.warn('[OpponentAppearance] 对手墓地套件切换失败', targetFarGrave, cause)),
+          );
         }
-      })());
-      if (scene.cardModels.protectors.choices[1] !== targetFarProtector) {
-        tasks.push(
-          scene.cardModels.setProtector(1, targetFarProtector)
-            .catch(cause => console.warn('[OpponentAppearance] 对手卡背切换失败', targetFarProtector, cause)),
-        );
+        tasks.push((async () => {
+          if (scene.peripherals.inspect().choices[1].stand !== targetFarStand) {
+            const farModel = standFarPrefab(targetFarStand);
+            if (farModel) {
+              await scene.peripherals.replace(1, 'stand', targetFarStand, farModel)
+                .catch(cause => console.warn('[OpponentAppearance] 对手伴侣台切换失败', targetFarStand, cause));
+            }
+          }
+          if (perfSettings.value.matesEnabled && scene.peripherals.inspect().choices[1].mate !== targetFarMate) {
+            const model = mateModelPrefab(targetFarMate);
+            if (model) {
+              await scene.peripherals.replace(1, 'mate', targetFarMate, model)
+                .catch(cause => console.warn('[OpponentAppearance] 对手桌宠切换失败', targetFarMate, cause));
+            }
+          }
+        })());
+        if (scene.cardModels.protectors.choices[1] !== targetFarProtector) {
+          tasks.push(
+            scene.cardModels.setProtector(1, targetFarProtector)
+              .catch(cause => console.warn('[OpponentAppearance] 对手卡背切换失败', targetFarProtector, cause)),
+          );
+        }
+        await Promise.all(tasks);
+        manualOpponentOverrides.field = false;
+        manualOpponentOverrides.grave = false;
+        manualOpponentOverrides.mate = false;
+        manualOpponentOverrides.stand = false;
+        manualOpponentOverrides.protector = false;
+      } finally {
+        applyingAutoOpponent = false;
       }
-      await Promise.all(tasks);
-      manualOpponentOverrides.field = false;
-      manualOpponentOverrides.grave = false;
-      manualOpponentOverrides.mate = false;
-      manualOpponentOverrides.stand = false;
-      manualOpponentOverrides.protector = false;
-    } finally {
-      applyingAutoOpponent = false;
     }
+
+    notify({ ...result.progress, stage: '正在初始化卡库并进入决斗' });
+    if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+    const catalog = await nativeFaces.catalog();
+    if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+    scene.cardModels.setStatusCatalog(catalog); scene.cinematics.setCatalog(catalog);
+  } catch (error) {
+    result.release();
+    throw error;
   }
-
-  notify({ ...result.progress, stage: '正在初始化卡库并进入决斗' });
-  if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
-  const catalog = await nativeFaces.catalog();
-  scene.cardModels.setStatusCatalog(catalog); scene.cinematics.setCatalog(catalog); nativeFaces.pinForDuel(result.codes);
-  if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
-
-  // Start Turn 1 immediately; gently warm only Priority-1 audio/BGM/Cutins with low CPU/GPU overhead so weak PCs stay smooth.
-  const bg = new AbortController();
-  backgroundWarmup = bg;
-  void fieldSoundPlayer.preload(result.soundNames);
-  const streamTimer = window.setTimeout(() => {
-    if (!bg.signal.aborted && scene3D === scene) {
-      void streamBackgroundDuelFiles(result.backgroundFiles, bg.signal, { maxPriority: 1 }).catch(() => {});
-    }
-  }, 1000);
-  const warmupTimer = window.setTimeout(() => {
-    if (!bg.signal.aborted && scene3D === scene && perfSettings.value.cutinEnabled && perfSettings.value.quality !== 'performance') {
-      void scene.cinematics.prepareDeckBackground(result.codes, bg.signal).catch(() => {});
-    }
-  }, 2500);
-  bg.signal.addEventListener('abort', () => {
-    window.clearTimeout(streamTimer);
-    window.clearTimeout(warmupTimer);
-  }, { once: true });
-  console.info('[MDPro3-ST] Duel core ready; gentle priority-1 warmup queued', {
-    coreFiles: result.files.length,
-    priority1BackgroundFiles: result.backgroundFiles.filter(f => (f.priority ?? 1) <= 1).length,
-    sounds: result.soundNames.length,
-    coreBytes: result.progress.totalBytes,
-    cards: result.codes.length,
-  });
+  let committed = false;
+  return {
+    rollback() { if (!committed) result.release(); },
+    commit() {
+      committed = true;
+      releaseSessionPins?.();
+      releaseSessionPins = result.release;
+      nativeFaces.pinForDuel(result.codes);
+      if (scene !== scene3D || !hostVisible.value || !props.active || document.hidden) return;
+      // Start Turn 1 immediately; gently warm only Priority-1 audio/BGM/Cutins with low CPU/GPU overhead so weak PCs stay smooth.
+      const bg = new AbortController();
+      backgroundWarmup = bg;
+      void fieldSoundPlayer.preload(result.soundNames, bg.signal);
+      const streamTimer = window.setTimeout(() => {
+        if (!bg.signal.aborted && scene3D === scene) {
+          void streamBackgroundDuelFiles(result.backgroundFiles, bg.signal, { maxPriority: 1 }).catch(() => {});
+        }
+      }, 1000);
+      const warmupTimer = window.setTimeout(() => {
+        if (!bg.signal.aborted && scene3D === scene && perfSettings.value.cutinEnabled && perfSettings.value.quality !== 'performance') {
+          void scene.cinematics.prepareDeckBackground(result.codes, bg.signal).catch(() => {});
+        }
+      }, 2500);
+      bg.signal.addEventListener('abort', () => {
+        window.clearTimeout(streamTimer);
+        window.clearTimeout(warmupTimer);
+      }, { once: true });
+      console.info('[MDPro3-ST] Duel core ready; gentle priority-1 warmup queued', {
+        coreFiles: result.files.length,
+        priority1BackgroundFiles: result.backgroundFiles.filter(f => (f.priority ?? 1) <= 1).length,
+        sounds: result.soundNames.length,
+        coreBytes: result.progress.totalBytes,
+        cards: result.codes.length,
+      });
+    },
+  };
 }
 const isLoadingNear = ref(false);
 const isLoadingFar = ref(false);
@@ -1675,30 +1717,22 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
   created.onPresentationRate = scale => {
     if (scene3D === created) presentationScale.value = scale;
   };
-  created.onRecoveryError = () => {
+  created.onRecoveryError = error => {
     if (!mounted || scene3D !== created) return;
-    sceneError.value = 'WebGL 恢复失败，请重建 3D 场景。';
+    sceneError.value = '渲染中断，请重建 3D 场景。';
+    interruptPresentation?.({ status: 'failed', error });
+    interruptPresentation = undefined;
     presentEpoch++;
     introActive.value = false;
     flushPresentationWaits();
-    nativeBridge?.playback?.cancel();
+    nativeBridge?.clear();
     closeConfirmation();
     fieldSoundPlayer.stopDuelSounds();
   };
   liveAntialias.value = scene3D.getLiveAntialias();
   weakGpu.value = scene3D.isWeakGpu();
-  syncSceneActive(props.active);
-  const urlParams = new URLSearchParams(window.location.search);
-  const effectivePerf: DuelPerformanceSettings = { ...perfSettings.value };
-  const qQuality = urlParams.get('quality');
-  if (qQuality === 'high' || qQuality === 'balanced' || qQuality === 'performance') effectivePerf.quality = qQuality;
-  const qScaleRaw = urlParams.get('renderScale');
-  const qScale = qScaleRaw !== null && qScaleRaw !== '' ? Number(qScaleRaw) : NaN;
-  if (Number.isFinite(qScale) && qScale >= 0.5 && qScale <= 1) effectivePerf.renderScale = qScale;
-  const qFpsRaw = urlParams.get('maxFps');
-  const qFps = qFpsRaw !== null && qFpsRaw !== '' ? Number(qFpsRaw) : NaN;
-  if (qFps === 0 || qFps === 30 || qFps === 60) effectivePerf.maxFps = qFps;
-  scene3D.applyPerformanceSettings(effectivePerf);
+  syncSceneActive(sceneActive.value);
+  scene3D.applyPerformanceSettings(perfSettings.value);
   scene3D.cardModels.closeups.enabled = closeupEnabled.value;
   scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
   scene3D.cinematics.diceEnabled = tossEnabled.value.dice;
@@ -1755,6 +1789,7 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
     if (nativeMode.value && !nativeBusy.value) nativeControls.value?.submitAction(request.responseId, request.actionId);
   });
   cardRuntime.value = scene3D.cards;
+  controlsMounted.value = true;
   messageSession.value = scene3D.messages;
   (window as any).duelScene = scene3D;
   scene3D.onZoneHover = zoneId => {
@@ -1823,9 +1858,12 @@ async function retrySceneInitialization(resourcesRetried = false) {
     if (!mounted) return;
     disposeScene();
     await initializeScene();
-    if (mounted && scene3D && !sceneError.value && nativeMode.value && nativeState) {
+    if (mounted && scene3D && !sceneError.value && nativeMode.value) {
       nativeBridge?.playback?.setPaused(presentationPaused.value);
-      await presentNativeState(nativeState, tossViewer.value, true, () => {});
+      if (await nativeControls.value?.restorePresentation()) return;
+      if (!nativeState) return;
+      const result = await presentNativeState(nativeState, tossViewer.value, true, () => {});
+      if (result.status !== 'completed') return;
       if (!sceneError.value && scene3D && nativeMode.value) {
         setNativePlaces(selectableZones);
         if (nativeInteraction) setNativeInteraction(nativeInteraction);
@@ -1857,6 +1895,7 @@ function onHostVisibility(event: MessageEvent) {
 
 onMounted(() => {
   mounted = true;
+  document.addEventListener('visibilitychange', onPageVisibility);
   window.addEventListener('message', onHostVisibility);
   window.addEventListener('keydown', handleKeyDown);
   window.addEventListener('mdpro3:resources-retried', onResourcesRetried);
@@ -1873,6 +1912,8 @@ function disposeScene() {
   backgroundWarmup?.abort();
   backgroundWarmup = null;
   presentEpoch++;
+  interruptPresentation?.({ status: 'cancelled' });
+  interruptPresentation = undefined;
   introActive.value = false;
   flushPresentationWaits();
   presentationWaits.clear();
@@ -1898,6 +1939,9 @@ function disposeScene() {
 
 onUnmounted(() => {
   mounted = false;
+  releaseSessionPins?.();
+  nativeFaces.pinForDuel([]);
+  document.removeEventListener('visibilitychange', onPageVisibility);
   window.removeEventListener('message', onHostVisibility);
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('mdpro3:resources-retried', onResourcesRetried);

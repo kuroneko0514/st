@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { nativeCardSwap, swapMappedCards } from '../duel/NativeCardSwap';
 import { CardModelLibrary, type CardModelView } from '../cards/CardModelLibrary';
 import type { CardModelRuntime } from '../cards/CardModelRuntime';
-import type { DuelCardInput } from '../cards/DuelCardRuntime';
+import { showsCardFront, type DuelCardInput } from '../cards/DuelCardRuntime';
 import type { Card } from '../deck/DeckEditorModel';
 import type { NativeState, NativeCard } from '../duel/NativeDuelClient';
 import { materialKind, materialPlan, chainPlan, cutinBackground, type SummonKind } from '../duel/SourceCinematicPlan';
@@ -29,7 +29,7 @@ import { applyRestoredSpriteScalers, restoredCinematicInputs } from './SourceRes
 
 type Event = NonNullable<NativeState['fieldEvents']>[number];
 type Entry = { view: CardModelView; life: number; time: number; stage: Stage; start: number; exodia?: ReturnType<SourceExodiaSpine['attach']>; meshTextures?: SourceCinematicMeshTextures };
-const STAGE_IDLE_MS = 300_000;
+const STAGE_IDLE_MS = 30_000;
 type Stage = { scene: THREE.Scene; root: THREE.Group; camera: THREE.PerspectiveCamera | THREE.OrthographicCamera; depth?: THREE.WebGLRenderTarget; lastUsed: number; warming: number };
 type CinematicCard = NativeCard & { reason?: number };
 
@@ -72,6 +72,7 @@ export class SourceDuelCinematics {
   onSummonSkip?: (seconds: number) => void;
   private catalog: ReadonlyMap<number, Card> = new Map();
   private faces = new Map<number, WeakRef<THREE.Texture>>();
+  resetFaceCache() { this.faces.clear(); }
   private eventCursor?: FieldEventCursor;
   private preparedViewer?: number;
   private materials: CinematicCard[] = [];
@@ -245,7 +246,7 @@ export class SourceDuelCinematics {
   async prepare(state: NativeState) {
     await this.ready;
     if (!this.loaded || this.disposed) return;
-    const codes = new Set(state.cards.map(c => c.code));
+    const codes = new Set(state.cards.filter(c => showsCardFront(c, this.tossViewer)).map(c => c.code));
     if (state.winner?.reason === 0x10) [33396948, 7902349, 70903634, 44519536, 8124921].forEach(c => codes.add(c));
     if (state.winner?.reason === 0x11) codes.add(95308449);
     const previous = this.preparedViewer === this.tossViewer ? this.eventCursor : undefined;
@@ -255,6 +256,12 @@ export class SourceDuelCinematics {
     for (const e of events) {
       if (!cinematicOpcodes.has(e.opcode) || e.raw.length < 10) continue;
       const raw = e.raw;
+      // MSG_MOVE destination GPS ends in its battle position. A set or returned
+      // card can have a known code without ever displaying the printed side.
+      if (e.opcode === 50 && raw.length >= 26 && !showsCardFront({
+        code: 1, controller: parseInt(raw.slice(18, 20), 16), location: parseInt(raw.slice(20, 22), 16),
+        position: parseInt(raw.slice(24, 26), 16),
+      }, this.tossViewer)) continue;
       codes.add(parseInt(raw.slice(8, 10) + raw.slice(6, 8) + raw.slice(4, 6) + raw.slice(2, 4), 16) & 0x7fffffff);
     }
     const cards = new Map(state.cards.map(c => [c.code, c]));
@@ -315,7 +322,7 @@ export class SourceDuelCinematics {
     for (const code of cutinOnly) {
       if (signal.aborted || this.disposed || generation !== this.deckGeneration) return;
       try {
-        await this.prepareCard(this.data({ code, name: '', controller: 0, location: 4, sequence: 2 }), false, signal);
+        await this.prepareCutin({ code, name: '', controller: 0, location: 4, sequence: 2 }, signal);
       } catch {
         if (signal.aborted || this.disposed || generation !== this.deckGeneration) return;
       }
@@ -356,7 +363,7 @@ export class SourceDuelCinematics {
       if (strict) throw error;
     };
     await Promise.all([
-      this.cutinEnabled && this.cutins.has(card.code) ? this.prepareCutin(card, signal).catch(fail) : undefined,
+      this.cutinEnabled !== false && this.cutins.has(card.code) ? this.prepareCutin(card, signal).catch(fail) : undefined,
       this.cards
         .faceTexture(this.input(card))
         .then(t => {
@@ -379,7 +386,7 @@ export class SourceDuelCinematics {
     const epoch = this.epoch, generation = this.deckGeneration;
     const check = () => {
       signal?.throwIfAborted();
-      if (!this.cutinEnabled || cutinGeneration !== this.cutinGeneration ||
+      if (this.cutinEnabled === false || cutinGeneration !== this.cutinGeneration ||
           this.disposed || epoch !== this.epoch || generation !== this.deckGeneration)
         throw new DOMException('演出准备已取消', 'AbortError');
     };
@@ -497,9 +504,25 @@ export class SourceDuelCinematics {
     }
     return stage;
   }
+  private depthScale = 1;
+  setQuality(quality: 'high' | 'balanced' | 'performance') {
+    this.depthScale = quality === 'performance' ? 0.25 : quality === 'balanced' ? 0.5 : 1;
+  }
+  releaseIdleStageTargets(target: THREE.WebGLRenderTarget | null = null, idleMs = 0) {
+    const now = performance.now();
+    for (const stage of this.stages.values()) {
+      if (!stage.depth || stage.warming || stage.depth === target || stage.root.children.length ||
+          now - stage.lastUsed < idleMs || this.entries.some(entry => entry.stage === stage) ||
+          this.spines.some(spine => spine.stage === stage)) continue;
+      stage.depth.dispose();
+      stage.depth = undefined;
+    }
+  }
   private stageDepth(stage: Stage) {
     stage.lastUsed = performance.now();
-    const { x, y } = this.framebuffer;
+    const scale = this.depthScale ?? 1;
+    const x = Math.max(1, Math.round(this.framebuffer.x * scale));
+    const y = Math.max(1, Math.round(this.framebuffer.y * scale));
     if (!stage.depth) {
       const depth = new THREE.WebGLRenderTarget(x, y);
       depth.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedIntType);
@@ -1204,15 +1227,9 @@ export class SourceDuelCinematics {
     const target = renderer.getRenderTarget();
     sourceFramebufferSize(renderer, this.framebuffer);
     try {
-      const now = performance.now();
+      this.releaseIdleStageTargets(target, STAGE_IDLE_MS);
       for (const stage of this.stages.values()) {
-        if (!stage.root.children.length) {
-          if (stage.depth && !stage.warming && stage.depth !== target && now - stage.lastUsed >= STAGE_IDLE_MS &&
-              !this.entries.some(entry => entry.stage === stage) && !this.spines.some(spine => spine.stage === stage)) {
-            stage.depth.dispose();
-            stage.depth = undefined;
-          }
-        } else {
+        if (stage.root.children.length) {
           if (stage.camera instanceof THREE.PerspectiveCamera) stage.camera.aspect = this.viewport.x / this.viewport.y;
           else {
             const halfHeight = (stage.camera.top - stage.camera.bottom) / 2;
@@ -1222,25 +1239,29 @@ export class SourceDuelCinematics {
           stage.camera.updateProjectionMatrix();
           const inputs = this.inputs(stage);
           for (const e of this.entries) if (e.stage === stage) e.view.updateScene(inputs);
+          // Three allocates the framebuffer on first bind. A stage with no depth readers
+          // only needs the input descriptor while constructing its materials.
           const hidden = this.hiddenStageMeshes ??= [];
-          stage.root.traverse(o => {
-            if (o instanceof THREE.Mesh && o.visible) {
-              const materials = Array.isArray(o.material) ? o.material : [o.material];
-              if (materials.some(m => !m.depthWrite || m.userData.requiresSceneDepth)) {
-                hidden.push(o);
-                o.visible = false;
-              }
-            }
+          let needsDepth = false;
+          stage.root.traverseVisible(o => {
+            if (!(o instanceof THREE.Mesh)) return;
+            const materials = Array.isArray(o.material) ? o.material : [o.material];
+            const reads = materials.some(m => m.visible && m.userData.requiresSceneDepth);
+            if (reads) needsDepth = true;
+            if (reads || materials.every(m => !m.visible || !m.depthWrite)) hidden.push(o);
           });
-          try {
-            renderer.setRenderTarget(stage.depth!);
-            renderer.clear(true, true, false);
-            renderer.render(stage.scene, stage.camera);
-          } finally {
-            for (const o of hidden) o.visible = true;
-            hidden.length = 0;
-            renderer.setRenderTarget(target);
-          }
+          if (needsDepth) {
+            try {
+              for (const o of hidden) o.visible = false;
+              renderer.setRenderTarget(stage.depth!);
+              renderer.clear(true, true, false);
+              renderer.render(stage.scene, stage.camera);
+            } finally {
+              for (const o of hidden) o.visible = true;
+              hidden.length = 0;
+              renderer.setRenderTarget(target);
+            }
+          } else hidden.length = 0;
           for (const e of this.entries) if (e.stage === stage) {
             applyRestoredSpriteScalers(e.view, stage.camera, stage.root);
             this.fitCutinBackgroundParticles(e.view, this.viewport.x / this.viewport.y);

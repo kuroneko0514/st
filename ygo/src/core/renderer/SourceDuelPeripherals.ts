@@ -295,7 +295,26 @@ export class SourceDuelPeripherals {
   /** Prepare every forked form/effect before it can become visible during play. */
   prepareAppearance?: (libraries: SourcePeripheralLibrary[], objects: THREE.Object3D[]) => Promise<() => void>;
   private prepared: Array<Partial<Record<'mate' | 'stand', () => void>>> = [{}, {}];
-  readonly requiresSceneDepth = true;
+  get requiresSceneDepth() {
+    const consumes = (model?: PeripheralView) => {
+      if (!model?.view.group.visible) return false;
+      for (let parent = model.view.group.parent; parent; parent = parent.parent) if (!parent.visible) return false;
+      return model.view.requiresSceneDepth;
+    };
+    if (this.matesEnabled) {
+      for (let side = 0; side < this.mates.length; side++) {
+        const forms = this.forms[side];
+        if (!forms) {
+          if (consumes(this.mates[side])) return true;
+        } else {
+          // Premium mates can display two forms during a transition.
+          for (const form of forms.values()) if (consumes(form)) return true;
+        }
+      }
+    }
+    return this.stands.some(consumes) || this.guides.some(consumes) ||
+      this.effects.some(effect => effect.life > 0 && consumes(effect.view));
+  }
   get skinning() {
     return [...this.mateViews, ...this.stands, ...this.guides].reduce((total, view) => {
       if (view) { const count = view.skinning; total.gpu += count.gpu; total.cpu += count.cpu; }

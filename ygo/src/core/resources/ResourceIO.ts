@@ -144,12 +144,20 @@ export async function readResourceMetadata<T>(url: string, pin: string | undefin
   return value;
 }
 
-// Pin only the active duel plan. Manifest and metadata records are never candidates.
-let activeHashes = new Set<string>();
+// Each in-flight launch owns its pins until the session is published or rolled back.
+const hashLeases = new Set<Set<string>>();
+function isPinned(hash: string) {
+  for (const lease of hashLeases) if (lease.has(hash)) return true;
+  return false;
+}
 export function setActiveResourceHashes(hashes: Iterable<string>) {
-  const current = new Set(hashes);
-  activeHashes = current;
-  return () => { if (activeHashes === current) current.clear(); };
+  const lease = new Set(hashes);
+  hashLeases.add(lease);
+  return () => { hashLeases.delete(lease); lease.clear(); };
+}
+export function releaseResourceLeases() {
+  for (const lease of hashLeases) lease.clear();
+  hashLeases.clear();
 }
 function idle(delay: number) {
   return new Promise<void>(resolve => {
@@ -224,9 +232,9 @@ export async function trimResourceCache(maxBytes = 512 * 1024 * 1024, maxEntries
     if (bytes <= maxBytes && count <= maxEntries) break;
     if (++operations % 32 === 0) await idle(0);
     const hash = row.key.slice(RESOURCE_CACHE_KEY_PREFIX.length);
-    if (activeHashes.has(hash)) continue;
+    if (isPinned(hash)) continue;
     const latest = await cache.match(row.key);
-    if (!latest || activeHashes.has(hash) || Number(latest.headers.get('x-mdpro3-used')) > row.used) continue;
+    if (!latest || isPinned(hash) || Number(latest.headers.get('x-mdpro3-used')) > row.used) continue;
     if (await cache.delete(row.key)) { bytes -= row.bytes; count--; }
   }
   return { bytes, entries: count };

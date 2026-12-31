@@ -144,7 +144,7 @@ function avatarSnapshot(frame: string) {
 </script>
 
 <script setup lang="ts">
-const props = withDefaults(defineProps<{ frame?: string; snapshot?: boolean }>(), { frame: '1031001', snapshot: false });
+const props = withDefaults(defineProps<{ frame?: string; snapshot?: boolean; active?: boolean; fps?: number }>(), { frame: '1031001', snapshot: false, active: true, fps: 0 });
 const canvas = ref<HTMLCanvasElement | null>(null), snapshotURL = ref(''), ready = ref(false), error = ref('');
 const image = ref<HTMLImageElement>(), iconFailed = ref(false);
 function imageError(event: Event) {
@@ -165,6 +165,21 @@ function releaseScene() {
   scene?.dispose();
   scene = undefined;
 }
+function startDrawing() {
+  if (animation !== undefined || props.active === false || !ready.value || !scene || disposed) return;
+  let last = -Infinity;
+  const draw = (now: number) => {
+    animation = undefined;
+    if (!scene || disposed || props.active === false || !ready.value) return;
+    if (!props.fps || now - last >= 1000 / props.fps - 0.5) {
+      scene.draw(now);
+      last = now;
+    }
+    animation = requestAnimationFrame(draw);
+  };
+  animation = requestAnimationFrame(draw);
+}
+watch(() => props.active, active => active ? startDrawing() : stopDrawing());
 async function updateFrame() {
   const request = ++revision;
   stopDrawing();
@@ -184,12 +199,7 @@ async function updateFrame() {
     if (!await scene.load(props.frame) || disposed || request !== revision) return;
     scene.draw(0);
     ready.value = true;
-    const draw = (now: number) => {
-      if (!scene || disposed || request !== revision) return;
-      scene.draw(now);
-      animation = requestAnimationFrame(draw);
-    };
-    animation = requestAnimationFrame(draw);
+    startDrawing();
   } catch (cause) {
     if (disposed || request !== revision) return;
     error.value = String(cause);

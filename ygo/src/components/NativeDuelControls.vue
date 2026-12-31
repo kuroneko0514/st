@@ -42,6 +42,7 @@
     v-if="!debug"
     ref="sourceUI"
     :active="props.active"
+    :quality="props.quality"
     :style="confirmationCard ? { zIndex: 46 } : undefined"
     :phase-ready="phaseReady"
     :hovered-zone="hoveredZone"
@@ -49,7 +50,7 @@
     :card-point="cardPoint"
     :avatar-frame="avatarFrame"
     :state="state"
-    :busy="busy"
+    :busy="interactionBlocked"
     :error="error"
     :notice="notice"
     :connected="connected"
@@ -211,6 +212,8 @@
   </div>
   <div v-if="debug && effectPopupPreview && effectPreviewState" class="effect-popup-preview">
     <SourceDuelUI
+      :active="props.active"
+      :quality="props.quality"
       :state="effectPreviewState"
       :busy="false"
       error=""
@@ -238,6 +241,8 @@
   </div>
   <div v-if="debug && lifePreviewState" class="effect-popup-preview">
     <SourceDuelUI
+      :active="props.active"
+      :quality="props.quality"
       :state="lifePreviewState"
       :accelerating="accelerating"
       :acceleration-speed="accelerationSpeed"
@@ -622,7 +627,7 @@ import SourceDuelUI from './SourceDuelUI.vue';
 import SourceDuelBattleReport from './SourceDuelBattleReport.vue';
 import { captureBattleReportChat, type BattleReportChatTarget } from '../core/duel/DuelBattleReportChat';
 import type { DuelBattleReportInput } from '../core/duel/DuelBattleReport';
-import { BrowserDuelClient } from '../core/duel/browser/BrowserDuelClient';
+import type { PresentationResult } from '../core/duel/NativeDuelPlayback';
 import { BrowserDuelError } from '../core/duel/browser/BrowserDuelContract';
 import type { DuelPreloadProgress, DuelPreloadNotify } from '../core/resources/DuelPreload';
 import { onResourceProgress, resourceProgress } from '../core/resources/ResourceLoader';
@@ -643,8 +648,10 @@ import { chainTimings, sourceChainPass, type ChainTiming } from '../core/duel/So
 const props = withDefaults(
   defineProps<{
     active?: boolean;
+    quality?: 'high' | 'balanced' | 'performance';
     debug?: boolean;
     appearanceBusy?: boolean;
+    presentationFault?: boolean;
     initProgress?: DuelSceneInitProgress;
     muted?: boolean;
     phaseReady?: boolean;
@@ -664,13 +671,13 @@ const props = withDefaults(
       notify: DuelPreloadNotify,
       signal: AbortSignal,
       meta?: { opponentMode?: 'pilot' | 'manual'; botStrategy?: string; hintText?: string },
-    ) => Promise<void>;
+    ) => Promise<void | { commit(): void; rollback(): void }>;
     present?: (
       state: NativeState,
       player: number,
       resync: boolean,
       onFrame: (state: NativeState) => void,
-    ) => Promise<void>;
+    ) => Promise<PresentationResult>;
   }>(),
   { active: true, debug: false, muted: false, confirmationCard: null, playbackPaused: false, accelerationSpeed: 2, accelerating: false, playbackControls: false },
 );
@@ -1276,12 +1283,18 @@ async function prepareStart(
   if (!props.prepareDuel) return;
   const controller = new AbortController(); preloadController = controller; preloadFailed.value = false;
   try {
-    await props.prepareDuel(selectedDecks, windbot, (value: DuelPreloadProgress) => { if (!disposed && !controller.signal.aborted) preload.value = value; }, controller.signal, meta);
-    if (disposed || controller.signal.aborted) throw new DOMException('开局准备已取消', 'AbortError');
+    const lease = await props.prepareDuel(selectedDecks, windbot, (value: DuelPreloadProgress) => { if (!disposed && !controller.signal.aborted) preload.value = value; }, controller.signal, meta);
+    if (disposed || controller.signal.aborted) {
+      lease?.rollback();
+      throw new DOMException('开局准备已取消', 'AbortError');
+    }
+    return lease;
   } catch (error) { preloadFailed.value = !controller.signal.aborted; throw error; }
   finally { preload.value = null; if (preloadController === controller) preloadController = undefined; }
 }
-const prompt = computed(() => state.value?.prompt ?? null);
+const interrupted = shallowRef<NativeState | null>(null);
+const interactionBlocked = computed(() => busy.value || !!interrupted.value || !!props.presentationFault);
+const prompt = computed(() => interrupted.value || props.presentationFault ? null : state.value?.prompt ?? null);
 const viewPlayer = ref(0);
 const view = computed(() => (state.value?.opponent === 'manual' ? (prompt.value?.player ?? viewPlayer.value) : 0));
 const cantCheckGrave = computed(() => nativeCantCheckGrave(state.value, view.value));
@@ -1376,13 +1389,13 @@ const eventName = (op: number) => eventNames[op] ?? `核心消息 ${op}`;
 const promptTitle = computed(() => eventName(prompt.value?.opcode ?? 0));
 const cardAddress = (c: Pick<NativeCard, 'controller' | 'location' | 'sequence'>) =>
   `P${c.controller + 1} · ${zoneName(c.location)} ${c.sequence + 1}`;
-watch(busy, value => emit('busy', value));
+watch(interactionBlocked, value => emit('busy', value));
 watch(
-  [state, () => selected.value.slice(), () => counters.value.slice(), inspected, aim, busy],
+  [state, () => selected.value.slice(), () => counters.value.slice(), inspected, aim, interactionBlocked],
   () =>
     emit(
       'interaction',
-      nativeInteractionState(state.value, selected.value, counters.value, inspected.value, aim.value, busy.value),
+      nativeInteractionState(state.value, selected.value, counters.value, inspected.value, aim.value, interactionBlocked.value),
     ),
 );
 watch([prompt, busy], () =>
@@ -1401,8 +1414,9 @@ async function apply(next: NativeState, resync = false, allowAutomatic = true) {
     // Re-read timing live so switching OFF/ON/Auto during animations takes effect on the arriving chain window.
     const isAutomatic = () => allowAutomatic && !next.fault && !next.winner
       && (!!automaticSelection || sourceChainPass(current, timing.value));
-    await applyFrame(next, resync, isAutomatic);
-    if (disposed || next.fault || next.winner) return;
+    const result = await applyFrame(next, resync, isAutomatic);
+    if (result.status !== 'completed') return;
+    if (disposed || props.presentationFault || interrupted.value || next.fault || next.winner) return;
     if (!isAutomatic()) return;
     if (passes >= 255) throw Error('自动回复次数超过上限，请同步局面后继续');
     // Use the exact current prompt ID; every intervening event still plays once.
@@ -1414,7 +1428,7 @@ async function apply(next: NativeState, resync = false, allowAutomatic = true) {
 const selectionLifecycle = new SourceDuelSelectionLifecycle();
 let responseInFlight: number | undefined;
 function sourceSelectionStart(card: NativeCard) {
-  if (selectionLifecycle.start(state.value, view.value, card, responseInFlight)) {
+  if (!interrupted.value && !props.presentationFault && selectionLifecycle.start(state.value, view.value, card, responseInFlight)) {
     const frame = selectionLifecycle.frame(state.value!, view.value);
     state.value = frame;
     emit('selection-start', frame, view.value);
@@ -1427,6 +1441,8 @@ async function respond(current: NonNullable<NativeState['prompt']>, value: Nativ
 }
 async function applyFrame(next: NativeState, resync = false, automaticResponse: boolean | (() => boolean) = false) {
   notice.value = '';
+  const committed = state.value;
+  const committedViewer = viewPlayer.value;
   const sourceNext = selectionLifecycle.attach(sourcePromptState(next));
   const resolveAutomatic = () => typeof automaticResponse === 'function' ? automaticResponse() : automaticResponse;
   const nextViewer = sourceNext.opponent === 'manual' ? (sourceNext.prompt?.player ?? viewPlayer.value) : 0;
@@ -1437,8 +1453,9 @@ async function applyFrame(next: NativeState, resync = false, automaticResponse: 
   }
   viewPlayer.value = nextViewer;
   const presentNext = resolveAutomatic() ? { ...sourceNext, prompt: null } : sourceNext;
-  if (props.present)
-    await props.present(
+  let result: PresentationResult = { status: 'completed' };
+  try {
+    if (props.present) result = await props.present(
       presentNext,
       viewPlayer.value,
       resync,
@@ -1451,7 +1468,21 @@ async function applyFrame(next: NativeState, resync = false, automaticResponse: 
         state.value = selectionLifecycle.frame(frame, viewPlayer.value);
       },
     );
-  if (disposed) return;
+  } catch (error) {
+    result = { status: 'failed', error };
+  }
+  if (disposed) return { status: 'cancelled' } as const;
+  if (props.presentationFault && result.status === 'completed') result = { status: 'failed', error: '渲染中断' };
+  if (result.status !== 'completed') {
+    interrupted.value = next;
+    // Playback callbacks expose intermediate frames only. Never leave a failed
+    // packet's preview or an old prompt as the committed interactive state.
+    state.value = committed ? { ...committed, prompt: null } : null;
+    viewPlayer.value = committedViewer;
+    if (result.status === 'failed') error.value = '演出中断，请重建场景。' + String(result.error);
+    return result;
+  }
+  interrupted.value = null;
   const finalAutomatic = resolveAutomatic();
   const finalNext = finalAutomatic ? { ...sourceNext, prompt: null } : sourceNext;
   const sameSession = state.value?.session !== undefined && state.value.session === finalNext.session;
@@ -1466,6 +1497,13 @@ async function applyFrame(next: NativeState, resync = false, automaticResponse: 
   if (!sameSession || !finalAutomatic) sourceList.value = null;
   emit('state', selectionLifecycle.attach(finalNext), view.value, resync);
   if (finalNext.fault) error.value = finalNext.fault;
+  return result;
+}
+async function restorePresentation() {
+  const next = interrupted.value;
+  if (!next || disposed || busy.value) return false;
+  await run(() => apply(next, true));
+  return true;
 }
 async function run(action: () => Promise<void>) {
   if (busy.value || disposed) return;
@@ -1489,6 +1527,10 @@ function transportFailed(cause: unknown) {
 }
 function recoverTransport(cause: unknown) {
   if (disposed || !transportFailed(cause)) return;
+  invalidateSession();
+}
+function invalidateSession() {
+  interrupted.value = null;
   restartRequired = true;
   setup.value = true;
   const visible = state.value;
@@ -1547,7 +1589,7 @@ async function connect() {
     }
   });
 }
-type SessionOptions = DuelStartOptions & { blindBox?: boolean };
+type SessionOptions = DuelStartOptions;
 async function start(token?: AutoStart) {
   const target = refreshChatTarget();
   if (props.appearanceBusy || !decksReady.value || (token && !currentLaunch(token, target))) return;
@@ -1595,24 +1637,35 @@ async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', s
   const hintText = [directiveInput.value, options.opponentName, deckNames.value[1] === CUSTOM_DUEL_DECK ? '' : deckNames.value[1]]
     .filter(Boolean)
     .join(' ');
-  await prepareStart(selectedDecks, false, {
+  const lease = await prepareStart(selectedDecks, false, {
     opponentMode: mode,
     botStrategy: strategy,
     hintText,
   });
   if (token && !currentLaunch(token)) {
+    lease?.rollback();
     if (!disposed) setup.value = true;
     return;
   }
   startingDuel.value = true;
   try {
-    // The field adapter copies only firstPlayer and opponentName from the options.
-    if ('worker' in client && client.worker instanceof BrowserDuelClient) {
-      client.worker.fieldBlindBox = startOptions.blindBox === true;
+    let next: NativeState;
+    try {
+      next = await client.start(selectedDecks, mode, startSeed, shuffleDisabled,
+        supported.strategy && mode === 'pilot' ? strategy : undefined, startOptions);
+    } catch (cause) {
+      if (!disposed && 'sessionInvalidated' in client && client.sessionInvalidated) invalidateSession();
+      throw cause;
     }
-    const next = await client.start(selectedDecks, mode, startSeed, shuffleDisabled,
-      supported.strategy && mode === 'pilot' ? strategy : undefined, startOptions);
     if (disposed) return;
+    if (token && !currentLaunch(token)) {
+      if ('discardSession' in client && typeof client.discardSession === 'function') client.discardSession(next.session);
+      else client.dispose();
+      if (!pendingAutoStart.value && !pendingLaunchDirective.value) setup.value = true;
+      return;
+    }
+    lease?.commit();
+    interrupted.value = null;
     reportBinding.value = { session: next.session, target, options: startOptions };
     refreshChatTarget();
     reportExport = undefined;
@@ -1623,6 +1676,7 @@ async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', s
     setup.value = false;
     await apply(next);
   } finally {
+    lease?.rollback(); // no-op once committed
     startingDuel.value = false;
   }
 }
@@ -1735,7 +1789,7 @@ function chooseZone(zone: string) {
 function inspectCard(
   card: Pick<NativeCard, 'controller' | 'location' | 'sequence'>,
 ): boolean {
-  if (props.debug || (!busy.value && prompt.value?.kind === 'places')) return false;
+  if (interrupted.value || props.presentationFault || props.debug || (!busy.value && prompt.value?.kind === 'places')) return false;
   if (card.location === 16 && cantCheckGrave.value) {
     notice.value = '现在不能查看此处的卡片。';
     return true;
@@ -1801,6 +1855,7 @@ function submitAction(responseId: string, actionId: string) {
   if (choice) void answer({ value: choice.value });
 }
 defineExpose({
+  restorePresentation,
   sourceSelectionStart,
   openPhases: () => sourceUI.value?.openPhases(),
   openAppearance: cancelPreparation,

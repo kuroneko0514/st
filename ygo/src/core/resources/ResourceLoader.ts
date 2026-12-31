@@ -1,4 +1,4 @@
-import { scheduleResourceTrim, setActiveResourceHashes, openResourceCache, readVerifiedResource, type ResourceFile } from './ResourceIO';
+import { scheduleResourceTrim, releaseResourceLeases, openResourceCache, readVerifiedResource, type ResourceFile } from './ResourceIO';
 
 type Catalog = Record<string, [number, string]>;
 type State = { active: number; queued: number; loaded: number; hits: number; network: number; retries: number; corrupt: number; storageWarning: string; failures: Record<string, string> };
@@ -399,7 +399,7 @@ export function disposeResourceLoader() {
   for (const entry of blobs.values()) if (entry.url) URL.revokeObjectURL(entry.url);
   pending.clear();
   objectBytes = preparedBytes = 0;
-  setActiveResourceHashes([]);
+  releaseResourceLeases();
   for (const object of modules.values()) void object.then(url => URL.revokeObjectURL(url), () => {});
   modules.clear();
   prepared.clear();

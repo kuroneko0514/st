@@ -184,11 +184,26 @@ function markInstancedAttributeRange(attr: THREE.InstancedBufferAttribute | null
 
 // Guard corrupt exports before allocating instance matrices and vertex streams.
 const maxInstanceCapacity = 65536;
+const particleBudgets = {
+  high: { rate: 1, burst: 1, cap: maxInstanceCapacity, prewarm: 300 },
+  balanced: { rate: 0.75, burst: 0.75, cap: 256, prewarm: 90 },
+  performance: { rate: 0.4, burst: 0.5, cap: 96, prewarm: 30 },
+};
+let particleBudget = particleBudgets.high;
+export function setParticleQuality(quality: keyof typeof particleBudgets) {
+  particleBudget = particleBudgets[quality];
+}
 export class SourceParticles {
+  private get budget() {
+    // A birth/death/collision may drive other systems even if its own renderer is hidden.
+    return this.managedEmission || this.onBirth || this.onDeath || this.onCollision || this.birthListener ||
+      this.material.userData.sourceGraveActivationControl || this.source.config.SubModule?.enabled
+      ? particleBudgets.high : particleBudget;
+  }
   private disposed = false;
   private get particleLimit(): number {
     const limit = this.source.config.InitialModule.maxNumParticles;
-    return Number.isFinite(limit) ? THREE.MathUtils.clamp(Math.floor(limit), 0, maxInstanceCapacity) : 0;
+    return Number.isFinite(limit) ? THREE.MathUtils.clamp(Math.floor(limit), 0, this.budget.cap) : 0;
   }
   private ownedMaterial = false;
   private baseMaterial?: THREE.Material;
@@ -539,11 +554,11 @@ export class SourceParticles {
       speed = config.simulationSpeed;
     if (!Number.isFinite(duration) || duration <= 0 || duration > 5 || !Number.isFinite(speed) || speed <= 0)
       throw new Error('Unadapted source particle prewarm duration/speed');
-    const steps = Math.ceil(duration * 60);
+    const steps = Math.min(Math.ceil(duration * 60), this.budget.prewarm);
     const delta = duration / steps / speed;
     if (!Number.isFinite(delta)) throw new Error('Invalid source particle prewarm interval');
     // This is a fixed simulation interval, independent of the wall-time catch-up cap.
-    for (let step = 0; step < steps; step++) this.updateStep(delta, camera, true, delta);
+    for (let step = 0; step < steps; step++) this.updateStep(delta, camera, step === steps - 1, delta);
   }
   /** Compile-only carrier: the warmup owns this runtime and never simulates it. */
   prepareCompile(capacity = 1): THREE.InstancedMesh {
@@ -1066,7 +1081,8 @@ export class SourceParticles {
             const at = cycle * duration + burst.time + n * burst.repeatInterval;
             if (previous < at && this.elapsed >= at && this.random() <= burst.probability) {
               const burstStart = this.particles.length;
-              this.spawn(Math.round(sourceParticleCurve(burst.countCurve, at / duration, this.random())), true);
+              const amount = Math.round(sourceParticleCurve(burst.countCurve, at / duration, this.random()));
+              this.spawn(Math.ceil(amount * this.budget.burst), true);
               const burstStep = at === 0 && previous < 0 ? dt : Math.min(dt, Math.max(0, this.elapsed - at));
               for (let i = burstStart; i < this.particles.length; i++) this.particles[i].spawnStep = burstStep;
             }
@@ -1074,7 +1090,7 @@ export class SourceParticles {
       }
       if (config.looping || this.elapsed < duration) {
         const sampledRate = sourceParticleCurve(emission.rateOverTime, (this.elapsed % duration) / duration, this.random());
-        const rate = Number.isFinite(sampledRate * dt) && sampledRate > 0 ? sampledRate : 0;
+        const rate = Number.isFinite(sampledRate * dt) && sampledRate > 0 ? sampledRate * this.budget.rate : 0;
         this.remainder += rate * dt;
         const emissionEpsilon = Math.max(1e-12, rate * 1e-12);
         const count = Math.floor(this.remainder + emissionEpsilon);

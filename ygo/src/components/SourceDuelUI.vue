@@ -30,7 +30,8 @@
         :aria-label="`${side ? '对方' : '我方'} LP ${state?.lp[playerAt(side)] ?? 8000}`"
       >
         <div class="source-avatar" :style="nodeStyle(`OcgCoreUI/Root/LP${side}/AvatarPlayer${side}`)">
-          <SourceAvatar :frame="avatarFrame" />
+          <SourceAvatar :frame="avatarFrame" :active="isUiActive" :snapshot="quality === 'performance'"
+            :fps="quality === 'balanced' ? 15 : 0" />
         </div>
         <div class="source-name" :style="nodeStyle(`OcgCoreUI/Root/LP${side}/NameBase`)">
           {{ side ? (state?.ai?.name ?? '对手') : '玩家' }}
@@ -825,6 +826,7 @@ interface Layout {
 }
 const props = defineProps<{
   active?: boolean;
+  quality?: 'high' | 'balanced' | 'performance';
   lifePreviewStop?: number;
   phaseReady?: boolean;
   hoveredZone?: string | null;

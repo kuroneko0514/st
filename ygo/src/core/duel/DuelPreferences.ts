@@ -93,8 +93,46 @@ export function presetPerformanceSettings(
   };
 }
 
+// Keep the original preset factory stable for consumers of the legacy profile format.
+export function devicePerformanceSettings(quality: RenderQualityPreset, mobile = isMobileUserAgent()) {
+  const settings = presetPerformanceSettings(quality, mobile);
+  if (quality === 'performance' || (mobile && quality === 'balanced')) settings.antialias = false;
+  return settings;
+}
+
+export function resolveEffectivePerformanceSettings(
+  saved: DuelPerformanceSettings, params: URLSearchParams, mobile = isMobileUserAgent(),
+) {
+  const quality = params.get('quality');
+  const current = (quality === 'high' || quality === 'balanced' || quality === 'performance') && quality !== saved.quality
+    ? devicePerformanceSettings(quality, mobile) : saved;
+  const flag = (key: string, fallback: boolean) =>
+    params.get(key) === '0' ? false : params.get(key) === '1' ? true : fallback;
+  const scale = Number(params.get('renderScale'));
+  const fps = params.get('maxFps')?.trim();
+  const tex = params.get('texRes');
+  const card = params.get('cardTexRes');
+  const settings: DuelPerformanceSettings = {
+    ...current,
+    renderScale: scale >= 0.5 && scale <= 1 ? scale : current.renderScale,
+    maxFps: fps === '0' || fps === '30' || fps === '60' ? Number(fps) as FpsCap : current.maxFps,
+    textureResolution: tex === 'half' || tex === 'full' ? tex : current.textureResolution,
+    preferKtx2: flag('ktx2', current.preferKtx2),
+    antialias: flag('antialias', current.antialias),
+    matesEnabled: flag('mates', current.matesEnabled),
+    cutinEnabled: flag('cutin', current.cutinEnabled),
+    cardEffectsEnabled: flag('cardEffects', current.cardEffectsEnabled),
+    summonEffectsEnabled: flag('summonEffects', current.summonEffectsEnabled),
+  };
+  const cardScale: 0.5 | 1 = card === 'half' || (card !== 'full' && settings.quality === 'performance') ? 0.5 : 1;
+  return { ...settings, cardScale, drs: flag('drs', settings.quality !== 'high' || (mobile && settings.renderScale < 1)) };
+}
+
 export function readDuelPerformanceSettings(mobile = isMobileUserAgent()): DuelPerformanceSettings {
-  const defaults = presetPerformanceSettings(mobile ? 'balanced' : 'high', mobile);
+  const stored = readDuelPreference(DUEL_PERFORMANCE_KEY);
+  const quality = z.enum(['high', 'balanced', 'performance']).catch(mobile ? 'balanced' : 'high')
+    .parse(stored && typeof stored === 'object' && 'quality' in stored ? stored.quality : undefined);
+  const defaults = devicePerformanceSettings(quality, mobile);
   const schema = z.object({
     quality: z.enum(['high', 'balanced', 'performance']).catch(defaults.quality),
     renderScale: z.number().min(0.5).max(1).catch(defaults.renderScale),
@@ -107,7 +145,6 @@ export function readDuelPerformanceSettings(mobile = isMobileUserAgent()): DuelP
     summonEffectsEnabled: z.boolean().catch(defaults.summonEffectsEnabled),
     matesEnabled: z.boolean().catch(defaults.matesEnabled),
   });
-  const stored = readDuelPreference(DUEL_PERFORMANCE_KEY);
   const result = schema.safeParse(stored && typeof stored === 'object' ? stored : {});
   return result.success ? result.data : defaults;
 }

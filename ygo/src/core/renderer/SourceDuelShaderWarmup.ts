@@ -88,8 +88,8 @@ export class SourceDuelShaderWarmup {
         for (const uniform of Object.values(material.uniforms)) {
           const tex = uniform?.value;
           if (tex instanceof THREE.Texture && !tex.isRenderTargetTexture && !(tex instanceof THREE.DepthTexture) && !uploadedTextures.has(tex)) {
-            uploadedTextures.add(tex);
             renderer.initTexture(tex);
+            uploadedTextures.add(tex);
           }
         }
       }
@@ -167,9 +167,10 @@ export class SourceDuelShaderWarmup {
             for (const texture of lib.textures.values()) {
               const pause = budget.checkpoint(); if (pause) await pause;
               if (this.disposed) return false;
-              if (!uploadedTextures.has(texture)) {
+              if (!texture.isRenderTargetTexture && !(texture instanceof THREE.DepthTexture) && !uploadedTextures.has(texture)) {
+                renderer.initTexture(texture);
                 uploadedTextures.add(texture);
-                        }
+              }
             }
           }
           for (const name of names) {
