@@ -1,4 +1,15 @@
 import * as THREE from 'three';
+import { clearTextureUploaded, markTextureUploaded, trackTextureLifetime } from './TextureBacking';
+
+export interface Ktx2HeaderInfo {
+  width: number;
+  height: number;
+  depth: number;
+  layerCount: number;
+  faceCount: number;
+  levelCount: number;
+  rawLevelCount: number;
+}
 
 export interface Ktx2Capabilities {
   initialized: boolean;
@@ -8,7 +19,10 @@ export interface Ktx2Capabilities {
   etc2: boolean;
   etc1: boolean;
   dxt: boolean;
+  dxtSrgb: boolean;
+  rgtc: boolean;
   pvrtc: boolean;
+  maxTextureSize: number;
   transcoderPath: string;
 }
 
@@ -55,7 +69,10 @@ let capabilities: Ktx2Capabilities = {
   etc2: false,
   etc1: false,
   dxt: false,
+  dxtSrgb: false,
+  rgtc: false,
   pvrtc: false,
+  maxTextureSize: 0,
   transcoderPath: activeTranscoderPath,
 };
 
@@ -132,6 +149,172 @@ export function ktx2OrientationMatches(orientation: Ktx2Orientation, expectedFli
   return expectedFlipY ? orientation === 'ru' : orientation === 'rd';
 }
 
+/** Read level-0 dimensions and mip count from an 80-byte KTX2 file header (null if unspecified). */
+export function readKtx2Header(buffer: ArrayBuffer): Ktx2HeaderInfo | null {
+  if (!isValidKtx2Buffer(buffer)) return null;
+  const view = new DataView(buffer);
+  const width = view.getUint32(20, true);
+  const height = view.getUint32(24, true);
+  if (!width || !height) return null;
+  const rawLevelCount = view.getUint32(40, true);
+  return {
+    width,
+    height,
+    depth: view.getUint32(28, true),
+    layerCount: view.getUint32(32, true),
+    faceCount: view.getUint32(36, true),
+    levelCount: Math.max(1, rawLevelCount),
+    rawLevelCount,
+  };
+}
+
+type CompressedFormatSpec = {
+  blockBytes: number;
+  strictFourAlign: boolean;
+  family: 's3tc' | 'bptc' | 'rgtc' | 'etc2' | 'astc';
+};
+
+// Conservative whitelist matching Three.js 0.186 WebGLUtils.convert() & Basis transcoder targets.
+// Note: Three.js routes RGB_ETC1_Format through WEBGL_compressed_texture_etc (ETC2), not etc1 alone.
+const SUPPORTED_COMPRESSED_FORMATS = new Map<number, CompressedFormatSpec>([
+  [THREE.RGB_S3TC_DXT1_Format, { blockBytes: 8, strictFourAlign: true, family: 's3tc' }],
+  [THREE.RGBA_S3TC_DXT1_Format, { blockBytes: 8, strictFourAlign: true, family: 's3tc' }],
+  [THREE.RGBA_S3TC_DXT3_Format, { blockBytes: 16, strictFourAlign: true, family: 's3tc' }],
+  [THREE.RGBA_S3TC_DXT5_Format, { blockBytes: 16, strictFourAlign: true, family: 's3tc' }],
+  [THREE.RGBA_BPTC_Format, { blockBytes: 16, strictFourAlign: true, family: 'bptc' }],
+  [THREE.RGB_BPTC_SIGNED_Format, { blockBytes: 16, strictFourAlign: true, family: 'bptc' }],
+  [THREE.RGB_BPTC_UNSIGNED_Format, { blockBytes: 16, strictFourAlign: true, family: 'bptc' }],
+  [THREE.RED_RGTC1_Format, { blockBytes: 8, strictFourAlign: true, family: 'rgtc' }],
+  [THREE.SIGNED_RED_RGTC1_Format, { blockBytes: 8, strictFourAlign: true, family: 'rgtc' }],
+  [THREE.RED_GREEN_RGTC2_Format, { blockBytes: 16, strictFourAlign: true, family: 'rgtc' }],
+  [THREE.SIGNED_RED_GREEN_RGTC2_Format, { blockBytes: 16, strictFourAlign: true, family: 'rgtc' }],
+  [THREE.RGB_ETC1_Format, { blockBytes: 8, strictFourAlign: false, family: 'etc2' }],
+  [THREE.RGB_ETC2_Format, { blockBytes: 8, strictFourAlign: false, family: 'etc2' }],
+  [THREE.RGBA_ETC2_EAC_Format, { blockBytes: 16, strictFourAlign: false, family: 'etc2' }],
+  [THREE.RGBA_ASTC_4x4_Format, { blockBytes: 16, strictFourAlign: false, family: 'astc' }],
+]);
+
+function capsSupportFormat(
+  spec: CompressedFormatSpec,
+  caps: Readonly<Ktx2Capabilities>,
+  isSrgb: boolean,
+): boolean {
+  if (!caps.initialized) return true;
+  switch (spec.family) {
+    case 's3tc': return isSrgb ? Boolean(caps.dxtSrgb) : Boolean(caps.dxt);
+    case 'bptc': return Boolean(caps.bptc);
+    case 'rgtc': return Boolean(caps.rgtc);
+    case 'etc2': return Boolean(caps.etc2);
+    case 'astc': return Boolean(caps.astc);
+  }
+}
+
+/**
+ * Fast pre-transcode reject when the KTX2 header dimensions, container kind, or target color space
+ * are known to be incompatible with every compressed format available on the active GPU.
+ */
+export function isKtx2HeaderIncompatible(
+  header: Ktx2HeaderInfo | null | undefined,
+  caps: Readonly<Ktx2Capabilities> = capabilities,
+  targetColorSpace?: THREE.ColorSpace | string,
+): boolean {
+  if (!header) return false;
+  // Project ResourceTextureLoader only upgrades 2D Texture handles (no 3D/array/cubemap).
+  if (header.depth > 0 || header.layerCount > 0 || header.faceCount !== 1) return true;
+  if (caps.maxTextureSize > 0 && (header.width > caps.maxTextureSize || header.height > caps.maxTextureSize)) return true;
+  if (!caps.initialized || !caps.supported) return false;
+  const nonFourAligned = header.width % 4 !== 0 || header.height % 4 !== 0;
+  if (header.levelCount > 1 && nonFourAligned && !caps.etc2 && !caps.astc) return true;
+  if (targetColorSpace === THREE.SRGBColorSpace && caps.dxt && !caps.dxtSrgb && !caps.astc && !caps.bptc && !caps.etc2) {
+    return true;
+  }
+  if (!caps.astc && !caps.bptc && !caps.dxt && !caps.etc2) return true;
+  return false;
+}
+
+/**
+ * Validate a transcoded 2D CompressedTexture before WebGL2 texStorage2D/compressedTexSubImage2D upload.
+ * Enforces a conservative format whitelist, real Three.js GPU extension requirements (including ETC1->ETC2
+ * and S3TC sRGB), header/mip consistency, MAX_TEXTURE_SIZE, and exact block/pixel byte lengths so callers
+ * fall back cleanly to PNG instead of sampling incomplete black (0,0,0,1) textures.
+ */
+export function isKtx2TextureUploadCompatible(
+  texture: THREE.CompressedTexture | null | undefined,
+  header?: Ktx2HeaderInfo | null,
+  caps: Readonly<Ktx2Capabilities> = capabilities,
+  targetColorSpace?: THREE.ColorSpace | string,
+): boolean {
+  if (!texture || typeof texture !== 'object') return false;
+  const tagged = texture as unknown as {
+    isCompressedTexture?: boolean;
+    isCompressedArrayTexture?: boolean;
+    isCompressedCubeTexture?: boolean;
+    isDataTexture?: boolean;
+    isData3DTexture?: boolean;
+  };
+  if (!tagged.isCompressedTexture) return false;
+  if (tagged.isCompressedArrayTexture || tagged.isCompressedCubeTexture || tagged.isDataTexture || tagged.isData3DTexture) {
+    return false;
+  }
+  const mipmaps = texture.mipmaps;
+  if (!Array.isArray(mipmaps) || mipmaps.length === 0) return false;
+  const base = mipmaps[0];
+  const baseW = base?.width ?? 0;
+  const baseH = base?.height ?? 0;
+  if (!Number.isInteger(baseW) || !Number.isInteger(baseH) || baseW <= 0 || baseH <= 0) return false;
+  if (caps.maxTextureSize > 0 && (baseW > caps.maxTextureSize || baseH > caps.maxTextureSize)) return false;
+  const maxLevels = Math.floor(Math.log2(Math.max(baseW, baseH))) + 1;
+  if (mipmaps.length > maxLevels) return false;
+
+  const format = texture.format as number;
+  const isRgbaFallback = format === THREE.RGBAFormat;
+  const spec = isRgbaFallback ? undefined : SUPPORTED_COMPRESSED_FORMATS.get(format);
+  if (!isRgbaFallback && !spec) return false;
+
+  const effectiveColorSpace = targetColorSpace ?? texture.colorSpace ?? THREE.NoColorSpace;
+  const isSrgb = effectiveColorSpace === THREE.SRGBColorSpace;
+  if (spec && !capsSupportFormat(spec, caps, isSrgb)) return false;
+
+  const rgbaBytesPerPixel = isRgbaFallback
+    ? (texture.type === THREE.HalfFloatType ? 8 : (texture.type === THREE.UnsignedByteType || texture.type === undefined ? 4 : 0))
+    : 0;
+  if (isRgbaFallback && rgbaBytesPerPixel === 0) return false;
+
+  if (header) {
+    if (header.depth > 0 || header.layerCount > 0 || header.faceCount !== 1) return false;
+    const rawLevels = header.rawLevelCount ?? header.levelCount;
+    if (rawLevels > 0 && mipmaps.length !== rawLevels) return false;
+    if (rawLevels === 0 && mipmaps.length !== 1) return false;
+    if (mipmaps.length > 1) {
+      if (baseW !== header.width || baseH !== header.height) return false;
+    } else if (spec) {
+      const padW = Math.ceil(header.width / 4) * 4;
+      const padH = Math.ceil(header.height / 4) * 4;
+      if ((baseW !== header.width && baseW !== padW) || (baseH !== header.height && baseH !== padH)) return false;
+    } else {
+      if (baseW !== header.width || baseH !== header.height) return false;
+    }
+  }
+
+  if (spec?.strictFourAlign) {
+    if (baseW % 4 !== 0 || baseH % 4 !== 0) return false;
+    if (header && mipmaps.length > 1 && (header.width % 4 !== 0 || header.height % 4 !== 0)) return false;
+  }
+
+  for (let i = 0; i < mipmaps.length; i++) {
+    const mip = mipmaps[i];
+    const expectedW = Math.max(1, baseW >> i);
+    const expectedH = Math.max(1, baseH >> i);
+    if (!mip || mip.width !== expectedW || mip.height !== expectedH) return false;
+    if (!ArrayBuffer.isView(mip.data) || mip.data.byteLength <= 0) return false;
+    const expectedBytes = spec
+      ? Math.ceil(mip.width / 4) * Math.ceil(mip.height / 4) * spec.blockBytes
+      : mip.width * mip.height * rgbaBytesPerPixel;
+    if (mip.data.byteLength !== expectedBytes) return false;
+  }
+  return true;
+}
+
 function defaultTranscoderPath(): string {
   if (typeof window !== 'undefined' && typeof (window as { __MDPRO3_BASIS_PATH__?: unknown }).__MDPRO3_BASIS_PATH__ === 'string') {
     return (window as unknown as { __MDPRO3_BASIS_PATH__: string }).__MDPRO3_BASIS_PATH__;
@@ -159,18 +342,32 @@ export async function initKtx2Support(
       loader.setTranscoderPath(transcoderPath);
       loader.detectSupport(renderer);
       const cfg = loader.workerConfig ?? {};
-      const supported = Boolean(
-        cfg.astcSupported || cfg.bptcSupported || cfg.etc2Supported || cfg.dxtSupported || cfg.pvrtcSupported || cfg.etc1Supported,
-      );
+      const hasExtFn = typeof renderer?.extensions?.has === 'function';
+      const hasExt = (name: string) => (hasExtFn ? Boolean(renderer.extensions.has(name)) : true);
+      const astc = Boolean(cfg.astcSupported) && hasExt('WEBGL_compressed_texture_astc');
+      const bptc = Boolean(cfg.bptcSupported) && hasExt('EXT_texture_compression_bptc');
+      const etc2 = Boolean(cfg.etc2Supported) && hasExt('WEBGL_compressed_texture_etc');
+      // Three.js WebGLUtils.convert() maps RGB_ETC1_Format through WEBGL_compressed_texture_etc (ETC2).
+      const etc1 = Boolean(cfg.etc1Supported) && etc2;
+      const dxt = Boolean(cfg.dxtSupported) && hasExt('WEBGL_compressed_texture_s3tc');
+      const dxtSrgb = dxt && (hasExtFn ? Boolean(renderer.extensions.has('WEBGL_compressed_texture_s3tc_srgb')) : true);
+      const rgtc = hasExtFn ? Boolean(renderer.extensions.has('EXT_texture_compression_rgtc')) : false;
+      const pvrtc = Boolean(cfg.pvrtcSupported) && hasExt('WEBGL_compressed_texture_pvrtc');
+      const maxTextureSize = typeof renderer?.capabilities?.maxTextureSize === 'number' && renderer.capabilities.maxTextureSize > 0
+        ? renderer.capabilities.maxTextureSize : 0;
+      const supported = Boolean(astc || bptc || etc2 || dxt);
       capabilities = {
         initialized: true,
         supported,
-        astc: Boolean(cfg.astcSupported),
-        bptc: Boolean(cfg.bptcSupported),
-        etc2: Boolean(cfg.etc2Supported),
-        etc1: Boolean(cfg.etc1Supported),
-        dxt: Boolean(cfg.dxtSupported),
-        pvrtc: Boolean(cfg.pvrtcSupported),
+        astc,
+        bptc,
+        etc2,
+        etc1,
+        dxt,
+        dxtSrgb,
+        rgtc,
+        pvrtc,
+        maxTextureSize,
         transcoderPath,
       };
       if (!supported) {
@@ -190,7 +387,10 @@ export async function initKtx2Support(
         etc2: false,
         etc1: false,
         dxt: false,
+        dxtSrgb: false,
+        rgtc: false,
         pvrtc: false,
+        maxTextureSize: 0,
         transcoderPath,
       };
       console.warn('[Ktx2TextureSupport] KTX2Loader 初始化失败，自动回退 PNG/WebP', error);
@@ -254,6 +454,20 @@ export function parseKtx2Buffer(buffer: ArrayBuffer, signal?: AbortSignal, timeo
 }
 
 const compressedCloneWrapped = new WeakSet<THREE.Texture>();
+const originalOnUpdate = new WeakMap<THREE.Texture, (tex: THREE.Texture) => void>();
+
+export interface CompressedTargetOptions {
+  bakedFlipY?: boolean;
+  onFlipYConflict?: (handle: THREE.Texture, desiredFlipY: boolean) => void;
+}
+
+export function isCompressedCloneWrapped(texture: THREE.Texture): boolean {
+  return compressedCloneWrapped.has(texture);
+}
+
+export function clearCompressedTextureHooks(texture: THREE.Texture): void {
+  originalOnUpdate.delete(texture);
+}
 
 /**
  * Copy GPU-compressed mipmaps and metadata onto a synchronously-created THREE.Texture handle
@@ -263,8 +477,11 @@ export function applyCompressedTextureToTarget(
   source: THREE.CompressedTexture,
   target: THREE.Texture,
   preserveCallerColorSpace = false,
+  options?: CompressedTargetOptions,
 ): void {
   const mutable = target as unknown as THREE.CompressedTexture & { isCompressedTexture: boolean };
+  trackTextureLifetime?.(target);
+  clearTextureUploaded?.(target);
   mutable.isCompressedTexture = true;
   mutable.image = source.image;
   mutable.mipmaps = source.mipmaps;
@@ -278,7 +495,9 @@ export function applyCompressedTextureToTarget(
   mutable.premultiplyAlpha = source.premultiplyAlpha;
   // WebGL compressedTexImage2D forbids gl.generateMipmap and ignores UNPACK_FLIP_Y_WEBGL
   // (mip chain and orientation are baked into the KTX2 container). Lock both flags to false
-  // so post-load callers setting flipY = true or generateMipmaps = true never trigger WebGL2 errors.
+  // so same-orientation callers setting flipY never trigger WebGL2 warnings, while explicit
+  // opposite-orientation requests (e.g. PhaseButton/Exodia/CinematicMesh clone.flipY = true on
+  // an 'rd' KTX2) can de-escalate that handle cleanly back to original PNG decoding.
   Object.defineProperty(mutable, 'generateMipmaps', {
     get: () => false,
     set: () => {},
@@ -287,7 +506,12 @@ export function applyCompressedTextureToTarget(
   });
   Object.defineProperty(mutable, 'flipY', {
     get: () => false,
-    set: () => {},
+    set: (value: boolean) => {
+      const desired = Boolean(value);
+      if (options?.onFlipYConflict && options.bakedFlipY !== undefined && desired !== options.bakedFlipY) {
+        options.onFlipYConflict(target, desired);
+      }
+    },
     configurable: true,
     enumerable: true,
   });
@@ -301,10 +525,27 @@ export function applyCompressedTextureToTarget(
     const origClone = target.clone.bind(target);
     target.clone = function () {
       const copy = origClone();
-      applyCompressedTextureToTarget(target as unknown as THREE.CompressedTexture, copy, true);
+      if ((target as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) {
+        applyCompressedTextureToTarget(target as unknown as THREE.CompressedTexture, copy, true, options);
+      }
       return copy;
     } as typeof target.clone;
   }
+  const prevOnUpdate = target.onUpdate as (((tex: THREE.Texture) => void) & { __mdpro3UploadHook?: boolean }) | null;
+  if (typeof prevOnUpdate === 'function' && !prevOnUpdate.__mdpro3UploadHook) {
+    originalOnUpdate.set(target, prevOnUpdate);
+  } else if (prevOnUpdate === null) {
+    originalOnUpdate.delete(target);
+  }
+  target.onUpdate = Object.assign(
+    function (this: THREE.Texture, tex?: THREE.Texture) {
+      const currentTex = (tex ?? target) as THREE.Texture;
+      markTextureUploaded?.(currentTex);
+      const baseOnUpdate = originalOnUpdate.get(target);
+      if (typeof baseOnUpdate === 'function') baseOnUpdate.call(this, currentTex);
+    },
+    { __mdpro3UploadHook: true },
+  );
   mutable.needsUpdate = true;
 }
 
@@ -329,7 +570,10 @@ export function disposeKtx2Support(owner?: THREE.WebGLRenderer): void {
     etc2: false,
     etc1: false,
     dxt: false,
+    dxtSrgb: false,
+    rgtc: false,
     pvrtc: false,
+    maxTextureSize: 0,
     transcoderPath: activeTranscoderPath,
   };
 }
@@ -344,6 +588,7 @@ export function setKtx2TestDriver(
   disposeKtx2Support();
   if (!driver) return;
   customParser = driver.parse ?? null;
+  const dxt = Boolean(driver.capabilities?.dxt ?? false);
   capabilities = {
     initialized: true,
     supported: true,
@@ -351,8 +596,11 @@ export function setKtx2TestDriver(
     bptc: true,
     etc2: true,
     etc1: false,
-    dxt: false,
+    dxt,
+    dxtSrgb: driver.capabilities?.dxtSrgb ?? dxt,
+    rgtc: false,
     pvrtc: false,
+    maxTextureSize: 0,
     transcoderPath: activeTranscoderPath,
     ...driver.capabilities,
   };

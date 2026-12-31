@@ -5,6 +5,7 @@ import { SourceDuelCinematics } from './SourceDuelCinematics';
 import { SourcePhaseButton } from './SourcePhaseButton';
 import { DuelFrameProfile } from './DuelFrameProfile';
 import { inspectKtx2, restoreResourceTextures, setTextureResolutionScale } from '../resources/ResourceMedia';
+import { resetUploadedTextures } from '../resources/TextureBacking';
 import { disposeKtx2Support, initKtx2Support, setPreferKtx2 } from '../resources/Ktx2TextureSupport';
 import {
   type DuelPerformanceSettings,
@@ -2321,6 +2322,7 @@ export class DuelScene3D {
     try {
       this.graveShadows?.resetInitialization();
       this.cinematics?.resetDepthInitialization?.();
+      resetUploadedTextures?.();
       await initKtx2Support?.(this.renderer);
       if (!current()) return;
       await restoreResourceTextures(current);

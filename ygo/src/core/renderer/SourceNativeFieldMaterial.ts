@@ -3,6 +3,7 @@ import * as THREE from 'three';
 type AcceptedPrograms = Record<string, { pixel_program: string; vertex_program: string }>;
 import type { SourceMaterialRule } from './SourceMaterial';
 import { getSourceAnisotropy, getSourceFastTextureSampling, resolveSourceShaderHelpers, type SourceGraveSceneInputs } from './SourceGraveMaterial';
+import { canMutateTextureAnisotropy } from '../resources/TextureBacking';
 
 interface Signature { semantic: string; index: number }
 interface Field {
@@ -67,7 +68,10 @@ function acquireSamplerTexture(base: THREE.Texture, sampler: SamplerSettings): {
   const fastMip = getSourceFastTextureSampling() && sampler.m_FilterMode !== 0 && (!isCompressed || base.mipmaps.length > 1);
   const targetMinFilter = fastMip ? THREE.LinearMipmapLinearFilter : targetFilter;
   const targetGenMip = fastMip && !isCompressed;
-  const targetAniso = fastMip ? getSourceAnisotropy() : base.anisotropy || 1;
+  const baseAnisoLocked = canMutateTextureAnisotropy?.(base) === false;
+  const targetAniso = fastMip
+    ? (baseAnisoLocked ? (base.anisotropy || 1) : getSourceAnisotropy())
+    : (base.anisotropy || 1);
   if (
     base.wrapS === targetWrapS &&
     base.wrapT === targetWrapT &&

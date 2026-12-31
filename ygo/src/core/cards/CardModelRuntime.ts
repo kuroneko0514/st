@@ -1,4 +1,4 @@
-import { canReuploadTexture } from '../resources/TextureBacking';
+import { canMutateTextureAnisotropy, canReuploadTexture } from '../resources/TextureBacking';
 import { assetURL } from '../resources/ResourceConfig';
 import * as THREE from 'three';
 import { cardTextureInUse, CardModelLibrary, CardModelView, trackCardTexture } from './CardModelLibrary';
@@ -92,7 +92,7 @@ export class CardModelRuntime {
     }
     this.anisotropy = quality === 'high' ? 16 : quality === 'balanced' ? 8 : 4;
     for (const texture of this.ownedTextures.values()) {
-      if (texture.anisotropy === this.anisotropy || canReuploadTexture?.(texture) === false) continue;
+      if (texture.anisotropy === this.anisotropy || canMutateTextureAnisotropy?.(texture) === false) continue;
       texture.anisotropy = this.anisotropy;
       texture.needsUpdate = true;
     }
@@ -198,15 +198,17 @@ export class CardModelRuntime {
     if (!pending) {
       pending = this.library.io.texture(url, false).then(texture => {
         if (canReuploadTexture?.(texture) === false) return texture;
-        texture.colorSpace = THREE.NoColorSpace;
-        texture.flipY = false;
-        texture.generateMipmaps = true;
-        texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        if (this.anisotropy === 16) texture.anisotropy = 16;
-        else texture.anisotropy = this.anisotropy;
-        texture.needsUpdate = true;
+        if (canMutateTextureAnisotropy?.(texture) !== false) {
+          texture.colorSpace = THREE.NoColorSpace;
+          texture.flipY = false;
+          texture.generateMipmaps = true;
+          texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          if (this.anisotropy === 16) texture.anisotropy = 16;
+          else texture.anisotropy = this.anisotropy;
+          texture.needsUpdate = true;
+        }
         if (this.disposed) texture.dispose();
         else {
           trackCardTexture(texture);

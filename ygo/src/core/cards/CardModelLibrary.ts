@@ -1,4 +1,4 @@
-import { canReuploadTexture } from '../resources/TextureBacking';
+import { canMutateTextureAnisotropy, canReuploadTexture } from '../resources/TextureBacking';
 import { resourceFetch } from '../resources/ResourceLoader';
 import { ResourceTextureLoader } from '../resources/ResourceMedia';
 import * as THREE from 'three';
@@ -107,7 +107,7 @@ interface CardPackage {
 export interface CardModelIO {
   document(url: string): Promise<unknown>;
   readonly signal?: AbortSignal;
-  texture(url: string, flipY?: boolean): Promise<THREE.Texture>;
+  texture(url: string, flipY?: boolean, options?: { allowKtx2?: boolean }): Promise<THREE.Texture>;
 }
 // Pending requests are never evicted. Only settled non-shared documents
 // participate in the LRU, so a slow request cannot trigger duplicate fetches.
@@ -163,12 +163,29 @@ export function createCardModelIO(signal?: AbortSignal, cache = true): CardModel
         sourceDocuments.delete(url);
       }
     },
-    texture: (url, flipY = true) => new ResourceTextureLoader().setSignal(signal).setDecodeFlipY(flipY).loadAsync(url),
+    texture: (url, flipY = true, options) => {
+      const loader = new ResourceTextureLoader().setSignal(signal).setDecodeFlipY(flipY);
+      if (options?.allowKtx2 === false) loader.setAllowKtx2(false);
+      return loader.loadAsync(url);
+    },
   };
 }
 const browserIO = createCardModelIO();
-function sourceTexture(texture: THREE.Texture, flipY = false) {
-  if (!canReuploadTexture(texture)) return texture;
+function sourceTexture(texture: THREE.Texture, flipY = false, fixedSprite = false) {
+  if (fixedSprite) {
+    texture.userData.fixedSpriteSampling = true;
+    if (!canReuploadTexture(texture)) return texture;
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.flipY = flipY;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy = 1;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.needsUpdate = true;
+    return texture;
+  }
+  if (!canMutateTextureAnisotropy(texture)) return texture;
   const fastMip = getSourceFastTextureSampling();
   const isCompressed = Boolean((texture as THREE.CompressedTexture).isCompressedTexture);
   const canMip = fastMip && (!isCompressed || texture.mipmaps.length > 1);
@@ -344,6 +361,43 @@ export class CardModelLibrary {
     for (const path of this.uprightTextures()) protectorPaths.add(path);
     if (this.base.endsWith('/card-finish'))
       for (const path of paths) if (path !== this.document.unknown_front) protectorPaths.add(path);
+    // Chain / ChainSpot UI sprites carry crisp non-4-aligned text and digits.
+    // Keep them on original PNG with fixed linear sampling so KTX2 alignment or
+    // mid-duel anisotropy switches can never invalidate their GPU textures.
+    const protectedSpritePaths = new Set<string>();
+    if (this.manifest.startsWith('cinematics') || this.manifest.startsWith('chain-spots')) {
+      for (const [prefabName, prefab] of Object.entries(this.document.prefabs)) {
+        if (!prefabName.startsWith('DuelChain') && prefabName !== 'ChainSpot') continue;
+        for (const sprite of prefab.sprites ?? []) {
+          if (sprite.image && sprite.image !== this.document.unknown_front) protectedSpritePaths.add(sprite.image);
+        }
+      }
+      for (const digit of this.document.chain_digits ?? []) {
+        if (digit.image && digit.image !== this.document.unknown_front) protectedSpritePaths.add(digit.image);
+      }
+    }
+    // PhaseButton_c001's exclusive atlas is immediately cloned with flipY = true by
+    // SourcePhaseButton; skip downloading/transcoding an upside-down 'rd' KTX2 for
+    // textures used solely by PhaseButton_c001 while keeping library.textures flipY=false.
+    const noKtx2Paths = new Set<string>(protectedSpritePaths);
+    if (this.manifest.startsWith('models') && this.document.prefabs.PhaseButton_c001) {
+      const otherPrefabPaths = new Set<string>();
+      const collectPrefabTextures = (prefab: (typeof this.document.prefabs)[string], into: Set<string>) => {
+        for (const r of prefab.renderers ?? [])
+          for (const k of r.materials ?? [])
+            for (const t of Object.values(this.document.materials[k]?.textures ?? {})) into.add(t.image.path);
+        for (const s of prefab.systems ?? [])
+          for (const k of s.materials ?? [])
+            for (const t of Object.values(this.document.materials[k]?.textures ?? {})) into.add(t.image.path);
+        for (const sp of prefab.sprites ?? []) if (sp.image) into.add(sp.image);
+      };
+      for (const [name, prefab] of Object.entries(this.document.prefabs)) {
+        if (name !== 'PhaseButton_c001') collectPrefabTextures(prefab, otherPrefabPaths);
+      }
+      const phasePaths = new Set<string>();
+      collectPrefabTextures(this.document.prefabs.PhaseButton_c001, phasePaths);
+      for (const p of phasePaths) if (!otherPrefabPaths.has(p)) noKtx2Paths.add(p);
+    }
     const budget = new FrameWorkBudget();
     await ensureGraveShadersForFormKeys(Object.values(this.document.materials).map(m => m.form_key));
     if (this.disposed) throw Error('Card library disposed during shader load');
@@ -443,7 +497,13 @@ export class CardModelLibrary {
       }),
       ...[...paths].map(async path => {
         const upright = this.base.endsWith('/protectors') || protectorPaths.has(path);
-        const t = sourceTexture(await this.io.texture(this.base + '/' + path, upright), upright);
+        const fixedSprite = protectedSpritePaths.has(path);
+        const disableKtx2 = fixedSprite || noKtx2Paths.has(path);
+        const t = sourceTexture(
+          await this.io.texture(this.base + '/' + path, upright, disableKtx2 ? { allowKtx2: false } : undefined),
+          upright,
+          fixedSprite,
+        );
         if (this.disposed || this.io.signal?.aborted) t.dispose();
         else this.textures.set(path, t);
       }),

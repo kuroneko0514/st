@@ -1,5 +1,5 @@
 import { getCurrentInstance, getCurrentScope, onScopeDispose, onUnmounted, shallowReactive } from 'vue';
-import { closeTextureBitmap, trackTextureLifetime, getTextureBackingState } from './TextureBacking';
+import { clearTextureUploaded, closeTextureBitmap, trackTextureLifetime, getTextureBackingState } from './TextureBacking';
 export { getTextureBackingState, canReuploadTexture } from './TextureBacking';
 import * as THREE from 'three';
 import { assetURL, serializeCSSURL, setResourceMediaResolver } from './ResourceConfig';
@@ -14,12 +14,18 @@ import {
 } from './ResourceLoader';
 import {
   applyCompressedTextureToTarget,
+  clearCompressedTextureHooks,
   hasHardwareKtx2Support,
+  isCompressedCloneWrapped,
+  isKtx2HeaderIncompatible,
+  isKtx2TextureUploadCompatible,
   isPreferKtx2Enabled,
   isValidKtx2Buffer,
   ktx2OrientationMatches,
   parseKtx2Buffer, ktx2Generation, waitForKtx2Probe,
+  readKtx2Header,
   readKtx2Orientation,
+  type Ktx2HeaderInfo,
 } from './Ktx2TextureSupport';
 
 const images = shallowReactive(new Map<string, string>()), started = new Set<string>(), failed = new Set<string>();
@@ -236,7 +242,22 @@ function currentStats() {
 }
 export function inspectKtx2() { return { ...currentStats() }; }
 
-async function tryLoadKtx2Texture(source: string, expectedFlipY: boolean, signal?: AbortSignal): Promise<THREE.CompressedTexture | null> {
+const ktx2Headers = new WeakMap<THREE.CompressedTexture, Ktx2HeaderInfo>();
+
+function effectiveCompressedColorSpace(
+  handle: THREE.Texture,
+  compressed?: THREE.CompressedTexture,
+): string {
+  const preserve = handle.userData?.preserveColorSpace === true || handle.colorSpace !== THREE.NoColorSpace;
+  return preserve ? handle.colorSpace : (compressed?.colorSpace || handle.colorSpace);
+}
+
+async function tryLoadKtx2Texture(
+  source: string,
+  expectedFlipY: boolean,
+  signal?: AbortSignal,
+  resolveTargetColorSpace?: (compressed?: THREE.CompressedTexture) => string,
+): Promise<THREE.CompressedTexture | null> {
   if (!isPreferKtx2Enabled?.()) return null;
   const counters = currentStats();
   const metrics = resourceStats?.(signal);
@@ -253,9 +274,23 @@ async function tryLoadKtx2Texture(source: string, expectedFlipY: boolean, signal
     const buffer = await response.arrayBuffer();
     if (!current() || !isValidKtx2Buffer(buffer) ||
         !ktx2OrientationMatches(readKtx2Orientation(buffer), expectedFlipY)) return null;
+    const header = readKtx2Header?.(buffer) ?? null;
+    if (header && isKtx2HeaderIncompatible?.(header, undefined, resolveTargetColorSpace?.())) return null;
     parsing = true;
     const texture = await parseKtx2Buffer(buffer, signal);
     if (!current()) { texture.dispose(); return null; }
+    const targetColorSpace = resolveTargetColorSpace?.(texture);
+    if (isKtx2TextureUploadCompatible && !isKtx2TextureUploadCompatible(texture, header, undefined, targetColorSpace)) {
+      texture.dispose();
+      console.warn('[ResourceMedia] KTX2 纹理格式或尺寸不兼容 WebGL2 上传，回退至原图:', source, {
+        format: texture.format,
+        mips: texture.mipmaps?.length ?? 0,
+        colorSpace: targetColorSpace,
+        header,
+      });
+      return null;
+    }
+    if (header && texture && typeof texture === 'object') ktx2Headers.set(texture, header);
     counters.hits++;
     hit = true;
     return texture;
@@ -287,11 +322,14 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
   setSignal(signal?: AbortSignal) { this.signal = signal; return this; }
   private decodeFlipY?: boolean;
   setDecodeFlipY(flipY: boolean) { this.decodeFlipY = flipY; return this; }
+  private allowKtx2 = true;
+  setAllowKtx2(allow: boolean) { this.allowKtx2 = Boolean(allow); return this; }
   override load(url: string, onLoad?: (texture: THREE.Texture<HTMLImageElement>) => void, onProgress?: (event: ProgressEvent) => void, onError?: (error: unknown) => void): THREE.Texture<HTMLImageElement> {
     const signal = this.signal;
     signal?.throwIfAborted();
     const source = this.path + url;
     const flipY = this.decodeFlipY;
+    const allowKtx2 = this.allowKtx2;
     if (!managedResourceURL(source)) {
       const texture = super.load(url, onLoad, onProgress, onError);
       trackTextureLifetime?.(texture);
@@ -455,13 +493,84 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
     };
     installReactiveFlipY(texture, rootState);
 
+    const decodeStandaloneBitmap = (state: BitmapHandleState) => {
+      if (state.disposed || signal?.aborted) return;
+      const targetFlipY = state.desiredFlipY;
+      const epoch = ++state.flipEpoch;
+      void (async () => {
+        const response = await resourceFetch(source, { signal });
+        if (!response.ok) throw Error('Texture clone HTTP ' + response.status);
+        const blob = await response.blob();
+        const bitmap = await withDecodeSlot(() =>
+          decodeScaledBitmap(blob, source, targetFlipY ? 'flipY' : 'none', signal), signal,
+        );
+        if (signal?.aborted || state.disposed || epoch !== state.flipEpoch) {
+          bitmap.close?.();
+          return;
+        }
+        isBitmapBacked = true;
+        state.bitmapFlipY = targetFlipY;
+        state.texture.source = new THREE.Source(bitmap);
+        watchUpload(state);
+        state.texture.needsUpdate = true;
+        if (state.desiredFlipY !== state.bitmapFlipY) scheduleOrientationSync(state);
+      })().catch(error => {
+        if (!signal?.aborted && !state.disposed) console.warn('[ResourceMedia] 冲突 clone 原图回退失败', source, error);
+      });
+    };
+
+    const preLoadCloneWrapped = new WeakSet<THREE.Texture>();
+    const deescalateCompressedFlipY = (handle: THREE.Texture, desiredFlipY: boolean) => {
+      const existing = handleStates.get(handle);
+      if (existing?.disposed || signal?.aborted) return;
+      const wantsMip =
+        handle.minFilter === THREE.LinearMipmapLinearFilter ||
+        handle.minFilter === THREE.LinearMipmapNearestFilter ||
+        handle.minFilter === THREE.NearestMipmapLinearFilter ||
+        handle.minFilter === THREE.NearestMipmapNearestFilter;
+      delete (handle as unknown as { isCompressedTexture?: boolean }).isCompressedTexture;
+      handle.mipmaps = [];
+      handle.format = THREE.RGBAFormat;
+      handle.type = THREE.UnsignedByteType;
+      delete (handle as unknown as { generateMipmaps?: boolean }).generateMipmaps;
+      handle.generateMipmaps = wantsMip;
+      delete (handle as unknown as { flipY?: boolean }).flipY;
+      handle.source = new THREE.Source(null);
+      handle.onUpdate = null;
+      clearTextureUploaded?.(handle);
+      clearCompressedTextureHooks?.(handle);
+
+      const state: BitmapHandleState = existing ?? {
+        texture: handle,
+        desiredFlipY,
+        bitmapFlipY: null,
+        disposed: false,
+        flipEpoch: 0,
+        syncQueued: false,
+      };
+      state.desiredFlipY = desiredFlipY;
+      state.bitmapFlipY = null;
+      state.closed = false;
+      state.uploadedVersion = undefined;
+      handleStates.set(handle, state);
+      installReactiveFlipY(handle, state);
+      if (!state.restoreRef) installRecipe(state);
+      if (handle !== texture) preLoadClones.add(new WeakRef(handle));
+      if (!preLoadCloneWrapped.has(handle)) wrapPreLoadClone(handle);
+      decodeStandaloneBitmap(state);
+    };
+
     const wrapPreLoadClone = (target: THREE.Texture) => {
+      if (preLoadCloneWrapped.has(target)) return;
+      preLoadCloneWrapped.add(target);
       const origClone = target.clone.bind(target);
       target.clone = function () {
         const copy = origClone();
         trackTextureLifetime?.(copy);
         if ((target as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) {
-          applyCompressedTextureToTarget(target as unknown as THREE.CompressedTexture, copy, true);
+          if (!isCompressedCloneWrapped?.(target) && !(copy as unknown as { isCompressedTexture?: boolean }).isCompressedTexture) {
+            applyCompressedTextureToTarget(target as unknown as THREE.CompressedTexture, copy, true);
+          }
         } else {
           const parentState = handleStates.get(target) ?? rootState;
           const cloneState: BitmapHandleState = {
@@ -490,19 +599,41 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
       } as typeof target.clone;
     };
     wrapPreLoadClone(texture);
-    const applyCompressedToTextureAndClones = (compressed: THREE.CompressedTexture) => {
+    const applyCompressedToTextureAndClones = (
+      compressed: THREE.CompressedTexture,
+      header: Ktx2HeaderInfo | null,
+      ktx2FlipY: boolean,
+    ) => {
       // Empty colorSpace is also an explicit request for raw shader samples.
+      const compressedOpts = { bakedFlipY: ktx2FlipY, onFlipYConflict: deescalateCompressedFlipY };
       const apply = (handle: THREE.Texture) => applyCompressedTextureToTarget(
-        compressed, handle, handle.userData.preserveColorSpace === true || handle.colorSpace !== THREE.NoColorSpace,
+        compressed,
+        handle,
+        handle.userData.preserveColorSpace === true || handle.colorSpace !== THREE.NoColorSpace,
+        compressedOpts,
       );
       apply(texture);
+      const retainedBitmapClones: Array<WeakRef<THREE.Texture>> = [];
       for (const cloneRef of preLoadClones) {
         const clone = cloneRef.deref();
-        if (clone && !handleStates.get(clone)?.disposed) {
+        const cloneState = clone ? handleStates.get(clone) : undefined;
+        if (!clone || !cloneState || cloneState.disposed) continue;
+        const cloneCompatible = cloneState.desiredFlipY === ktx2FlipY &&
+          (!isKtx2TextureUploadCompatible || isKtx2TextureUploadCompatible(
+            compressed, header, undefined, effectiveCompressedColorSpace(clone, compressed),
+          ));
+        if (cloneCompatible) {
           apply(clone);
+        } else {
+          // Detach conflicting pre-load clones onto their own original-image decode
+          // rather than silently flipping orientation or forcing an incompatible sRGB/linear format.
+          clone.source = new THREE.Source(null);
+          retainedBitmapClones.push(cloneRef);
+          decodeStandaloneBitmap(cloneState);
         }
       }
       preLoadClones.clear();
+      for (const ref of retainedBitmapClones) preLoadClones.add(ref);
       preLoadCloneStates.clear();
     };
     const installRecipe = (state: BitmapHandleState) => {
@@ -511,14 +642,29 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
         if (state.disposed || !state.closed || signal?.aborted) return;
         const targetFlipY = state.desiredFlipY;
         const valid = () => !state.disposed && state.closed && current() && !signal?.aborted;
-        const compressed = await tryLoadKtx2Texture(source, targetFlipY, signal);
+        const compressed = allowKtx2
+          ? await tryLoadKtx2Texture(source, targetFlipY, signal, comp => effectiveCompressedColorSpace(handle, comp))
+          : null;
         if (compressed) {
           if (!valid()) { compressed.dispose(); return; }
-          closedTextures.delete(ref);
-          state.closed = false;
-          handle.source = new THREE.Source(null);
-          applyCompressedTextureToTarget(compressed, handle, handle.userData.preserveColorSpace === true || handle.colorSpace !== THREE.NoColorSpace);
-          return;
+          const header = ktx2Headers.get(compressed) ?? null;
+          const stillCompatible = state.desiredFlipY === targetFlipY &&
+            (!isKtx2TextureUploadCompatible || isKtx2TextureUploadCompatible(
+              compressed, header, undefined, effectiveCompressedColorSpace(handle, compressed),
+            ));
+          if (stillCompatible) {
+            closedTextures.delete(ref);
+            state.closed = false;
+            handle.source = new THREE.Source(null);
+            applyCompressedTextureToTarget(
+              compressed,
+              handle,
+              handle.userData.preserveColorSpace === true || handle.colorSpace !== THREE.NoColorSpace,
+              { bakedFlipY: targetFlipY, onFlipYConflict: deescalateCompressedFlipY },
+            );
+            return;
+          }
+          compressed.dispose();
         }
         if (!valid()) return;
         const response = await resourceFetch(source, { signal });
@@ -548,16 +694,27 @@ export class ResourceTextureLoader extends THREE.TextureLoader {
     this.manager.itemStart(source);
     if (typeof createImageBitmap === 'function') {
       void (async () => {
-        const compressed = await tryLoadKtx2Texture(source, rootState.desiredFlipY, signal);
+        const ktx2FlipY = rootState.desiredFlipY;
+        const compressed = allowKtx2
+          ? await tryLoadKtx2Texture(source, ktx2FlipY, signal, comp => effectiveCompressedColorSpace(texture, comp))
+          : null;
         if (signal?.aborted || (disposed && !hasClones())) {
           compressed?.dispose();
           signal?.throwIfAborted();
           return;
         }
         if (compressed) {
-          applyCompressedToTextureAndClones(compressed);
-          if (!disposed) onLoad?.(texture);
-          return;
+          const header = ktx2Headers.get(compressed) ?? null;
+          const rootStillCompatible = rootState.desiredFlipY === ktx2FlipY &&
+            (!isKtx2TextureUploadCompatible || isKtx2TextureUploadCompatible(
+              compressed, header, undefined, effectiveCompressedColorSpace(texture, compressed),
+            ));
+          if (rootStillCompatible) {
+            applyCompressedToTextureAndClones(compressed, header, ktx2FlipY);
+            if (!disposed) onLoad?.(texture);
+            return;
+          }
+          compressed.dispose();
         }
         const response = await resourceFetch(source, { signal });
         if (response.ok === false) throw Error(`Texture HTTP ${response.status}: ${source}`);

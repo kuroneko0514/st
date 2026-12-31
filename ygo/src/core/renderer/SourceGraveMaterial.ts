@@ -1,4 +1,4 @@
-import { canReuploadTexture } from '../resources/TextureBacking';
+import { canMutateTextureAnisotropy } from '../resources/TextureBacking';
 import * as THREE from 'three';
 import colorContract from '../../../assets/data/source_grave_color_contract.json' with { type: 'json' };
 import mateDerivativeRepairs from '../../../assets/data/source_mate_derivative_repairs.json' with { type: 'json' };
@@ -136,7 +136,7 @@ export function setSourceAnisotropy(limit: 2 | 4 | 8) {
   for (const ref of sampledTextures) {
     const texture = ref.deref();
     if (!texture) sampledTextures.delete(ref);
-    else if (texture.anisotropy !== limit && canReuploadTexture(texture)) {
+    else if (texture.anisotropy !== limit && canMutateTextureAnisotropy(texture)) {
       texture.anisotropy = limit;
       texture.needsUpdate = true;
     }
@@ -546,6 +546,7 @@ export function sourceGraveMaterial(
         !opaque &&
         !cube &&
         !isCardFrontMip &&
+        !value.userData?.fixedSpriteSampling &&
         !(value as THREE.DataTexture).isDataTexture &&
         value.magFilter === THREE.LinearFilter &&
         value.colorSpace === THREE.NoColorSpace
@@ -558,7 +559,7 @@ export function sourceGraveMaterial(
             trackedTextures.add(value);
             value.addEventListener('dispose', () => sampledTextures.delete(ref));
           }
-          if (canReuploadTexture(value) && ((!isCompressed && !value.generateMipmaps) || value.minFilter === THREE.LinearFilter ||
+          if (canMutateTextureAnisotropy(value) && ((!isCompressed && !value.generateMipmaps) || value.minFilter === THREE.LinearFilter ||
               value.anisotropy !== sourceAnisotropy)) {
             if (!isCompressed) value.generateMipmaps = true;
             if (value.minFilter === THREE.LinearFilter) value.minFilter = THREE.LinearMipmapLinearFilter;

@@ -166,7 +166,7 @@ test('R3 closed root restores as KTX2 with immutable upload flags, including clo
   const tex = await loader.loadAsync('c');
   tex.onUpdate();
   Object.assign(driver,{isPreferKtx2Enabled:()=>true,hasHardwareKtx2Support:()=>true,isValidKtx2Buffer:()=>true,
-    ktx2OrientationMatches:()=>true,parseKtx2Buffer:async()=>new T.CompressedTexture([],16,16)});
+    ktx2OrientationMatches:()=>true,parseKtx2Buffer:async()=>new T.CompressedTexture(makeMips(16,16,16,1),16,16,T.RGBA_BPTC_Format)});
   await media.restoreResourceTextures();
   for (const item of [tex,tex.clone()]) {
     assert.equal(M.getTextureBackingState(item),'compressed');
@@ -538,4 +538,587 @@ test('R19 detached color-reading meshes do not trigger opaque capture and FieldM
   await tick();
   assert.deepEqual([disposedTextures, disposedBuiltin, disposedMaterials, disposedSkins], [1, 0, 1, 1]);
   assert.equal(loader.textureCache.size + loader.materialCache.size + loader.skinCache.size, 0);
+});
+
+function buildKtx2HeaderBuffer(width, height, levelCount, orientation = 'rd', extra = {}) {
+  const magic = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
+  const enc = new TextEncoder();
+  const key = enc.encode('KTXorientation\0'), val = enc.encode(orientation + '\0');
+  const entryLen = key.length + val.length, padded = (entryLen + 3) & ~3;
+  const buf = new ArrayBuffer(80 + 4 + padded), u8 = new Uint8Array(buf), view = new DataView(buf);
+  u8.set(magic, 0);
+  view.setUint32(20, width, true);
+  view.setUint32(24, height, true);
+  view.setUint32(28, extra.depth ?? 0, true);
+  view.setUint32(32, extra.layerCount ?? 0, true);
+  view.setUint32(36, extra.faceCount ?? 1, true);
+  view.setUint32(40, levelCount, true);
+  view.setUint32(56, 80, true);
+  view.setUint32(60, 4 + padded, true);
+  view.setUint32(80, entryLen, true);
+  u8.set(key, 84);
+  u8.set(val, 84 + key.length);
+  return buf;
+}
+
+function makeMips(w, h, blockBytes, count = 1) {
+  const mips = [];
+  for (let i = 0; i < count; i++) {
+    const mw = Math.max(1, w >> i), mh = Math.max(1, h >> i);
+    mips.push({ width: mw, height: mh, data: new Uint8Array(Math.ceil(mw / 4) * Math.ceil(mh / 4) * blockBytes) });
+  }
+  return mips;
+}
+
+test('R20 KTX2 format, extension, and header guard enforces real WebGL2 rules and falls back cleanly to PNG', async t => {
+  const badHeader = K.readKtx2Header(buildKtx2HeaderBuffer(136, 214, 8, 'rd'));
+  assert.deepEqual([badHeader.width, badHeader.height, badHeader.levelCount, badHeader.rawLevelCount], [136, 214, 8, 8]);
+  const desktopCaps = {
+    initialized: true, supported: true, astc: false, bptc: true, etc2: false, etc1: false,
+    dxt: true, dxtSrgb: true, rgtc: false, pvrtc: false, maxTextureSize: 4096, transcoderPath: './basis/',
+  };
+  const mobileCaps = { ...desktopCaps, bptc: false, dxt: false, dxtSrgb: false, etc2: true };
+  const etc1OnlyCaps = { ...desktopCaps, bptc: false, dxt: false, dxtSrgb: false, etc1: true, etc2: false };
+  const dxtNoSrgbCaps = { ...desktopCaps, bptc: false, dxt: true, dxtSrgb: false };
+  assert.equal(K.isKtx2HeaderIncompatible(badHeader, desktopCaps), true);
+  assert.equal(K.isKtx2HeaderIncompatible(badHeader, mobileCaps), false);
+  const goodHeader = K.readKtx2Header(buildKtx2HeaderBuffer(512, 512, 10, 'rd'));
+  assert.equal(K.isKtx2HeaderIncompatible(goodHeader, desktopCaps), false);
+  assert.equal(K.isKtx2HeaderIncompatible(goodHeader, dxtNoSrgbCaps, T.SRGBColorSpace), true);
+  assert.equal(K.isKtx2HeaderIncompatible(goodHeader, dxtNoSrgbCaps, T.NoColorSpace), false);
+  assert.equal(K.isKtx2HeaderIncompatible(K.readKtx2Header(buildKtx2HeaderBuffer(8192, 512, 1, 'rd')), desktopCaps), true);
+  assert.equal(K.isKtx2HeaderIncompatible(K.readKtx2Header(buildKtx2HeaderBuffer(16, 16, 1, 'rd', { faceCount: 6 })), desktopCaps), true);
+  assert.equal(K.isKtx2HeaderIncompatible(K.readKtx2Header(buildKtx2HeaderBuffer(16, 16, 1, 'rd', { layerCount: 2 })), desktopCaps), true);
+  assert.equal(K.isKtx2HeaderIncompatible(K.readKtx2Header(buildKtx2HeaderBuffer(16, 16, 1, 'rd', { depth: 2 })), desktopCaps), true);
+
+  // Post-transcode validation catches non-4-aligned BC7/S3TC, mismatched headers/mips, unknown formats, and GPU ext gaps
+  const badBc7 = new T.CompressedTexture(makeMips(136, 214, 16, 8), 136, 214, T.RGBA_BPTC_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(badBc7, badHeader, desktopCaps), false);
+  const badDxt = new T.CompressedTexture(makeMips(205, 215, 16, 8), 205, 215, T.RGBA_S3TC_DXT5_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(badDxt, null, desktopCaps), false);
+  const goodBc7 = new T.CompressedTexture(makeMips(512, 512, 16, 10), 512, 512, T.RGBA_BPTC_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(goodBc7, goodHeader, desktopCaps), true);
+  const goodNonPot4Aligned = new T.CompressedTexture(makeMips(88, 232, 16, 8), 88, 232, T.RGBA_BPTC_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(goodNonPot4Aligned, null, desktopCaps), true);
+  // Single-mip padded Basis output (136x214 header -> 136x216 mip0) stays legal
+  const singleMipHeader = K.readKtx2Header(buildKtx2HeaderBuffer(136, 214, 1, 'rd'));
+  const paddedSingleBc7 = new T.CompressedTexture(makeMips(136, 216, 16, 1), 136, 216, T.RGBA_BPTC_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(paddedSingleBc7, singleMipHeader, desktopCaps), true);
+  // Header/mip inconsistencies & unknown/unvalidated formats rejected
+  const header16 = K.readKtx2Header(buildKtx2HeaderBuffer(16, 16, 1, 'rd'));
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture(makeMips(8, 8, 16, 1), 8, 8, T.RGBA_BPTC_Format), header16, desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture(makeMips(16, 16, 16, 2), 16, 16, T.RGBA_BPTC_Format), K.readKtx2Header(buildKtx2HeaderBuffer(16, 16, 3, 'rd')), desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture(makeMips(16, 16, 16, 2), 16, 16, T.RGBA_BPTC_Format), header16, desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture(makeMips(16, 16, 16, 2), 16, 16, T.RGBA_BPTC_Format), K.readKtx2Header(buildKtx2HeaderBuffer(16, 16, 0, 'rd')), desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([], 16, 16, T.RGBA_BPTC_Format), null, desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([{ width: 16, height: 16, data: new Uint8Array(1) }], 16, 16, T.RGBA_ASTC_6x6_Format), null, { ...mobileCaps, astc: true }), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([{ width: 16, height: 16, data: new Uint8Array(1) }], 16, 16, T.RGBA_PVRTC_4BPPV1_Format), null, { ...mobileCaps, pvrtc: true }), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([{ width: 16, height: 16, data: new Uint8Array(1) }], 16, 16, T.RGBAFormat), null, desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([{ width: 16, height: 16, data: new Uint8Array(16 * 16 * 4) }], 16, 16, T.RGBAFormat), header16, desktopCaps), true);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([{ width: 8, height: 8, data: new Uint8Array(12) }], 8, 8, T.RGBA_BPTC_Format), null, desktopCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(new T.CompressedTexture([
+    { width: 16, height: 16, data: new Uint8Array(256) },
+    { width: 12, height: 8, data: new Uint8Array(96) },
+  ], 16, 16, T.RGBA_BPTC_Format), null, desktopCaps), false);
+  // Real Three.js GPU extension rules: ETC1 requires WEBGL_compressed_texture_etc (ETC2); S3TC sRGB requires s3tc_srgb
+  const etc1Tex = new T.CompressedTexture(makeMips(16, 16, 8, 1), 16, 16, T.RGB_ETC1_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(etc1Tex, null, etc1OnlyCaps), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(etc1Tex, null, mobileCaps), true);
+  const dxt5Tex = new T.CompressedTexture(makeMips(16, 16, 16, 1), 16, 16, T.RGBA_S3TC_DXT5_Format);
+  assert.equal(K.isKtx2TextureUploadCompatible(dxt5Tex, null, dxtNoSrgbCaps, T.SRGBColorSpace), false);
+  assert.equal(K.isKtx2TextureUploadCompatible(dxt5Tex, null, dxtNoSrgbCaps, T.NoColorSpace), true);
+  assert.equal(K.isKtx2TextureUploadCompatible(dxt5Tex, null, desktopCaps, T.SRGBColorSpace), true);
+
+  // initKtx2Support rejects ETC1-only renderer without ETC2 extension and records dxtSrgb accurately
+  class ExtDriver {
+    constructor(cfg) { this.workerConfig = cfg; }
+    setTranscoderPath() {} detectSupport() {} dispose() {}
+    parse() {}
+  }
+  const kIso = isolated('resources/Ktx2TextureSupport', {
+    'three/examples/jsm/loaders/KTX2Loader.js': {
+      KTX2Loader: class extends ExtDriver { constructor() { super({ etc1Supported: true, etc2Supported: false, dxtSupported: true }); } },
+    },
+  });
+  const capsNoSrgb = await kIso.initKtx2Support({
+    extensions: { has: name => name === 'WEBGL_compressed_texture_etc1' || name === 'WEBGL_compressed_texture_s3tc' },
+    capabilities: { maxTextureSize: 4096 },
+  }, '/');
+  assert.deepEqual([capsNoSrgb.etc1, capsNoSrgb.etc2, capsNoSrgb.dxt, capsNoSrgb.dxtSrgb, capsNoSrgb.maxTextureSize], [false, false, true, false, 4096]);
+  kIso.disposeKtx2Support();
+
+  // End-to-end ResourceTextureLoader: (1) pre-transcode header reject skips parse completely; (2) post-transcode DXT+sRGB mismatch disposes & falls back to PNG
+  const { media } = bitmapIO(t);
+  let parseCalls = 0, disposedBad = 0;
+  const badBuf = buildKtx2HeaderBuffer(136, 214, 8, 'rd');
+  const srgbBuf = buildKtx2HeaderBuffer(16, 16, 1, 'rd');
+  K.setKtx2TestDriver({
+    capabilities: { astc: false, bptc: false, etc2: false, dxt: true, dxtSrgb: false },
+    parse: async () => {
+      parseCalls++;
+      const ct = new T.CompressedTexture(makeMips(16, 16, 16, 1), 16, 16, T.RGBA_S3TC_DXT5_Format);
+      ct.addEventListener('dispose', () => disposedBad++);
+      return ct;
+    },
+  });
+  t.after(() => K.setKtx2TestDriver(null));
+  const media2 = isolated('resources/ResourceMedia', {
+    vue, './TextureBacking': backing, './Ktx2TextureSupport': K,
+    './ResourceLoader': {
+      ...R,
+      managedResourceURL: () => true,
+      resolveManagedKtx2URL: async u => u.replace(/\.png$/, '.ktx2'),
+      resourceFetch: async url => {
+        if (url.endsWith('chain-number-1.ktx2')) return new Response(badBuf);
+        if (url.endsWith('field-srgb.ktx2')) return new Response(srgbBuf);
+        return new Response('png-bytes');
+      },
+    },
+  });
+  const texPreReject = await new media2.ResourceTextureLoader().setDecodeFlipY(false).loadAsync('https://example.test/chain-number-1.png');
+  assert.equal(parseCalls, 0, 'pre-transcode header reject must skip Basis transcoding');
+  assert.equal(Boolean(texPreReject.isCompressedTexture), false);
+  assert.equal(texPreReject.image.width, 32);
+
+  // sRGB target without dxtSrgb also rejects cleanly before/after transcode and falls back to PNG
+  const loaderSrgb = new media2.ResourceTextureLoader().setDecodeFlipY(false);
+  const doneSrgb = Promise.withResolvers();
+  const texSrgb = loaderSrgb.load('https://example.test/field-srgb.png', doneSrgb.resolve, undefined, doneSrgb.reject);
+  texSrgb.colorSpace = T.SRGBColorSpace;
+  await doneSrgb.promise;
+  assert.equal(Boolean(texSrgb.isCompressedTexture), false);
+  assert.equal(texSrgb.image.width, 32);
+  // Post-transcode reject when texture colorSpace is only revealed via compressed texture's own colorSpace
+  K.setKtx2TestDriver({
+    capabilities: { astc: false, bptc: false, etc2: false, dxt: true, dxtSrgb: false },
+    parse: async () => {
+      parseCalls++;
+      const ct = new T.CompressedTexture(makeMips(16, 16, 16, 1), 16, 16, T.RGBA_S3TC_DXT5_Format);
+      ct.colorSpace = T.SRGBColorSpace;
+      ct.addEventListener('dispose', () => disposedBad++);
+      return ct;
+    },
+  });
+  const texPostReject = await new media2.ResourceTextureLoader().setDecodeFlipY(false).loadAsync('https://example.test/field-srgb.png');
+  assert.equal(parseCalls, 1);
+  assert.equal(disposedBad, 1);
+  assert.equal(Boolean(texPostReject.isCompressedTexture), false);
+  assert.equal(media2.inspectKtx2().hits, 0);
+  void media;
+  texPreReject.dispose();
+  texSrgb.dispose();
+  texPostReject.dispose();
+});
+
+test('R21 shared-Source KTX2 upload lock, CardModelRuntime/NativeField guards, callback chaining, and flipY-conflict clone isolation', async t => {
+  S.setSourceFastTextureSampling(true);
+  S.setSourceAnisotropy(8);
+  const b = board(); b.prepareSourceShaders(0, true);
+  const comp = new T.CompressedTexture(makeMips(16, 16, 16, 5), 16, 16, T.RGBA_BPTC_Format);
+  const target = new T.Texture();
+  target.colorSpace = T.NoColorSpace;
+  target.wrapS = target.wrapT = T.RepeatWrapping;
+  target.minFilter = T.LinearMipmapLinearFilter;
+  target.magFilter = T.LinearFilter;
+  let customUpdates = 0;
+  target.onUpdate = () => { customUpdates++; };
+  // P2-2: applying twice must preserve original onUpdate callback
+  K.applyCompressedTextureToTarget(comp, target, true);
+  K.applyCompressedTextureToTarget(comp, target, true);
+
+  // Clone BEFORE GPU upload shares the same THREE.Source (real Three.js WebGLTextures cache-hit scenario)
+  const sharedClone = target.clone();
+  assert.equal(sharedClone.source, target.source);
+  assert.equal(sharedClone.version, 2, 'clone should only run compressed upgrade once (not double-wrapped)');
+
+  const lib = guideLibrary(target);
+  lib.material(textured[0], b.graveInputs());
+  // Register sharedClone in SourceGraveMaterial too
+  const cloneLib = guideLibrary(sharedClone);
+  cloneLib.material(textured[1], b.graveInputs());
+
+  // Before GPU upload: anisotropy can still adjust freely
+  S.setSourceAnisotropy(4);
+  assert.equal(target.anisotropy, 4);
+  assert.equal(sharedClone.anisotropy, 4);
+
+  // Upload ONLY root (Three.js WebGLTextures cache hit skips sharedClone.onUpdate!)
+  target.onUpdate(target);
+  assert.equal(customUpdates, 1, 'preserved custom onUpdate must fire');
+  assert.equal(backing.isTextureUploaded(target), true);
+  assert.equal(backing.isTextureUploaded(sharedClone), true, 'shared THREE.Source clone must inherit upload lock');
+  assert.equal(backing.canMutateTextureAnisotropy(sharedClone), false);
+
+  const snap = x => [x.version, x.anisotropy, x.minFilter, x.generateMipmaps];
+  const beforeRoot = snap(target), beforeClone = snap(sharedClone);
+  for (const next of [2, 8, 4, 2, 8]) S.setSourceAnisotropy(next);
+  // CardModelRuntime.setQuality must also obey canMutateTextureAnisotropy
+  const cards = Object.assign(Object.create(CardModelRuntime.prototype), {
+    ownedTextures: new Map([['root', target], ['clone', sharedClone]]),
+  });
+  cards.setQuality('high');
+  assert.deepEqual(snap(target), beforeRoot);
+  assert.deepEqual(snap(sharedClone), beforeClone);
+
+  // P1-4B: SourceNativeFieldMaterial must not clone an already-uploaded compressed texture solely for anisotropy change
+  await native.ensureNativeFieldPrograms();
+  const matRules = data('mats/Mat_006/source_materials_near');
+  const matKey = Object.keys(matRules).find(k => {
+    const binding = native.nativeFieldBinding('Mat_006', 'near', k);
+    return binding?.sampler_states && Object.values(binding.sampler_states).some(s => !s.comparison && s.m_WrapU === 0 && s.m_WrapV === 0 && s.m_FilterMode !== 0);
+  });
+  assert.ok(matKey);
+  const rule = { ...matRules[matKey], native_field: native.nativeFieldBinding('Mat_006', 'near', matKey) };
+  S.setSourceAnisotropy(2);
+  const texMap = Object.fromEntries(Object.keys(rule.textures).map(k => [k, target]));
+  const nativeMat = native.sourceNativeFieldMaterial(rule, texMap);
+  const boundTextures = Object.values(nativeMat.uniforms).map(u => u.value).filter(v => v?.isTexture);
+  assert.ok(boundTextures.length > 0 && boundTextures.every(v => v === target), 'must reuse uploaded KTX2 base without anisotropy clone');
+  nativeMat.dispose();
+
+  // Disposing one clone must NOT unlock the surviving shared-Source root
+  sharedClone.dispose();
+  assert.equal(backing.isTextureUploaded(target), true);
+  assert.equal(backing.canMutateTextureAnisotropy(target), false);
+
+  // Context loss/restore unlocks both Texture and Source
+  backing.resetUploadedTextures();
+  assert.equal(backing.isTextureUploaded(target), false);
+  S.setSourceAnisotropy(8);
+  assert.equal(target.anisotropy, 8);
+  target.dispose();
+
+  // P1-4C: pre-load clone with opposite flipY detaches to independent PNG decode instead of silent upside-down KTX2
+  const { media } = bitmapIO(t);
+  const ktxRd = buildKtx2HeaderBuffer(16, 16, 1, 'rd');
+  K.setKtx2TestDriver({
+    capabilities: { astc: false, bptc: true, etc2: false, dxt: false, dxtSrgb: false },
+    parse: async () => new T.CompressedTexture(makeMips(16, 16, 16, 1), 16, 16, T.RGBA_BPTC_Format),
+  });
+  t.after(() => K.setKtx2TestDriver(null));
+  const mediaFlip = isolated('resources/ResourceMedia', {
+    vue, './TextureBacking': backing, './Ktx2TextureSupport': K,
+    './ResourceLoader': {
+      ...R,
+      managedResourceURL: () => true,
+      resolveManagedKtx2URL: async u => u.replace(/\.png$/, '.ktx2'),
+      resourceFetch: async u => u.endsWith('.ktx2') ? new Response(ktxRd) : new Response('png-bytes'),
+    },
+  });
+  const doneRoot = Promise.withResolvers();
+  const root = new mediaFlip.ResourceTextureLoader().setDecodeFlipY(false).load('https://example.test/orient.png', doneRoot.resolve, undefined, doneRoot.reject);
+  const flippedClone = root.clone();
+  flippedClone.flipY = true;
+  await doneRoot.promise;
+  for (let i = 0; i < 20 && !flippedClone.image; i++) await delay(5);
+  assert.equal(Boolean(root.isCompressedTexture), true);
+  assert.equal(Boolean(flippedClone.isCompressedTexture), false, 'opposite-flipY clone must not be forced into root KTX2');
+  assert.equal(flippedClone.image?.orientation, 'flipY');
+  assert.notEqual(flippedClone.source, root.source);
+  // Verify post-load clone from ResourceTextureLoader does not double-run applyCompressedTextureToTarget (P2-2)
+  const postLoadClone = root.clone();
+  assert.equal(postLoadClone.source, root.source);
+  assert.equal(postLoadClone.version, 2, 'ResourceTextureLoader post-load compressed clone must only upgrade once');
+  postLoadClone.dispose();
+  void media;
+  flippedClone.dispose();
+  root.dispose();
+});
+
+test('R22 all 5 DuelChain prefabs and ChainSpot sprites disable KTX2 (via createCardModelIO + restore) and lock fixed sampling across quality switches', async t => {
+  const cinDoc = data('duel-presentation/cinematics');
+  const spotDoc = data('duel-presentation/chain-spots');
+  const chainPrefabs = ['DuelChainStack01', 'DuelChainStack02', 'DuelChainResolve01', 'DuelChainResolve02', 'DuelChainResolve03'];
+  const seen = new Map();
+  const dummyGeometry = {
+    coordinates: 'Unity local; no additional mirroring applied',
+    vertex_count: 3,
+    attributes: {
+      position: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+      normal: [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
+      uv0: [[0, 0], [1, 0], [0, 1]],
+    },
+    index: [0, 1, 2],
+    groups: [{ start: 0, count: 3, materialIndex: 0 }],
+  };
+  const makeIo = () => ({
+    async document(url) {
+      if (url.endsWith('cinematics.json')) return cinDoc;
+      if (url.endsWith('chain-spots.json')) return spotDoc;
+      return dummyGeometry;
+    },
+    async texture(url, flipY, options) {
+      seen.set(url, { flipY, allowKtx2: options?.allowKtx2 ?? true });
+      const tex = new T.Texture({ width: 16, height: 16 });
+      tex.flipY = flipY;
+      return tex;
+    },
+  });
+  S.setSourceFastTextureSampling(true);
+  S.setSourceAnisotropy(8);
+
+  // Full 5 Chain prefabs (no cropping to Stack01 only)
+  const cinLib = new CardModelLibrary('/duel-presentation', makeIo(), 0, 'cinematics.json');
+  cinLib.selectDocument = d => {
+    const selectedPrefabs = Object.fromEntries(chainPrefabs.map(name => [name, d.prefabs[name]]));
+    const matKeys = new Set();
+    for (const prefab of Object.values(selectedPrefabs)) {
+      for (const r of prefab.renderers) for (const k of r.materials) matKeys.add(k);
+      for (const s of prefab.sprites) for (const k of s.materials) matKeys.add(k);
+      for (const sys of prefab.systems) for (const k of sys.materials) matKeys.add(k);
+    }
+    return {
+      ...d,
+      prefabs: selectedPrefabs,
+      materials: Object.fromEntries(Object.entries(d.materials).filter(([k]) => matKeys.has(k))),
+    };
+  };
+  await cinLib.load();
+  const b = board(); b.prepareSourceShaders(0, true);
+  let protectedSlots = 0;
+  const digitTex = cinLib.textures.get(cinDoc.chain_digits[1].image);
+  assert.ok(digitTex && digitTex.userData.fixedSpriteSampling === true);
+  const snapshots = new Map();
+  for (const name of chainPrefabs) {
+    const view = cinLib.create(name, b.graveInputs());
+    for (const sprite of cinDoc.prefabs[name].sprites) {
+      protectedSlots++;
+      const img = typeof sprite.image === 'string' ? sprite.image : sprite.image?.path;
+      if (img === cinDoc.unknown_front) {
+        const node = view.objects.get(sprite.node);
+        assert.ok(node, `${name}:${sprite.node} node must exist`);
+        view.setSprite(node, cinDoc.chain_digits[1]);
+      } else {
+        assert.equal(seen.get('/duel-presentation/' + img)?.allowKtx2, false, `${name}:${img} must disable KTX2`);
+        const tex = cinLib.textures.get(img);
+        assert.equal(tex.userData.fixedSpriteSampling, true);
+        assert.equal(tex.generateMipmaps, false);
+        assert.equal(tex.minFilter, T.LinearFilter);
+        assert.equal(tex.anisotropy, 1);
+        snapshots.set(img, [tex.version, tex.minFilter, tex.generateMipmaps, tex.anisotropy]);
+      }
+    }
+    for (const next of [2, 4, 8, 2, 8]) S.setSourceAnisotropy(next);
+    view.dispose();
+  }
+  for (const [img, before] of snapshots) {
+    const tex = cinLib.textures.get(img);
+    assert.deepEqual([tex.version, tex.minFilter, tex.generateMipmaps, tex.anisotropy], before);
+  }
+  assert.equal(seen.get('/duel-presentation/' + cinDoc.unknown_front)?.allowKtx2, true);
+  cinLib.dispose();
+
+  // ChainSpot library
+  const spotLib = new CardModelLibrary('/duel-presentation', makeIo(), 1, 'chain-spots.json');
+  await spotLib.load();
+  for (const sprite of spotDoc.prefabs.ChainSpot.sprites) {
+    protectedSlots++;
+    const img = typeof sprite.image === 'string' ? sprite.image : sprite.image?.path;
+    assert.equal(seen.get('/duel-presentation/' + img)?.allowKtx2, false);
+    assert.equal(spotLib.textures.get(img).userData.fixedSpriteSampling, true);
+  }
+  assert.equal(protectedSlots, 194, 'must cover all 194 Chain + ChainSpot sprite slots');
+  spotLib.dispose();
+
+  // Verify real createCardModelIO forwards { allowKtx2: false } and survives context restore as PNG
+  const ktxBuf = buildKtx2HeaderBuffer(16, 16, 1, 'rd');
+  const pngBytes = new Uint8Array([1, 2, 3, 4]);
+  const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+  const ioRoot = 'https://chain-io.invalid/assets/';
+  R.registerResourceCatalogs(
+    { assets: ioRoot, runtime: ioRoot + 'runtime/' },
+    {
+      assets: async () => ({
+        'duel-presentation/sprites/protected.png': [pngBytes.byteLength, sha(pngBytes)],
+        'ktx2/duel-presentation/sprites/protected.ktx2': [ktxBuf.byteLength, sha(new Uint8Array(ktxBuf))],
+      }),
+      runtime: async () => ({}),
+    },
+    [{ prefix: 'ktx2/', root: ioRoot + 'releases/ktx2/' }],
+  );
+  t.after(() => R.disposeResourceLoader());
+  const prevBitmap = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => ({
+    width: 32, height: 32, closes: 0,
+    close() { this.closes++; this.width = this.height = 0; },
+  });
+  t.after(() => { if (prevBitmap) globalThis.createImageBitmap = prevBitmap; else delete globalThis.createImageBitmap; });
+  t.mock.method(globalThis, 'fetch', async url => new Response(String(url).endsWith('.ktx2') ? ktxBuf : pngBytes));
+  let ktxCalls = 0;
+  K.setPreferKtx2(true);
+  K.setKtx2TestDriver({
+    capabilities: { astc: false, bptc: true, etc2: false, dxt: false, dxtSrgb: false },
+    parse: async () => { ktxCalls++; return new T.CompressedTexture(makeMips(16, 16, 16, 1), 16, 16, T.RGBA_BPTC_Format); },
+  });
+  t.after(() => K.setKtx2TestDriver(null));
+  const realIo = createCardModelIO(undefined, false);
+  const pngTex = await realIo.texture(ioRoot + 'duel-presentation/sprites/protected.png', false, { allowKtx2: false });
+  assert.equal(ktxCalls, 0);
+  assert.equal(Boolean(pngTex.isCompressedTexture), false);
+  pngTex.onUpdate();
+  assert.equal(backing.getTextureBackingState(pngTex), 'closed');
+  await M.restoreResourceTextures();
+  assert.equal(ktxCalls, 0);
+  assert.equal(Boolean(pngTex.isCompressedTexture), false);
+  assert.equal(pngTex.image.width, 32);
+  assert.equal(backing.canReuploadTexture(pngTex), true);
+  pngTex.dispose();
+});
+
+test('R23 filtered DuelChain shader warmup handles pre-closed bitmaps, second pass, reverse filter, and deferOverlayTextures', async t => {
+  const { loader } = bitmapIO(t);
+  const d0 = await loader.loadAsync('d0'), d1 = await loader.loadAsync('d1'), other = await loader.loadAsync('other');
+  // Pre-close d0 BEFORE warmup starts to prove closed bitmaps are never re-uploaded
+  d0.onUpdate();
+  assert.equal(backing.getTextureBackingState(d0), 'closed');
+
+  const uploaded = [];
+  const lib = {
+    document: {
+      prefabs: { DuelChainStack01: {}, SummonFusion01: {} },
+      chain_digits: [{ image: 'digits/0.png' }, { image: 'digits/1.png' }],
+    },
+    textures: new Map([['digits/0.png', d0], ['digits/1.png', d1], ['other.png', other]]),
+    create() { return { group: new T.Group(), prefab: {}, materials: [], particles: [], trails: [], dispose() {} }; },
+  };
+  const renderer = Object.assign(fakeRenderer(), {
+    info: {},
+    async compileAsync() {},
+    initTexture(x) { uploaded.push(x); x.onUpdate?.(); },
+  });
+
+  // Pass 1: DuelChain filter uploads open d1, skips pre-closed d0 and unrelated other
+  const warm1 = new SourceDuelShaderWarmup();
+  assert.ok(await warm1.prepare(
+    renderer, new T.PerspectiveCamera(), new T.Scene(), [], () => ({}), [lib], (_, s) => s, [],
+    { compactViews: true, skipOverlayOffscreen: true, prefabFilter: (_l, name) => name.startsWith('DuelChain') },
+  ));
+  const trackedUploads = () => uploaded.filter(x => [d0, d1, d2, other].includes(x));
+  assert.deepEqual(uploaded.filter(x => [d0, d1, other].includes(x)), [d1]);
+  assert.equal(backing.getTextureBackingState(d1), 'closed');
+  warm1.dispose();
+
+  // Pass 2: second independent warmup must NOT re-upload now-closed d0 or d1
+  const warm2 = new SourceDuelShaderWarmup();
+  assert.ok(await warm2.prepare(
+    renderer, new T.PerspectiveCamera(), new T.Scene(), [], () => ({}), [lib], (_, s) => s, [],
+    { compactViews: true, skipOverlayOffscreen: true, prefabFilter: (_l, name) => name.startsWith('DuelChain') },
+  ));
+  assert.deepEqual(uploaded.filter(x => [d0, d1, other].includes(x)), [d1]);
+  warm2.dispose();
+
+  // Reverse filter (excludes DuelChain) and deferOverlayTextures=true must not upload chain_digits
+  const d2 = await loader.loadAsync('d2');
+  lib.document.chain_digits.push({ image: 'digits/2.png' });
+  lib.textures.set('digits/2.png', d2);
+  const warmRev = new SourceDuelShaderWarmup();
+  assert.ok(await warmRev.prepare(
+    renderer, new T.PerspectiveCamera(), new T.Scene(), [], () => ({}), [lib], (_, s) => s, [],
+    { compactViews: true, skipOverlayOffscreen: true, prefabFilter: (_l, name) => !name.startsWith('DuelChain') },
+  ));
+  assert.deepEqual(trackedUploads(), [d1], 'reverse filter excluding DuelChain must not force chain_digits upload');
+  warmRev.dispose();
+
+  const warmDeferred = new SourceDuelShaderWarmup();
+  assert.ok(await warmDeferred.prepare(
+    renderer, new T.PerspectiveCamera(), new T.Scene(), [], () => ({}), [lib], (_, s) => s, [],
+    { compactViews: true, skipOverlayOffscreen: true, deferOverlayTextures: true, prefabFilter: (_l, name) => name.startsWith('DuelChain') },
+  ));
+  assert.deepEqual(trackedUploads(), [d1], 'deferOverlayTextures must not eagerly upload chain_digits');
+  warmDeferred.dispose();
+
+  d0.dispose(); d1.dispose(); d2.dispose(); other.dispose();
+});
+
+test('R24 post-load KTX2 clone flipY=true de-escalates to upright PNG (PhaseButton/Exodia/CinematicMesh) while keeping root KTX2 intact', async t => {
+  const { media } = bitmapIO(t);
+  const ktxRd = buildKtx2HeaderBuffer(16, 16, 1, 'rd');
+  const ktxRu = buildKtx2HeaderBuffer(16, 16, 1, 'ru');
+  K.setKtx2TestDriver({
+    capabilities: { astc: false, bptc: true, etc2: false, dxt: false, dxtSrgb: false },
+    parse: async () => new T.CompressedTexture(makeMips(16, 16, 16, 1), 16, 16, T.RGBA_BPTC_Format),
+  });
+  t.after(() => K.setKtx2TestDriver(null));
+  const mediaPost = isolated('resources/ResourceMedia', {
+    vue, './TextureBacking': backing, './Ktx2TextureSupport': K,
+    './ResourceLoader': {
+      ...R,
+      managedResourceURL: () => true,
+      resolveManagedKtx2URL: async u => u.replace(/\.png$/, '.ktx2'),
+      resourceFetch: async u => {
+        if (u.endsWith('upright.ktx2')) return new Response(ktxRu);
+        if (u.endsWith('.ktx2')) return new Response(ktxRd);
+        return new Response('png-bytes');
+      },
+    },
+  });
+
+  // 1) 'rd' KTX2 (bakedFlipY=false): post-load clone sets flipY=true -> clone de-escalates to upright ImageBitmap, root stays KTX2!
+  const root = await new mediaPost.ResourceTextureLoader().setDecodeFlipY(false).loadAsync('https://example.test/phase-atlas.png');
+  assert.equal(Boolean(root.isCompressedTexture), true);
+  assert.equal(root.flipY, false);
+  const phaseClone = root.clone();
+  assert.equal(Boolean(phaseClone.isCompressedTexture), true);
+  phaseClone.flipY = true;
+  assert.equal(Boolean(phaseClone.isCompressedTexture), false, 'post-load flipY=true on rd KTX2 clone must de-escalate to PNG');
+  assert.equal(phaseClone.flipY, true);
+  assert.notEqual(phaseClone.source, root.source);
+  for (let i = 0; i < 20 && !phaseClone.image; i++) await delay(5);
+  assert.equal(phaseClone.image?.orientation, 'flipY');
+  assert.equal(Boolean(root.isCompressedTexture), true, 'shared root must remain KTX2 untouched');
+  assert.equal(root.flipY, false);
+  // Context restore must keep phaseClone upright PNG (never reverting to 'rd' KTX2)
+  phaseClone.onUpdate?.();
+  assert.equal(backing.getTextureBackingState(phaseClone), 'closed');
+  await mediaPost.restoreResourceTextures();
+  assert.equal(Boolean(phaseClone.isCompressedTexture), false);
+  assert.equal(phaseClone.flipY, true);
+  assert.equal(phaseClone.image?.orientation, 'flipY');
+
+  // 2) 'ru' KTX2 (bakedFlipY=true): same-orientation flipY=true must remain KTX2 with flipY=false (zero WebGL2 warning)
+  const uprightRoot = await new mediaPost.ResourceTextureLoader().setDecodeFlipY(true).loadAsync('https://example.test/upright.png');
+  assert.equal(Boolean(uprightRoot.isCompressedTexture), true);
+  uprightRoot.flipY = true;
+  assert.equal(Boolean(uprightRoot.isCompressedTexture), true, 'same-orientation flipY=true on ru KTX2 must stay compressed');
+  assert.equal(uprightRoot.flipY, false);
+
+  // 3) CardModelLibrary models.json disables KTX2 for PhaseButton_c001's exclusive atlas while keeping library.textures flipY=false
+  const modelsDoc = data('duel-presentation/models');
+  const seen = new Map();
+  const dummyGeometry = {
+    coordinates: 'Unity local; no additional mirroring applied',
+    vertex_count: 3,
+    attributes: { position: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], normal: [[0, 0, 1], [0, 0, 1], [0, 0, 1]], uv0: [[0, 0], [1, 0], [0, 1]] },
+    index: [0, 1, 2],
+    groups: [{ start: 0, count: 3, materialIndex: 0 }],
+  };
+  const modelsLib = new CardModelLibrary('/duel-presentation', {
+    async document(url) { return url.endsWith('models.json') ? modelsDoc : dummyGeometry; },
+    async texture(url, flipY, options) {
+      seen.set(url, { flipY, allowKtx2: options?.allowKtx2 ?? true });
+      const tex = new T.Texture({ width: 16, height: 16 });
+      tex.flipY = flipY;
+      return tex;
+    },
+  }, 0, 'models.json');
+  modelsLib.selectDocument = d => {
+    const keepPrefabs = { PhaseButton_c001: d.prefabs.PhaseButton_c001, fxp_hit_guard_001: d.prefabs.fxp_hit_guard_001 };
+    const matKeys = new Set();
+    for (const p of Object.values(keepPrefabs)) {
+      for (const r of p.renderers ?? []) for (const k of r.materials ?? []) matKeys.add(k);
+      for (const s of p.systems ?? []) for (const k of s.materials ?? []) matKeys.add(k);
+    }
+    return { ...d, prefabs: keepPrefabs, materials: Object.fromEntries(Object.entries(d.materials).filter(([k]) => matKeys.has(k))) };
+  };
+  await modelsLib.load();
+  const phaseAtlas = 'shared/20/20d97f1130e4492581b870f3b85a2226a9731eb4256f7d6a1bcdc138be57ae8e.png';
+  const sharedFx = 'shared/d0/d0fb55b22cf2ca0488497f2b25e99ae529aba7fa8c57b3d7615efd7b5c24746a.png';
+  assert.equal(seen.get('/duel-presentation/' + phaseAtlas)?.allowKtx2, false);
+  assert.equal(seen.get('/duel-presentation/' + phaseAtlas)?.flipY, false);
+  assert.equal(seen.get('/duel-presentation/' + sharedFx)?.allowKtx2, true);
+  modelsLib.dispose();
+  void media;
+  phaseClone.dispose();
+  root.dispose();
+  uprightRoot.dispose();
 });

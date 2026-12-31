@@ -165,9 +165,16 @@ export class SourceDuelShaderWarmup {
         const names = prefabNamesFor(lib);
         const filtered = names.length < Object.keys(lib.document.prefabs).length;
         const filteredMaterials = new Set<THREE.Material>();
+        const filteredTextures = new Set<THREE.Texture>();
         const ribbons: THREE.Mesh[] = [];
         const includeOffscreen = !(overlay && options.skipOverlayOffscreen);
         try {
+          if (!(overlay && options.deferOverlayTextures) && filtered && names.some(name => name.startsWith('DuelChain') || name === 'ChainSpot')) {
+            for (const digit of lib.document.chain_digits ?? []) {
+              const tex = lib.textures.get(digit.image);
+              if (tex) filteredTextures.add(tex);
+            }
+          }
           for (const name of names) {
             const pause = budget.checkpoint(); if (pause) await pause;
             if (this.disposed) return false;
@@ -213,6 +220,14 @@ export class SourceDuelShaderWarmup {
             }
           }
           for (const material of filteredMaterials) initMaterialTextures(material);
+          for (const texture of filteredTextures) {
+            const pause = budget.checkpoint(); if (pause) await pause;
+            if (this.disposed) return false;
+            if (!texture.isRenderTargetTexture && !(texture instanceof THREE.DepthTexture) && canReuploadTexture(texture) && !uploadedTextures.has(texture)) {
+              renderer.initTexture(texture);
+              uploadedTextures.add(texture);
+            }
+          }
           for (const mesh of ribbons) {
             await compile(mesh, overlay ? scene : target, includeOffscreen);
             if (this.disposed) return false;
