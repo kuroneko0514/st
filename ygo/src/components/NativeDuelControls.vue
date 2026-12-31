@@ -648,7 +648,7 @@ import { chainTimings, sourceChainPass, type ChainTiming } from '../core/duel/So
 const props = withDefaults(
   defineProps<{
     active?: boolean;
-    quality?: 'high' | 'balanced' | 'performance';
+    quality?: 'high' | 'balanced' | 'performance' | 'low' | 'potato';
     debug?: boolean;
     appearanceBusy?: boolean;
     presentationFault?: boolean;
@@ -1520,7 +1520,7 @@ async function run(action: () => Promise<void>) {
     busy.value = false;
   }
 }
-let restartRequired = false;
+const restartRequired = ref(false);
 function transportFailed(cause: unknown) {
   return cause instanceof NativeDuelTransportError || (cause instanceof BrowserDuelError &&
     ['E_TIMEOUT', 'E_WORKER', 'E_PROTOCOL', 'E_NOT_STARTED'].includes(cause.code));
@@ -1531,11 +1531,11 @@ function recoverTransport(cause: unknown) {
 }
 function invalidateSession() {
   interrupted.value = null;
-  restartRequired = true;
+  restartRequired.value = true;
   setup.value = true;
   const visible = state.value;
   if (visible && !visible.winner) {
-    state.value = { ...visible, prompt: null };
+    state.value = { ...visible, session: '', prompt: null };
     selected.value = [];
     fieldCandidate.value = null;
     sourceList.value = null;
@@ -1580,7 +1580,7 @@ async function connect() {
     await Promise.all([loadDeck(0), loadDeck(1)]);
     manualSetupEdited.value = false;
     const next = await client.state();
-    if (next.session && !restartRequired) {
+    if (next.session && !restartRequired.value) {
       withAutoSetup(() => {
         opponent.value = next.opponent === 'manual' ? 'manual' : 'pilot';
       });
@@ -1669,7 +1669,7 @@ async function startSession(selectedDecks: string[], mode: 'pilot' | 'manual', s
     reportBinding.value = { session: next.session, target, options: startOptions };
     refreshChatTarget();
     reportExport = undefined;
-    restartRequired = false;
+    restartRequired.value = false;
     explicitDirectiveActive = false;
     seed.value = startSeed;
     noShuffle.value = shuffleDisabled;
@@ -1693,11 +1693,11 @@ async function rematch() {
   });
 }
 async function refresh() {
-  if (restartRequired) { setup.value = true; return; }
+  if (restartRequired.value) { setup.value = true; return; }
   await run(async () => apply(await client.state(), true));
 }
 async function answer(value: NativeAnswer) {
-  if (restartRequired || !prompt.value) return;
+  if (restartRequired.value || !prompt.value) return;
   // Preserve the final click feedback before busy clears the response.
   emit(
     'interaction',
@@ -1892,6 +1892,13 @@ const hostDuelActive = computed(
     Boolean(state.value?.session) &&
     !state.value?.winner,
 );
+// The board can be hidden by the editor while its worker and report are still owned here.
+const ownsSession = computed(() => Boolean(state.value?.session || interrupted.value?.session || state.value?.winner));
+watch([ownsSession, hostDuelActive], ([exists, foreground]) => {
+  if (!disposed && hosted && window.parent !== window) window.parent.postMessage({
+    type: 'mdpro3-duel:session-state', exists, foreground,
+  }, location.origin);
+});
 let reportedDuelActive = false;
 function postDuelActive(active: boolean) {
   if (!hosted || window.parent === window || active === reportedDuelActive) return;
@@ -1901,6 +1908,7 @@ function postDuelActive(active: boolean) {
 watch(hostDuelActive, active => {
   if (!disposed) postDuelActive(active);
 });
+let lastAck: 'accepted' | 'rejected-active-session' | 'cancelled' = 'cancelled';
 function onHostMessage(event: MessageEvent) {
   if (window.parent === window || event.origin !== location.origin || event.source !== window.parent) return;
   const request = parseHostMessage(event.data);
@@ -1915,10 +1923,18 @@ function onHostMessage(event: MessageEvent) {
     const target = refreshChatTarget();
     if (!target || request.targetKey !== target.key) return;
     if (request.requestId > lastLaunchRequestId) {
-      pendingLaunchDirective.value = request;
       lastLaunchRequestId = request.requestId;
+      lastAck = state.value?.session || state.value?.winner || interrupted.value || reportExport
+        ? 'rejected-active-session' : 'accepted';
+      if (lastAck === 'accepted') pendingLaunchDirective.value = request;
     }
-    window.parent.postMessage({ type: 'mdpro3-duel:launch-ack', targetKey: target.key, requestId: request.requestId }, location.origin);
+    const status = request.requestId === lastLaunchRequestId ? lastAck : 'cancelled';
+    const ack = { type: 'mdpro3-duel:launch-ack', targetKey: target.key, requestId: request.requestId };
+    window.parent.postMessage({ ...ack, status }, location.origin);
+    // Old extension builds require exactly three keys. New hosts opt in via the iframe URL.
+    const params = new URLSearchParams(location.search);
+    if (params.has('extensionVersion') && !params.has('launchAck'))
+      window.parent.postMessage(ack, location.origin);
   }
 }
 function parseHostMessage(data: unknown) {

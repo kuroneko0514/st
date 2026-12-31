@@ -30,6 +30,7 @@ export class SourceCardEffectPresentation {
   readonly ready: Promise<void>;
   onShake?: (heavy: boolean) => void;
   onNegate?: (resolution: SourceCardEffectResolution) => void;
+  get animating() { return this.entries.length > 0 || this.pending.length > 0; }
   private entries: Entry[] = [];
   private pending: Array<{ delay: number; run: () => void }> = [];
   private history: Array<{ name: string; time: number; position?: number[]; rotation?: number }> = [];

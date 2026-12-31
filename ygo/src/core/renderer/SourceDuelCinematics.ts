@@ -27,6 +27,7 @@ import { SourceCinematicMeshTextures } from './SourceCinematicMeshTextures';
 import { SourceExodiaSpine } from './SourceExodiaSpine';
 import { applyRestoredSpriteScalers, restoredCinematicInputs } from './SourceRestoredSpriteScaler';
 
+type OptionalEffect = 'cutin' | 'toss' | 'restored' | 'digits' | 'exodia' | 'blue' | 'special' | 'effects';
 type Event = NonNullable<NativeState['fieldEvents']>[number];
 type Entry = { view: CardModelView; life: number; time: number; stage: Stage; start: number; exodia?: ReturnType<SourceExodiaSpine['attach']>; meshTextures?: SourceCinematicMeshTextures };
 const STAGE_IDLE_MS = 30_000;
@@ -135,10 +136,27 @@ export class SourceDuelCinematics {
   private deckGeneration = 0;
   private static readonly atlasBudget = 96 * 1024 * 1024;
   private warmCutins = new Map<number, SourceCutinView>();
-  get fieldShaderLibraries() { return [this.cardEffects.library, this.restoredLibrary]; }
+  get animating() {
+    return !!(this.entries.length || this.spines.length || this.pending.length || this.pendulumGate ||
+      this.attack.animating || this.phaseBanner.animating || this.cardEffects.animating ||
+      this.blueEyesFinal.animating || this.specialFinal.animating);
+  }
+  private get restoredReady() {
+    return this.available.has('restored') || this.available.has('special') ||
+      this.available.has('exodia') || this.available.has('effects');
+  }
+  get fieldShaderLibraries() {
+    const libraries: CardModelLibrary[] = [];
+    if (this.available.has('effects')) libraries.push(this.cardEffects.library);
+    if (this.restoredReady) libraries.push(this.restoredLibrary);
+    return libraries;
+  }
   get overlayShaderLibraries() {
-    return [this.library, this.restoredLibrary, this.tossLibrary, this.attack.library,
-      this.phaseBanner.library, this.blueEyesFinal.library];
+    const libraries = [this.library, this.attack.library, this.phaseBanner.library];
+    if (this.restoredReady) libraries.push(this.restoredLibrary);
+    if (this.available.has('toss')) libraries.push(this.tossLibrary);
+    if (this.available.has('blue')) libraries.push(this.blueEyesFinal.library);
+    return libraries;
   }
   shaderWarmupInputs(library: CardModelLibrary, scene: ReturnType<typeof graveSceneInputs>) {
     if ([this.library, this.restoredLibrary, this.tossLibrary, this.cardEffects.library].includes(library))
@@ -184,31 +202,88 @@ export class SourceDuelCinematics {
       this.chainRelations.markResolutionDisabled(resolution.chain);
       this.onCardEffectNegate?.(resolution.chain);
     };
-    this.ready = deferredResource(() => Promise.all([this.library.load(), this.restoredLibrary.load(), this.exodiaSpine.ready, this.specialFinal.ready, this.tossLibrary.load(), this.cutins.ready, this.attack.ready, this.cardEffects.ready, this.phaseBanner.ready, this.blueEyesFinal.ready])
-      .then(async () => {
-        if (this.disposed) return;
-        const digits = await this.library.io.document(base.replace(/duel-presentation$/, 'cinematics-28') + '/pendulum-digits.json') as Record<string, { file: string }>;
+    this.ready = deferredResource(async () => {
+      await Promise.all([this.library.load(), this.attack.ready, this.phaseBanner.ready]);
+      if (this.disposed) return;
+      this.bindOffsets();
+      this.loaded = true;
+    });
+  }
+  private bindOffsets() {
+    const document = this.library.document;
+    const prefabs = { ...document.prefabs };
+    for (const [name, prefab] of Object.entries(prefabs)) {
+      const animations = prefab.animations.map(clip => {
+        if (!clip.track || !clip.binding_root?.root_object_id) return clip;
+        const offset = (cutinLayout.track_offsets as Record<string, NonNullable<typeof clip.infinite_offset>>)[clip.track];
+        return offset ? { ...clip, infinite_offset: { ...offset, root: clip.binding_root.root_object_id } } : clip;
+      });
+      prefabs[name] = { ...prefab, animations };
+    }
+    this.library.document = { ...document, prefabs };
+  }
+  private optional = new Map<OptionalEffect, Promise<boolean>>();
+  private available = new Set<OptionalEffect>();
+  private minimal = false;
+  private async loadOptional(kind: OptionalEffect) {
+    switch (kind) {
+      case 'cutin': return this.cutins.ready;
+      case 'toss': return this.tossLibrary.load();
+      case 'restored': return this.restoredLibrary.load();
+      case 'blue': return this.blueEyesFinal.ready;
+      case 'special': return this.specialFinal.ready;
+      case 'exodia': return this.exodiaSpine.ready;
+      case 'effects': await Promise.all([this.cardEffects.ready, this.restoredLibrary.load()]); return;
+      case 'digits': {
+        const base = this.restoredLibrary.base + '/';
+        const digits = await this.library.io.document(base + 'pendulum-digits.json') as Record<string, { file: string }>;
         await Promise.all(Object.entries(digits).map(async ([key, entry]) => {
-          const texture = await this.library.io.texture(base.replace(/duel-presentation$/, 'cinematics-28') + '/' + entry.file);
+          if (this.disposed || this.pendulumDigits.has(key)) return;
+          const texture = await this.library.io.texture(base + entry.file);
           if (this.disposed) texture.dispose();
           else this.pendulumDigits.set(key, texture);
         }));
-        if (this.disposed) return;
-        for (const prefab of Object.values(this.library.document.prefabs))
-          for (const clip of prefab.animations)
-            if (clip.track) {
-              const offset = (cutinLayout.track_offsets as Record<string, NonNullable<typeof clip.infinite_offset>>)[
-                clip.track
-              ];
-              if (offset && clip.binding_root?.root_object_id)
-                clip.infinite_offset = { ...offset, root: clip.binding_root.root_object_id };
-            }
-        if (!this.disposed) this.loaded = true;
-      })
-      .catch(error => {
-        this.fault(error);
-        throw error;
-      }));
+      }
+    }
+  }
+  private ensureLoaded(kind: OptionalEffect): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false);
+    const current = this.optional.get(kind);
+    if (current) return current;
+    const request = this.loadOptional(kind).then(() => {
+      if (this.disposed) return false;
+      this.available.add(kind);
+      return true;
+    }).catch(error => {
+      this.optional.delete(kind);
+      if (!this.disposed) this.fault(kind + ': ' + String(error));
+      return false;
+    });
+    this.optional.set(kind, request);
+    return request;
+  }
+  private async prepareOptional(events: Event[], state: NativeState, codes: Set<number>) {
+    const requested = new Set<OptionalEffect>();
+    if (this.cutinEnabled && codes.size) requested.add('cutin');
+    if (this.summonEffectsEnabled && events.some(e => e.opcode === 83 || e.opcode === 62)) {
+      requested.add('restored');
+      if (events.some(e => e.opcode === 83)) requested.add('digits');
+    }
+    if (this.cardEffectsEnabled && events.some(e => e.opcode === 70 || e.opcode === 72) &&
+        [...codes, ...this.chain.map(c => c.code)].some(code => (originalCardEffectCodes as readonly number[]).includes(code)))
+      requested.add('effects');
+    if (!this.minimal) {
+      if (events.some(e => (this.coinEnabled && e.opcode === 130) || (this.diceEnabled && e.opcode === 131))) requested.add('toss');
+      if (state.winner?.reason === 0x10 && this.exodiaSpine) requested.add('exodia');
+      if (state.winner?.reason === 0x11 && this.restoredLibrary) requested.add('restored');
+      if (events.some(e => e.opcode === 110 || e.opcode === 111)) {
+        for (const code of [...codes, ...Array.from(this.addresses.values(), c => c.code)]) {
+          const family = sourceFinalFamily(code);
+          if (family) requested.add(family === 'BlueEyes' ? 'blue' : 'special');
+        }
+      }
+    }
+    await Promise.all([...requested].map(kind => this.ensureLoaded(kind)));
   }
   private fault(error: unknown) {
     const message = String(error);
@@ -264,6 +339,8 @@ export class SourceDuelCinematics {
       }, this.tossViewer)) continue;
       codes.add(parseInt(raw.slice(8, 10) + raw.slice(6, 8) + raw.slice(4, 6) + raw.slice(2, 4), 16) & 0x7fffffff);
     }
+    await this.prepareOptional(events, state, codes);
+    if (this.disposed) return;
     const cards = new Map(state.cards.map(c => [c.code, c]));
     const shouldPrepare = (code: number) => {
       if (!code) return false;
@@ -287,6 +364,8 @@ export class SourceDuelCinematics {
   async prepareDeck(codes: readonly number[], notify: (done: number, total: number) => void, signal: AbortSignal) {
     await this.ready;
     signal.throwIfAborted();
+    if (this.cutinEnabled && codes.length) await this.ensureLoaded('cutin');
+    signal.throwIfAborted();
     const generation = ++this.deckGeneration;
     this.budgetVictims.clear();
     this.deckKeys = new Set(codes.map(code => this.cutins.originalCode(code)));
@@ -306,6 +385,8 @@ export class SourceDuelCinematics {
   async prepareDeckBackground(codes: readonly number[], signal: AbortSignal): Promise<void> {
     await this.ready;
     if (signal.aborted || this.disposed) return;
+    if (this.cutinEnabled && codes.length) await this.ensureLoaded('cutin');
+    signal.throwIfAborted();
     const generation = ++this.deckGeneration;
     this.budgetVictims.clear();
     this.deckKeys = new Set(codes.map(code => this.cutins.originalCode(code)));
@@ -363,7 +444,7 @@ export class SourceDuelCinematics {
       if (strict) throw error;
     };
     await Promise.all([
-      this.cutinEnabled !== false && this.cutins.has(card.code) ? this.prepareCutin(card, signal).catch(fail) : undefined,
+      this.cutinEnabled !== false && this.cutins.has(card.code) ? this.prepareCutin(card, signal).catch(error => { if (signal?.aborted) throw error; this.fault(error); }) : undefined,
       this.cards
         .faceTexture(this.input(card))
         .then(t => {
@@ -505,8 +586,9 @@ export class SourceDuelCinematics {
     return stage;
   }
   private depthScale = 1;
-  setQuality(quality: 'high' | 'balanced' | 'performance') {
-    this.depthScale = quality === 'performance' ? 0.25 : quality === 'balanced' ? 0.5 : 1;
+  setQuality(quality: 'high' | 'balanced' | 'performance' | 'low' | 'potato') {
+    this.minimal = quality === 'low' || quality === 'potato';
+    this.depthScale = quality === 'potato' ? 0 : quality === 'low' || quality === 'performance' ? 0.25 : quality === 'balanced' ? 0.5 : 1;
   }
   releaseIdleStageTargets(target: THREE.WebGLRenderTarget | null = null, idleMs = 0) {
     const now = performance.now();
@@ -554,11 +636,14 @@ export class SourceDuelCinematics {
   async startDuel() {
     await this.ready;
     if (!this.loaded || this.disposed) throw Error('Original DuelTextStart is not ready');
-    return this.spawn('DuelTextStart', undefined, 0, undefined, this.restoredLibrary).prefab.duration;
+    if (!this.summonEffectsEnabled || this.minimal || !await this.ensureLoaded('restored')) return 0;
+    try { return this.spawn('DuelTextStart', undefined, 0, undefined, this.restoredLibrary).prefab.duration; }
+    catch (error) { this.fault(error); return 0; }
   }
   private specialWin(reason: number) {
     if (reason !== 0x10 && reason !== 0x11) return 0;
     const exodia = reason === 0x10;
+    if (this.minimal || !this.available.has(exodia ? 'exodia' : 'restored')) return 0;
     const view = this.spawn(exodia ? 'SummonSpecialWin4027' : 'SpecialWinCommonCard01', undefined, 0, undefined, this.restoredLibrary);
     const codes = exodia ? [33396948, 7902349, 70903634, 44519536, 8124921] : [95308449];
     for (let i = 0; i < codes.length; i++) {
@@ -755,7 +840,7 @@ export class SourceDuelCinematics {
       start = view.prefab.track_labels?.StartCard ?? 3.5;
     let unit: CardModelView | undefined;
     if (plan.unit) {
-      const library = this.restoredLibrary.document.prefabs[plan.unit] ? this.restoredLibrary : this.library;
+      const library = this.restoredLibrary.document?.prefabs[plan.unit] ? this.restoredLibrary : this.library;
       unit = this.spawn(plan.unit, Math.min(strong, library.document.prefabs[plan.unit].duration), 0, undefined, library);
       for (let i = 0; i < Math.min(count, plan.maximum); i++) {
         this.front(unit, unit.element('DummyCard' + String(i + 1).padStart(2, '0')), materials[i]);
@@ -975,7 +1060,10 @@ export class SourceDuelCinematics {
     if (!this.loaded || this.disposed) return 0;
     if (event.index >= 0 && this.previewing) this.clear();
     const toss = nativeToss(event);
-    if (toss) return this.showToss(toss);
+    if (toss) {
+      try { return this.showToss(toss); }
+      catch (error) { this.fault(error); this.showTossText(toss); return 0; }
+    }
     const b = [5, 50, 70, 72, 83, 110, 111].includes(event.opcode)
       ? Uint8Array.from(event.raw.match(/../g) ?? [], v => parseInt(v, 16)) : new Uint8Array(0),
       v = new DataView(b.buffer);
@@ -993,7 +1081,7 @@ export class SourceDuelCinematics {
             this.pendulumTargets.push({ ...this.data(known), ...address });
         }
         if (this.pendulumTargets.length === 2 && this.pendulumTargets[0].controller === this.pendulumTargets[1].controller) {
-          if (!this.summonEffectsEnabled) {
+          if (!this.summonEffectsEnabled || !this.available.has('restored') || !this.available.has('digits')) {
             this.pendulumTargets = [];
             return 0;
           }
@@ -1004,7 +1092,8 @@ export class SourceDuelCinematics {
       this.attack.event(event);
       if (event.opcode === 110) {
         const source = this.addresses.get(addressKey(gps(1)));
-        this.blueEyesFinalSelected = !!sourceFinalFamily(source?.code ?? 0) &&
+        const family = sourceFinalFamily(source?.code ?? 0);
+        this.blueEyesFinalSelected = !this.minimal && !!family && this.available.has(family === 'BlueEyes' ? 'blue' : 'special') &&
           this.attack.inspect().active.some(banner => banner.name === 'DuelFinalBlow' && !banner.ending);
       }
       if ([10, 41, 112].includes(event.opcode)) this.blueEyesFinalSelected = false;
@@ -1061,7 +1150,7 @@ export class SourceDuelCinematics {
       else if (event.opcode === 72) {
         this.resolvingCode = this.chainRelations.activationCode(b[1]) ?? 0;
         this.chainResolveDelay = this.showChain(b[1]);
-        if (!this.cardEffectsEnabled || !(originalCardEffectCodes as readonly number[]).includes(this.resolvingCode)) return this.chainResolveDelay;
+        if (!this.cardEffectsEnabled || !this.available.has('effects') || !(originalCardEffectCodes as readonly number[]).includes(this.resolvingCode)) return this.chainResolveDelay;
         const cards = this.cards.presentationCards(),
           resolution = this.chainRelations.resolution(b[1], cards, (state.fieldEvents ?? []).filter(e => e.index > event.index));
         if (!resolution) return this.chainResolveDelay;
@@ -1079,13 +1168,14 @@ export class SourceDuelCinematics {
     }
     return 0;
   }
+  private showTossText(toss: NativeToss) {
+    this.tossTexts.push({ value: toss, until: this.elapsed + 3 });
+    this.onToss?.(this.tossTexts.map(t => t.value));
+  }
   private showToss(toss: NativeToss) {
     const coin = toss.kind === 'coin', life = coin ? 3 : 2;
-    const text = () => {
-      this.tossTexts.push({ value: toss, until: this.elapsed + 3 });
-      this.onToss?.(this.tossTexts.map(t => t.value));
-    };
-    if (!(coin ? this.coinEnabled : this.diceEnabled)) { text(); return 0; }
+    const text = () => this.showTossText(toss);
+    if (this.minimal || !this.available.has('toss') || !(coin ? this.coinEnabled : this.diceEnabled)) { text(); return 0; }
     // LocalPlayer controls colors/models, while wire player remains absolute in the text.
     const side = toss.player === this.tossViewer ? 0 : 1;
     const variant = Math.floor(Math.random() * 2) + 1; // Original cosmetic variation, never a result roll.
@@ -1118,6 +1208,8 @@ export class SourceDuelCinematics {
     if (!this.loaded || epoch !== this.epoch) return;
     this.previewing = true;
     if (kind === 'toss-recorded') {
+      if (!this.minimal && (this.coinEnabled || this.diceEnabled)) await this.ensureLoaded('toss');
+      if (epoch !== this.epoch || this.disposed) return;
       this.previewStop = stop === undefined ? undefined : this.elapsed + Math.max(0, stop);
       this.tossViewer = side;
       const toss = state.fieldEvents?.map(nativeToss).filter(t => t !== null).at(-1);
@@ -1134,6 +1226,8 @@ export class SourceDuelCinematics {
         level: i === 0 ? 2 : Math.max(1, (target.level ?? 8) - 2),
       }),
     );
+    if (this.cutinEnabled) await this.ensureLoaded('cutin');
+    if (this.summonEffectsEnabled) await this.ensureLoaded('restored');
     await Promise.all([target, ...materials].map(c => this.prepareCard(c)));
     if (epoch !== this.epoch || this.disposed) return;
     this.previewStop = stop === undefined ? undefined : this.elapsed + Math.max(0, stop);
@@ -1250,7 +1344,7 @@ export class SourceDuelCinematics {
             if (reads) needsDepth = true;
             if (reads || materials.every(m => !m.visible || !m.depthWrite)) hidden.push(o);
           });
-          if (needsDepth) {
+          if (needsDepth && this.depthScale !== 0) {
             try {
               for (const o of hidden) o.visible = false;
               renderer.setRenderTarget(stage.depth!);

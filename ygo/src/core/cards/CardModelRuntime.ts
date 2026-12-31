@@ -79,8 +79,16 @@ const visible = (object: THREE.Object3D) => {
  * remain in the source board frame; DuelScene owns the single X reflection. */
 export class CardModelRuntime {
   private anisotropy = 16;
+  get animating() {
+    return !!(this.flights.size || this.actions.size || this.shuffles.size || this.landShakes.length || this.state.moves.length);
+  }
   private faceViewer = 0;
-  setQuality(quality: 'high' | 'balanced' | 'performance') {
+  setQuality(quality: 'high' | 'balanced' | 'performance' | 'low' | 'potato') {
+    const finishesEnabled = quality !== 'potato';
+    if (this.finishes && this.finishes.enabled !== finishesEnabled) {
+      this.finishes.enabled = finishesEnabled;
+      if (this.loaded) this.refreshFaces();
+    }
     this.anisotropy = quality === 'high' ? 16 : quality === 'balanced' ? 8 : 4;
     for (const texture of this.ownedTextures.values()) {
       if (texture.anisotropy === this.anisotropy) continue;
@@ -634,7 +642,7 @@ export class CardModelRuntime {
     this.syncFaces();
   }
   private syncFaces(): void {
-    this.finishes.refresh();
+    if (this.finishes.enabled) this.finishes.refresh();
     for (const card of this.state.cards) {
       const front = showsCardFront(card, this.faceViewer);
       const key = `${front}:${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;

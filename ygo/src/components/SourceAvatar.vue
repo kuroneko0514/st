@@ -2,7 +2,7 @@
   <span class="source-profile">
     <img v-if="(snapshot || !ready) && !iconFailed" ref="image" :key="snapshotURL || frame"
       :src="snapshotURL || resourceImageURL(icon)" alt="" @error="imageError" />
-    <canvas v-if="!snapshot" ref="canvas" v-show="ready" aria-label="原版头像边框"></canvas>
+    <canvas v-if="!snapshot && !plain" ref="canvas" v-show="ready" aria-label="原版头像边框"></canvas>
     <span v-if="error" class="profile-error" :title="error">!</span>
   </span>
 </template>
@@ -144,7 +144,7 @@ function avatarSnapshot(frame: string) {
 </script>
 
 <script setup lang="ts">
-const props = withDefaults(defineProps<{ frame?: string; snapshot?: boolean; active?: boolean; fps?: number }>(), { frame: '1031001', snapshot: false, active: true, fps: 0 });
+const props = withDefaults(defineProps<{ frame?: string; snapshot?: boolean; plain?: boolean; active?: boolean; fps?: number }>(), { frame: '1031001', snapshot: false, active: true, fps: 0 });
 const canvas = ref<HTMLCanvasElement | null>(null), snapshotURL = ref(''), ready = ref(false), error = ref('');
 const image = ref<HTMLImageElement>(), iconFailed = ref(false);
 function imageError(event: Event) {
@@ -186,6 +186,7 @@ async function updateFrame() {
   ready.value = iconFailed.value = false;
   snapshotURL.value = error.value = '';
   try {
+    if (props.plain) { releaseScene(); return; }
     if (props.snapshot) {
       releaseScene();
       const url = await avatarSnapshot(props.frame);
@@ -207,7 +208,7 @@ async function updateFrame() {
   }
 }
 onMounted(updateFrame);
-watch([() => props.frame, () => props.snapshot], updateFrame, { flush: 'post' });
+watch([() => props.frame, () => props.snapshot, () => props.plain], updateFrame, { flush: 'post' });
 onBeforeUnmount(() => {
   disposed = true;
   revision++;

@@ -3,7 +3,7 @@
     @inspect="emit('inspect', $event)" @select-sound="emit('selectSound')" />
   <SourceDuelLogHint v-else-if="row.kind === 'hint'" :entry="row"
     @inspect="emit('inspect', $event)" @select-sound="emit('selectSound')" />
-  <SourceDuelLogAttack v-else-if="row.kind === 'attack'" :entry="row" :viewer="viewer ?? 0" :avatar-frame="avatarFrame"
+  <SourceDuelLogAttack v-else-if="row.kind === 'attack'" :entry="row" :viewer="viewer ?? 0" :plain-avatar="plainAvatar" :avatar-frame="avatarFrame"
     @inspect="emit('inspect', $event)" @select-sound="emit('selectSound')" />
   <SourceDuelLogCardRow v-else-if="row.kind === 'card' || row.kind === 'opening'" :row="row"
     @inspect="emit('inspect', $event)" @select-sound="emit('selectSound')" />
@@ -13,8 +13,8 @@
     <template v-if="row.kind === 'turn'">
       <span class="source-log-turn-band" />
       <SourceDuelLogText class="source-log-turn-title" :text="row.text" :maximum="25" />
-      <SourceAvatar snapshot class="source-log-avatar avatar-me" :frame="avatarFrame" />
-      <SourceAvatar snapshot class="source-log-avatar avatar-op" :frame="avatarFrame" />
+      <SourceAvatar snapshot :plain="plainAvatar" class="source-log-avatar avatar-me" :frame="avatarFrame" />
+      <SourceAvatar snapshot :plain="plainAvatar" class="source-log-avatar avatar-op" :frame="avatarFrame" />
       <span class="source-log-turn-lp-tag tag-me">LP</span><span class="source-log-turn-lp-tag tag-op">LP</span>
       <SourceDuelLogText class="source-log-turn-lp lp-me" :text="lpTotal(row.lp?.[0])" :maximum="22" :minimum="10" />
       <SourceDuelLogText class="source-log-turn-lp lp-op" :text="lpTotal(row.lp?.[1])" :maximum="22" :minimum="10" />
@@ -22,7 +22,7 @@
     <SourceDuelLogText v-else-if="row.kind === 'phase'" class="source-log-phase-text" :text="row.text" :maximum="30" :minimum="2" />
     <template v-else-if="row.kind === 'lp'">
       <span class="source-log-lp-side" />
-      <SourceAvatar snapshot class="source-log-avatar avatar-lp" :frame="avatarFrame" />
+      <SourceAvatar snapshot :plain="plainAvatar" class="source-log-avatar avatar-lp" :frame="avatarFrame" />
       <SourceDuelLogText class="source-log-lp-reason" :text="row.text" :minimum="2" />
       <SourceDuelLogText class="source-log-lp-amount" :text="row.amount" :maximum="30" :minimum="2" :style="{ color: row.red ? '#f00' : '#00b3ff' }" />
       <span class="source-log-lp-line" />
@@ -54,7 +54,7 @@ import SourceDuelLogHint from './SourceDuelLogHint.vue';
 import SourceDuelLogAttack from './SourceDuelLogAttack.vue';
 import type { SourceDuelLogPresentationRow } from '../core/duel/SourceDuelLogPresentation';
 import type { SourceDuelLogInspectRequest } from '../core/duel/SourceDuelLogInteraction';
-const props = defineProps<{ row: SourceDuelLogPresentationRow; index: number; avatarFrame?: string; viewer?: number }>();
+const props = defineProps<{ row: SourceDuelLogPresentationRow; index: number; plainAvatar?: boolean; avatarFrame?: string; viewer?: number }>();
 const emit = defineEmits<{ inspect: [request: SourceDuelLogInspectRequest]; selectSound: [] }>();
 function lpTotal(value: number) {
   return Number.isFinite(value) ? Math.min(99_999_999, Math.max(0, Math.trunc(value))) : '—';

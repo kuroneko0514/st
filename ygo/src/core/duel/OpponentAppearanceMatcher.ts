@@ -758,6 +758,9 @@ export function mateModelPrefab(id: number): string | undefined {
   return mateCatalog.mates.find(item => item.available && item.id === id)?.prefabs?.model;
 }
 
+export function standPrefab(id: number, side: 0 | 1) {
+  return mateCatalog.stands.find(item => item.available && item.id === id)?.prefabs?.[side === 0 ? 'near' : 'far'];
+}
 export function standFarPrefab(id: number): string | undefined {
   return mateCatalog.stands.find(item => item.available && item.id === id)?.prefabs?.far;
 }

@@ -54,6 +54,28 @@ export class SourcePeripheralLibrary extends CardModelLibrary {
     this.reflection = reflection ?? new SourceSceneReflection();
     this.ownsReflection = !reflection;
   }
+  defaultSubset: 'all' | 'board' | 'mate' = 'all';
+  protected selectDocument(document: CardModelLibrary['document']) {
+    if (this.model || this.defaultSubset === 'all') return document;
+    const prefabs = Object.fromEntries(Object.entries(document.prefabs)
+      .filter(([name]) => /^[MV]\d/.test(name) === (this.defaultSubset === 'mate')));
+    const used = new Set<string>();
+    for (const prefab of Object.values(prefabs)) {
+      const extra = prefab as typeof prefab & {
+        mate_trails?: { materials: string[] }[];
+        original?: { clips: { bindings: { material_references?: string[] }[] }[] };
+      };
+      for (const renderer of [...prefab.renderers, ...prefab.systems, ...(extra.mate_trails ?? [])])
+        for (const key of renderer.materials) used.add(key);
+      for (const system of prefab.systems) {
+        if (system.particle_material) used.add(system.particle_material);
+        if (system.trail_material) used.add(system.trail_material);
+      }
+      for (const clip of extra.original?.clips ?? []) for (const binding of clip.bindings)
+        for (const key of binding.material_references ?? []) used.add(key);
+    }
+    return { ...document, prefabs, materials: Object.fromEntries(Object.entries(document.materials).filter(([key]) => used.has(key))) };
+  }
   async load(): Promise<void> {
     if (this.model) {
       const url = this.base + '/shaders.json';
@@ -87,6 +109,11 @@ export class SourcePeripheralLibrary extends CardModelLibrary {
     }
   }
   fork(model: string): SourcePeripheralLibrary {
+    if (model === 'M09755_Model') {
+      const library = new SourcePeripheralLibrary(this.reflection, undefined, { base: this.base, io: this.io }, this.gpuSkinning);
+      library.defaultSubset = 'mate';
+      return library;
+    }
     const library = new SourcePeripheralLibrary(this.reflection, model, undefined, this.gpuSkinning);
     return library;
   }

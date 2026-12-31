@@ -16,7 +16,7 @@ import {
   isPreferKtx2Enabled,
   isValidKtx2Buffer,
   ktx2OrientationMatches,
-  parseKtx2Buffer,
+  parseKtx2Buffer, ktx2Generation, waitForKtx2Probe,
   readKtx2Orientation,
 } from './Ktx2TextureSupport';
 
@@ -174,22 +174,42 @@ async function decodeScaledBitmap(
   }
 }
 
+let stats = { generation: -1, hits: 0, fallbacks: 0, transcodeFailed: 0 };
+function currentStats() {
+  const generation = ktx2Generation?.() ?? 0;
+  if (stats.generation !== generation) stats = { generation, hits: 0, fallbacks: 0, transcodeFailed: 0 };
+  return stats;
+}
+export function inspectKtx2() { return { ...currentStats() }; }
+
 async function tryLoadKtx2Texture(source: string, expectedFlipY: boolean): Promise<THREE.CompressedTexture | null> {
-  if (!isPreferKtx2Enabled?.() || !hasHardwareKtx2Support?.()) return null;
-  const ktx2Url = await resolveManagedKtx2URL(source);
-  if (!ktx2Url) return null;
+  if (!isPreferKtx2Enabled?.()) return null;
+  const counters = currentStats();
+  const current = () => counters === currentStats() && isPreferKtx2Enabled() && hasHardwareKtx2Support();
+  let parsing = false, hit = false;
   try {
-    const response = await resourceFetch(ktx2Url);
-    if (!response.ok) return null;
+    await waitForKtx2Probe?.();
+    if (!current()) return null;
+    const url = await resolveManagedKtx2URL(source);
+    if (!url || !current()) return null;
+    const response = await resourceFetch(url);
+    if (!response.ok || !current()) return null;
     const buffer = await response.arrayBuffer();
-    if (!isValidKtx2Buffer(buffer)) return null;
-    if (!ktx2OrientationMatches(readKtx2Orientation(buffer), expectedFlipY)) return null;
-    if (!hasHardwareKtx2Support()) return null;
-    return await parseKtx2Buffer(buffer);
+    if (!current() || !isValidKtx2Buffer(buffer) ||
+        !ktx2OrientationMatches(readKtx2Orientation(buffer), expectedFlipY)) return null;
+    parsing = true;
+    const texture = await parseKtx2Buffer(buffer);
+    if (!current()) { texture.dispose(); return null; }
+    counters.hits++;
+    hit = true;
+    return texture;
   } catch (error) {
-    if (!hasHardwareKtx2Support() || (error instanceof DOMException && error.name === 'AbortError')) return null;
-    console.warn('[ResourceMedia] KTX2 纹理加载失败，回退至原图:', ktx2Url, error);
+    if (!current() || (error instanceof DOMException && error.name === 'AbortError')) return null;
+    if (parsing) counters.transcodeFailed++;
+    console.warn('[ResourceMedia] KTX2 纹理加载失败，回退至原图:', source, error);
     return null;
+  } finally {
+    if (!hit) counters.fallbacks++;
   }
 }
 

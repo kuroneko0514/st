@@ -30,7 +30,7 @@
         :aria-label="`${side ? '对方' : '我方'} LP ${state?.lp[playerAt(side)] ?? 8000}`"
       >
         <div class="source-avatar" :style="nodeStyle(`OcgCoreUI/Root/LP${side}/AvatarPlayer${side}`)">
-          <SourceAvatar :frame="avatarFrame" :active="isUiActive" :snapshot="quality === 'performance'"
+          <SourceAvatar :frame="avatarFrame" :active="isUiActive" :plain="quality === 'potato'" :snapshot="quality === 'performance' || quality === 'low'"
             :fps="quality === 'balanced' ? 15 : 0" />
         </div>
         <div class="source-name" :style="nodeStyle(`OcgCoreUI/Root/LP${side}/NameBase`)">
@@ -419,7 +419,7 @@
       </div>
     </aside>
     <SourceDuelLogPanel :entries="sourceLog.entries" :viewer="viewer ?? 0" :unit="unit"
-      :showing="showLog" :mobile="compactLog" :avatar-frame="avatarFrame" @inspect="inspectLog" @close="hideLog"
+      :showing="showLog" :plain-avatar="quality === 'potato'" :mobile="compactLog" :avatar-frame="avatarFrame" @inspect="inspectLog" @close="hideLog"
       @select-sound="fieldSoundPlayer.playSound('SE_DUEL_SELECT')" />
 
     <div v-if="showSetup || !connected" class="source-modal" role="dialog" aria-label="决斗准备">
@@ -826,7 +826,7 @@ interface Layout {
 }
 const props = defineProps<{
   active?: boolean;
-  quality?: 'high' | 'balanced' | 'performance';
+  quality?: 'high' | 'balanced' | 'performance' | 'low' | 'potato';
   lifePreviewStop?: number;
   phaseReady?: boolean;
   hoveredZone?: string | null;

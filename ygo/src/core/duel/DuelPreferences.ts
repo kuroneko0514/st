@@ -14,7 +14,7 @@ export const DUEL_BGM_SETTINGS_KEY = 'mdpro3-bgm-settings';
 export const DUEL_BGM_SETTINGS_EVENT = 'mdpro3-duel:bgm-settings-changed';
 export const CUSTOM_DUEL_DECK = '__custom__';
 
-export type RenderQualityPreset = 'high' | 'balanced' | 'performance';
+export type RenderQualityPreset = 'high' | 'balanced' | 'performance' | 'low' | 'potato';
 export type TextureResolutionMode = 'full' | 'half';
 export type FpsCap = 0 | 30 | 60;
 export type PostReportWindowAction = 'ask' | 'standby' | 'close';
@@ -51,12 +51,12 @@ export function presetPerformanceSettings(
   preset: RenderQualityPreset,
   mobile = isMobileUserAgent(),
 ): DuelPerformanceSettings {
-  if (preset === 'performance') {
+  if (preset === 'performance' || preset === 'low' || preset === 'potato') {
     return {
-      quality: 'performance',
+      quality: preset,
       renderScale: 0.5,
       maxFps: 30,
-      antialias: !mobile,
+      antialias: preset === 'performance' && !mobile,
       textureResolution: 'half',
       preferKtx2: true,
       cutinEnabled: false,
@@ -104,7 +104,7 @@ export function resolveEffectivePerformanceSettings(
   saved: DuelPerformanceSettings, params: URLSearchParams, mobile = isMobileUserAgent(),
 ) {
   const quality = params.get('quality');
-  const current = (quality === 'high' || quality === 'balanced' || quality === 'performance') && quality !== saved.quality
+  const current = (quality === 'high' || quality === 'balanced' || quality === 'performance' || quality === 'low' || quality === 'potato') && quality !== saved.quality
     ? devicePerformanceSettings(quality, mobile) : saved;
   const flag = (key: string, fallback: boolean) =>
     params.get(key) === '0' ? false : params.get(key) === '1' ? true : fallback;
@@ -124,17 +124,18 @@ export function resolveEffectivePerformanceSettings(
     cardEffectsEnabled: flag('cardEffects', current.cardEffectsEnabled),
     summonEffectsEnabled: flag('summonEffects', current.summonEffectsEnabled),
   };
-  const cardScale: 0.5 | 1 = card === 'half' || (card !== 'full' && settings.quality === 'performance') ? 0.5 : 1;
+  const cardScale: 0.25 | 0.5 | 1 = card === 'full' ? 1 : card === 'half' ? 0.5
+    : settings.quality === 'potato' ? 0.25 : settings.quality === 'low' || settings.quality === 'performance' ? 0.5 : 1;
   return { ...settings, cardScale, drs: flag('drs', settings.quality !== 'high' || (mobile && settings.renderScale < 1)) };
 }
 
 export function readDuelPerformanceSettings(mobile = isMobileUserAgent()): DuelPerformanceSettings {
   const stored = readDuelPreference(DUEL_PERFORMANCE_KEY);
-  const quality = z.enum(['high', 'balanced', 'performance']).catch(mobile ? 'balanced' : 'high')
+  const quality = z.enum(['high', 'balanced', 'performance', 'low', 'potato']).catch(mobile ? 'balanced' : 'high')
     .parse(stored && typeof stored === 'object' && 'quality' in stored ? stored.quality : undefined);
   const defaults = devicePerformanceSettings(quality, mobile);
   const schema = z.object({
-    quality: z.enum(['high', 'balanced', 'performance']).catch(defaults.quality),
+    quality: z.enum(['high', 'balanced', 'performance', 'low', 'potato']).catch(defaults.quality),
     renderScale: z.number().min(0.5).max(1).catch(defaults.renderScale),
     maxFps: z.union([z.literal(0), z.literal(30), z.literal(60)]).catch(defaults.maxFps),
     antialias: z.boolean().catch(defaults.antialias),
@@ -248,4 +249,21 @@ const appearanceSchema = z.object({
 export function readFieldAppearance() {
   const result = appearanceSchema.safeParse(readDuelPreference(FIELD_APPEARANCE_KEY));
   return result.success ? result.data : appearanceSchema.parse({});
+}
+
+export const MATE_KEY = 'mdpro3-mate-appearance';
+export const PROTECTOR_KEY = 'mdpro3-protector-appearance';
+export function readAccessories() {
+  const choices = readDuelPreference(MATE_KEY), backs = readDuelPreference(PROTECTOR_KEY);
+  return [0, 1].map(side => ({
+    mate: Array.isArray(choices) && Number.isSafeInteger(choices[side]?.mate) ? Number(choices[side].mate) : 1000001,
+    stand: Array.isArray(choices) && Number.isSafeInteger(choices[side]?.stand) ? Number(choices[side].stand) : 1110001,
+    protector: Array.isArray(backs) && Number.isSafeInteger(backs[side]) ? Number(backs[side]) : 1070001,
+  }));
+}
+export function saveAccessory(side: 0 | 1, kind: 'mate' | 'stand' | 'protector', id: number) {
+  const saved = readAccessories();
+  saved[side][kind] = id;
+  if (kind === 'protector') saveDuelPreference(PROTECTOR_KEY, saved.map(x => x.protector));
+  else saveDuelPreference(MATE_KEY, saved.map(({ mate, stand }) => ({ mate, stand })));
 }

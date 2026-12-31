@@ -187,6 +187,8 @@ const maxInstanceCapacity = 65536;
 const particleBudgets = {
   high: { rate: 1, burst: 1, cap: maxInstanceCapacity, prewarm: 300 },
   balanced: { rate: 0.75, burst: 0.75, cap: 256, prewarm: 90 },
+  low: { rate: 0.15, burst: 0.15, cap: 48, prewarm: 10 },
+  potato: { rate: 0, burst: 0, cap: 0, prewarm: 0 },
   performance: { rate: 0.4, burst: 0.5, cap: 96, prewarm: 30 },
 };
 let particleBudget = particleBudgets.high;
@@ -549,7 +551,7 @@ export class SourceParticles {
    * This is not a claim about Unity's internal simulation tick or random seed. */
   prewarm(camera: THREE.Camera): void {
     const config = this.source.config;
-    if (this.disposed || !config.prewarm || !config.looping) return;
+    if (this.disposed || !config.prewarm || !config.looping || !this.particleLimit) return;
     const duration = config.lengthInSec,
       speed = config.simulationSpeed;
     if (!Number.isFinite(duration) || duration <= 0 || duration > 5 || !Number.isFinite(speed) || speed <= 0)
@@ -577,7 +579,7 @@ export class SourceParticles {
     this.stableRandom = this.center = this.velocityStream = undefined;
     this.custom.length = 0;
   }
-  private allocate(maximum = this.particleLimit) {
+  private allocate(maximum = Math.min(this.particleLimit, Math.max(16, 2 ** Math.ceil(Math.log2(this.particles.length))))) {
     if (this.mesh) {
       if (this.mesh.instanceMatrix.count >= maximum) return;
       this.releaseMesh();

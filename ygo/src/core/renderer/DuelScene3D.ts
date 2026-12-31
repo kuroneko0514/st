@@ -4,7 +4,7 @@ import { SourceChainSpots, sourceChainSpotTransparentSort } from './SourceChainS
 import { SourceDuelCinematics } from './SourceDuelCinematics';
 import { SourcePhaseButton } from './SourcePhaseButton';
 import { DuelFrameProfile } from './DuelFrameProfile';
-import { restoreResourceTextures, setTextureResolutionScale } from '../resources/ResourceMedia';
+import { inspectKtx2, restoreResourceTextures, setTextureResolutionScale } from '../resources/ResourceMedia';
 import { disposeKtx2Support, initKtx2Support, setPreferKtx2 } from '../resources/Ktx2TextureSupport';
 import {
   type DuelPerformanceSettings,
@@ -104,9 +104,11 @@ export class DuelScene3D {
   }
   private cutinWarmTarget = new THREE.WebGLRenderTarget(1, 1);
   private completedRender: Record<string, number> = {};
+  inspect() { return this.inspectPerformance(); }
   inspectPerformance() {
     return {
       ...this.frameProfile.inspect(),
+      ktx2: inspectKtx2?.(),
       gpu: this.gpuProfile?.inspect(),
       contextLost: this.contextLost, recovering: this.recovering, recoveryError: this.recoveryError,
       faulted: this.faulted, suspended: this.suspended,
@@ -116,7 +118,7 @@ export class DuelScene3D {
       memory: { ...this.renderer.info.memory },
       pixelRatio: this.renderer.getPixelRatio(),
       drawingBuffer: [this.renderer.domElement.width, this.renderer.domElement.height],
-      quality: this.renderQuality,
+      quality: this.renderQuality, thinking: this.thinking,
       autoReliefLevel: this.autoReliefLevel,
       weakGpu: this.weakGpu,
       liveAntialias: this.liveAntialias,
@@ -274,6 +276,7 @@ export class DuelScene3D {
   private readonly sceneReflection = new SourceSceneReflection();
   private sourceDepthMaterial = new THREE.MeshDepthMaterial();
   private sourceClock = 0;
+  private fieldClock = 0;
   private sourceViewport = new THREE.Vector2();
   private sourceViewProjection = new THREE.Matrix4();
   private graveMainLight!: THREE.DirectionalLight;
@@ -474,7 +477,7 @@ export class DuelScene3D {
     this.commitViewport(w, h);
     this.prepareSourceShaders(0, true);
     const gpuSkinning = new URLSearchParams(window.location.search).get('skinning') !== 'cpu';
-    this.peripherals = new SourceDuelPeripherals(this.boardGroup, () => this.graveInputs(), new SourcePeripheralLibrary(this.sceneReflection, undefined, undefined, gpuSkinning));
+    this.peripherals = new SourceDuelPeripherals(this.boardGroup, () => this.graveInputs(), new SourcePeripheralLibrary(this.sceneReflection, undefined, undefined, gpuSkinning), effective.matesEnabled);
     this.syncPeripheralThrottle();
     this.peripherals.currentViewer = () => this.cinematics.tossViewer;
     this.peripherals.prepareAppearance = (libraries, objects) => this.withContext(async () => {
@@ -757,7 +760,7 @@ export class DuelScene3D {
 
   private syncPeripheralThrottle(): void {
     const interval =
-      this.renderQuality === 'performance' || this.autoReliefLevel >= 2
+      (this.renderQuality !== 'high' && this.renderQuality !== 'balanced') || this.autoReliefLevel >= 2
         ? 3
         : this.renderQuality === 'balanced' || this.autoReliefLevel >= 1 || this.weakGpu
           ? 2
@@ -775,14 +778,23 @@ export class DuelScene3D {
 
   private constrainOffscreenPasses() {
     const preset = this.renderQuality, level = this.autoReliefLevel;
-    const presetScale = preset === 'performance' ? 0.25 : preset === 'balanced' ? 0.35 : 0.5;
-    const presetInterval = preset === 'performance' ? 12 : preset === 'balanced' ? 6 : 1;
+    const economy = preset !== 'high' && preset !== 'balanced';
+    const presetScale = economy ? 0.25 : preset === 'balanced' ? 0.35 : 0.5;
+    const presetInterval = economy ? 12 : preset === 'balanced' ? 6 : 1;
     this.depthScale = Math.min(presetScale, level >= 2 ? 0.25 : level >= 1 ? 0.35 : 0.5);
     this.offscreenPassInterval = Math.max(presetInterval, level >= 2 ? 12 : level >= 1 ? 6 : 1);
   }
 
   public setRenderQuality(preset: RenderQualityPreset): void {
     this.renderQuality = preset;
+    this.wake();
+    this.environmentElapsed = 0;
+    if (preset === 'potato') {
+      this.sourceDepthTarget?.dispose();
+      this.sourceDepthTarget = undefined;
+      this.sourceOpaqueTarget?.dispose();
+      this.sourceOpaqueTarget = undefined;
+    }
     this.applyPixelRatioBounds(this.loopStarted);
     if (this.loopStarted) this.lastRenderedAt = 0;
     const relief = this.autoReliefLevel;
@@ -840,6 +852,8 @@ export class DuelScene3D {
     }
     const scaledMax = Math.max(0.5, Math.min(nativeDpr, presetMaxDpr, reliefCap) * this.renderScale);
     this.drsMaxDpr = Math.abs(scaledMax - nativeDpr) < 0.001 ? nativeDpr : Math.round(scaledMax * 100) / 100;
+    if (this.renderQuality === 'potato' || this.renderQuality === 'low')
+      this.drsMaxDpr = Math.min(this.drsMaxDpr, (this.renderQuality === 'potato' ? 384 : 540) / cssH);
     if (this.renderQuality === 'high') {
       const sharpFloor =
         this.renderScale >= 1
@@ -923,7 +937,7 @@ export class DuelScene3D {
     setTextureResolutionScale(effective.textureResolution === 'half' ? 0.5 : 1);
     if (nativeCardFaces.getResolutionScale() !== effective.cardScale) {
       if (effective.cardScale === 1) nativeCardFaces.setResolutionScale(1);
-      else nativeCardFaces.setResolutionScale(0.5);
+      else nativeCardFaces.setResolutionScale(effective.cardScale);
       this.cinematics.resetFaceCache();
       this.cardModels.refreshFaces();
     }
@@ -1014,7 +1028,7 @@ export class DuelScene3D {
     }
   }
 
-  public getRenderQuality(): 'high' | 'balanced' | 'performance' {
+  public getRenderQuality(): 'high' | 'balanced' | 'performance' | 'low' | 'potato' {
     return this.renderQuality;
   }
 
@@ -1180,7 +1194,7 @@ export class DuelScene3D {
     if (this.cachedInputs) return this.cachedInputs;
     this.renderer.getDrawingBufferSize(this.sourceViewport);
     const halfOpaque = this.renderQuality !== 'high' || this.autoReliefLevel >= 1;
-    const opaque = this.ensureSourceOpaqueTarget(
+    const opaque = this.renderQuality === 'potato' ? this.ensureSourceOpaqueTarget(1, 1) : this.ensureSourceOpaqueTarget(
       halfOpaque ? Math.max(1, Math.ceil(this.sourceViewport.x * this.depthScale)) : this.sourceViewport.x,
       halfOpaque ? Math.max(1, Math.ceil(this.sourceViewport.y * this.depthScale)) : this.sourceViewport.y,
     );
@@ -1631,6 +1645,7 @@ export class DuelScene3D {
    * 触发受击或破坏震屏 (1:1 挂接至真实战斗受击事件)
    */
   public shakeCamera(heavy = false): void {
+    this.wake();
     this.cameraManager.shake(heavy);
   }
 
@@ -1638,6 +1653,7 @@ export class DuelScene3D {
    * 触发攻击突进冲击镜头 (对齐 MDPro3.DuelMessage.cs: 冲刺 Z=-32 + 命中重击震屏 + 弹回)
    */
   public playAttackSurge(onHit?: () => void): void {
+    this.wake();
     this.cameraManager.playAttackSurge(onHit);
   }
 
@@ -1645,6 +1661,7 @@ export class DuelScene3D {
    * 触发卡片/墓地/卡组近景聚焦镜头 (对齐 MDPro3.DuelMessage.cs: 我方推进 Z=-40, 对方推进 Z=-31)
    */
   public playConfirmFocus(side: 'near' | 'far'): void {
+    this.wake();
     this.cameraManager.playConfirmFocus(side);
   }
 
@@ -1652,6 +1669,7 @@ export class DuelScene3D {
    * 触发决斗开场运镜 (对齐 YgomGame.Duel.DuelStartCamera.cs)
    */
   public playDuelStartIntro(onFinish?: () => void): void {
+    this.wake();
     this.cameraManager.playDuelStartIntro(onFinish);
   }
 
@@ -1659,10 +1677,12 @@ export class DuelScene3D {
    * 重置镜头回默认 70 度 3D 视角
    */
   public resetCamera(): void {
+    this.wake();
     this.cameraManager.resetToDefault(false);
   }
 
   public toggleViewMode(): string {
+    this.wake();
     return this.cameraManager.toggleViewMode();
   }
 
@@ -1883,6 +1903,9 @@ export class DuelScene3D {
       }
     };
 
+    const wake = () => this.wake();
+    const inputs = ['pointermove', 'pointerdown', 'pointerup', 'click', 'touchstart', 'wheel', 'keydown'];
+    for (const name of inputs) window.addEventListener(name, wake, { capture: true, passive: true });
     el.addEventListener('pointermove', onPointerMove);
     el.addEventListener('pointerdown', onPointerMove);
     el.addEventListener('pointerup', onPointerMove);
@@ -1895,6 +1918,7 @@ export class DuelScene3D {
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('message', onHostMessage);
     this.eventCleanup = () => {
+      for (const name of inputs) window.removeEventListener(name, wake, true);
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerdown', onPointerMove);
       el.removeEventListener('pointerup', onPointerMove);
@@ -2005,7 +2029,7 @@ export class DuelScene3D {
       needsDepth ||= !!material.userData.requiresSceneDepth;
       needsOpaque ||= !!material.userData.requiresSceneColor;
       needsNativeScene ||= !!material.userData.nativeSceneBindings?.length;
-      material.uniforms.sourceTime.value = this.sourceClock;
+      material.uniforms.sourceTime.value = this.fieldClock;
       material.uniforms.sourceScreen.value.copy(this.sourceViewport);
       material.uniforms.sourceViewProjection.value.copy(this.sourceViewProjection);
       material.uniforms.sourceZBuffer.value.set(1 - far / near, far / near, (1 - far / near) / far, 1 / near);
@@ -2034,7 +2058,7 @@ export class DuelScene3D {
       depthTargetReady &&
       (!needsOpaque || Boolean(this.sourceOpaqueTarget)) &&
       (this.offscreenFrameCounter++ % this.offscreenPassInterval !== 0);
-    const capture = (needsDepth || needsOpaque) && !canReuseOffscreen;
+    const capture = this.renderQuality !== 'potato' && (needsDepth || needsOpaque) && !canReuseOffscreen;
     if (capture) {
       if (!this.sourceDepthTarget) {
         this.sourceDepthTarget = new THREE.WebGLRenderTarget(depthWidth, depthHeight);
@@ -2171,6 +2195,7 @@ export class DuelScene3D {
     event.preventDefault();
     if (this.disposed || this.recoveryError) return;
     this.contextGeneration++;
+    disposeKtx2Support?.(this.renderer);
     this.reflectedCutinPrograms = new WeakSet();
     if (this.contextBarrier && this.contextLost !== false) return;
     this.contextLost = true;
@@ -2292,10 +2317,41 @@ export class DuelScene3D {
     this.startLoop();
   }
 
+  private lastActivity = 0;
+  private environmentElapsed = 0;
+  private idlePosition = new THREE.Vector3();
+  private idleRotation = new THREE.Quaternion();
+  private idleFov = 0;
+  private thinking = false;
+  public presentationActive?: () => boolean;
+  public wake(now = performance.now()) {
+    this.lastActivity = now;
+    if (this.thinking) this.lastRenderedAt = 0;
+    this.thinking = false;
+  }
+  private thinkingCap(now: number) {
+    const cap = this.renderQuality === 'performance' ? 20 : this.renderQuality === 'low' ? 12
+      : this.renderQuality === 'potato' ? 8 : 0;
+    if (!cap) return 0;
+    const camera = this.camera;
+    const changed = this.idleFov !== camera.fov || !this.idlePosition.equals(camera.position)
+      || !this.idleRotation.equals(camera.quaternion);
+    if (changed) {
+      this.idlePosition.copy(camera.position);
+      this.idleRotation.copy(camera.quaternion);
+      this.idleFov = camera.fov;
+    }
+    if (changed || this.presentationActive?.() || this.cardModels.animating || this.cinematics.animating ||
+        (!this.nativePresentation && !this.messages.isPaused)) this.wake(now);
+    this.thinking = now - this.lastActivity >= 1200;
+    return this.thinking ? cap : 0;
+  }
+
   private startLoop(): void {
     if (this.suspended || this.animationFrameId !== null || this.disposed || this.faulted) return;
     this.loopStarted = true;
     this.lastTime = performance.now();
+    this.wake(this.lastTime);
 
     const loop = (currentTime: number) => {
       if (this.disposed || this.suspended || this.faulted) return;
@@ -2324,6 +2380,11 @@ export class DuelScene3D {
         this.drsLastAdjustAt = currentTime;
       }
       const hasPendingSurface = this.pendingResize !== null || this.pendingPixelRatio !== null;
+      const idleCap = this.thinkingCap(currentTime);
+      if (idleCap && !hasPendingSurface && this.lastRenderedAt && currentTime - this.lastRenderedAt < 1000 / idleCap - 1.5) {
+        this.animationFrameId = requestAnimationFrame(loop);
+        return;
+      }
       if (!hasPendingSurface && this.maxFps > 0 && this.lastRenderedAt > 0) {
         // Leave 1.5ms jitter tolerance so 30 FPS on a 60 Hz display never slips to 20 FPS.
         const minInterval = (1000 / this.maxFps) - 1.5;
@@ -2358,7 +2419,14 @@ export class DuelScene3D {
       const speed = this.nativePresentation ? this.duelSpeed : this.playbackSpeed;
       const frame = sourceDuelFrame(unscaledDelta, this.presentationPaused ? 1 : this.timeScale, speed);
       const delta = this.presentationPaused ? 0 : frame.delta;
-      const fieldDelta = frame.backgroundDelta;
+      const staticField = this.renderQuality === 'potato';
+      const lowField = this.renderQuality === 'low';
+      if (!staticField) this.environmentElapsed += frame.backgroundDelta;
+      const fieldDelta = lowField && this.environmentElapsed < 1 / 12 ? 0 : this.environmentElapsed;
+      if (fieldDelta) {
+        this.environmentElapsed = 0;
+        this.fieldClock = this.sourceClock + delta;
+      }
       this.lastTime = currentTime;
       fieldSoundPlayer?.advanceDuelClock?.(delta);
       this.updateBulletTime(delta);
@@ -2380,11 +2448,11 @@ export class DuelScene3D {
       });
 
       // 更新材质自身声明的动态效果
-      this.updateDynamicMaterials(fieldDelta);
-      if (this.nearFieldGroup) this.fieldModelLoader.updateOriginal(this.nearFieldGroup, fieldDelta, this.camera);
-      if (this.farFieldGroup) {
-        const farInterval =
-          this.renderQuality === 'performance' || this.autoReliefLevel >= 2
+      if (fieldDelta) this.updateDynamicMaterials(fieldDelta);
+      if (fieldDelta && this.nearFieldGroup) this.fieldModelLoader.updateOriginal(this.nearFieldGroup, fieldDelta, this.camera);
+      if (fieldDelta && this.farFieldGroup) {
+        const farInterval = lowField ? 1 :
+          (this.renderQuality !== 'high' && this.renderQuality !== 'balanced') || this.autoReliefLevel >= 2
             ? 3
             : this.renderQuality === 'balanced' || this.autoReliefLevel >= 1 || this.weakGpu
               ? 2
@@ -2403,6 +2471,7 @@ export class DuelScene3D {
       }
       this.peripherals.update(delta, unscaledDelta, this.camera, fieldDelta);
       this.frameProfile.phase('fields');
+      let graveDelta = fieldDelta;
       const simulate = (step: number) => {
         if (this.nativePresentation && !this.presentationPaused) this.onPresentationStep?.(step);
         this.frameProfile.phase('playback');
@@ -2418,11 +2487,12 @@ export class DuelScene3D {
         this.interactions.update(backgroundStep, this.camera);
         this.confirmations.update(step, this.camera);
         this.frameProfile.phase('effects');
-        if (this.graveSlots.current('near') || this.graveSlots.current('far')) {
+        if (!staticField && (!lowField || graveDelta) && (this.graveSlots.current('near') || this.graveSlots.current('far'))) {
           const inputs = this.graveInputs();
-          this.graveSlots.current('near')?.update(inputs, step, this.camera, backgroundStep);
-          this.graveSlots.current('far')?.update(inputs, step, this.camera, backgroundStep);
+          this.graveSlots.current('near')?.update(inputs, lowField ? graveDelta * speed : step, this.camera, lowField ? graveDelta : backgroundStep);
+          this.graveSlots.current('far')?.update(inputs, lowField ? graveDelta * speed : step, this.camera, lowField ? graveDelta : backgroundStep);
         }
+        graveDelta = 0;
         this.frameProfile.phase('graves');
       };
       // Do not consume a replay while its actual card geometry is loading.
@@ -2441,7 +2511,7 @@ export class DuelScene3D {
       this.completedRender = { ...this.renderer.info.render };
       this.frameProfile.phase('cinematicsRender');
       this.frameProfile.end(frameMs, this.renderer.info.programs?.length ?? 0);
-      this.updateDynamicResolution(frameMs, currentTime);
+      if (!idleCap) this.updateDynamicResolution(frameMs, currentTime);
       if (this.suspended) return;
       if (!this.disposed) this.animationFrameId = requestAnimationFrame(loop);
     };
@@ -2515,7 +2585,7 @@ export class DuelScene3D {
       this.zoneIntensityAttr = undefined;
       for (const mesh of this.zoneMeshes.values()) mesh.geometry.dispose();
       for (const material of this.zoneMaterials.values()) material.dispose();
-      disposeKtx2Support();
+      disposeKtx2Support(this.renderer);
       this.renderer.dispose();
       for (const mesh of this.fieldPickTargets) {
         mesh.geometry.dispose();

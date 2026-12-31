@@ -6,8 +6,8 @@
       <div ref="viewport" class="source-log-viewport" @scroll="refresh" @wheel.passive="tween?.kill()" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="cancelDrag" @lostpointercapture="cancelDrag" @click.capture="captureClick">
         <div :style="{ height: `${layout.height * rowScale}px`, position: 'relative' }">
           <div class="source-log-content" :style="{ width: `${rowWidth}px`, transform: `scale(${rowScale})` }">
-            <div v-for="item in layout.items" :key="viewer + '/' + item.key" class="source-log-slot" :style="{ top: `${item.top}px`, height: `${item.height}px` }">
-              <SourceDuelLogRow v-if="visible(item)" :row="item.row" :index="item.index" :viewer="viewer" :avatar-frame="avatarFrame"
+            <div v-for="item in visibleItems" :key="viewer + '/' + item.key" class="source-log-slot" :style="{ top: `${item.top}px`, height: `${item.height}px` }">
+              <SourceDuelLogRow :row="item.row" :index="item.index" :viewer="viewer" :plain-avatar="plainAvatar" :avatar-frame="avatarFrame"
                 @inspect="emit('inspect', $event)" @select-sound="emit('selectSound')" />
             </div>
           </div>
@@ -26,7 +26,7 @@ import SourceDuelLogRow from './SourceDuelLogRow.vue';
 import type { SourceDuelLogEntry } from '../core/duel/SourceDuelLog';
 import { sourceDuelLogPresentation, type SourceDuelLogPresentationRow } from '../core/duel/SourceDuelLogPresentation';
 import type { SourceDuelLogInspectRequest } from '../core/duel/SourceDuelLogInteraction';
-const props = withDefaults(defineProps<{ entries: SourceDuelLogEntry[]; viewer: number; unit: number; showing: boolean; avatarFrame?: string; mobile?: boolean }>(), { mobile: false });
+const props = withDefaults(defineProps<{ entries: SourceDuelLogEntry[]; viewer: number; unit: number; showing: boolean; plainAvatar?: boolean; avatarFrame?: string; mobile?: boolean }>(), { mobile: false });
 const emit = defineEmits<{ inspect: [request: SourceDuelLogInspectRequest]; selectSound: []; close: [] }>();
 const viewport = ref<HTMLElement>(), scrollTop = ref(0), viewportHeight = ref(0), dragged = ref(false);
 let observer: ResizeObserver | undefined, tween: gsap.core.Tween | undefined;
@@ -62,10 +62,21 @@ function refresh() {
   scrollTop.value = viewport.value.scrollTop; viewportHeight.value = viewport.value.clientHeight;
   dragged.value = maxScroll.value > 0 && (maxScroll.value - scrollTop.value) / maxScroll.value > .02;
 }
-function visible(item: { top: number; height: number }) {
-  return props.showing && item.top * rowScale.value < scrollTop.value + viewportHeight.value
-    && (item.top + item.height) * rowScale.value > scrollTop.value;
-}
+const visibleItems = computed(() => {
+  if (!props.showing) return [];
+  const items = layout.value.items;
+  const start = scrollTop.value / rowScale.value - 180;
+  const end = (scrollTop.value + viewportHeight.value) / rowScale.value + 180;
+  let lo = 0, hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (items[mid].top + items[mid].height <= start) lo = mid + 1;
+    else hi = mid;
+  }
+  hi = lo;
+  while (hi < items.length && items[hi].top < end) hi++;
+  return items.slice(lo, hi);
+});
 async function snapToLatest(animate = false) {
   await nextTick();
   if (!viewport.value || !props.showing) return;

@@ -13,7 +13,7 @@
       <SourceDuelLogCard class="source-log-attack-defender" :card="entry.defender" :rotation="entry.defenderRotation"
         :cover="entry.defenderCover" @inspect="emit('inspect', $event)" @select-sound="emit('selectSound')" />
     </template>
-    <SourceAvatar v-else snapshot class="source-log-attack-avatar" :frame="avatarFrame" :data-player="entry.targetPlayer" />
+    <SourceAvatar v-else snapshot :plain="plainAvatar" class="source-log-attack-avatar" :frame="avatarFrame" :data-player="entry.targetPlayer" />
   </div>
 </template>
 <script setup lang="ts">
@@ -23,7 +23,7 @@ import SourceDuelLogText from './SourceDuelLogText.vue';
 import SourceAvatar from './SourceAvatar.vue';
 import type { SourceLogAttackDeclarationEntry } from '../core/duel/SourceDuelLogAttacks';
 import type { SourceDuelLogInspectRequest } from '../core/duel/SourceDuelLogInteraction';
-defineProps<{ entry: SourceLogAttackDeclarationEntry; viewer: number; avatarFrame?: string }>();
+defineProps<{ entry: SourceLogAttackDeclarationEntry; viewer: number; plainAvatar?: boolean; avatarFrame?: string }>();
 const emit = defineEmits<{ inspect: [request: SourceDuelLogInspectRequest]; selectSound: [] }>();
 </script>
 <style scoped>

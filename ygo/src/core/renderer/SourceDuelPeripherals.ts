@@ -345,6 +345,16 @@ export class SourceDuelPeripherals {
     const next = Boolean(enabled);
     if (next === this.matesEnabled) return;
     this.matesEnabled = next;
+    for (const side of [0, 1] as const) {
+      const id = this.choices[side].mate;
+      if (!next) {
+        // Detach and release forked geometry, shaders, forms, effects and colliders.
+        void this.replace(side, 'mate', id).catch(error => console.warn('[Mate] 释放失败', error));
+      } else if (id) {
+        const model = mateCatalog.mates.find(m => m.id === id)?.prefabs.model;
+        if (model) void this.replace(side, 'mate', id, model).catch(error => console.warn('[Mate] 加载失败', error));
+      }
+    }
     this.applyMateVisibility();
   }
 
@@ -397,7 +407,9 @@ export class SourceDuelPeripherals {
   private clock = 0;
   private mateTapTime = [-1, -1];
   private randomDelay = [20 + Math.random() * 50, 20 + Math.random() * 50];
-  constructor(private parent: THREE.Object3D, private inputs: () => SourceGraveSceneInputs, readonly library = new SourcePeripheralLibrary()) {
+  constructor(private parent: THREE.Object3D, private inputs: () => SourceGraveSceneInputs, readonly library = new SourcePeripheralLibrary(), enabled = true) {
+    this.matesEnabled = enabled;
+    if (!enabled) this.library.defaultSubset = 'board';
     this.ready = this.library.load().then(() => {
       if (this.disposed) return;
       for (const side of [0, 1] as const) {
@@ -406,10 +418,12 @@ export class SourceDuelPeripherals {
         this.parent.add(guide.view.group); guide.trigger('Out');
         guide.view.node('PlayableGuide_c001_Luminous').position.y = .11;
         this.stands[side] = new PeripheralView('AvatarStand_002_' + tail, this.library, this.inputs());
-        this.mates[side] = new PeripheralView('M09755_Model', this.library, this.inputs());
-        this.createCollider(side);
+        if (enabled && this.matesEnabled && !this.requests[side].mate) {
+          this.mates[side] = new PeripheralView('M09755_Model', this.library, this.inputs());
+          this.createCollider(side);
+        }
         this.attach(side);
-        this.stands[side]!.trigger('StartToPhase1'); if (this.matesEnabled) this.mates[side]!.playMate('Entry');
+        this.stands[side]!.trigger('StartToPhase1'); if (this.matesEnabled) this.mates[side]?.playMate('Entry');
       }
       this.applyMateVisibility();
       if (this.guideDesired !== undefined) this.setPlayableGuide(this.guideDesired);
@@ -457,16 +471,25 @@ export class SourceDuelPeripherals {
   async replace(side: Side, kind: 'mate' | 'stand', id: number, model?: string): Promise<boolean> {
     const request = ++this.requests[side][kind];
     await this.ready;
+    if (this.disposed || request !== this.requests[side][kind]) return false;
+    const deferred = kind === 'mate' && !this.matesEnabled;
     let next: PeripheralView | undefined;
     let release: (() => void) | undefined;
     const forms = new Map<number, PeripheralView>(), effects = new Map<string, SourcePeripheralLibrary>();
-    const rule = kind === 'mate' ? premiumMateRule(id) : undefined;
-    if (id) {
+    const rule = kind === 'mate' && !deferred ? premiumMateRule(id) : undefined;
+    if (id && !deferred) {
       try {
         for (const formId of rule ? premiumMateIds(rule) : [id]) {
           const name = rule ? mateCatalog.mates.find(m => m.id === formId)!.prefabs.model! : model!;
           const library = this.library.fork(name);
-          try { await library.load(); const view = new PeripheralView(name, library, this.inputs(), true); view.mateId = formId; forms.set(formId, view); }
+          try {
+            await library.load();
+            if (this.disposed || request !== this.requests[side][kind]) {
+              library.dispose();
+              forms.forEach(view => view.dispose());
+              return false;
+            }
+            const view = new PeripheralView(name, library, this.inputs(), true); view.mateId = formId; forms.set(formId, view); }
           catch (error) { library.dispose(); throw error; }
         }
         next = forms.get(rule?.baseId ?? id)!;
@@ -639,7 +662,7 @@ export class SourceDuelPeripherals {
           else this.mates[side]?.update(d, camera, inputs, bg);
         }
       }
-      if (side === 0 || stepFar) {
+      if (backgroundDelta > 0 && (side === 0 || stepFar)) {
         const d = side === 0 ? delta : farDelta;
         const bg = side === 0 ? backgroundDelta : farBgDelta;
         this.stands[side]?.update(d, camera, inputs, bg);

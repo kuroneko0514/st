@@ -66,6 +66,7 @@ export class SourceSpecialFinalAttack {
   private inputs() {
     return restoredCinematicInputs(this.sceneInputs());
   }
+  get animating() { return !!this.active; }
   get requiresSceneDepth() { return !!this.active && this.views(this.active).some(v => v.requiresSceneDepth); }
   private views(a: Attack) { return [a.cardSet, a.screen, a.hit, a.beam, ...(a.targetPoint ? [a.targetPoint] : [])]; }
   play(family: Family, card: NativeCard, origin: THREE.Vector3, target: THREE.Vector3, face?: THREE.Texture, back?: THREE.Material | THREE.Material[]) {

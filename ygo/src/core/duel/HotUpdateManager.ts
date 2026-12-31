@@ -331,6 +331,41 @@ let activePresets: readonly PilotPresetEntry[] = BUILTIN_PRESETS;
 let activeManifest: HotUpdateManifest | null = null;
 let activeBaseUrls: string[] = [];
 const failedWorkerVersions = new Set<string>();
+const workerKey = (version: string, bases: readonly string[]) => JSON.stringify([bases[0], version]);
+const connections = new Set<symbol>();
+type Candidate = { pack: Awaited<ReturnType<typeof prepareManifest>>; bases: string[]; sourceLabel: string };
+let candidate: Candidate | undefined;
+
+// Publication is atomic with the mutable deck matcher and pilot name index.
+// A late check can verify/download a pack, but cannot publish through a connected selector.
+export function freezeHotUpdate() {
+  const owner = Symbol();
+  connections.add(owner);
+  const workerSpec = getActiveHotWorkerSpec();
+  return Object.freeze({
+    manifestVersion: activeManifest?.version ?? 'builtin',
+    workerSpec,
+    pilotCatalog: Object.freeze(PILOT_CATALOG.slice()),
+    deckPresets: Object.freeze(activePresets.slice()),
+    release() { connections.delete(owner); },
+  });
+}
+export function hotWorkerIncompatible(error: unknown) {
+  const { code, message, name } = (error ?? {}) as { code?: string; message?: string; name?: string };
+  if (name === 'AbortError') return false;
+  return code === 'E_PROTOCOL' || (code === 'E_HOT_WORKER' &&
+    /SyntaxError|missing hot duel worker message handler|unlisted hot-update chunk|(?:size|sha-?256|hash) mismatch|does not provide an export/i.test(message ?? ''));
+}
+function publishCandidate() {
+  if (connections.size || !candidate) return;
+  const { pack, bases, sourceLabel } = candidate;
+  candidate = undefined;
+  try {
+    activatePack(pack, bases);
+    saveStoredManifest(pack.manifest, bases, sourceLabel);
+    setStatus({ state: 'updated', version: pack.manifest.version, sourceLabel, error: '' });
+  } catch (error) { console.warn('[HotUpdate] 候选版本无效，保留现有版本', error); }
+}
 let configGeneration = 0;
 let hydration: Promise<HotUpdateStatus> | undefined;
 let sessionSettings: DuelHotUpdateSettings | undefined;
@@ -341,6 +376,7 @@ function settingsForSession() {
 
 function invalidateChecks() {
   configGeneration++;
+  candidate = undefined;
   inflightCheck = null;
   hydration = undefined;
 }
@@ -390,7 +426,7 @@ export function getActivePilotPresets(): readonly PilotPresetEntry[] {
 export function getActiveHotWorkerSpec(): HotWorkerSpec | null {
   const settings = settingsForSession();
   if (!settings.enabled || !activeManifest || !activeBaseUrls.length) return null;
-  if (failedWorkerVersions.has(activeManifest.version)) return null;
+  if (failedWorkerVersions.has(workerKey(activeManifest.version, activeBaseUrls))) return null;
   return {
     version: activeManifest.version,
     baseUrls: [...activeBaseUrls],
@@ -399,10 +435,10 @@ export function getActiveHotWorkerSpec(): HotWorkerSpec | null {
   };
 }
 
-export function markHotWorkerFailed(version: string): void {
+export function markHotWorkerFailed(version: string, bases: readonly string[] = activeBaseUrls): void {
   if (!version) return;
-  failedWorkerVersions.add(version);
-  if (version === activeManifest?.version) resetHotUpdatesToBuiltin();
+  failedWorkerVersions.add(workerKey(version, bases));
+  if (bases[0] === activeBaseUrls[0] && version === activeManifest?.version) resetHotUpdatesToBuiltin();
 }
 
 export function resetHotUpdatesToBuiltin(): void {
@@ -460,7 +496,7 @@ async function prepareManifest(
 
 function activatePack(pack: Awaited<ReturnType<typeof prepareManifest>>, bases: readonly string[]) {
   const { manifest, catalog, decks, presets } = pack;
-  if (failedWorkerVersions.has(manifest.version)) throw Error('Hot worker previously failed');
+  if (failedWorkerVersions.has(workerKey(manifest.version, bases))) throw Error('Hot worker previously failed');
   const previous = { activeManifest, activeBaseUrls, activePresets };
   if (!applyHotDeckLibrary(decks, () => {
     activeManifest = manifest;
@@ -490,10 +526,14 @@ export function hydrateCachedHotUpdate(): Promise<HotUpdateStatus> {
 async function hydrate(generation: number): Promise<HotUpdateStatus> {
   const current = () => generation === configGeneration && settingsForSession().enabled;
   const stored = parseStoredManifest();
-  if (!stored) return getHotUpdateStatus();
+  if (!stored || !resolveHotUpdateBases().includes(stored.baseUrls[0])) return getHotUpdateStatus();
   try {
     const pack = await prepareManifest(stored.manifest, [], await openHotCache(), current);
     if (!current()) return getHotUpdateStatus();
+    if (connections.size) {
+      candidate = { pack, bases: stored.baseUrls, sourceLabel: stored.sourceLabel };
+      return getHotUpdateStatus();
+    }
     activatePack(pack, stored.baseUrls);
     if (!current()) return getHotUpdateStatus();
     return setStatus({
@@ -567,6 +607,11 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
     try {
       const pack = await prepareManifest(fetchedManifest, orderedBases, cache, current, options?.timeoutMs ?? 10_000);
       if (!current()) return getHotUpdateStatus();
+      if (connections.size) {
+        candidate = { pack, bases: orderedBases, sourceLabel };
+        return setStatus({ state: activeManifest ? 'cached' : 'builtin', checkedAt: Date.now(),
+          sourceLabel: sourceLabel + '（新包下次连接生效）', error: '' });
+      }
       activatePack(pack, orderedBases);
       if (!current()) return getHotUpdateStatus();
       saveStoredManifest(fetchedManifest, orderedBases, sourceLabel);
@@ -604,6 +649,13 @@ export async function ensureHotUpdatesReady(options?: { waitMs?: number }): Prom
     resetHotUpdatesToBuiltin();
     return getHotUpdateStatus();
   }
+  if (!connections.size && activeBaseUrls.length && !resolveHotUpdateBases(settings).includes(activeBaseUrls[0])) {
+    // The old custom source is no longer trusted. Retain any verified candidate from the new source.
+    const staged = candidate;
+    resetHotUpdatesToBuiltin();
+    candidate = staged;
+  }
+  publishCandidate();
   await hydrateCachedHotUpdate();
   const waitMs = options?.waitMs ?? (activeManifest ? 400 : 1800);
   const checkPromise = checkAndApplyHotUpdate();
@@ -635,6 +687,7 @@ export function updateHotUpdateSettings(next: DuelHotUpdateSettings): HotUpdateS
 export function _resetHotUpdateManagerForTests(): void {
   sessionSettings = undefined;
   invalidateChecks();
+  connections.clear();
   failedWorkerVersions.clear();
   activeManifest = null;
   activeBaseUrls = [];

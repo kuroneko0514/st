@@ -79,7 +79,7 @@ export class NativeFieldBridge {
             this.previous.phase = parseInt(event.raw.slice(2, 4), 16) | parseInt(event.raw.slice(4, 6), 16) << 8;
           // Histories used by logs and card identity must be the same ordered prefix
           // as the final snapshot, including shuffles and silent source messages.
-          this.previous.fieldEvents = [...(this.previous.fieldEvents ?? []), event];
+          (this.previous.fieldEvents ??= []).push(event);
           this.previous.messageCount = event.index + 1;
           if (this.previous.sourceEventViewer !== undefined) {
             this.previous.coreMessageCount = (event.coreIndex ?? event.index) + 1;
@@ -100,13 +100,23 @@ export class NativeFieldBridge {
               else if (cleanup) applyPlan(cleanup);
             }
           }
-          this.onFrame?.({ ...this.previous, lp: [...this.lp], prompt: null, lifeChange });
+          this.publishFrame(lifeChange);
         }
         return delay;
       };
     if (cards.beginMove) this.playback = new NativeDuelPlayback(cards as DuelCardAPI,
       (event, next) => event.opcode === 5 ? this.onEvent?.(event, next) : present(event, next),
       (event, applyPlan) => present(event, undefined, applyPlan));
+  }
+  private publishFrame(lifeChange?: NativeLifeChange) {
+    if (!this.previous || !this.onFrame) return;
+    // Private append-only batch. A retained frame can only observe its original prefix.
+    const { fieldEvents = [], ...state } = this.previous;
+    const end = fieldEvents.length;
+    let snapshot: typeof fieldEvents | undefined;
+    this.onFrame({ ...state, lp: [...this.lp], prompt: null, lifeChange,
+      get fieldEvents() { return snapshot ??= fieldEvents.slice(0, end); },
+    });
   }
   /** Identity/GPS belong to the consumed source prefix. Carry query values only
    * from that identity's preceding pose, then apply this boundary's query. */
@@ -210,14 +220,14 @@ export class NativeFieldBridge {
       fieldEvents: [...events, ...suffix], messageCount: events.length + suffix.length };
     this.timeline = sourceLogCardTimeline(this.pending, player);
     this.previous = { ...this.previous!, sourceEventViewer: player, coreMessageCount: (anchor.coreIndex ?? anchor.index) + 1,
-      fieldEvents: events, messageCount: events.length };
+      fieldEvents: events.slice(), messageCount: events.length };
     this.cursor = events.length - 1;
     const timeline = this.timeline;
     for (const event of added) {
       const card = timeline.cardById(event.index, event.sourceSelection!.card.id, 'after');
       if (card?.forSelect) this.playback.selection(card);
     }
-    this.onFrame?.({ ...this.previous, lp: [...this.lp], prompt: null, lifeChange: undefined });
+    this.publishFrame();
     return true;
   }
   async present(state: NativeState, player = 0, resync = false): Promise<NativeState> {
@@ -323,7 +333,7 @@ export class NativeFieldBridge {
         }
     }
     this.cursor = state.messageCount - 1;
-    this.previous = { ...state, lp: [...state.lp] };
+    this.previous = { ...state, fieldEvents: state.fieldEvents?.slice(), lp: [...state.lp] };
     const projected = this.project(state, player);
     this.cards.dispatch({ type: 'snapshot', cards: projected });
     this.cards.dispatch({ type: 'permissions', cantCheckGrave: nativeCantCheckGrave(state, player) });

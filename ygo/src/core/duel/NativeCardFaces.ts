@@ -115,19 +115,19 @@ export function isIncompleteFaceRequest(request: unknown): boolean {
 /** Original OCG assets + prefab coordinates. Browser font layout is not TMP. */
 export class NativeCardFaces {
   constructor(private readonly fullSizeDetails = false) {}
-  private resolutionScale: 0.5 | 1 = 1;
+  private resolutionScale: 0.25 | 0.5 | 1 = 1;
   private maxConcurrentRenders =
     typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 1 : 2;
   private activeRenders = 0;
   private renderWaiters: Array<() => void> = [];
 
-  setResolutionScale(scale: 0.5 | 1) {
-    const next: 0.5 | 1 = scale === 0.5 ? 0.5 : 1;
+  setResolutionScale(scale: 0.25 | 0.5 | 1) {
+    const next: 0.25 | 0.5 | 1 = scale === 0.25 || scale === 0.5 ? scale : 1;
     if (next === this.resolutionScale) return;
     this.resolutionScale = next;
     for (const key of this.cache.keys()) if (key < 0) this.cache.delete(key);
   }
-  getResolutionScale(): 0.5 | 1 {
+  getResolutionScale(): 0.25 | 0.5 | 1 {
     return this.resolutionScale;
   }
   setMaxConcurrentRenders(limit: number) {
@@ -231,7 +231,7 @@ export class NativeCardFaces {
   getFieldFace(card: Pick<NativeCard, 'code'>): Promise<string> {
     return this.texture(card, this.resolutionScale);
   }
-  private texture(card: Pick<NativeCard, 'code'>, scale: 0.5 | 1): Promise<string> {
+  private texture(card: Pick<NativeCard, 'code'>, scale: 0.25 | 0.5 | 1): Promise<string> {
     // Card codes are positive. Keep both variants isolated even during an in-flight quality change.
     const key = scale === 1 ? card.code : -card.code;
     let face = this.cache.get(key);
@@ -280,7 +280,7 @@ export class NativeCardFaces {
   async catalog() {
     return (await this.load()).cards as ReadonlyMap<number, Card>;
   }
-  async render(code: number, scale: 0.5 | 1 = 1): Promise<HTMLCanvasElement> {
+  async render(code: number, scale: 0.25 | 0.5 | 1 = 1): Promise<HTMLCanvasElement> {
     const { layout, cards } = await this.load();
     const card = cards.get(code);
     if (!card) throw Error(`Card ${code} missing from print database`);
@@ -294,7 +294,7 @@ export class NativeCardFaces {
     canvas.width = Math.round(WIDTH * scale);
     canvas.height = Math.round(HEIGHT * scale);
     const ctx = canvas.getContext('2d')!;
-    if (scale !== 1) ctx.scale(scale, scale);
+    if (scale !== 1) ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
     const rect = (node: SourceNode): [number, number, number, number] => {
       const w = node.size.x * node.scale.x,
         h = node.size.y * node.scale.y;

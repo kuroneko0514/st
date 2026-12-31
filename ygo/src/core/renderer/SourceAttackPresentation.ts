@@ -24,6 +24,7 @@ export class SourceAttackPresentation {
   private framebuffer = new THREE.Vector2(1280, 720);
   private light = createSourceGraveMainLight();
   private shadow = createDisabledGraveShadow();
+  get animating() { return this.banners.length > 0; }
   private banners: Banner[] = [];
   private elapsed = 0;
   private epoch = 0;

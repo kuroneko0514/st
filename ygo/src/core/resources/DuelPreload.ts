@@ -22,6 +22,8 @@ export interface DuelPreloadAppearance {
   skipCutins?: boolean;
   skipCardEffects?: boolean;
   skipMates?: boolean;
+  skipOptional?: boolean;
+  skipCloseups?: boolean;
 }
 const common = new Set(['attack-presentation', 'blue-eyes-final', 'card-break-release', 'card-effects', 'card-material',
   'card-status', 'card-token', 'cinematics-28', 'duel-presentation', 'xyz', 'xyz-in', 'phase-banner-presentation',
@@ -184,6 +186,10 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
     if (!keepUncompressedJson && path.endsWith('.json') && assets[path + '.gz']) continue;
     if (isWrongMatSide(path, mats)) continue;
     const parts = path.split('/'), field = path.match(/SE_FIELD_MAT(\d{3})/);
+    if (appearance?.skipMates && parts[0] === 'field-peripherals') continue;
+    if (appearance?.skipCloseups && path.startsWith('cards/closeups/')) continue;
+    if (appearance?.skipOptional && (['blue-eyes-final', 'cinematics-28', 'monster-cutins'].includes(parts[0])
+        || path.startsWith('duel-presentation/toss'))) continue;
     const isMatAudio = parts[0] === 'audio' && parts[1] !== 'bgm' && (!field || matIDs.has(field[1]));
     const isSelectedMateAudio = path.startsWith('mates/audio/') && path.endsWith('.ogg') && (
       [...mateSelection.audioPrefixes].some(prefix => parts[2]?.toLowerCase().startsWith(prefix))
@@ -197,7 +203,7 @@ function selectDuelAssetPaths(assets: Catalog, codes: readonly number[],
         || (parts[1] === 'finish' && !path.endsWith('.asm.txt'))
         || (parts[1] === 'art' && wanted.has(parts[2]?.split('.')[0]))
       ))
-      || (parts[0] === 'monster-cutins' && (path === 'monster-cutins/manifest.json' || (!appearance?.skipCutins && cutinCodes.has(parts[1]))))
+      || (parts[0] === 'monster-cutins' && !appearance?.skipCutins && (path === 'monster-cutins/manifest.json' || cutinCodes.has(parts[1])))
       || (parts[0] === 'graves' && (
         path === 'graves/Grave_activation_Grave.json'
         || path === 'graves/Grave_activation_Exclude.json'

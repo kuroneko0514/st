@@ -31,6 +31,7 @@ export class SourceBlueEyesFinalAttack {
   private scene = new THREE.Scene();
   private root = new THREE.Group();
   private screenCarrier = new THREE.Group();
+  get animating() { return !!this.attack; }
   private attack?: Attack;
   private epoch = 0;
   private disposed = false;

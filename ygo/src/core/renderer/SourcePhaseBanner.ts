@@ -81,6 +81,7 @@ export class SourcePhaseBanner {
   readonly library: CardModelLibrary;
   readonly ready: Promise<void>;
   private stages = new Map<string, Stage>();
+  get animating() { return this.banners.length > 0; }
   private banners: Banner[] = [];
   private atlases = new Map<string, THREE.Texture>();
   private warmupMeshes: THREE.Mesh[] = [];

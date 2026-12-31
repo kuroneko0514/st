@@ -12,7 +12,14 @@ type SharedRead = {
 };
 const pending = new Map<string, SharedRead>(), failures = new Map<string, ResourceFile>();
 const MiB = 1024 * 1024;
-const preparedLimit = 64 * MiB, flightLimit = 32 * MiB, objectLimit = 64 * MiB;
+const flightLimit = 32 * MiB;
+let preparedLimit = 64 * MiB, objectLimit = 64 * MiB;
+export function setResourceCacheBudget(mib: number) {
+  if (!Number.isFinite(mib) || mib < 0) return;
+  // Keep verified offline bytes and leased URLs valid. Limit new retention and evict idle URLs.
+  preparedLimit = objectLimit = Math.floor(mib * MiB);
+  trimResourceObjectURLs();
+}
 let preparedBytes = 0, flightBytes = 0, objectBytes = 0;
 type Prepared = { blob: Blob; owners?: Set<Set<string>> };
 const prepared = new Map<string, Prepared>();

@@ -110,32 +110,45 @@ export interface CardModelIO {
 // Pending requests are never evicted. Only settled non-shared documents
 // participate in the LRU, so a slow request cannot trigger duplicate fetches.
 const sourceDocuments = new Map<string, Promise<unknown>>();
-const recentDocuments = new Map<string, unknown>();
+const recentDocuments = new Map<string, { value: unknown; bytes: number }>();
 const documentLimit = 16;
+let documentBytes = 0, documentBudget = 24 * 1024 * 1024;
+export function setDocumentBudget(bytes: number) {
+  documentBudget = Math.max(0, bytes);
+  while (recentDocuments.size && (recentDocuments.size > documentLimit || documentBytes > documentBudget)) {
+    const key = recentDocuments.keys().next().value!;
+    documentBytes -= recentDocuments.get(key)!.bytes;
+    recentDocuments.delete(key);
+  }
+}
+export function inspectDocumentCache() { return { count: recentDocuments.size, bytes: documentBytes, budget: documentBudget }; }
 const browserIO: CardModelIO = {
   async document(url) {
     if (recentDocuments.has(url)) {
-      const value = recentDocuments.get(url);
+      const value = recentDocuments.get(url)!;
       recentDocuments.delete(url);
       recentDocuments.set(url, value);
-      return value;
+      return value.value;
     }
     const existing = sourceDocuments.get(url);
     if (existing) return existing;
+    let bytes = 0;
     const pending = (async () => {
       const r = await resourceFetch(url);
       if (!r.ok) throw Error(`Missing card model asset: ${url}`);
-      return url.endsWith('.gz')
-        ? new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).json()
-        : r.json();
+      const response = url.endsWith('.gz') ? new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))) : r;
+      const text = await response.text();
+      bytes = text.length * 3; // Approximate parsed strings, numbers and container overhead.
+      return JSON.parse(text);
     })();
     sourceDocuments.set(url, pending);
     try {
       const value = await pending;
       // Shared geometry arrays can be discarded after conversion.
-      if (!url.includes('/shared/')) {
-        recentDocuments.set(url, value);
-        if (recentDocuments.size > documentLimit) recentDocuments.delete(recentDocuments.keys().next().value!);
+      if (!url.includes('/shared/') && bytes <= documentBudget) {
+        recentDocuments.set(url, { value, bytes });
+        documentBytes += bytes;
+        setDocumentBudget(documentBudget);
       }
       return value;
     } finally {
@@ -272,10 +285,11 @@ export class CardModelLibrary {
       throw error;
     });
   }
+  protected selectDocument(document: CardPackage) { return document; }
   private async loadPackage(): Promise<void> {
     const manifest = (await this.io.document(this.base + '/' + this.manifest)) as CardPackage;
     if (this.disposed) throw Error('Card library disposed during package load');
-    this.document = manifest;
+    this.document = this.selectDocument(manifest);
     if (
       this.document.schema_version !== 1 ||
       (this.expectedPrefabs > 0 && Object.keys(this.document.prefabs).length !== this.expectedPrefabs)

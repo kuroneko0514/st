@@ -80,7 +80,8 @@ export class SourceCardFinish3D {
       this.settings = FinishSchema.parse(raw ? JSON.parse(raw) : {});
     } catch (error) { console.warn('[DuelCards] Could not restore card finishes', error); }
   }
-  finish(code: number) { return getCardFinish(this.settings, code); }
+  enabled = true;
+  finish(code: number) { return this.enabled ? getCardFinish(this.settings, code) : 1; }
   material(card: Card): THREE.ShaderMaterial {
     if (this.disposed) throw Error('Card finish disposed');
     const finish = this.finish(card.id);
@@ -132,7 +133,7 @@ export class SourceCardFinish3D {
     view.setFace(texture);
   }
   warmupObjects(): THREE.Object3D[] {
-    if (this.disposed || !this.keys || !this.catalog || !this.normal.document) return [];
+    if (!this.enabled || this.disposed || !this.keys || !this.catalog || !this.normal.document) return [];
     if (!this.warmupMeshes.length) {
       const dummyCard = { id: 0, name: '', type: 0x21, level: 4, attribute: 1, race: 1, atk: 0, def: 0, desc: '' } as Card;
       const geometry = new THREE.PlaneGeometry(1, 1);

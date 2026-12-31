@@ -33,7 +33,9 @@ function closeDeck() {
   fieldMounted.value = true;
 }
 function onHostMessage(event: MessageEvent) {
-  if (event.origin !== window.location.origin) return;
+  if (event.origin !== window.location.origin || event.source !== window.parent) return;
+  if (!event.data || Object.getPrototypeOf(event.data) !== Object.prototype ||
+      !Object.hasOwn(event.data, 'type') || Reflect.ownKeys(event.data).length !== 1) return;
   const data = event.data as { type?: unknown } | null;
   if (data && data.type === 'mdpro3-duel:open-deck-editor') {
     editingDeck.value = true;

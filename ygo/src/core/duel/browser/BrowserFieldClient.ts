@@ -9,7 +9,7 @@ import { validDuelSeed } from '../DuelStartSeed';
 import { klona } from 'klona';
 import { createHotBrowserWorker } from './BrowserWorkerFactory';
 import {
-  ensureHotUpdatesReady,
+  ensureHotUpdatesReady, freezeHotUpdate, hotWorkerIncompatible,
   getActiveHotWorkerSpec,
   getActivePilotPresets,
   markHotWorkerFailed,
@@ -22,6 +22,8 @@ export class BrowserFieldClient implements FieldDuelClient {
   private started = false;
   private run = 0;
   private controller = new AbortController();
+  private snapshot?: ReturnType<typeof freezeHotUpdate>;
+  private incompatibleWorker?: NonNullable<ReturnType<typeof getActiveHotWorkerSpec>>;
 
   constructor(workerUrl: URL, private multiStrategy = true) {
     this.worker = new BrowserDuelClient(workerUrl, 'local-field');
@@ -32,6 +34,8 @@ export class BrowserFieldClient implements FieldDuelClient {
   }
 
   async connect(): Promise<NativeInfo> {
+    this.snapshot?.release();
+    this.snapshot = undefined;
     this.controller.abort();
     this.controller = new AbortController();
     const { signal } = this.controller;
@@ -47,8 +51,10 @@ export class BrowserFieldClient implements FieldDuelClient {
         : Promise.resolve(undefined),
     ]);
     signal.throwIfAborted();
-    const presets = getActivePilotPresets();
     this.decks = new Map((samples as Array<{ name: string; ydk: string }>).map(s => [s.name + '.ydk', s.ydk]));
+    this.incompatibleWorker = undefined;
+    const snapshot = this.snapshot = freezeHotUpdate();
+    const presets = snapshot.deckPresets;
     const available = this.multiStrategy ? presets : presets.slice(0, 1);
     for (const preset of available) this.decks.set(preset.deck, preset.ydk);
     return {
@@ -101,11 +107,13 @@ export class BrowserFieldClient implements FieldDuelClient {
     let resolvedStrategy = (strategy ?? 'auto').trim() || 'auto';
     if (normalizedOpponent === 'pilot') {
       if (resolvedStrategy !== 'auto' && resolvedStrategy !== 'default') {
-        const entry = findPilotCatalogEntry(resolvedStrategy);
+        const entry = this.snapshot
+          ? this.snapshot.pilotCatalog.find(item => item.id === resolvedStrategy || item.aliases.includes(resolvedStrategy))
+          : findPilotCatalogEntry(resolvedStrategy);
         if (!entry) throw Error('独立 AI 策略不存在：' + resolvedStrategy);
         resolvedStrategy = entry.id;
       }
-      const presets = getActivePilotPresets();
+      const presets = this.snapshot?.deckPresets ?? getActivePilotPresets();
       if (!this.multiStrategy && resolvedStrategy !== 'auto' && resolvedStrategy !== presets[0].id) {
         throw Error('旧版远端 Worker 仅支持自动匹配或青眼策略');
       }
@@ -121,18 +129,21 @@ export class BrowserFieldClient implements FieldDuelClient {
       noShuffle,
       resources: resourceReceipt(),
     };
-    const hotSpec = this.multiStrategy ? getActiveHotWorkerSpec() : null;
+    const frozen = this.snapshot;
+    const hotSpec = this.multiStrategy ? (frozen ? frozen.workerSpec : getActiveHotWorkerSpec()) : null;
     const run = ++this.run;
     this.session = undefined;
     this.started = false;
     let state: NativeState;
-    if (hotSpec) {
+    if (hotSpec && hotSpec !== this.incompatibleWorker) {
       try {
         state = await this.worker.start(startPayload, () => createHotBrowserWorker(hotSpec));
       } catch (error) {
         if (run !== this.run) throw new DOMException('决斗已结束或被替换', 'AbortError');
+        if (!hotWorkerIncompatible(error)) throw error;
         console.warn('[MDPro3-ST] Hot-updated duel worker failed; falling back to built-in worker', hotSpec.version, error);
-        markHotWorkerFailed(hotSpec.version);
+        markHotWorkerFailed(hotSpec.version, hotSpec.baseUrls);
+        if (frozen && this.snapshot === frozen) this.incompatibleWorker = hotSpec;
         try {
           state = await this.worker.start(startPayload);
         } catch (fallbackError) {
@@ -184,8 +195,11 @@ export class BrowserFieldClient implements FieldDuelClient {
   get sessionInvalidated() { return !this.started && this.run > 0; }
 
   dispose() {
+    this.snapshot?.release();
+    this.snapshot = undefined;
     this.session = undefined;
     this.run++;
+    this.incompatibleWorker = undefined;
     this.decks.clear();
     this.controller.abort();
     this.started = false;

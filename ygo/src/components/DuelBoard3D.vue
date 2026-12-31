@@ -69,6 +69,8 @@
             <button type="button" :aria-pressed="perfSettings.quality === 'high'" @click="applyPerfPreset('high')">高画质</button>
             <button type="button" :aria-pressed="perfSettings.quality === 'balanced'" @click="applyPerfPreset('balanced')">平衡</button>
             <button type="button" :aria-pressed="perfSettings.quality === 'performance'" @click="applyPerfPreset('performance')">极速省内存</button>
+            <button type="button" :aria-pressed="perfSettings.quality === 'low'" @click="applyPerfPreset('low')">低配 540p</button>
+            <button type="button" :aria-pressed="perfSettings.quality === 'potato'" @click="applyPerfPreset('potato')">极省 384p</button>
           </div>
           <label>渲染缩放 <output>{{ Math.round(perfSettings.renderScale * 100) }}%</output>
             <input type="range" aria-label="渲染缩放" min="0.5" max="1" step="0.05" :value="perfSettings.renderScale"
@@ -147,13 +149,13 @@
           <input
             type="checkbox"
             :aria-label="kind === 'coin' ? '投币演出' : '骰子演出'"
-            :checked="tossEnabled[kind]"
+            :disabled="minimal" :checked="!minimal && tossEnabled[kind]"
             @change="setTossEnabled(kind, ($event.target as HTMLInputElement).checked)"
           />
           {{ kind === 'coin' ? '投币演出' : '骰子演出' }}
         </label>
         <label>
-          <input type="checkbox" aria-label="怪兽立绘" :checked="closeupEnabled"
+          <input type="checkbox" aria-label="怪兽立绘" :disabled="minimal" :checked="!minimal && closeupEnabled"
             @change="setCloseupEnabled(($event.target as HTMLInputElement).checked)" />
           怪兽立绘
         </label>
@@ -190,14 +192,14 @@
             <p v-if="graveLoading.near || graveLoading.far" role="status">正在加载墓地套件…</p>
             <p v-if="graveError" role="alert">{{ graveError }}</p>
           </div>
-          <MateSettings v-if="scene3D" :peripherals="scene3D.peripherals" :auto-opponent="autoOpponentAppearance"
-            @loading="mateLoading = $event" @manual-opponent-change="kind => { manualOpponentOverrides[kind] = true; }" />
-          <ProtectorSettings v-if="scene3D" :cards="scene3D.cardModels" :auto-opponent="autoOpponentAppearance"
-            @loading="protectorLoading = $event" @manual-opponent-change="manualOpponentOverrides.protector = true" />
+          <MateSettings v-if="scene3D && !sceneInitializing" :peripherals="scene3D.peripherals" :auto-opponent="autoOpponentAppearance"
+            @loading="mateLoading = $event" @manual-opponent-change="manualAccessory" />
+          <ProtectorSettings :key="protectorRevision" v-if="scene3D && !sceneInitializing" :cards="scene3D.cardModels" :auto-opponent="autoOpponentAppearance"
+            @loading="protectorLoading = $event" @manual-opponent-change="manualAccessory('protector')" />
         </div>
       </template>
     </NativeDuelControls>
-    <details v-if="cardRuntime && scene3D && !nativeMode" class="mate-demo-settings">
+    <details v-if="cardRuntime && scene3D && !sceneInitializing && !nativeMode" class="mate-demo-settings">
       <summary>桌宠与伴侣台</summary>
       <MateSettings :peripherals="scene3D.peripherals" />
     </details>
@@ -585,7 +587,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, shallowRef, provide, onMounted, onUnmounted, computed, watch } from 'vue';
+import { ref, reactive, shallowRef, toRef, provide, onMounted, onUnmounted, computed, watch } from 'vue';
 import GraveCardList from './GraveCardList.vue';
 import DuelReplayControls from './DuelReplayControls.vue';
 import NativeDuelControls from './NativeDuelControls.vue';
@@ -622,7 +624,7 @@ import {
   readDuelHotUpdateSettings,
   readDuelPerformanceSettings,
   readDuelPreference,
-  readFieldAppearance,
+  readFieldAppearance, readAccessories,
   readPostReportWindowAction,
   saveDuelPerformanceSettings,
   saveDuelPreference,
@@ -642,19 +644,21 @@ import {
   updateHotUpdateSettings,
   type HotUpdateStatus,
 } from '../core/duel/HotUpdateManager';
+import { protectorItems } from '../core/cards/SourceCardProtectors';
 import MateSettings from './MateSettings.vue';
 import ProtectorSettings from './ProtectorSettings.vue';
 import BgmSettings from './BgmSettings.vue';
 import DuelPerformanceRecorder from './DuelPerformanceRecorder.vue';
 import extensionManifest from '../extension/manifest.json';
-import { resourceProgress, setResourceConcurrency, trimResourceObjectURLs } from '../core/resources/ResourceLoader';
+import { setDocumentBudget } from '../core/cards/CardModelLibrary';
+import { resourceProgress, setResourceCacheBudget, setResourceConcurrency, trimResourceObjectURLs } from '../core/resources/ResourceLoader';
 import { retryMediaResources, setTextureDecodeConcurrency } from '../core/resources/ResourceMedia';
 import { isPositiveTimeScale } from '../core/renderer/SourceFrameClock';
 import type { GraveSide } from '../core/renderer/GraveModel';
 import {
   mateModelPrefab,
   resolveOpponentAppearance,
-  standFarPrefab,
+  standPrefab,
   type ResolvedOpponentAppearance,
 } from '../core/duel/OpponentAppearanceMatcher';
 
@@ -698,18 +702,19 @@ function setTossEnabled(kind: 'coin' | 'dice', enabled: boolean) {
   tossEnabled.value[kind] = enabled;
   saveDuelPreference(`mdpro3-duel-${kind}`, enabled);
   if (scene3D) {
-    scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
-    scene3D.cinematics.diceEnabled = tossEnabled.value.dice;
+    scene3D.cinematics.coinEnabled = !minimal.value && tossEnabled.value.coin;
+    scene3D.cinematics.diceEnabled = !minimal.value && tossEnabled.value.dice;
   }
 }
 function setCloseupEnabled(value: boolean) {
   closeupEnabled.value = value;
   saveDuelPreference('mdpro3-duel-closeup', value);
-  if (scene3D) scene3D.cardModels.closeups.enabled = value;
+  if (scene3D) scene3D.cardModels.closeups.enabled = !minimal.value && value;
 }
 const emit = defineEmits<{ 'debug-view': [value: boolean]; deck: [] }>();
 const savedPerf = ref<DuelPerformanceSettings>(readDuelPerformanceSettings());
 const perfSettings = computed(() => resolveEffectivePerformanceSettings(savedPerf.value, new URLSearchParams(window.location.search)));
+const minimal = computed(() => ['low', 'potato'].includes(perfSettings.value.quality));
 const postReportAction = ref<PostReportWindowAction>(readPostReportWindowAction());
 const hotUpdateSettings = ref<DuelHotUpdateSettings>(readDuelHotUpdateSettings());
 const hotUpdateStatus = ref<HotUpdateStatus>(getHotUpdateStatus());
@@ -740,17 +745,25 @@ function onPostReportActionSync(event?: Event) {
 }
 watch(() => perfSettings.value.quality, quality => {
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const [fetches, decodes, pcmMiB] = quality === 'performance' ? [2, 1, 6]
+  setResourceCacheBudget(quality === 'potato' ? 8 : quality === 'low' ? 16 : quality === 'performance' ? 32 : 64);
+  setDocumentBudget((quality === 'potato' ? 2 : quality === 'low' ? 6 : quality === 'performance' ? 12 : 24) * 1024 * 1024);
+  const [fetches, decodes, pcmMiB] = quality === 'potato' ? [1, 1, 4] : quality === 'low' ? [2, 1, 5]
+    : quality === 'performance' ? [2, 1, 6]
     : quality === 'balanced' ? [4, 2, 12] : [6, mobile ? 2 : 4, 24];
   setResourceConcurrency(fetches);
   setTextureDecodeConcurrency(decodes);
-  nativeCardFaces.setMaxConcurrentRenders(mobile || quality === 'performance' ? 1 : 2);
+  nativeCardFaces.setMaxConcurrentRenders(mobile || minimal.value || quality === 'performance' ? 1 : 2);
   fieldSoundPlayer.setPcmBudget(pcmMiB * 1024 * 1024);
 }, { immediate: true, flush: 'sync' });
 function applyPerfSettings(next: DuelPerformanceSettings) {
   savedPerf.value = { ...next };
   saveDuelPerformanceSettings(next);
   scene3D?.applyPerformanceSettings(perfSettings.value);
+  if (scene3D) {
+    scene3D.cardModels.closeups.enabled = !minimal.value && closeupEnabled.value;
+    scene3D.cinematics.coinEnabled = !minimal.value && tossEnabled.value.coin;
+    scene3D.cinematics.diceEnabled = !minimal.value && tossEnabled.value.dice;
+  }
 }
 function applyPerfPreset(preset: RenderQualityPreset) {
   applyPerfSettings(devicePerformanceSettings(preset));
@@ -898,6 +911,7 @@ function closeConfirmation() {
 const phaseReady = ref(false);
 const presentationDiagnostics = ref('');
 const graveSides = ['near', 'far'] as const;
+const protectorRevision = ref(0);
 const savedAppearance = readFieldAppearance();
 const autoOpponentAppearance = ref(savedAppearance.autoOpponent);
 const manualOpponentOverrides = reactive({
@@ -908,16 +922,46 @@ const manualOpponentOverrides = reactive({
   protector: false,
 });
 let applyingAutoOpponent = false;
-const graveKits = reactive({ near: savedAppearance.nearGrave, far: savedAppearance.farGrave });
-function saveAppearance() {
-  saveDuelPreference(FIELD_APPEARANCE_KEY, {
-    near: duelFieldAPI.getPlayerField().id,
-    far: duelFieldAPI.getOpponentField().id,
-    nearGrave: graveKits.near,
-    farGrave: graveKits.far,
-    autoOpponent: autoOpponentAppearance.value,
-  });
+const sessionAppearance = reactive({
+  near: savedAppearance.near, far: savedAppearance.far,
+  graves: { near: savedAppearance.nearGrave, far: savedAppearance.farGrave },
+  accessories: readAccessories(),
+});
+const graveKits = sessionAppearance.graves;
+function manualAccessory(kind: 'mate' | 'stand' | 'protector') {
+  manualOpponentOverrides[kind] = true;
+  sessionAppearance.accessories[1][kind] = readAccessories()[1][kind];
 }
+function saveAppearance(patch: Partial<typeof savedAppearance>) {
+  Object.assign(savedAppearance, patch);
+  saveDuelPreference(FIELD_APPEARANCE_KEY, savedAppearance);
+}
+async function restoreAccessories(scene: DuelScene3D, editorOnly = false) {
+  const saved = readAccessories();
+  const sides = editorOnly ? [0] as const : [0, 1] as const;
+  await Promise.all(sides.map(async side => {
+    const choice = side === 1 && nativeState && !editorOnly ? sessionAppearance.accessories[side] : saved[side];
+    const current = () => mounted && scene === scene3D;
+    const { protector } = choice;
+    if (current() && protector !== scene.cardModels.protectors.choices[side] && protectorItems.some(p => p.id === protector)) {
+      const changed = await scene.cardModels.setProtector(side, protector).catch(error => console.warn('[Appearance] 卡背恢复失败', error));
+      if (changed && editorOnly && current()) protectorRevision.value++;
+    }
+    if (editorOnly) return;
+    for (const kind of ['stand', 'mate'] as const) {
+      if (!current()) return;
+      const id = choice[kind];
+      const model = kind === 'stand' ? standPrefab(id, side) : mateModelPrefab(id);
+      if (id && !model) continue;
+      if (scene.peripherals.inspect().choices[side][kind] === id) continue;
+      await scene.peripherals.replace(side, kind, id, model).catch(error => console.warn('[Appearance] 恢复失败', kind, error));
+    }
+  }));
+}
+watch(() => props.active, active => {
+  const scene = scene3D;
+  if (active && scene) void scene.ready.then(() => restoreAccessories(scene, true)).catch(console.warn);
+});
 function setAutoOpponentAppearance(enabled: boolean) {
   autoOpponentAppearance.value = Boolean(enabled);
   if (autoOpponentAppearance.value) {
@@ -927,7 +971,7 @@ function setAutoOpponentAppearance(enabled: boolean) {
     manualOpponentOverrides.stand = false;
     manualOpponentOverrides.protector = false;
   }
-  saveAppearance();
+  saveAppearance({ autoOpponent: autoOpponentAppearance.value });
 }
 const graveLoading = reactive({ near: true, far: true });
 const graveError = ref('');
@@ -941,7 +985,7 @@ async function changeGraveKit(side: GraveSide, id: string) {
     if (await scene3D.setGraveKit(side, id)) {
       graveKits[side] = id;
       if (side === 'far') manualOpponentOverrides.grave = true;
-      saveAppearance();
+      saveAppearance(side === 'near' ? { nearGrave: id } : { farGrave: id });
     }
   } catch (error) {
     graveError.value = '墓地套件加载失败，已保留当前套件。';
@@ -1019,6 +1063,7 @@ async function presentNativeState(
 ): Promise<PresentationResult> {
   const scene = scene3D;
   if (!scene || !nativeBridge) return { status: 'cancelled' };
+  scene.wake?.();
   if (scene.faulted) return { status: 'failed', error: sceneError.value };
   interruptPresentation?.({ status: 'cancelled' });
   const epoch = ++presentEpoch;
@@ -1050,8 +1095,8 @@ async function playNativeState(
   const chainViewerChanged = tossViewer.value !== player;
   tossViewer.value = player;
   scene3D.cinematics.tossViewer = player;
-  scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
-  scene3D.cinematics.diceEnabled = tossEnabled.value.dice;
+  scene3D.cinematics.coinEnabled = !minimal.value && tossEnabled.value.coin;
+  scene3D.cinematics.diceEnabled = !minimal.value && tossEnabled.value.dice;
   scene3D.cinematics.onToss = results => { tossResults.value = results; };
   scene3D.messages.setPaused(true);
   scene3D.messages.cancel();
@@ -1170,6 +1215,7 @@ function onNativeBusy(value: boolean) {
   if (scene3D?.frameProfile.capture.active)
     scene3D.frameProfile.capture.mark(value ? 'action-start' : 'action-end', {
       turn: nativeState?.turn, phase: nativeState?.phase, messageCount: nativeState?.messageCount });
+  scene3D?.wake?.();
   nativeBusy.value = value;
   if (value) scene3D?.peripherals.endGuide();
   if (value && scene3D) duelCardAPI.dispatch({ type: 'clear-response' });
@@ -1235,8 +1281,8 @@ const hoveredPileZone = ref<string | null>(null);
 const cameraMode = ref<CameraViewMode>(CameraViewMode.MasterDuel3D);
 
 // 双侧场地状态 (48 款完全独立，零关联)
-const nearTheme = ref(savedAppearance.near);
-const farTheme = ref(savedAppearance.far);
+const nearTheme = toRef(sessionAppearance, 'near');
+const farTheme = toRef(sessionAppearance, 'far');
 let releaseSessionPins: (() => void) | undefined;
 async function prepareDuelStart(
   decks: readonly string[],
@@ -1251,11 +1297,12 @@ async function prepareDuelStart(
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
   const peripheralChoices = scene.peripherals.inspect().choices;
   const protectorChoices = scene.cardModels.protectors.choices;
-  let targetFarField = farTheme.value;
-  let targetFarGrave = graveKits.far;
-  let targetFarMate = peripheralChoices[1].mate;
-  let targetFarStand = peripheralChoices[1].stand;
-  let targetFarProtector = protectorChoices[1];
+  const savedFar = readAccessories()[1];
+  let targetFarField = savedAppearance.far;
+  let targetFarGrave = savedAppearance.farGrave;
+  let targetFarMate = savedFar.mate;
+  let targetFarStand = savedFar.stand;
+  let targetFarProtector = savedFar.protector;
 
   let autoApplied: ResolvedOpponentAppearance | null = null;
   if (autoOpponentAppearance.value && meta?.opponentMode !== 'manual') {
@@ -1267,7 +1314,7 @@ async function prepareDuelStart(
     if (!manualOpponentOverrides.field) targetFarField = autoApplied.field;
     if (!manualOpponentOverrides.grave) targetFarGrave = autoApplied.grave;
     if (!manualOpponentOverrides.stand) targetFarStand = autoApplied.stand;
-    if (!manualOpponentOverrides.mate && perfSettings.value.matesEnabled) targetFarMate = autoApplied.mate;
+    if (!manualOpponentOverrides.mate) targetFarMate = autoApplied.mate;
     if (!manualOpponentOverrides.protector) targetFarProtector = autoApplied.protector;
     console.info('[MDPro3-ST] Opponent appearance resolved', {
       pilot: autoApplied.matchedPilotId,
@@ -1289,6 +1336,8 @@ async function prepareDuelStart(
     skipCutins: !perfSettings.value.cutinEnabled,
     skipCardEffects: !perfSettings.value.cardEffectsEnabled,
     skipMates: !perfSettings.value.matesEnabled,
+    skipOptional: minimal.value || perfSettings.value.quality === 'performance',
+    skipCloseups: minimal.value || !closeupEnabled.value,
   };
   backgroundWarmup?.abort();
   backgroundWarmup = null;
@@ -1297,7 +1346,9 @@ async function prepareDuelStart(
   try {
     if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
 
-    if (autoApplied) {
+    if (autoApplied || farTheme.value !== targetFarField || graveKits.far !== targetFarGrave ||
+        peripheralChoices[1].stand !== targetFarStand || peripheralChoices[1].mate !== targetFarMate ||
+        protectorChoices[1] !== targetFarProtector) {
       notify({ ...result.progress, stage: '正在布置对手场地与外观' });
       applyingAutoOpponent = true;
       try {
@@ -1320,15 +1371,15 @@ async function prepareDuelStart(
         }
         tasks.push((async () => {
           if (scene.peripherals.inspect().choices[1].stand !== targetFarStand) {
-            const farModel = standFarPrefab(targetFarStand);
-            if (farModel) {
+            const farModel = standPrefab(targetFarStand, 1);
+            if (!targetFarStand || farModel) {
               await scene.peripherals.replace(1, 'stand', targetFarStand, farModel)
                 .catch(cause => console.warn('[OpponentAppearance] 对手伴侣台切换失败', targetFarStand, cause));
             }
           }
-          if (perfSettings.value.matesEnabled && scene.peripherals.inspect().choices[1].mate !== targetFarMate) {
+          if (scene.peripherals.inspect().choices[1].mate !== targetFarMate) {
             const model = mateModelPrefab(targetFarMate);
-            if (model) {
+            if (!targetFarMate || model) {
               await scene.peripherals.replace(1, 'mate', targetFarMate, model)
                 .catch(cause => console.warn('[OpponentAppearance] 对手桌宠切换失败', targetFarMate, cause));
             }
@@ -1365,6 +1416,7 @@ async function prepareDuelStart(
     rollback() { if (!committed) result.release(); },
     commit() {
       committed = true;
+      sessionAppearance.accessories[1] = { ...scene.peripherals.inspect().choices[1], protector: scene.cardModels.protectors.choices[1] };
       releaseSessionPins?.();
       releaseSessionPins = result.release;
       nativeFaces.pinForDuel(result.codes);
@@ -1379,7 +1431,7 @@ async function prepareDuelStart(
         }
       }, 1000);
       const warmupTimer = window.setTimeout(() => {
-        if (!bg.signal.aborted && scene3D === scene && perfSettings.value.cutinEnabled && perfSettings.value.quality !== 'performance') {
+        if (!bg.signal.aborted && scene3D === scene && perfSettings.value.cutinEnabled && !minimal.value && perfSettings.value.quality !== 'performance') {
           void scene.cinematics.prepareDeckBackground(result.codes, bg.signal).catch(() => {});
         }
       }, 2500);
@@ -1733,9 +1785,9 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
   weakGpu.value = scene3D.isWeakGpu();
   syncSceneActive(sceneActive.value);
   scene3D.applyPerformanceSettings(perfSettings.value);
-  scene3D.cardModels.closeups.enabled = closeupEnabled.value;
-  scene3D.cinematics.coinEnabled = tossEnabled.value.coin;
-  scene3D.cinematics.diceEnabled = tossEnabled.value.dice;
+  scene3D.cardModels.closeups.enabled = !minimal.value && closeupEnabled.value;
+  scene3D.cinematics.coinEnabled = !minimal.value && tossEnabled.value.coin;
+  scene3D.cinematics.diceEnabled = !minimal.value && tossEnabled.value.dice;
   scene3D.setPlaybackSpeed(playbackSpeed.value);
   scene3D.setPlaybackPaused(presentationPaused.value);
   scene3D.setDuelSpeed(duelAccelerating.value ? duelAcc.value : 1);
@@ -1743,6 +1795,7 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
   scene3D.phaseButton.visible = nativeMode.value;
   scene3D.onPhaseClick = () => nativeControls.value?.openPhases();
   let diagnosticsElapsed = 0;
+  scene3D.presentationActive = () => !!nativeBridge?.playback?.playing || presentationWaits.size > 0;
   scene3D.onPresentationStep = dt => {
     nativeBridge?.playback?.tick(dt);
     for (const wait of presentationWaits) {
@@ -1819,7 +1872,8 @@ function mountScene(container: HTMLDivElement): DuelScene3D {
     } else {
       farTheme.value = event.theme.id;
     }
-    if (!applyingAutoOpponent) saveAppearance();
+    if (!applyingAutoOpponent && !sceneInitializing.value)
+      saveAppearance(event.side === 'player' ? { near: event.theme.id } : { far: event.theme.id });
   });
 
   return scene;
@@ -1833,6 +1887,8 @@ async function initializeScene() {
   try {
     const scene = mountScene(canvasContainer.value);
     await scene.ready;
+    if (!mounted || scene3D !== scene) return;
+    await restoreAccessories(scene);
     if (!mounted || scene3D !== scene) return;
     const kits = scene.inspectGraveKits();
     for (const side of graveSides) {

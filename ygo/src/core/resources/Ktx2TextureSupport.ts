@@ -36,6 +36,11 @@ interface Ktx2LoaderLike {
 const KTX2_MAGIC = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
 
 let loaderGeneration = 0;
+let contextOwner: THREE.WebGLRenderer | undefined;
+let probe: Promise<void> | undefined;
+let finishProbe: (() => void) | undefined;
+export function ktx2Generation() { return loaderGeneration; }
+export function waitForKtx2Probe() { return probe; }
 const pendingParses = new Set<(error: unknown) => void>();
 let preferKtx2 = true;
 let activeLoader: Ktx2LoaderLike | null = null;
@@ -143,12 +148,14 @@ export async function initKtx2Support(
 ): Promise<Readonly<Ktx2Capabilities>> {
   activeTranscoderPath = transcoderPath;
   disposeKtx2Support();
+  contextOwner = renderer;
   const generation = loaderGeneration;
   loaderPending = (async () => {
+    let loader: Ktx2LoaderLike | undefined;
     try {
       const mod = await import('three/examples/jsm/loaders/KTX2Loader.js');
       if (generation !== loaderGeneration) return null;
-      const loader = new mod.KTX2Loader() as unknown as Ktx2LoaderLike;
+      loader = new mod.KTX2Loader() as unknown as Ktx2LoaderLike;
       loader.setTranscoderPath(transcoderPath);
       loader.detectSupport(renderer);
       const cfg = loader.workerConfig ?? {};
@@ -173,6 +180,7 @@ export async function initKtx2Support(
       activeLoader = loader;
       return loader;
     } catch (error) {
+      loader?.dispose();
       if (generation !== loaderGeneration) return null;
       capabilities = {
         initialized: true,
@@ -189,7 +197,19 @@ export async function initKtx2Support(
       return null;
     }
   })();
-  await loaderPending;
+  // A single deadline per context, even when hundreds of textures arrive together.
+  const pending = loaderPending;
+  probe = new Promise<void>(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      if (finishProbe === finish) finishProbe = undefined;
+      resolve();
+    };
+    const timer = setTimeout(finish, 1200);
+    finishProbe = finish;
+    void pending.then(finish, finish);
+  });
+  await probe;
   return getKtx2Capabilities();
 }
 
@@ -278,8 +298,12 @@ export function applyCompressedTextureToTarget(
   mutable.needsUpdate = true;
 }
 
-export function disposeKtx2Support(): void {
+export function disposeKtx2Support(owner?: THREE.WebGLRenderer): void {
+  if (owner && owner !== contextOwner) return;
+  contextOwner = undefined;
   loaderGeneration++;
+  finishProbe?.();
+  probe = undefined;
   // WorkerPool.dispose terminates workers without settling queued transcodes.
   const error = new DOMException('KTX2Loader disposed', 'AbortError');
   for (const reject of pendingParses) reject(error);
