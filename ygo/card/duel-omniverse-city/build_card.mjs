@@ -120,7 +120,7 @@ function build() {
   }
 
   const GITHUB_REPO_PATH = 'kuroneko0514/st@main/ygo/card/duel-omniverse-city/dist/web/';
-  const GITHUB_PINNED_REF = '93c80ed';
+  const GITHUB_PINNED_REF = 'd15d624';
   const GITHUB_PINNED_PATH = `kuroneko0514/st@${GITHUB_PINNED_REF}/ygo/card/duel-omniverse-city/dist/web/`;
   const GITHUB_RAW_PATH = 'kuroneko0514/st/main/ygo/card/duel-omniverse-city/dist/web/';
 
@@ -150,10 +150,10 @@ function build() {
 <script>
 (async function () {
   var BASES = [
-    'https://testingcf.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
     'https://fastly.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
-    'https://testingcf.jsdelivr.net/gh/${GITHUB_PINNED_PATH}',
     'https://cdn.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
+    'https://testingcf.jsdelivr.net/gh/${GITHUB_REPO_PATH}',
+    'https://fastly.jsdelivr.net/gh/${GITHUB_PINNED_PATH}',
     'https://raw.githubusercontent.com/${GITHUB_RAW_PATH}'
   ];
   var MIN_MARKER = ${markerLiteral};
@@ -564,7 +564,7 @@ function build() {
   fs.writeFileSync(path.join(WEB_DIR, 'opening.html'), openingPageFullHtml + '\n', 'utf8');
 
   const openingPageHtml = buildRemoteLoaderHtml('opening.html', '大师决斗 · 开场界面', 'is-protector');
-  const statusBarRemoteHtml = buildRemoteLoaderHtml('status_bar.html', '大师决斗 · 状态栏', 'deckGalleryOverlay');
+  const statusBarRemoteHtml = buildRemoteLoaderHtml('status_bar.html', '大师决斗 · 状态栏', 'btnExtUpdate');
   const mvuLoaderCode = readText('scripts/mvu_loader.js');
   const mvuZodCode = readText('scripts/mvu_zod_schema.js');
 

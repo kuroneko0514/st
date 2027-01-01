@@ -29,9 +29,10 @@ export interface ExtensionUpdateStatus {
 
 export const EXTENSION_REPO_URL = 'https://github.com/kuroneko0514/st-ygo';
 export const REMOTE_RELEASE_BASES = [
-  'https://testingcf.jsdelivr.net/gh/kuroneko0514/st-ygo@main/',
+  'https://fastly.jsdelivr.net/gh/kuroneko0514/st-ygo@main/',
   'https://cdn.jsdelivr.net/gh/kuroneko0514/st-ygo@main/',
   'https://raw.githubusercontent.com/kuroneko0514/st-ygo/main/',
+  'https://testingcf.jsdelivr.net/gh/kuroneko0514/st-ygo@main/',
 ] as const;
 
 export interface InstalledExtensionIdentity {
