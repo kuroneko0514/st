@@ -1,9 +1,37 @@
 #mdpro3-duel-settings { margin: 10px 0; padding: 12px; border: 1px solid var(--SmartThemeBorderColor, #666); border-radius: 8px; }
 #mdpro3-duel-settings summary { cursor: pointer; font-weight: bold; }
 #mdpro3-duel-settings .mdpro3-duel-settings-body { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-#mdpro3-duel-settings input { box-sizing: border-box; width: 100%; font: inherit; }
-#mdpro3-duel-settings button { cursor: pointer; padding: 8px 12px; font: inherit; }
-#mdpro3-duel-settings .mdpro3-duel-settings-body > .menu_button { width: auto; align-self: flex-start; white-space: nowrap; }
+#mdpro3-duel-settings input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--SmartThemeBodyColor, #e6e6e6);
+  background: var(--black50a, rgba(0, 0, 0, 0.35));
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.22));
+  border-radius: 6px;
+}
+#mdpro3-duel-settings input:focus {
+  outline: none;
+  border-color: var(--SmartThemeQuoteColor, #7ab8ff);
+}
+#mdpro3-duel-settings button {
+  cursor: pointer;
+  padding: 7px 12px;
+  font: inherit;
+  color: var(--SmartThemeBodyColor, #e6e6e6);
+  background: var(--SmartThemeBlurTintColor, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.24));
+  border-radius: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+#mdpro3-duel-settings button:hover:not(:disabled) {
+  background: var(--white20a, rgba(255, 255, 255, 0.16));
+  border-color: var(--SmartThemeBodyColor, rgba(255, 255, 255, 0.45));
+}
+#mdpro3-duel-settings button:disabled { opacity: 0.6; cursor: wait; }
+#mdpro3-duel-settings .mdpro3-duel-settings-body > .menu_button,
+#mdpro3-duel-settings .mdpro3-duel-settings-actions > .menu_button { width: auto; align-self: flex-start; white-space: nowrap; }
 #mdpro3-duel-settings .mdpro3-duel-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #mdpro3-duel-settings p { margin: 0; font-size: .9em; }
 #mdpro3-duel-settings small { opacity: .8; overflow-wrap: anywhere; }

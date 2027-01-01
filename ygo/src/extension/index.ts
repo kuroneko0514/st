@@ -56,15 +56,17 @@ export function onActivate(): void {
   const body = element('div'); body.className = 'mdpro3-duel-settings-body';
   const launch = element('button', '打开决斗'); launch.type = 'button'; launch.className = 'menu_button';
   const label = element('label', '资源清单地址'); label.htmlFor = 'mdpro3-duel-manifest';
-  const input = element('input'); input.id = label.htmlFor; input.type = 'url'; input.spellcheck = false;
+  const input = element('input'); input.id = label.htmlFor; input.type = 'url'; input.className = 'text_pole'; input.spellcheck = false;
   input.value = readSettings(host.extensionSettings[EXTENSION_ID]).manifestURL;
-  const save = element('button', '保存地址'), reset = element('button', '恢复默认地址'); save.type = reset.type = 'button';
+  const save = element('button', '保存地址'), reset = element('button', '恢复默认地址');
+  save.type = reset.type = 'button';
+  save.className = reset.className = 'menu_button mdpro3-duel-btn';
   const status = element('p', '打开时加载游戏；收起会保留本局，结束并关闭会释放游戏。');
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const row = element('div'); row.className = 'mdpro3-duel-settings-actions'; row.append(save, reset);
   const updateBox = element('div'); updateBox.className = 'mdpro3-duel-update-box';
   const updateActions = element('div'); updateActions.className = 'mdpro3-duel-settings-actions';
-  const updateBtn = element('button', '检查扩展更新'); updateBtn.type = 'button'; updateBtn.className = 'mdpro3-duel-update-btn';
+  const updateBtn = element('button', '检查扩展更新'); updateBtn.type = 'button'; updateBtn.className = 'menu_button mdpro3-duel-btn mdpro3-duel-update-btn';
   const updateInfo = element('small', `当前版本：${EXTENSION_VERSION}`);
   updateInfo.setAttribute('role', 'status'); updateInfo.setAttribute('aria-live', 'polite');
   updateActions.append(updateBtn);
@@ -112,7 +114,7 @@ export function onActivate(): void {
     message: `当前版本：${EXTENSION_VERSION}`,
   };
   const renderUpdatePanel = () => {
-    updateBtn.className = 'mdpro3-duel-update-btn'
+    updateBtn.className = 'menu_button mdpro3-duel-btn mdpro3-duel-update-btn'
       + (updateState.hasUpdate ? ' has-update' : '')
       + (updateState.needsReload ? ' needs-reload' : '');
     updateBtn.disabled = updateState.state === 'checking' || updateState.state === 'updating';
