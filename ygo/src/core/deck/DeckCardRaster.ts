@@ -53,18 +53,36 @@ export async function rasterDeckCard(
     if(element.tagName==='image') {
       const img=images.get(imageURL(element))!;
       const x=num(element,'x'),y=num(element,'y'),w=num(element,'width'),h=num(element,'height');
+      const opacityAttr=element.getAttribute('opacity');
+      const clipAttr=element.getAttribute('data-clip-rect');
+      const clipped=!!clipAttr || opacityAttr!==null;
+      if(clipped) {
+        ctx.save();
+        if(clipAttr) {
+          const [cx,cy,cw,ch]=clipAttr.split(',').map(Number);
+          if(cw>0 && ch>0) { ctx.beginPath(); ctx.rect(cx,cy,cw,ch); ctx.clip(); }
+        }
+        if(opacityAttr!==null) ctx.globalAlpha=Number(opacityAttr);
+      }
       if(element.getAttribute('preserveAspectRatio')?.includes('slice')) {
         const ratio=Math.max(w/img.width,h/img.height),sw=w/ratio,sh=h/ratio;
         ctx.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,x,y,w,h);
       } else ctx.drawImage(img,x,y,w,h);
+      if(clipped) ctx.restore();
     } else if(element.tagName==='text') {
       const text=element.textContent?.trim()??'', size=num(element,'font-size',20),style=getComputedStyle(element);
-      const draw=(target:CanvasRenderingContext2D,color:string)=>{
+      const stroke=element.getAttribute('stroke'), strokeWidth=num(element,'stroke-width',0);
+      const draw=(target:CanvasRenderingContext2D,color:string,outline=false)=>{
         target.save();target.font=`${element.getAttribute('font-weight')??'normal'} ${size}px ${style.fontFamily}`;
         target.fillStyle=color;target.textAlign=element.getAttribute('text-anchor')==='middle'?'center':element.getAttribute('text-anchor')==='end'?'right':'left';
-        target.fillText(text,num(element,'x'),num(element,'y'),num(element,'textLength',10000));target.restore();
+        const tx=num(element,'x'), ty=num(element,'y'), maxW=num(element,'textLength',10000);
+        if(outline && stroke && strokeWidth>0) {
+          target.strokeStyle=stroke; target.lineWidth=strokeWidth; target.lineJoin='round';
+          target.strokeText(text,tx,ty,maxW);
+        }
+        target.fillText(text,tx,ty,maxW);target.restore();
       };
-      draw(ctx,element.getAttribute('fill')??'#000');
+      draw(ctx,element.getAttribute('fill')??'#000',true);
       if(element.getAttribute('y')==='103') draw(nameCtx,'white');
     } else {
       const div=element.firstElementChild as HTMLElement;if(!div)continue;

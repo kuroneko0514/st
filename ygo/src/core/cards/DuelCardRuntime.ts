@@ -18,7 +18,7 @@ export const CardLocation = {
 } as const;
 export function showsCardFront(card: { code: number; controller: number; location: number; position?: number }, viewer = 0) {
   if (!card.code) return false;
-  if (card.location & 128) return true;
+  if ((card.location & 128) || card.location === 16) return true;
   if (card.location === 2 && card.controller === viewer) return true;
   if (card.location === 1 || card.location === 64 || card.location === 2) return !!((card.position ?? 0) & 5);
   return !((card.position ?? 1) & 10);

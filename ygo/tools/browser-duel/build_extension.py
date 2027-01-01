@@ -1,7 +1,7 @@
 """Build and inventory the standalone extension (TS Pilot runtime, zero WindBot). No install, upload or host mutations."""
 from contextlib import contextmanager
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 import fcntl, hashlib, json, os, shutil, subprocess, sys, zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -119,11 +119,14 @@ def main():
 
     prerelease = json.loads((ROOT / 'assets/prerelease/cards.json').read_text('utf8'))
     pilot_chunks = sorted(p.name for p in (OUT / 'game').glob('pilot.*.mjs'))
+    runtime_build = json.loads((CASE / 'runtime-build.json').read_text('utf8')) if (CASE / 'runtime-build.json').exists() else {}
     write(
         OUT / 'build-info.json',
         dict(
             schema='mdpro3-extension-build-1',
             extensionVersion=VERSION,
+            buildId=runtime_build.get('buildId', ''),
+            builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
             programVersion='mdpro3-w14-pilot85',
             resourceVersion='w15-ktx2-90b1181e79ca459165add3c5',
             aiRuntime='ts-pilot',

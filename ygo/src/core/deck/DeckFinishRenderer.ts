@@ -251,9 +251,17 @@ export class DeckFinishRenderer {
     }
   }
 
-  observe(canvas: HTMLCanvasElement, source: Slot['source'], card: Card, finish: CardFinish, setError: Slot['setError']) {
+  observe(
+    canvas: HTMLCanvasElement,
+    source: Slot['source'],
+    card: Card,
+    finish: CardFinish,
+    setError: Slot['setError'],
+    variant = '',
+  ) {
     this.unobserve(canvas);
-    const slot: Slot = { canvas, source, card, finish, setError, key: `${card.id}:${finish}`, visible: false };
+    const key = variant ? `${card.id}:${finish}:${variant}` : `${card.id}:${finish}`;
+    const slot: Slot = { canvas, source, card, finish, setError, key, visible: false };
     this.slots.set(canvas, slot);
     this.observer.observe(canvas);
     return () => {

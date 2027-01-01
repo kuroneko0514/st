@@ -67,6 +67,10 @@ export class SourceDuelEffects {
     }
     return 0;
   }
+  appendForegroundObjects(roots: THREE.Object3D[]) {
+    for (const e of this.effects) roots.push(e.view.group);
+    for (const l of this.lines) if (l.mesh.visible) roots.push(l.mesh);
+  }
   get renderObjects() {
     return this.effects.flatMap(e => e.view.renderObjects);
   }
@@ -185,7 +189,7 @@ export class SourceDuelEffects {
   ) {
     if (this.disposed) return 0;
     this.freezePreview = event.index === -1;
-    if (!this.library.document) return;
+    if (!this.library.document) return 0;
     if (event.index >= 0) {
       if (this.previewRunning) {
         this.epoch++;
@@ -264,8 +268,9 @@ export class SourceDuelEffects {
         this.counterSoundIndex = -1;
         this.counterSoundEpoch++;
       }
-      if (event.index <= this.counterSoundIndex) return 0;
-      this.counterSoundIndex = event.index;
+      const counterIndex = event.coreIndex ?? event.index;
+      if (counterIndex <= this.counterSoundIndex) return 0;
+      this.counterSoundIndex = counterIndex;
       if (this.addresses.has(`${b[3]}/${b[4]}/${b[5]}`)) {
         const epoch = this.counterSoundEpoch;
         void fieldSoundPlayer.playSound('SE_CARD_COUNTER', 1, () => !this.disposed && epoch === this.counterSoundEpoch, { scaled: true });
@@ -470,6 +475,7 @@ export class SourceDuelEffects {
       this.endpoints = undefined;
       this.lines.forEach(l => (l.mesh.visible = false));
     }
+    return 0;
   }
   update(dt: number, camera: THREE.Camera) {
     if (this.disposed || !Number.isFinite(dt) || dt < 0) return;

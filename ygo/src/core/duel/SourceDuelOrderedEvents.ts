@@ -11,9 +11,10 @@ export function sourceDuelOrderedState(state: NativeState | null, viewer = 0): N
   if (viewer !== 0 && viewer !== 1) throw Error('Invalid ordered source viewer');
   if (!state) return state;
   if (state.sourceEventViewer !== undefined) {
-    if (state.sourceEventViewer !== viewer || state.sourceQueries !== undefined
-      || state.sourceSelections !== undefined || state.sourceResponses !== undefined)
+    if (state.sourceEventViewer !== viewer)
       throw Error('Ordered source frame requires original input to change viewer');
+    if (state.sourceQueries !== undefined || state.sourceSelections !== undefined || state.sourceResponses !== undefined)
+      throw Error('Ordered source frame requires original input without raw side inputs');
     return state;
   }
   if (!(state.sourceQueries?.length || state.sourceSelections?.length || state.sourceResponses?.length) || !state.session) return state;

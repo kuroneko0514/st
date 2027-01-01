@@ -17,6 +17,9 @@ export const CUSTOM_DUEL_DECK = '__custom__';
 export type RenderQualityPreset = 'high' | 'balanced' | 'performance' | 'low' | 'potato';
 export type TextureResolutionMode = 'full' | 'half';
 export type FpsCap = 0 | 30 | 60;
+export function normalizeFpsCap(value: number): FpsCap {
+  return value === 0 || value === 60 ? value : 30;
+}
 export type PostReportWindowAction = 'ask' | 'standby' | 'close';
 export type BgmSelectionMode = 'balanced' | 'player' | 'opponent' | 'fixed';
 
@@ -54,7 +57,7 @@ export function presetPerformanceSettings(
   if (preset === 'performance' || preset === 'low' || preset === 'potato') {
     return {
       quality: preset,
-      renderScale: 0.5,
+      renderScale: 1,
       maxFps: 30,
       antialias: preset === 'performance' && !mobile,
       textureResolution: 'half',
@@ -68,7 +71,7 @@ export function presetPerformanceSettings(
   if (preset === 'balanced') {
     return {
       quality: 'balanced',
-      renderScale: mobile ? 0.75 : 1.0,
+      renderScale: 1,
       maxFps: mobile ? 30 : 60,
       antialias: true,
       textureResolution: mobile ? 'half' : 'full',
@@ -115,7 +118,7 @@ export function resolveEffectivePerformanceSettings(
   const settings: DuelPerformanceSettings = {
     ...current,
     renderScale: scale >= 0.5 && scale <= 1 ? scale : current.renderScale,
-    maxFps: fps === '0' || fps === '30' || fps === '60' ? Number(fps) as FpsCap : current.maxFps,
+    maxFps: normalizeFpsCap(fps === '0' || fps === '30' || fps === '60' ? Number(fps) : current.maxFps),
     textureResolution: tex === 'half' || tex === 'full' ? tex : current.textureResolution,
     preferKtx2: flag('ktx2', current.preferKtx2),
     antialias: flag('antialias', current.antialias),
@@ -147,11 +150,18 @@ export function readDuelPerformanceSettings(mobile = isMobileUserAgent()): DuelP
     matesEnabled: z.boolean().catch(defaults.matesEnabled),
   });
   const result = schema.safeParse(stored && typeof stored === 'object' ? stored : {});
-  return result.success ? result.data : defaults;
+  if (!result.success) return defaults;
+  const profile = result.data;
+  // V1 applied a device discount in addition to the preset's height ceiling.
+  // Keep this migration on read only. Every subsequent slider save is versioned.
+  const legacy = stored && typeof stored === 'object' && !('settingsVersion' in stored);
+  if (legacy && ((['performance', 'low', 'potato'].includes(quality) && profile.renderScale === 0.5) ||
+      (mobile && quality === 'balanced' && profile.renderScale === 0.75))) profile.renderScale = 1;
+  return profile;
 }
 
 export function saveDuelPerformanceSettings(settings: DuelPerformanceSettings): void {
-  saveDuelPreference(DUEL_PERFORMANCE_KEY, settings);
+  saveDuelPreference(DUEL_PERFORMANCE_KEY, { ...settings, maxFps: normalizeFpsCap(settings.maxFps), settingsVersion: 2 });
 }
 
 const postReportActionSchema = z.enum(['ask', 'standby', 'close']).catch('ask');

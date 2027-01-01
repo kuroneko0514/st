@@ -59,7 +59,8 @@ export function sourceDuelMoveLog(state: NativeState | null, viewer = 0, catalog
       const boxed = !!(reason & 0x80), textReason = sourceLogMoveReason(from, to, reason & ~0x80);
       const token = !!((dataType ?? 0) & 0x4000), rows: SourceLogRow[] = [];
       if (boxed) rows.push({ kind: 'header', text: '代价', boxed: true });
-      rows.push(row(index, opcode, card, token ? null : from, token ? from : to, textReason, boxed));
+      const display = card.code ? card : before;
+      rows.push(row(index, opcode, display, token ? null : from, token ? from : to, textReason, boxed));
       add(index, opcode, rows, boxed ? 'cost' : undefined);
     } else if (opcode === 53) {
       const from = sourceLogGPS(b, 5), to = { ...from, position: b[9] };

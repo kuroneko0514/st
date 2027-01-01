@@ -119,6 +119,7 @@ for (const name of ['basis_transcoder.js', 'basis_transcoder.wasm']) {
   fs.copyFileSync(path.join(basisSrc, name), path.join(basisOut, name));
 }
 const buildId = hash(fs.readFileSync(path.join(output,'game/index.html')));
+const builtAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const hostStats = await compile({
   mode: 'production', devtool: false, target: 'web',
   entry: path.join(root, 'src/extension/index.ts'),
@@ -134,7 +135,10 @@ const hostStats = await compile({
     }],
     parser: { javascript: { importMeta: false, url: false } },
   },
-  plugins: [new webpack.DefinePlugin({ __MDPRO3_EXTENSION_BUILD__: JSON.stringify(buildId) })],
+  plugins: [new webpack.DefinePlugin({
+    __MDPRO3_EXTENSION_BUILD__: JSON.stringify(buildId),
+    __MDPRO3_EXTENSION_BUILT_AT__: JSON.stringify(builtAt),
+  })],
   optimization: { minimize: true, minimizer: [new TerserPlugin({ parallel: false, extractComments: false })] },
 }, 'host');
 const indexName = hostStats.toJson({ all: false, assets: true }).assets.find(a => /^index\..*\.js$/.test(a.name)).name;

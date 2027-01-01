@@ -7,6 +7,9 @@
 #mdpro3-duel-settings .mdpro3-duel-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #mdpro3-duel-settings p { margin: 0; font-size: .9em; }
 #mdpro3-duel-settings small { opacity: .8; overflow-wrap: anywhere; }
+#mdpro3-duel-settings .mdpro3-duel-update-box { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--SmartThemeBorderColor, #555); }
+#mdpro3-duel-settings .mdpro3-duel-update-btn.has-update { background: linear-gradient(90deg, #a67c2e, #d4af52); color: #111; border-color: #f3d57b; font-weight: 600; }
+#mdpro3-duel-settings .mdpro3-duel-update-btn.needs-reload { background: linear-gradient(90deg, #1b6a8d, #2ea8d6); color: #fff; border-color: #8be7ff; font-weight: 600; }
 #mdpro3-duel-window { box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: 100vw; max-height: 100vh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: #030712; color: #eee; overflow: hidden; }
 #mdpro3-duel-window[open] { display: flex; flex-direction: column; }
 #mdpro3-duel-window::backdrop { background: #000d; }

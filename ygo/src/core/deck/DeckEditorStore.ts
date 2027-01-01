@@ -368,6 +368,38 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
     }
     return true;
   }
+  function syncFromStorage(preferredKey?: string): boolean {
+    if (!ready.value) return false;
+    try {
+      const { raw, root } = readLibrary();
+      const { decks, corruptCount } = validateLibrary(root);
+      restoreLibrary(root, decks);
+      if (corruptCount > 0 && raw !== null) {
+        error.value = backupCorruptPayload(raw)
+          ? '本地卡组记录部分无法读取，损坏记录已隔离备份，其余卡组已恢复保留。'
+          : '本地卡组含损坏记录且备份失败。原记录已保留，备份成功前无法写入卡组库。';
+      }
+      if (!dirty.value) {
+        if (preferredKey === '') {
+          load(emptyDeck());
+        } else if (typeof preferredKey === 'string' && preferredKey && Object.hasOwn(decks, preferredKey)) {
+          load(decks[preferredKey], preferredKey);
+        } else if (
+          preferredKey === undefined &&
+          typeof root.selected === 'string' &&
+          root.selected &&
+          Object.hasOwn(decks, root.selected) &&
+          selectedKey.value !== root.selected
+        ) {
+          load(decks[root.selected], root.selected);
+        }
+      }
+      return true;
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : libraryUnreadable;
+      return false;
+    }
+  }
   function discardDraft() {
     const restored = baseline.value ? cloneDeck(JSON.parse(baseline.value)) : emptyDeck();
     draftGeneration.value++;
@@ -399,6 +431,7 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
     undo,
     redo,
     load,
+    syncFromStorage,
     save,
     deleteDeck,
     discardDraft,

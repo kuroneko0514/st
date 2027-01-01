@@ -309,6 +309,10 @@ export class SourceDuelInteractions {
       console.error('[SourceDuelInteractions]', error);
     }
   }
+  appendForegroundObjects(roots: THREE.Object3D[]) {
+    for (const object of this.disabledPlaces.renderObjects) roots.push(object);
+    for (const e of this.effects.values()) roots.push(e.view.group);
+  }
   get renderObjects() {
     return [...this.disabledPlaces.renderObjects, ...[...this.effects.values()].flatMap(e => e.view.renderObjects)];
   }

@@ -14,6 +14,16 @@ import { sourceCardInfoIcons } from '../duel/SourceCardInfoDetail';
 import type { CardStatusEffect } from '../cards/SourceCardStatusEffects';
 
 type Part = { text: string; color: string; scale?: number };
+type TextKey = 'TextPowerPoint' | 'TextLevel' | 'TextLinkCount' | 'TextMonsterMaterials' | 'TextCounter'
+  | 'TextPendulumLeft' | 'TextPendulumRight';
+export interface StatusHudLabel {
+  id: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  opacity: number;
+  parts: readonly Part[];
+}
 type Label = { node: THREE.Object3D; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; key: string };
 // Decode once per atlas. Only UV variants need distinct Texture transforms.
 type Atlas = { refs: number; ready: Promise<THREE.Texture>; views: Map<string, THREE.Texture> };
@@ -79,6 +89,48 @@ export class SourceMonsterStatus {
   private releaseIcons: Array<() => void> = [];
   private paths = new Map<string, THREE.Object3D>();
   private labels = new Map<string, Label>();
+  private domMode = false;
+  private readonly hud = new Map<TextKey, { node: THREE.Object3D; parts: Part[] }>();
+  private readonly clip = new THREE.Vector4();
+  private readonly projected = new Map<TextKey, StatusHudLabel>();
+
+  setDomMode(enabled: boolean) {
+    if (this.domMode === enabled || this.disposed) return;
+    this.domMode = enabled;
+    this.projected.clear();
+    for (const label of this.labels.values()) label.mesh.visible = !enabled;
+    for (const label of this.pendulumLabels.values()) label.mesh.visible = !enabled;
+    this.paint();
+  }
+
+  // Called after the main scene updates matrixWorld. Respect authored Timeline
+  // visibility all the way up to the board, including scaled-out label groups.
+  appendHud(out: StatusHudLabel[], camera: THREE.Camera, width: number, height: number, dpr: number) {
+    if (!this.domMode || this.disposed) return;
+    labels: for (const [key, { node, parts }] of this.hud) {
+      for (let p: THREE.Object3D | null = node; p; p = p.parent) if (!p.visible) continue labels;
+      const opacity: number = node.userData.sourceTextColor?.w ?? 1;
+      if (opacity <= 0) continue;
+      const m = node.matrixWorld.elements;
+      const scale = Math.hypot(m[4], m[5], m[6]);
+      if (scale < 0.001) continue;
+      const pos = this.clip.set(m[12], m[13], m[14], 1)
+        .applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+      if (pos.w <= 0 || Math.max(Math.abs(pos.x), Math.abs(pos.y), Math.abs(pos.z)) > pos.w) continue;
+      const px = height * camera.projectionMatrix.elements[5] * scale / (2 * pos.w);
+      const fontSize = Math.round(Math.max(12, Math.min(36, contract.labels[key].fontSize * .1 * px)));
+      const x = Math.round((1 + pos.x / pos.w) * width * dpr / 2) / dpr;
+      const y = Math.round((1 - pos.y / pos.w) * height * dpr / 2) / dpr;
+      let row = this.projected.get(key);
+      if (!row || row.x !== x || row.y !== y || row.fontSize !== fontSize || row.opacity !== opacity ||
+          (row.parts !== parts && (parts.length !== row.parts.length ||
+            parts.some((part, i) => !sameDisplay(part, row!.parts[i]))))) {
+        row = { id: node.uuid, parts, fontSize, opacity, x, y };
+        this.projected.set(key, row);
+      }
+      out.push(row);
+    }
+  }
   private pendulumLabels = new Map<string, SourcePendulumText>();
   private icons = new Map<string, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>();
   private sprites: Array<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>> = [];
@@ -211,6 +263,10 @@ export class SourceMonsterStatus {
     }
   }
   private text(key: 'TextPowerPoint' | 'TextLevel' | 'TextLinkCount' | 'TextMonsterMaterials' | 'TextCounter', parts: Part[]) {
+    if (this.domMode) {
+      this.hud.set(key, { node: this.node(key), parts });
+      return;
+    }
     let label = this.labels.get(key);
     if (!label) {
       const spec = contract.labels[key], node = this.node(key), canvas = document.createElement('canvas');
@@ -245,6 +301,7 @@ export class SourceMonsterStatus {
     this.releaseIcons.push(bindStatusIcon(mesh.material, assetURL('duel-ui/') + ui.selectionIcons[kind]));
   }
   private paint() {
+    this.hud.clear();
     if (this.counter) {
       this.text('TextCounter', [{ text: String(this.counter.count), color: '#ffffff' }]);
       const key = String(this.counter.type) in contract.counterIcons ? String(this.counter.type) : 'normal';
@@ -260,6 +317,10 @@ export class SourceMonsterStatus {
     }
     if (this.pendulum) {
       const key = this.pendulum.left ? 'TextPendulumLeft' : 'TextPendulumRight';
+      if (this.domMode) {
+        this.hud.set(key, { node: this.node(key), parts: [{ text: String(this.pendulum.value), color: this.pendulum.color }] });
+        return;
+      }
       let label = this.pendulumLabels.get(key);
       if (!label) { label = new SourcePendulumText(this.node(key)); this.pendulumLabels.set(key, label); }
       label.set(this.pendulum.value, this.pendulum.color);
@@ -301,6 +362,8 @@ export class SourceMonsterStatus {
       label.mesh.removeFromParent(); label.mesh.geometry.dispose(); label.mesh.material.dispose(); label.texture.dispose();
       delete label.node.userData.cinematicText;
     }
+    this.hud.clear();
+    this.projected.clear();
     this.paths.clear();
   }
 }

@@ -4,6 +4,7 @@ import { assetURL } from "../resources/ResourceConfig";
 import { resourceObjectURL } from '../resources/ResourceLoader';
 import { loadResourceFont } from '../resources/ResourceMedia';
 import { cardLevel, frameNumber, raceNames, type Card } from '../deck/DeckEditorModel';
+import { classifyCardArtShape, overframeDescBox } from '../deck/CardFaceLayout';
 import type { NativeCard } from './NativeDuelClient';
 
 type Point = { x: number; y: number };
@@ -162,11 +163,17 @@ export class NativeCardFaces {
     this.trimCache();
   }
   private trimCache() {
+    // Pin a code's ordinary variants, never all its temporary full-size previews.
     const limit = Math.max(128, this.pinned.size + 32);
     for (const key of this.cache.keys()) {
       if (this.cache.size <= limit) break;
       const code = key % 0x100000000;
-      if (key !== this.cacheKey(code, this.resolutionScale) || !this.pinned.has(code)) this.cache.delete(key);
+      if (!this.pinned.has(code) || (key === code && this.resolutionScale !== 1)) this.cache.delete(key);
+    }
+    // Even a very large deck must not pin every possible scale indefinitely.
+    for (const key of this.cache.keys()) {
+      if (this.cache.size <= limit) break;
+      this.cache.delete(key);
     }
   }
   // OCG codes are unsigned 32-bit. Keep a separate numeric namespace per print resolution.
@@ -233,14 +240,18 @@ export class NativeCardFaces {
   get(card: Pick<NativeCard, 'code'>): Promise<string> {
     return this.texture(card, this.fullSizeDetails ? 1 : this.resolutionScale);
   }
-  getFieldFace(card: Pick<NativeCard, 'code'>): Promise<string> {
-    return this.texture(card, this.resolutionScale);
+  getFieldFace(card: Pick<NativeCard, 'code'> | number, targetScale = this.resolutionScale): Promise<string> {
+    return this.texture(typeof card === 'number' ? { code: card } : card, targetScale);
   }
   private texture(card: Pick<NativeCard, 'code'>, scale: 0.25 | 0.5 | 1): Promise<string> {
     const key = this.cacheKey(card.code, scale);
     let face = this.cache.get(key);
-    if (!face) {
-      face = this.withRenderSlot(() => this.render(card.code, scale))
+    if (face) {
+      this.cache.delete(key);
+      this.cache.set(key, face);
+    } else {
+      // Rasterize small glyphs at half resolution, then downsample once while flipping Y.
+      face = this.withRenderSlot(() => this.render(card.code, scale === 0.25 ? 0.5 : scale, scale === 0.25))
         .then(canvas => {
           // CardModel_front Y=180, v=0 on +Z; shared loader keeps flipY=false.
           // Half-resolution mode (362x527) cuts per-card VRAM from ~2.91 MiB to ~0.73 MiB (-75%).
@@ -284,7 +295,7 @@ export class NativeCardFaces {
   async catalog() {
     return (await this.load()).cards as ReadonlyMap<number, Card>;
   }
-  async render(code: number, scale: 0.25 | 0.5 | 1 = 1): Promise<HTMLCanvasElement> {
+  async render(code: number, scale: 0.25 | 0.5 | 1 = 1, thumbnail = false): Promise<HTMLCanvasElement> {
     const { layout, cards } = await this.load();
     const card = cards.get(code);
     if (!card) throw Error(`Card ${code} missing from print database`);
@@ -338,26 +349,40 @@ export class NativeCardFaces {
     } catch {
       console.warn('[NativeCardFaces] E_FACE_LOAD');
     }
-    const artNode = !pendulum
-      ? n.Illust_normal
-      : art && art.width === art.height
-        ? n.Illust_pendulum_square
-        : art && art.width > art.height
-          ? n.Illust_pendulum_wide
-          : n.Illust_pendulum;
-    if (art) ctx.drawImage(art, ...rect(artNode));
-    else {
-      const box = rect(n.Illust_normal);
-      ctx.fillStyle = '#222';
-      ctx.fillRect(...box);
+    const artShape = art
+      ? classifyCardArtShape(art.naturalWidth || art.width, art.naturalHeight || art.height)
+      : 'square';
+    const overframe = !!art && artShape === 'overframe';
+    const framePath = `Texture/CardFrames/OCG_Frames/card_frame${String(frameNumber(card)).padStart(2, '0')}.png`;
+    if (overframe && art) {
+      ctx.drawImage(art, 0, 0, WIDTH, HEIGHT);
+      const descBox = overframeDescBox(pendulum);
+      const frame = await this.image(BASE + framePath);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(descBox.x, descBox.y, descBox.w, descBox.h);
+      ctx.clip();
+      ctx.globalAlpha = 0.76;
+      ctx.drawImage(frame, 0, 0, WIDTH, HEIGHT);
+      ctx.restore();
+    } else {
+      const artNode = !pendulum
+        ? n.Illust_normal
+        : artShape === 'square'
+          ? n.Illust_pendulum_square
+          : artShape === 'wide'
+            ? n.Illust_pendulum_wide
+            : n.Illust_pendulum;
+      if (art) ctx.drawImage(art, ...rect(artNode));
+      else {
+        const box = rect(n.Illust_normal);
+        ctx.fillStyle = '#222';
+        ctx.fillRect(...box);
+      }
+      await draw(framePath, [0, 0, WIDTH, HEIGHT]);
     }
-    await draw(`Texture/CardFrames/OCG_Frames/card_frame${String(frameNumber(card)).padStart(2, '0')}.png`, [
-      0,
-      0,
-      WIDTH,
-      HEIGHT,
-    ]);
-    ctx.fillStyle = monster && !xyz && !link ? '#000' : '#fff';
+    const lightName = !(monster && !xyz && !link);
+    ctx.fillStyle = lightName ? '#fff' : '#000';
     const nameBox = rect(n.TextCardName);
     // CardBuilder.FontSizeSimplifiedChinese=52, CardNameRectMaxWidth=544.
     // Keep the original face and fit. A small same-colour stroke preserves thin
@@ -365,9 +390,14 @@ export class NativeCardFaces {
     ctx.save();
     ctx.font = `52px "${FONT}"`;
     ctx.textBaseline = 'middle';
-    ctx.strokeStyle = ctx.fillStyle;
-    ctx.lineWidth = 1.2;
     ctx.lineJoin = 'round';
+    if (overframe) {
+      ctx.strokeStyle = lightName ? '#000' : '#fff';
+      ctx.lineWidth = 7;
+    } else {
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = thumbnail ? 1.65 : 1.2;
+    }
     ctx.strokeText(card.name, nameBox[0], nameBox[1] + nameBox[3] / 2, 544);
     text(card.name, 52, nameBox[0], nameBox[1] + nameBox[3] / 2, 544);
     ctx.restore();
@@ -430,7 +460,7 @@ export class NativeCardFaces {
         'right',
       );
     }
-    if (link) {
+    if (link && !overframe) {
       const names = ['BottomLeft', 'Bottom', 'BottomRight', 'Left', 'Right', 'TopLeft', 'Top', 'TopRight'];
       for (let i = 0; i < names.length; i++)
         if (card.def & (1 << (i < 4 ? i : i + 1))) await draw(n[names[i]].sprite!, rect(n[names[i]]));

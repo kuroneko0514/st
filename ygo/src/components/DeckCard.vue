@@ -2,26 +2,43 @@
   <span class="deck-card-surface" :data-card-code="code" :data-finish="finish">
   <svg ref="svg" class="deck-card-image" viewBox="0 0 724 1054" role="img" :aria-label="card?.name ?? `未知卡片 ${code}`">
     <template v-if="card">
-      <image
-        v-bind="imageResource(`${base}/ui/CardFrames/OCG_Frames/card_frame${String(frameNumber(card)).padStart(2, '0')}.png`)"
-        width="724"
-        height="1054"
-      />
+      <defs v-if="overframe">
+        <clipPath :id="clipId">
+          <rect :x="descBox.x" :y="descBox.y" :width="descBox.w" :height="descBox.h" />
+        </clipPath>
+      </defs>
+      <rect v-if="!overframe" x="90" y="196" width="544" height="544" fill="#222" />
       <image
         v-if="!failed" ref="art" :key="artURL"
-        v-bind="imageResource(artURL)"
-        :x="pendulum ? 57 : 90"
-        :y="pendulum ? 195 : 196"
-        :width="pendulum ? 610 : 544"
-        :height="pendulum ? 458 : 544"
+        :href="resolvedArtHref"
+        :data-resource-url="artURL"
+        :x="artBox.x"
+        :y="artBox.y"
+        :width="artBox.w"
+        :height="artBox.h"
         preserveAspectRatio="xMidYMid slice"
+        @load="artLoad"
         @error="artError"
       />
-      <text v-else x="362" y="480" text-anchor="middle" fill="#c3cbd2" font-size="32">插图未收录</text>
+      <image
+        v-bind="imageResource(`${base}/ui/CardFrames/OCG_Frames/card_frame${String(frameNumber(card)).padStart(2, '0')}.png`)"
+        x="0"
+        y="0"
+        width="724"
+        height="1054"
+        :opacity="overframe ? 0.76 : undefined"
+        :clip-path="overframe ? `url(#${clipId})` : undefined"
+        :data-clip-rect="overframe ? `${descBox.x},${descBox.y},${descBox.w},${descBox.h}` : undefined"
+      />
+      <text v-if="failed" x="362" y="480" text-anchor="middle" fill="#c3cbd2" font-size="32">插图未收录</text>
       <text
         x="55"
         y="103"
         :fill="lightName ? 'white' : '#14100e'"
+        :stroke="overframe ? (lightName ? '#000' : '#fff') : undefined"
+        :stroke-width="overframe ? 7 : undefined"
+        :paint-order="overframe ? 'stroke' : undefined"
+        stroke-linejoin="round"
         font-size="42"
         font-family="SimSun,serif"
         :textLength="card.name.length > 13 ? 535 : undefined"
@@ -36,13 +53,13 @@
         width="70"
         height="70"
       />
-      <template v-if="card.type & 0x4000000">
+      <template v-if="(card.type & 0x4000000) && !overframe">
         <image
           v-for="marker in markers.filter(m => card!.def & m.bit)"
           :key="marker.bit"
           v-bind="imageResource(`${base}/ui/LinkMarkers/${marker.file}.png`)"
-          :x="362 + marker.x - marker.w / 2"
-          :y="527 - marker.y - marker.h / 2"
+          :x="marker.x"
+          :y="marker.y"
           :width="marker.w"
           :height="marker.h"
         />
@@ -111,14 +128,60 @@ import { computed, inject, ref, watch } from 'vue';
 import type { CardFinish } from '../core/deck/SourceCardFinish';
 import type { DeckFinishRenderer } from '../core/deck/DeckFinishRenderer';
 import artOverrides from '../../assets/deck-editor/art2.json';
+import {
+  CARD_LINK_MARKERS,
+  cardArtBox,
+  classifyCardArtShape,
+  overframeDescBox,
+  type CardArtShape,
+} from '../core/deck/CardFaceLayout';
 import { cardLevel, cardScale, describeType, frameNumber, raceNames, type Card } from '../core/deck/DeckEditorModel';
 const alternateArt: Record<string, string> = artOverrides;
+const artShapeCache = new Map<string, CardArtShape>();
+const artShapePending = new Map<string, Promise<CardArtShape | null>>();
+let nextClipId = 0;
+function probeArtShape(url: string, href: string): Promise<CardArtShape | null> {
+  const cached = artShapeCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  const existing = artShapePending.get(url);
+  if (existing) return existing;
+  if (typeof Image !== 'function') return Promise.resolve(null);
+  const pending = new Promise<CardArtShape | null>(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      img.onload = img.onerror = null;
+      const shape = classifyCardArtShape(img.naturalWidth || img.width, img.naturalHeight || img.height);
+      if (artShapeCache.size >= 2048) artShapeCache.delete(artShapeCache.keys().next().value!);
+      artShapeCache.set(url, shape);
+      resolve(shape);
+    };
+    img.onerror = () => {
+      img.onload = img.onerror = null;
+      resolve(null);
+    };
+    img.src = href;
+  }).finally(() => {
+    if (artShapePending.get(url) === pending) artShapePending.delete(url);
+  });
+  artShapePending.set(url, pending);
+  return pending;
+}
 function imageResource(url: string) { return { href: resourceImageURL(url), 'data-resource-url': url }; }
 const props = withDefaults(defineProps<{ card?: Card; code: number; base: string; finish?: CardFinish }>(), { finish: 1 });
+const clipId = `deck-card-of-${++nextClipId}`;
 const svg = ref<SVGSVGElement>(), finishCanvas = ref<HTMLCanvasElement>(), finishError = ref(false);
+const art = ref<SVGImageElement>(), failed = ref(false);
+const artURL = computed(() => {
+  const { card, base } = props;
+  if (!card) return '';
+  return prereleaseArtURL(card.id) ?? (alternateArt[String(card.id)] ? `${base}/art2/${alternateArt[String(card.id)]}` : `${base}/art/${card.id}.webp`);
+});
+const resolvedArtHref = computed(() => (artURL.value ? resourceImageURL(artURL.value) : undefined));
+const artShape = ref<CardArtShape>(artShapeCache.get(artURL.value) ?? 'square');
 const getRenderer = inject<() => DeckFinishRenderer>('deckFinishRenderer');
 watch(
-  [svg, finishCanvas, () => props.card, () => props.finish, () => props.base, () => props.card?.id],
+  [svg, finishCanvas, () => props.card, () => props.finish, () => props.base, () => props.card?.id, artShape],
   ([source, canvas, card, finish], _, onCleanup) => {
     finishError.value = false;
     if (finish === 1 || !card || !getRenderer || !source || !canvas) return;
@@ -126,7 +189,7 @@ watch(
       let active = true;
       const detach = getRenderer().observe(canvas, () => source, card, finish, failed => {
         if (active) finishError.value = failed;
-      });
+      }, artShape.value);
       onCleanup(() => {
         active = false;
         detach();
@@ -141,12 +204,27 @@ watch(
 const monsterDescription = computed(() => props.card?.type && props.card.type & 0x1000000
   ? (props.card.desc.split(/【(?:怪兽效果|怪獸效果)】/)[1] ?? props.card.desc) : props.card?.desc ?? '');
 const pendulumDescription = computed(() => props.card?.desc.split(/【(?:怪兽效果|怪獸效果)】/)[0].replace(/^【灵摆效果】\s*/, '') ?? '');
-const art = ref<SVGImageElement>(), failed = ref(false);
-const artURL = computed(() => {
-  const { card, base } = props;
-  if (!card) return '';
-  return prereleaseArtURL(card.id) ?? (alternateArt[String(card.id)] ? `${base}/art2/${alternateArt[String(card.id)]}` : `${base}/art/${card.id}.webp`);
-});
+function syncArtShape(url: string, href?: string) {
+  if (!url) {
+    artShape.value = 'square';
+    return;
+  }
+  const cached = artShapeCache.get(url);
+  if (cached) {
+    artShape.value = cached;
+    return;
+  }
+  artShape.value = 'square';
+  if (!href) return;
+  void probeArtShape(url, href).then(shape => {
+    if (shape && artURL.value === url) artShape.value = shape;
+  });
+}
+function artLoad(event: Event) {
+  if (event.currentTarget !== art.value) return;
+  const href = art.value?.getAttribute('href') || resolvedArtHref.value;
+  syncArtShape(artURL.value, href);
+}
 function artError(event: Event) {
   if (event.currentTarget === art.value) failed.value = true;
 }
@@ -156,7 +234,17 @@ watch(
     failed.value = false;
   },
 );
+watch(
+  [artURL, resolvedArtHref],
+  ([url, href]) => {
+    syncArtShape(url, href);
+  },
+  { immediate: true },
+);
 const pendulum = computed(() => !!(props.card?.type && props.card.type & 0x1000000));
+const overframe = computed(() => !failed.value && artShape.value === 'overframe');
+const artBox = computed(() => cardArtBox(pendulum.value, artShape.value));
+const descBox = computed(() => overframeDescBox(pendulum.value));
 const lightName = computed(() => !!(props.card && props.card.type & (2 | 4 | 0x800000 | 0x4000000)));
 const attributeIcon = computed(() =>
   String(
@@ -164,16 +252,7 @@ const attributeIcon = computed(() =>
       (props.card?.type && props.card.type & 2 ? 8 : 9),
   ).padStart(2, '0'),
 );
-const markers = [
-  { bit: 1, file: 'arrow-left-down-on', x: -267.5, y: -209.5, w: 85, h: 85 },
-  { bit: 2, file: 'arrow-down-on', x: 0, y: -213, w: 230.3, h: 50.5 },
-  { bit: 4, file: 'arrow-right-down-on', x: 268.5, y: -209.5, w: 85, h: 85 },
-  { bit: 8, file: 'arrow-left-on', x: -271.7, y: 59.4, w: 50, h: 287 },
-  { bit: 32, file: 'arrow-right-on', x: 272, y: 59.4, w: 51, h: 287 },
-  { bit: 64, file: 'arrow-left-up-on', x: -267.5, y: 328, w: 85, h: 85 },
-  { bit: 128, file: 'arrow-up-on', x: 0, y: 382, w: 230.3, h: 50.5 },
-  { bit: 256, file: 'arrow-right-up-on', x: 268.5, y: 328, w: 85, h: 85 },
-];
+const markers = CARD_LINK_MARKERS;
 const race = computed(() => raceNames[Math.log2(props.card?.race || 1)] ?? '');
 const stat = (n: number) => (n < 0 ? '?' : n);
 </script>

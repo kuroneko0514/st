@@ -34,16 +34,33 @@ export class SourcePhaseButton {
   private hoverTime = 1;
   private active = false;
   private hint = false;
+  private overlay = false;
+  get domMode() { return this.overlay; }
+  setDomMode(enabled: boolean) {
+    if (this.overlay === enabled) return;
+    if (enabled) this.pointer(false, false);
+    this.overlay = enabled;
+    if (!this.view) return;
+    this.view.group.visible = this.shown && !enabled;
+    if (!enabled) {
+      this.paint();
+      this.setHint(this.hint);
+      if (this.hint) for (const p of this.view.particles) p.play();
+    }
+  }
+  appendForegroundObjects(roots: THREE.Object3D[]) {
+    if (!this.overlay && this.shown && this.view) roots.push(this.view.group);
+  }
   get particleObjects() {
     return this.view?.particles.flatMap(p => (p.renderObject ? [p.renderObject] : [])) ?? [];
   }
   get requiresSceneDepth() {
-    return this.shown && this.hint && !!this.view?.requiresSceneDepth;
+    return !this.overlay && this.shown && this.hint && !!this.view?.requiresSceneDepth;
   }
   setHint(value: boolean) {
     const changed = value !== this.hint;
     this.hint = value;
-    if (!this.view) return;
+    if (this.overlay || !this.view) return;
     this.view.node('fxp_HL_PhaseButton_001').visible = value;
     if (changed && value) for (const p of this.view.particles) p.play();
   }
@@ -84,7 +101,7 @@ export class SourcePhaseButton {
         }
       }
       this.parent.add(this.view.group);
-      this.view.group.visible = this.shown;
+      this.view.group.visible = this.shown && !this.overlay;
       const prefab = this.view.prefab as typeof this.view.prefab & {
         colliders: Array<{
           node: string;
@@ -157,7 +174,7 @@ export class SourcePhaseButton {
   }
   set visible(value: boolean) {
     this.shown = value;
-    if (this.view) this.view.group.visible = value;
+    if (this.view) this.view.group.visible = value && !this.overlay;
   }
   setState(turn: number, side: number, phase: string, active: boolean, below: string) {
     if (turn !== this.turn || side !== this.side) {
@@ -175,6 +192,7 @@ export class SourcePhaseButton {
     if (!active) this.pointer(false, false);
   }
   private paint() {
+    if (this.overlay) return;
     this.labels.forEach(({ canvas, texture, fontSize, alpha }, i) => {
       const ctx = canvas.getContext('2d')!;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -202,14 +220,15 @@ export class SourcePhaseButton {
     };
   }
   hit(ray: THREE.Raycaster) {
-    return !!(this.shown && this.active && this.collider && ray.intersectObject(this.collider, false).length);
+    return !!(!this.overlay && this.shown && this.active && this.collider && ray.intersectObject(this.collider, false).length);
   }
   inViewport(camera: THREE.Camera) {
-    if (!this.shown || !this.collider) return false;
+    if (this.overlay || !this.shown || !this.collider) return false;
     const point = this.collider.getWorldPosition(new THREE.Vector3()).project(camera);
     return Math.abs(point.x) < 0.88 && Math.abs(point.y) < 0.88 && point.z >= -1 && point.z <= 1;
   }
   pointer(hover: boolean, pressed: boolean) {
+    if (this.overlay) return;
     const target = hover && this.active ? 1 : 0;
     if (target !== this.hoverTarget) {
       this.hoverFrom = this.hover;
@@ -229,7 +248,7 @@ export class SourcePhaseButton {
     });
   }
   update(dt: number, camera: THREE.Camera) {
-    if (!Number.isFinite(dt) || dt < 0) return;
+    if (this.overlay || !Number.isFinite(dt) || dt < 0) return;
     if (!this.view) return;
     this.turnTime += dt;
     this.hoverTime += dt;

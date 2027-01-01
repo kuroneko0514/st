@@ -449,6 +449,10 @@ export class SourceDuelConfirmations {
     }
     this.lines = [];
   }
+  appendForegroundObjects(roots: THREE.Object3D[]) {
+    for (const e of this.effects) roots.push(e.view.group);
+    for (const l of this.lines) roots.push(l.mesh);
+  }
   get renderObjects() {
     return [...this.effects.flatMap(e => e.view.renderObjects), ...this.lines.map(l => l.mesh)];
   }

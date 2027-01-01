@@ -341,11 +341,16 @@ export class NativeDuelPlayback {
           .sort((a, b) => b.sequence - a.sequence),
         hand = this.cards.filter(c => c.controller === side && c.location === 2).length;
       // Original Draw starts every preHand together. Merge their callback timelines.
-      const moves = Array.from({ length: count }, (_, i) => ({
-        from: deck[i],
-        to: { controller: side, location: 2, sequence: hand + i, position: 1 },
-        code: view.getUint32(3 + i * 4, true) & 0x7fffffff,
-      }));
+      const moves = Array.from({ length: count }, (_, i) => {
+        const wire = view.getUint32(3 + i * 4, true);
+        // As in humanPacket, only the high bit explicitly exposes an opponent's draw.
+        const visible = side === this.player || !!(wire & 0x80000000);
+        return {
+          from: deck[i],
+          to: { controller: side, location: 2, sequence: hand + i, position: visible ? 1 : 2 },
+          code: visible ? wire & 0x7fffffff : 0,
+        };
+      });
       const timeline: Array<{ at: number; run: () => void }> = [];
       moves.forEach((m, i) => {
         if (!m.from) return;
@@ -409,14 +414,19 @@ export class NativeDuelPlayback {
     if (![1, 2, 4, 8, 16, 32, 64].includes(from.location & ~128) || ![1, 2, 4, 8, 16, 32, 64].includes(to.location & ~128)) return [];
     let card = this.cards.find(c => addressKey(c) === addressKey(from));
     if (!card) {
-      card = { ...from, id: `native-flight:${this.generation}:${index}`, code: 0, position: 2 };
+      card = { ...from, id: `native-flight:${this.generation}:${index}`, code: 0, position: from.position ?? 2 };
       this.cards.push(card);
       this.api.dispatch({ type: 'card-create', card });
     }
-    const revealed = visibleCard({ ...to, position: to.position ?? card.position, code, name: '' }, this.player);
+    // Redacted opponent MSG_MOVE packets (single_duel.cpp / humanPacket) carry
+    // wire code 0 for hidden destinations even when the departing card is
+    // already public (e.g. Graveyard / face-up Banished / face-up Field).
+    const sourceCode = visibleCard({ ...card, name: card.name ?? '' }, this.player) ? (code || card.code) : 0;
+    const effectiveCode = code || sourceCode;
+    const revealed = visibleCard({ ...to, position: to.position ?? card.position, code: effectiveCode, name: '' }, this.player);
     // MoveStart still displays the public source. Destination erasure below
     // belongs to logical membership, not to the face of the departing model.
-    card.code = visibleCard({ ...card, name: card.name ?? '' }, this.player) ? code : 0;
+    card.code = sourceCode;
     this.sync();
     const duration =
       opcode === 50 && (reason & 1) && (from.location & 14)
@@ -456,7 +466,7 @@ export class NativeDuelPlayback {
       && c.location === (from.location | 128) && c.sequence === from.sequence) : [];
     Object.assign(card, to);
     materials.forEach(c => Object.assign(c, { controller: to.controller, location: to.location | 128, sequence: to.sequence }));
-    card.code = revealed ? code : 0;
+    card.code = revealed ? effectiveCode : 0;
     // Core.ArrangeCards removes from the ordered source, then inserts at the
     // destination index. SortDeckTop emits repeated top -> bottom MOVE events;
     // even a move within the same deck changes the other cards' addresses.

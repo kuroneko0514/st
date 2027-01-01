@@ -14,13 +14,17 @@ export class SourceDuelSelectionLifecycle {
   readonly unresolved: Array<{ afterIndex: number; viewer: number; location: number; reason: string }> = [];
   get revision() { return this.records.length; }
   attach(state: NativeState): NativeState {
+    if (state.sourceEventViewer !== undefined) throw Error('Selection lifecycle requires raw input');
     if (isProxy(state)) state = klona(state);
     if (state.session !== this.session) {
       releaseSourceLogTimelines(this.session);
       this.session = state.session; this.records = []; this.justMounted.clear(); this.unresolved.length = 0;
     }
     this.input = state;
-    return { ...state, sourceSelections: [...this.records] };
+    return this.snapshot()!;
+  }
+  snapshot(): NativeState | undefined {
+    return this.input && { ...this.input, sourceSelections: [...this.records] };
   }
   start(state: NativeState | null, viewer: number, card: NativeCard, pendingResponseCount?: number): boolean {
     if (!state?.session || state.session !== this.session) return false;
@@ -54,14 +58,22 @@ export class SourceDuelSelectionLifecycle {
   /** Rebuild only a displayed prefix; never bring later raw packets into a frame. */
   frame(state: NativeState, viewer: number): NativeState {
     if (isProxy(state)) state = klona(state);
+    const derived = state.sourceEventViewer !== undefined;
+    if (derived) sourceDuelOrderedState(state, state.sourceEventViewer);
     if (!this.input || state.session !== this.session) return state;
-    // Playback already supplies the correct ordered prefix. Reorder only when
-    // projecting raw input or inserting a selection that mounted this frame.
     if (!this.justMounted.size && state.sourceEventViewer === viewer) return state;
-    if (!this.records.length && !this.input.sourceQueries?.length && !this.input.sourceResponses?.length
-      && state.sourceEventViewer === undefined) return state;
-    const cutoff = state.fieldEvents?.at(-1)?.coreIndex ?? state.fieldEvents?.at(-1)?.index ?? -1;
-    const derived = state.sourceEventViewer !== undefined, events = state.fieldEvents ?? [];
+    const hasInputs = this.records.length || this.input.sourceSelections?.length
+      || this.input.sourceQueries?.length || this.input.sourceResponses?.length;
+    if (!hasInputs && !derived) return state;
+    const events = state.fieldEvents ?? [];
+    const cutoff = events.at(-1)?.coreIndex ?? events.at(-1)?.index ?? -1;
+    if (cutoff < 0 && state.messageCount === 0) {
+      const { sourceQueries: _q, sourceSelections: _s, sourceResponses: _r, ...rest } = state;
+      return { ...rest, fieldEvents: [], coreMessageCount: 0, sourceEventViewer: viewer };
+    }
+    // IDs describe the displayed prefix of just one seat. A different seat
+    // must project all of its own side inputs up to the same core boundary.
+    const sameView = state.sourceEventViewer === viewer;
     const queries = new Set(events.flatMap(e => e.sourceQueryIndex === undefined ? [] : [e.sourceQueryIndex]));
     const responses = new Set(events.flatMap(e => e.sourceResponse ? [e.sourceResponse.index] : []));
     const selections = new Set(events.flatMap(e => e.sourceSelection ? [e.sourceSelection.index] : []));
@@ -69,12 +81,12 @@ export class SourceDuelSelectionLifecycle {
       .map(e => e.sourceResponse!.responseIndex));
     const raw = { ...state, sourceEventViewer: undefined, coreMessageCount: undefined,
       fieldEvents: this.input.fieldEvents?.filter(e => e.index <= cutoff),
-      sourceQueries: this.input.sourceQueries?.filter(q => !derived || queries.has(q.index)),
-      sourceResponses: this.input.sourceResponses?.filter(r => !derived || responses.has(r.index)),
-      sourceSelections: this.records.filter(r => !derived || r.afterIndex < cutoff || selections.has(r.index)
+      sourceQueries: this.input.sourceQueries?.filter(q => !sameView || queries.has(q.index)),
+      sourceResponses: this.input.sourceResponses?.filter(r => !sameView || responses.has(r.index)),
+      sourceSelections: this.records.filter(r => !sameView || r.afterIndex < cutoff || selections.has(r.index)
         || this.justMounted.has(r.index) || (r.afterIndex === cutoff && r.responseCount <= visibleResponse)) };
-    this.justMounted.clear();
     const result = sourceDuelOrderedState(raw, viewer)!;
+    this.justMounted.clear();
     if (!derived || result !== raw) return result;
     const { sourceQueries: _q, sourceResponses: _r, sourceSelections: _s, ...rest } = result;
     return { ...rest, sourceEventViewer: viewer, coreMessageCount: cutoff + 1,

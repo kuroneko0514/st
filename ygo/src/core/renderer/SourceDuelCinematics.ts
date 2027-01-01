@@ -1157,8 +1157,10 @@ export class SourceDuelCinematics {
         this.resolvingCode = this.chainRelations.activationCode(b[1]) ?? 0;
         this.chainResolveDelay = this.showChain(b[1]);
         if (!this.cardEffectsEnabled || !this.available.has('effects') || !(originalCardEffectCodes as readonly number[]).includes(this.resolvingCode)) return this.chainResolveDelay;
+        const coreIndex = event.coreIndex ?? event.index;
+        const following = (state.fieldEvents ?? []).filter(e => (e.coreIndex ?? e.index) > coreIndex);
         const cards = this.cards.presentationCards(),
-          resolution = this.chainRelations.resolution(b[1], cards, (state.fieldEvents ?? []).filter(e => e.index > event.index));
+          resolution = this.chainRelations.resolution(b[1], cards, following);
         if (!resolution) return this.chainResolveDelay;
         const target = cards.find(c => resolution.targets[0] && addressKey(c) === addressKey(resolution.targets[0])),
           targetPosition = target && this.cards.interactionAnchor(target.id)?.position.clone();

@@ -155,7 +155,7 @@ test('effective profiles retain URL guards and monotone offscreen relief across 
     '../resources/Ktx2TextureSupport': { setPreferKtx2: x => calls.push(x) },
   }, { window: { location: { search: '?mates=0&ktx2=0' } } });
   const scene = Object.assign(Object.create(DuelScene3D.prototype), {
-    renderQuality: 'performance', autoReliefLevel: 1, maxFps: 30, renderScale: 0.5, drsEnabled: true,
+    renderQuality: 'performance', autoReliefLevel: 1, maxFps: 30, renderScale: saved.renderScale, drsEnabled: true,
     cinematics: { setPresentationOptions() {} }, peripherals: { setMatesEnabled: x => calls.push(x) },
   });
   scene.constrainOffscreenPasses();
@@ -226,7 +226,7 @@ test('field faces scale independently of verified details, and face-down models 
   const texture = new THREE.Texture();
   const model = Object.assign(Object.create(CardModelRuntime.prototype), { ownedTextures: new Map([['c', texture]]) });
   model.setQuality('performance');
-  assert.equal(texture.anisotropy, 4);
+  assert.equal(texture.anisotropy, 8);
   const version = texture.version;
   model.setQuality('performance');
   assert.equal(texture.version, version);

@@ -721,6 +721,7 @@ function extensionConfigurations(mode: 'production' | 'development', output?: st
     plugins: [
       new webpack.DefinePlugin({
         __MDPRO3_EXTENSION_BUILD__: webpack.DefinePlugin.runtimeValue(() => JSON.stringify(gameHash), true),
+        __MDPRO3_EXTENSION_BUILT_AT__: JSON.stringify(new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')),
       }),
       {
         apply(compiler) {

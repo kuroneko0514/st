@@ -18,6 +18,11 @@ import {
 const cardProjectionOpcodes = new Set([4, 5, 6, 7, 15, 30, 31, 32, 33, 34, 35, 36, 38, 39, 42,
   50, 53, 54, 55, 60, 62, 64, 70, 90, 162]);
 
+function stripOrderedInputs(state: NativeState): NativeState {
+  const { sourceQueries: _q, sourceSelections: _s, sourceResponses: _r, ...rest } = state;
+  return rest;
+}
+
 // Snapshots can retain a full recording while the cursor points at an earlier prefix.
 // Event indices are absolute, so a sparse batch cannot be sliced by array length.
 function orderedPrefix(state: NativeState, player: number): NativeState {
@@ -28,8 +33,7 @@ function orderedPrefix(state: NativeState, player: number): NativeState {
       Number.isSafeInteger(e.index) && e.index >= 0 && e.index < count) };
   if (count === 0 && state.sourceEventViewer === undefined &&
       (state.sourceQueries?.length || state.sourceSelections?.length || state.sourceResponses?.length)) {
-    const { sourceQueries, sourceSelections, sourceResponses, ...empty } = state;
-    return { ...empty, sourceEventViewer: player, coreMessageCount: 0 };
+    return { ...stripOrderedInputs(state), sourceEventViewer: player, coreMessageCount: 0 };
   }
   return sourceDuelOrderedState(state, player)!;
 }
@@ -214,12 +218,12 @@ export class NativeFieldBridge {
     const suffix = this.pending.fieldEvents!.slice(previous.length);
     // Queue closures own these packets. Clone once per batch before shifting their displayed indices.
     suffix.forEach(e => { e.coreIndex ??= e.index; e.index += added.length; });
-    const { sourceQueries: _q, sourceSelections: _s, sourceResponses: _r, ...target } = this.pending;
+    const target = stripOrderedInputs(this.pending);
     this.pending = { ...target, sourceEventViewer: player,
       coreMessageCount: target.coreMessageCount ?? target.messageCount,
       fieldEvents: [...events, ...suffix], messageCount: events.length + suffix.length };
     this.timeline = sourceLogCardTimeline(this.pending, player);
-    this.previous = { ...this.previous!, sourceEventViewer: player, coreMessageCount: (anchor.coreIndex ?? anchor.index) + 1,
+    this.previous = { ...stripOrderedInputs(this.previous!), sourceEventViewer: player, coreMessageCount: (anchor.coreIndex ?? anchor.index) + 1,
       fieldEvents: events.slice(), messageCount: events.length };
     this.cursor = events.length - 1;
     const timeline = this.timeline;
@@ -243,15 +247,28 @@ export class NativeFieldBridge {
       // Reproject before new events: never carry the previous viewer's private faces along.
       if (this.player !== player) {
         const coreCount = this.previous.coreMessageCount ?? this.previous.messageCount;
+        this.previous = state.sourceEventViewer === undefined ? { ...this.previous } : stripOrderedInputs(this.previous);
         this.previous.fieldEvents = state.fieldEvents?.filter(event => (event.coreIndex ?? event.index) < coreCount);
         this.previous.messageCount = state.sourceEventViewer === undefined
           ? coreCount : this.previous.fieldEvents?.length ?? 0;
-        this.previous.coreMessageCount = coreCount;
+        this.previous.coreMessageCount = state.sourceEventViewer === undefined ? undefined : coreCount;
         this.previous.sourceEventViewer = state.sourceEventViewer;
         this.cursor = this.previous.messageCount - 1;
         this.cards.dispatch({ type: 'snapshot', cards: this.project(this.previous, player) });
         this.cards.dispatch({ type: 'permissions', cantCheckGrave: nativeCantCheckGrave(this.previous, player) });
         this.player = player;
+      } else if (this.previous.sourceEventViewer !== state.sourceEventViewer) {
+        // rewound verified this exact prefix. Side inputs after the last raw
+        // packet are still pending and must be played, even at the same anchor.
+        const coreCount = this.previous.coreMessageCount ?? this.previous.messageCount;
+        this.previous = {
+          ...stripOrderedInputs(this.previous),
+          sourceEventViewer: state.sourceEventViewer,
+          coreMessageCount: state.sourceEventViewer === undefined ? undefined : coreCount,
+          fieldEvents: state.fieldEvents?.slice(0, coreCount),
+          messageCount: coreCount,
+        };
+        this.cursor = coreCount - 1;
       }
       // Even an LP/phase packet can publish a frame before prefixCards runs.
       this.previous.cards = this.previous.cards.map(c => visibleCard(c, player) ? c : {
@@ -305,8 +322,23 @@ export class NativeFieldBridge {
   private rewound(state: NativeState, player: number) {
     const previous = this.previous;
     if (!previous || previous.session !== state.session) return false;
-    return player === this.player ? state.messageCount < previous.messageCount
-      : (state.coreMessageCount ?? state.messageCount) < (previous.coreMessageCount ?? previous.messageCount);
+    const coreCount = previous.coreMessageCount ?? previous.messageCount;
+    if ((state.coreMessageCount ?? state.messageCount) < coreCount) return true;
+    if (player !== this.player) return false;
+    if (previous.sourceEventViewer === state.sourceEventViewer) return state.messageCount < previous.messageCount;
+
+    // Promotion requires an unchanged display prefix. Demotion drops only
+    // synthetic packets. Any divergence requires an authoritative reset.
+    const history = previous.fieldEvents ?? [];
+    const core = previous.sourceEventViewer === undefined ? history
+      : history.filter(e => e.sourceQueryIndex === undefined && !e.sourceSelection && !e.sourceResponse);
+    const prefixMatches = core.length === coreCount && core.every((event, i) => {
+      const next = state.fieldEvents?.[i];
+      return (event.coreIndex ?? event.index) === i && next?.index === i && (next.coreIndex ?? next.index) === i
+        && next.opcode === event.opcode && next.raw === event.raw
+        && next.sourceQueryIndex === undefined && !next.sourceSelection && !next.sourceResponse;
+    });
+    return !prefixMatches;
   }
   apply(state: NativeState, player = 0, resync = false): void {
     state = orderedPrefix(state, player);

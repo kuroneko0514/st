@@ -520,8 +520,20 @@ import {
   type Section,
 } from '../core/deck/DeckEditorModel';
 
+const props = defineProps<{ requestedDeckKey?: string; deckSyncNonce?: number }>();
 const emit = defineEmits<{ close: [] }>();
 const store = useDeckEditorStore();
+let lastAppliedDeckSyncNonce = 0;
+watch(
+  [() => props.deckSyncNonce, () => store.ready],
+  ([nonce, isReady]) => {
+    const current = nonce ?? 0;
+    if (!isReady || current <= 0 || current === lastAppliedDeckSyncNonce) return;
+    lastAppliedDeckSyncNonce = current;
+    store.syncFromStorage(props.requestedDeckKey);
+  },
+  { immediate: true },
+);
 const base = assetURL('deck-editor');
 let finishRenderer: DeckFinishRenderer | undefined;
 provide('deckFinishRenderer', () => finishRenderer ??= new DeckFinishRenderer(base));

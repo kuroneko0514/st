@@ -221,14 +221,14 @@ test('optional failures stay local, concurrent toss loads share work and text su
   assert.doesNotMatch(core, /tossLibrary|blueEyesFinal|specialFinal|exodiaSpine|cutins\.ready/);
 });
 
-test('five tiers preserve HD detail and cap height, thinking throttles and wakes immediately', async () => {
+test('five tiers preserve HD detail and cap height, idle and wake retain the configured frame cadence', async () => {
   const { DuelScene3D } = isolated('renderer/DuelScene3D', {}, { window: { devicePixelRatio: 2 }, navigator: { userAgent: 'Android' } });
   const scene = Object.assign(Object.create(DuelScene3D.prototype), {
     container: { clientHeight: 1440 }, contextLost: true, camera: new THREE.PerspectiveCamera(),
     idlePosition: new THREE.Vector3(), idleRotation: new THREE.Quaternion(), idleFov: 0,
     nativePresentation: true, cardModels: {}, cinematics: {},
   });
-  for (const [quality, fps, scale, height] of [['high',0,1], ['balanced',0,1], ['performance',20,.5], ['low',12,.5,540], ['potato',8,.25,384]]) {
+  for (const [quality, scale, height] of [['high',1], ['balanced',1], ['performance',.5], ['low',.5,540], ['potato',.25,384]]) {
     const settings = prefs.resolveEffectivePerformanceSettings(prefs.devicePerformanceSettings('high'), new URLSearchParams({ quality }), true);
     assert.equal(settings.cardScale, scale);
     scene.renderQuality = quality;
@@ -240,10 +240,10 @@ test('five tiers preserve HD detail and cap height, thinking throttles and wakes
     }
     scene.wake(0); scene.thinkingCap(0);
     assert.equal(scene.thinkingCap(1199), 0);
-    assert.equal(scene.thinkingCap(1200), fps);
+    assert.equal(scene.thinkingCap(1200), 0);
     scene.lastRenderedAt = 1200;
     scene.wake(1201);
-    if (fps) assert.equal(scene.lastRenderedAt, 0);
+    assert.equal(scene.lastRenderedAt, 1200);
     assert.equal(scene.thinkingCap(1201), 0);
     scene.camera.position.x++;
     assert.equal(scene.thinkingCap(3000), 0);

@@ -12,6 +12,13 @@
       '--button-press': skin('GUI_CommonButtonL_On'),
     }"
   >
+    <div v-if="!showSetup && state?.session && statusHud.length" class="source-status-hud" aria-hidden="true">
+      <div v-for="label in statusHud" :key="label.id"
+        :style="{ left: label.x + 'px', top: label.y + 'px', opacity: label.opacity, fontSize: label.fontSize + 'px' }">
+        <span v-for="(part, i) in label.parts" :key="i"
+          :style="{ color: part.color, fontSize: (part.scale ?? 1) + 'em' }">{{ part.text }}</span>
+      </div>
+    </div>
     <template v-if="layout">
       <div v-if="locationCount && !showSetup" class="source-place-count"
         :aria-label="`${locationCount.controller !== viewerSeat ? '对方' : '我方'}${zoneName(locationCount.location)} ${locationCount.count} 张`"
@@ -181,15 +188,16 @@
         @click="emit('timing', nextTiming)"
       ></button>
       <button
-        v-if="state?.session && !phaseReady"
+        v-if="state?.session && !showSetup && (domPhase || !phaseReady)"
         class="source-phase"
-        :class="{ opponent: state.turnPlayer !== viewerSeat }"
+        :class="{ opponent: state.turnPlayer !== viewerSeat, 'dom-phase': domPhase, 'phase-hint': phaseHint }"
+        :disabled="!phaseActive"
         :style="{ backgroundImage: skin('GUI_PhaseButtonBase2') }"
         @click="showPhases = true"
         :aria-label="`阶段 ${phaseName}，第 ${state.turn} 回合`"
       >
         <small>Turn {{ state.turn }}</small
-        ><strong>{{ phaseText }}</strong
+        ><strong>{{ phaseText }}</strong><small v-if="phaseBelow">{{ phaseBelow }}</small
         ><span>{{ state.turnPlayer === viewerSeat ? '我方回合' : '对方回合' }}</span>
       </button>
       <div v-if="(notice || hint) && !modal" class="source-hint" :style="nodeStyle('OcgCoreUI/Root/Hint')" role="status">
@@ -586,7 +594,7 @@
                   {{ choice.effect || choice.label }}
                 </SourceEffectChoice>
                 <div v-if="pileSelection?.kind === 'activate' || prompt.opcode === 16" class="source-confirm-row source-pile-back">
-                  <button type="button" @click="backToPileCards">返回选卡</button>
+                  <button type="button" @click="backToPileCards">返回卡片列表</button>
                 </div>
               </div>
               <div v-else-if="prompt.opcode === 14" class="source-choice-list">
@@ -739,6 +747,8 @@ import { resourceFetch } from '../core/resources/ResourceLoader';
 
 import { assetStyles, assetURL } from "../core/resources/ResourceConfig";
 
+import type { StatusHudLabel } from '../core/renderer/SourceMonsterStatus';
+import { sourcePhaseBelow } from '../core/duel/SourceDuelPhase';
 import SourceAvatar from './SourceAvatar.vue';
 import SourceCardInfoDetail from './SourceCardInfoDetail.vue';
 import SourceLifePoints from './SourceLifePoints.vue';
@@ -749,7 +759,7 @@ import { sourceActivatedCards, sourceDetailActivated } from '../core/duel/Source
 import sourceLayout from '../../assets/duel-ui/layout.json';
 import setNames from '../../assets/data/announce-setnames.json';
 import { sourceSetName } from '../core/duel/SourceAnnounceCard';
-import { provide, ref, shallowRef, computed, getCurrentInstance, onMounted, onBeforeUnmount, watch, watchEffect, triggerRef, nextTick, toRaw, type CSSProperties } from 'vue';
+import { inject, type ShallowRef, provide, ref, shallowRef, computed, getCurrentInstance, onMounted, onBeforeUnmount, watch, watchEffect, triggerRef, nextTick, toRaw, type CSSProperties } from 'vue';
 import { nativeOverlayCards } from '../core/duel/NativeOverlayCards';
 import { nativeCardFaces } from '../core/duel/NativeCardFaces';
 import type { Card } from '../core/deck/DeckEditorModel';
@@ -759,6 +769,7 @@ import {
   zoneName,
   visibleCard,
   type NativeState,
+  type NativePrompt,
   type NativeCard,
   type NativeAnswer,
 } from '../core/duel/NativeDuelClient';
@@ -889,6 +900,7 @@ const emit = defineEmits<{
   minimize: [];
   close: [];
 }>();
+const statusHud = inject<ShallowRef<readonly StatusHudLabel[]>>('duel-status-hud', shallowRef([]));
 const root = ref<HTMLElement | null>(null),
   layout = shallowRef<Layout | null>(sourceLayout as Layout),
   assetError = ref(''),
@@ -922,7 +934,7 @@ const menu = ref(false),
   showGraveKits = ref(false),
   popupHidden = ref(false);
 const prompt = computed(() => {
-  const p = props.state?.prompt;
+  const p: NativePrompt | null | undefined = props.state?.prompt;
   if (!p) return null;
   const card = p.card && displayCard(p.card);
   const hidden = card && !card.code;
@@ -1000,7 +1012,7 @@ const canPreview = computed(() => {
   if (toRaw(card) === logPreview.value || ![2, 4, 8, 32, 64].includes(card.location)) return true;
   const current = typeof buildLiveCardIndex === 'function'
     ? liveIndex.value.get(addressKey(card))
-    : props.state?.cards.find(c => addressKey(c) === addressKey(card));
+    : props.state?.cards.find((c: NativeCard) => addressKey(c) === addressKey(card));
   return current ? current.code === card.code && canInspect(current) : !props.state?.session;
 });
 const drawerCards = computed(() => props.knownCards
@@ -1324,8 +1336,8 @@ watch(() => [props.fieldCandidate, props.preview] as const, ([index, preview]) =
   if (projected.code) emit('preview', projected);
 });
 const selectionEntries = computed(() => {
-  const candidates = props.candidates.map(displayCard);
-  const mandatory = prompt.value?.mandatory ?? [];
+  const candidates: NativeCard[] = props.candidates.map(displayCard);
+  const mandatory: NativeCard[] = prompt.value?.mandatory ?? [];
   // PLAYER_NONE material references can collide across different hosts.
   const matches = (a: NativeCard, b: NativeCard) => a.controller <= 1 && addressKey(a) === addressKey(b);
   return [
@@ -1422,6 +1434,10 @@ const phases = [
   { key: 'M2', name: '主要阶段 2', icon: 'GUI_PhaseMP2' },
   { key: 'EP', name: '结束阶段', icon: 'GUI_PhaseEP' },
 ];
+const domPhase = computed(() => props.quality === 'low' || props.quality === 'potato');
+const phaseActive = computed(() => !props.busy && !props.state?.fault && !pileSelection.value && phaseChoices(prompt.value).length > 0);
+const phaseHint = computed(() => phaseActive.value && !prompt.value?.choices.some(c => c.card));
+const phaseBelow = computed(() => props.state ? sourcePhaseBelow(props.state) : '');
 const phaseName = computed(() => nativePhase(props.state?.phase ?? 4));
 const phaseText = computed(
   () => ({ DP: 'Draw', SP: 'Standby', M1: 'Main1', BP: 'Battle', M2: 'Main2', EP: 'End' })[phaseName.value],
@@ -1908,6 +1924,20 @@ button:focus-visible {
   flex-basis: 100%;
   white-space: normal;
 }
+.source-status-hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.source-status-hud > div {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 1em/1 MDSourceStatus, MDSourceLP, sans-serif;
+  text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000, 0 1px 3px #000;
+}
 .source-phase {
   position: absolute;
   right: calc(60px * var(--u));
@@ -1936,6 +1966,16 @@ button:focus-visible {
 .source-phase span {
   font-size: calc(19px * var(--u));
 }
+.source-phase.dom-phase {
+  width: clamp(84px, 16vh, 146px);
+  height: clamp(84px, 16vh, 146px);
+  padding: 0;
+  line-height: 1.08;
+}
+.source-phase.dom-phase strong { font-size: clamp(18px, 3.2vh, 30px); }
+.source-phase.dom-phase :is(small, span) { font-size: clamp(12px, 1.8vh, 16px); }
+.source-phase.dom-phase:disabled { opacity: 0.9; }
+.source-phase.phase-hint { filter: drop-shadow(0 0 7px #ffe773) brightness(1.2); }
 .source-hint {
   display: grid;
   place-items: center;
@@ -2276,8 +2316,11 @@ header button {
   width: 100%; height: 100%; transform: translate(-50%, -50%) scale(1.1);
 }
 .source-description {
-  font-size: calc(25px * var(--u));
+  font-size: max(14px, calc(25px * var(--u)));
   line-height: 1.55;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   overflow: auto;
   height: calc(340px * var(--u));
@@ -2472,7 +2515,7 @@ header button {
     top: 90px;
   }
   .source-description {
-    font-size: 13px;
+    font-size: 14px;
     height: 175px;
   }
   .source-detail-top {
@@ -2498,6 +2541,41 @@ header button {
   .source-card-actions span {
     font-size: 12px;
   }
+}
+@media (min-width: 701px) and (max-height: 540px) and (orientation: landscape) {
+  .source-detail {
+    width: clamp(216px, 27vw, 280px);
+    display: flex;
+    flex-direction: column;
+    max-height: 88%;
+  }
+  .source-detail > :is(header, .source-detail-top, .source-detail-type) { flex-shrink: 0; }
+  .source-detail header { min-height: 36px; }
+  /* Use real flex columns here instead of the original absolute atlas offsets. */
+  .source-detail-name, .source-detail-attribute, .source-detail-type > span:not(.source-detail-frame) {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+  }
+  .source-detail-name {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font-size: 14px !important;
+    line-height: 1.15 !important;
+    height: 33px !important;
+    overflow-y: auto;
+  }
+  .source-detail-attribute { flex: 0 0 24px; height: 24px !important; }
+  .source-detail-type { min-height: 20px; }
+  .source-detail-type > span:not(.source-detail-frame) {
+    margin-inline: 6px;
+    width: auto !important;
+    height: 100% !important;
+    font-size: 12px !important;
+    overflow-x: auto;
+  }
+  .source-description { font-size: clamp(14px, 3.7vh, 16px); flex: 1; min-height: 48px; }
 }
 </style>
 

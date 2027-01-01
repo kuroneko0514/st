@@ -333,7 +333,17 @@
     flex: 0 0 5px;
   }
 
-  /* Delicate hairline map link */
+  /* Delicate hairline map & update links */
+  .fer-hero-actions {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
   .fer-map-btn {
     position: relative;
     z-index: 2;
@@ -352,13 +362,161 @@
     letter-spacing: clamp(0.06em, 0.18vw, 0.14em);
     white-space: nowrap;
     cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   }
   .fer-map-btn:hover {
     border-color: var(--gold-text);
     background: rgba(184, 243, 255, 0.16);
     color: var(--gold-text);
   }
+  .fer-map-btn:disabled { opacity: 0.6; cursor: wait; }
+  .fer-upd-btn.has-update {
+    border-color: rgba(246, 224, 134, 0.85);
+    background: rgba(196, 152, 46, 0.30);
+    color: var(--gold-text);
+    box-shadow: 0 0 14px rgba(235, 198, 92, 0.32);
+  }
+  .fer-upd-btn.needs-reload {
+    border-color: rgba(184, 243, 255, 0.9);
+    background: rgba(24, 148, 206, 0.34);
+    color: var(--aqua);
+    box-shadow: 0 0 14px rgba(120, 226, 255, 0.32);
+  }
+  .fer-upd-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold-text);
+    box-shadow: 0 0 8px var(--gold-text);
+    flex: 0 0 6px;
+    display: none;
+  }
+  .fer-upd-btn.has-update .fer-upd-dot,
+  .fer-upd-btn.needs-reload .fer-upd-dot { display: inline-block; }
+  .fer-upd-btn.needs-reload .fer-upd-dot { background: var(--aqua); box-shadow: 0 0 8px var(--aqua); }
+
+  .fer-upd-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border: 1px solid rgba(246, 224, 134, 0.72);
+    background: rgba(196, 152, 46, 0.24);
+    color: var(--gold-text);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .fer-upd-badge::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+  }
+  .fer-upd-badge.needs-reload {
+    border-color: rgba(184, 243, 255, 0.8);
+    background: rgba(24, 148, 206, 0.28);
+    color: var(--aqua);
+  }
+
+  .fer-update-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border: 1px solid rgba(246, 224, 134, 0.56);
+    border-left: 3px solid var(--gold-text);
+    background: linear-gradient(90deg, rgba(196, 152, 46, 0.22), rgba(7, 46, 96, 0.62));
+  }
+  .fer-update-banner.show { display: flex; }
+  .fer-update-banner.needs-reload {
+    border-color: rgba(184, 243, 255, 0.62);
+    border-left-color: var(--aqua);
+    background: linear-gradient(90deg, rgba(24, 148, 206, 0.26), rgba(7, 46, 96, 0.62));
+  }
+  .fer-update-banner.is-warn {
+    border-color: rgba(255, 196, 128, 0.56);
+    border-left-color: #ffd089;
+  }
+  .fer-update-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+  .fer-update-title {
+    font-family: var(--font-serif);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--gold-text);
+  }
+  .fer-update-banner.needs-reload .fer-update-title { color: var(--aqua); }
+  .fer-update-sub {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: rgba(235, 249, 255, 0.88);
+    overflow-wrap: anywhere;
+  }
+  .fer-update-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .fer-update-cta {
+    min-height: 34px;
+    padding: 6px 14px;
+    border: 0;
+    background: var(--gold-bar);
+    color: var(--gold-ink);
+    font-family: var(--font-serif);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.2s ease, transform 0.2s ease;
+  }
+  .fer-update-cta:hover { filter: brightness(1.07); transform: translateY(-1px); }
+  .fer-update-cta:disabled { opacity: 0.6; cursor: wait; transform: none; }
+  .fer-update-banner.needs-reload .fer-update-cta {
+    background: linear-gradient(90deg, #1d8ec2, #5ed4f7);
+    color: #041b2e;
+  }
+  .fer-update-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid rgba(184, 243, 255, 0.45);
+    background: rgba(184, 243, 255, 0.08);
+    color: var(--aqua);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .fer-update-link:hover { border-color: var(--aqua); background: rgba(184, 243, 255, 0.16); }
+  .fer-update-dismiss {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 6px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: transparent;
+    color: rgba(235, 249, 255, 0.72);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .fer-update-dismiss:hover { border-color: var(--white); color: var(--white); }
 
   /* ===== Main Airy Content ===== */
   .fer-content {
@@ -1672,6 +1830,7 @@
       <span class="fer-stat-inline gold" id="sumRecord">0胜 0负</span>
       <span class="fer-stat-sep" aria-hidden="true"></span>
       <span class="fer-stat-inline" id="sumChars">0人</span>
+      <span class="fer-upd-badge" id="sumUpdateBadge" style="display:none">有更新</span>
       <span class="fer-chev" aria-hidden="true">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.2 4.4L6 8.2L9.8 4.4" stroke="currentColor" stroke-width="1.3"/></svg>
       </span>
@@ -1686,13 +1845,31 @@
         <div class="fer-hero-loc" id="sceneLoc">决斗港 · 中央广场</div>
         <div class="fer-hero-rule"><span id="sceneTime">2026年5月16日 14:30</span></div>
       </div>
-      <button class="fer-map-btn" id="btnWorldMap" type="button">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3.8L5.8 2.4L10.2 3.8L14 2.4V12.2L10.2 13.6L5.8 12.2L2 13.6V3.8Z" stroke="currentColor" stroke-width="1.2"/><path d="M5.8 2.4V12.2M10.2 3.8V13.6" stroke="currentColor" stroke-width="1"/></svg>
-        <span>全岛地图</span>
-      </button>
+      <div class="fer-hero-actions">
+        <button class="fer-map-btn fer-upd-btn" id="btnExtUpdate" type="button" title="检查或更新 MDPro3 决斗扩展">
+          <span class="fer-upd-dot" aria-hidden="true"></span>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.35-3.5M13.2 2.8v2.6h-2.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="btnExtUpdateText">检查更新</span>
+        </button>
+        <button class="fer-map-btn" id="btnWorldMap" type="button">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3.8L5.8 2.4L10.2 3.8L14 2.4V12.2L10.2 13.6L5.8 12.2L2 13.6V3.8Z" stroke="currentColor" stroke-width="1.2"/><path d="M5.8 2.4V12.2M10.2 3.8V13.6" stroke="currentColor" stroke-width="1"/></svg>
+          <span>全岛地图</span>
+        </button>
+      </div>
     </div>
 
     <div class="fer-content">
+      <div class="fer-update-banner" id="extUpdateBanner" role="status" aria-live="polite">
+        <div class="fer-update-meta">
+          <div class="fer-update-title" id="extUpdateTitle">发现 MDPro3 扩展新版本</div>
+          <div class="fer-update-sub" id="extUpdateSub">点击右侧按钮即可拉取最新版本。</div>
+        </div>
+        <div class="fer-update-actions">
+          <button class="fer-update-cta" id="btnExtUpdateNow" type="button">立即更新</button>
+          <a class="fer-update-link" id="extUpdateRepoLink" href="https://github.com/kuroneko0514/st-ygo" target="_blank" rel="noopener noreferrer" style="display:none">前往仓库</a>
+          <button class="fer-update-dismiss" id="btnExtUpdateDismiss" type="button" aria-label="关闭更新提示">×</button>
+        </div>
+      </div>
       <div class="fer-actions fer-reveal d2">
         <button class="fer-btn-gold" id="btnDeckEditor" type="button">
           <span class="fer-btn-label"><span class="fer-btn-dash"></span><span>卡组编辑器</span></span>
@@ -3666,7 +3843,356 @@
       renderAppearanceView();
     } catch (_e) {}
   });
-  window.addEventListener('pagehide', function () { stopBgmPreview(false); });
+  /* ===== Extension Update Notification & Click-to-Update Bridge ===== */
+  var sumUpdateBadge = document.getElementById('sumUpdateBadge');
+  var btnExtUpdate = document.getElementById('btnExtUpdate');
+  var btnExtUpdateText = document.getElementById('btnExtUpdateText');
+  var extUpdateBanner = document.getElementById('extUpdateBanner');
+  var extUpdateTitle = document.getElementById('extUpdateTitle');
+  var extUpdateSub = document.getElementById('extUpdateSub');
+  var btnExtUpdateNow = document.getElementById('btnExtUpdateNow');
+  var extUpdateRepoLink = document.getElementById('extUpdateRepoLink');
+  var btnExtUpdateDismiss = document.getElementById('btnExtUpdateDismiss');
+
+  var extUpdateState = {
+    state: 'idle',
+    hasUpdate: false,
+    canSelfUpdate: false,
+    needsReload: false,
+    extensionName: 'st-ygo',
+    repoUrl: 'https://github.com/kuroneko0514/st-ygo',
+    message: ''
+  };
+  var extHostResponded = false;
+  var extManualCheckPending = false;
+  var extManualError = false;
+  var extUpdateDismissed = false;
+  var extFallbackTimer = null;
+  var extBootTimer = null;
+
+  function getHostTargets() {
+    var list = [];
+    try { if (window.top && window.top !== window) list.push(window.top); } catch (_e) {}
+    try { if (window.parent && window.parent !== window && list.indexOf(window.parent) === -1) list.push(window.parent); } catch (_e) {}
+    return list;
+  }
+  function postUpdateCommand(payload) {
+    var targets = getHostTargets();
+    var origin = (window.location && window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*';
+    var sent = false;
+    for (var i = 0; i < targets.length; i++) {
+      try { targets[i].postMessage(payload, origin); sent = true; }
+      catch (_e) {
+        try { targets[i].postMessage(payload, '*'); sent = true; } catch (_e2) {}
+      }
+    }
+    return sent;
+  }
+  function safeRepoUrl(raw) {
+    try {
+      var u = new URL(String(raw || ''));
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+    } catch (_e) {}
+    return 'https://github.com/kuroneko0514/st-ygo';
+  }
+  function renderExtUpdateUI() {
+    if (!btnExtUpdate || !extUpdateBanner) return;
+    var s = extUpdateState;
+    var busy = s.state === 'checking' || s.state === 'updating';
+    btnExtUpdate.disabled = busy;
+    btnExtUpdate.classList.toggle('has-update', Boolean(s.hasUpdate && !s.needsReload));
+    btnExtUpdate.classList.toggle('needs-reload', Boolean(s.needsReload));
+    if (s.state === 'checking') btnExtUpdateText.textContent = '检查中…';
+    else if (s.state === 'updating') btnExtUpdateText.textContent = '更新中…';
+    else if (s.needsReload) btnExtUpdateText.textContent = '刷新生效';
+    else if (s.hasUpdate) btnExtUpdateText.textContent = '发现更新';
+    else btnExtUpdateText.textContent = '检查更新';
+
+    if (sumUpdateBadge) {
+      if (s.needsReload) {
+        sumUpdateBadge.textContent = '待刷新';
+        sumUpdateBadge.classList.add('needs-reload');
+        sumUpdateBadge.style.display = 'inline-flex';
+      } else if (s.hasUpdate) {
+        sumUpdateBadge.textContent = '有更新';
+        sumUpdateBadge.classList.remove('needs-reload');
+        sumUpdateBadge.style.display = 'inline-flex';
+      } else {
+        sumUpdateBadge.style.display = 'none';
+      }
+    }
+
+    var shouldShowBanner = !extUpdateDismissed && (
+      s.hasUpdate || s.needsReload || s.state === 'updating' ||
+      s.state === 'duel-active' || s.state === 'blocked' || s.state === 'manual' ||
+      (s.state === 'error' && (extManualCheckPending || extManualError))
+    );
+    extUpdateBanner.classList.toggle('show', shouldShowBanner);
+    extUpdateBanner.classList.toggle('needs-reload', Boolean(s.needsReload));
+    extUpdateBanner.classList.toggle('is-warn', s.state === 'duel-active' || s.state === 'blocked' || s.state === 'manual' || s.state === 'error');
+
+    if (s.needsReload) {
+      extUpdateTitle.textContent = 'MDPro3 扩展已更新完成';
+      btnExtUpdateNow.textContent = '刷新酒馆生效';
+      btnExtUpdateNow.disabled = false;
+      btnExtUpdateNow.style.display = '';
+      extUpdateRepoLink.style.display = 'none';
+    } else if (s.state === 'updating') {
+      extUpdateTitle.textContent = '正在更新 MDPro3 扩展…';
+      btnExtUpdateNow.textContent = '更新中…';
+      btnExtUpdateNow.disabled = true;
+      btnExtUpdateNow.style.display = '';
+      extUpdateRepoLink.style.display = 'none';
+    } else if (s.state === 'duel-active') {
+      extUpdateTitle.textContent = '当前正在决斗中';
+      btnExtUpdateNow.textContent = '结束决斗后重试';
+      btnExtUpdateNow.disabled = false;
+      btnExtUpdateNow.style.display = '';
+      extUpdateRepoLink.style.display = 'none';
+    } else if (s.state === 'blocked' || s.state === 'manual' || (s.hasUpdate && !s.canSelfUpdate)) {
+      extUpdateTitle.textContent = s.state === 'blocked' ? '当前酒馆已限制网页更新' : '发现 MDPro3 扩展新版本';
+      btnExtUpdateNow.style.display = 'none';
+      extUpdateRepoLink.href = safeRepoUrl(s.repoUrl);
+      extUpdateRepoLink.style.display = 'inline-flex';
+    } else if (s.hasUpdate) {
+      extUpdateTitle.textContent = '发现 MDPro3 扩展新版本';
+      btnExtUpdateNow.textContent = '点击立即更新';
+      btnExtUpdateNow.disabled = false;
+      btnExtUpdateNow.style.display = '';
+      extUpdateRepoLink.style.display = 'none';
+    } else if (s.state === 'error') {
+      extUpdateTitle.textContent = '扩展更新检查失败';
+      btnExtUpdateNow.textContent = '重试检查';
+      btnExtUpdateNow.disabled = false;
+      btnExtUpdateNow.style.display = '';
+      extUpdateRepoLink.style.display = 'none';
+    }
+    extUpdateSub.textContent = s.message || '点击右侧按钮即可拉取最新扩展版本。';
+  }
+  function applyExtUpdateStatus(next, fromHost) {
+    if (!next || typeof next !== 'object') return;
+    if (fromHost) {
+      extHostResponded = true;
+      if (extFallbackTimer) { clearTimeout(extFallbackTimer); extFallbackTimer = null; }
+    }
+    var prevState = extUpdateState.state;
+    extUpdateState = Object.assign({}, extUpdateState, next);
+    extManualError = extUpdateState.state === 'error' && (extManualCheckPending || extManualError);
+    if (extUpdateState.hasUpdate || extUpdateState.needsReload || extUpdateState.state === 'updating' || extUpdateState.state === 'duel-active') {
+      extUpdateDismissed = false;
+    }
+    renderExtUpdateUI();
+    if (extManualCheckPending && extUpdateState.state !== 'checking' && extUpdateState.state !== 'updating') {
+      if (extUpdateState.state === 'up-to-date') {
+        showToast('✓ ' + (extUpdateState.message || 'MDPro3 扩展已是最新版本'));
+      } else if (extUpdateState.state === 'updated') {
+        showToast('✓ ' + (extUpdateState.message || '扩展已更新，请刷新生效'));
+      } else if (extUpdateState.state !== prevState && extUpdateState.message) {
+        showToast(extUpdateState.message);
+      }
+      extManualCheckPending = false;
+    }
+  }
+  function getTavernHelperExtApi() {
+    var api = window.TavernHelper || window;
+    var getStatus = typeof api.getExtensionStatus === 'function' ? api.getExtensionStatus : null;
+    var updateExt = typeof api.updateExtension === 'function' ? api.updateExtension : null;
+    return (getStatus && updateExt) ? { getStatus: getStatus, updateExt: updateExt } : null;
+  }
+  async function fallbackCheckViaTavernHelper(isManual) {
+    var api = getTavernHelperExtApi();
+    if (!api) {
+      if (isManual) {
+        applyExtUpdateStatus({
+          state: 'error',
+          hasUpdate: false,
+          canSelfUpdate: false,
+          needsReload: false,
+          message: '未能连接 MDPro3 扩展或酒馆助手扩展接口，请确认已启用扩展。'
+        }, false);
+      }
+      return;
+    }
+    try {
+      var ids = ['st-ygo', 'mdpro3-duel'];
+      var foundId = '';
+      var info = null;
+      for (var i = 0; i < ids.length; i++) {
+        try {
+          var res = await api.getStatus(ids[i]);
+          if (res && typeof res === 'object') { foundId = ids[i]; info = res; break; }
+        } catch (_e) {}
+      }
+      if (!info) {
+        if (isManual) {
+          applyExtUpdateStatus({
+            state: 'manual',
+            hasUpdate: false,
+            canSelfUpdate: false,
+            needsReload: false,
+            message: '未检测到通过链接安装的 st-ygo / mdpro3-duel 扩展，可在酒馆扩展页手动更新。'
+          }, false);
+        }
+        return;
+      }
+      var commit = String(info.current_commit_hash || '').slice(0, 7);
+      if (!commit) {
+        applyExtUpdateStatus({
+          state: isManual ? 'up-to-date' : 'idle',
+          hasUpdate: false,
+          canSelfUpdate: false,
+          needsReload: false,
+          extensionName: foundId,
+          message: '当前扩展为手动安装目录（非 Git），请在酒馆扩展页或手动覆盖更新。'
+        }, false);
+        return;
+      }
+      var hasUpd = info.is_up_to_date === false;
+      applyExtUpdateStatus({
+        state: hasUpd ? 'update-available' : 'up-to-date',
+        hasUpdate: hasUpd,
+        canSelfUpdate: true,
+        needsReload: false,
+        extensionName: foundId,
+        repoUrl: info.remote_url || 'https://github.com/kuroneko0514/st-ygo',
+        message: hasUpd
+          ? ('发现 MDPro3 扩展新版本（当前 ' + commit + '），点击即可一键更新。')
+          : ('MDPro3 扩展已是最新版本（' + commit + '）。')
+      }, false);
+    } catch (err) {
+      if (isManual) {
+        applyExtUpdateStatus({
+          state: 'error',
+          hasUpdate: false,
+          canSelfUpdate: false,
+          needsReload: false,
+          message: '检查扩展更新失败：' + (err && err.message ? err.message : String(err))
+        }, false);
+      }
+    }
+  }
+  async function fallbackUpdateViaTavernHelper() {
+    var api = getTavernHelperExtApi();
+    if (!api) {
+      showToast('当前环境不支持直接拉取，请前往酒馆扩展管理更新');
+      return;
+    }
+    applyExtUpdateStatus({ state: 'updating', message: '正在拉取最新 MDPro3 扩展…' }, false);
+    try {
+      var res = await api.updateExt(extUpdateState.extensionName || 'st-ygo');
+      if (res && res.status === 403) {
+        applyExtUpdateStatus({
+          state: 'blocked',
+          hasUpdate: true,
+          canSelfUpdate: false,
+          needsReload: false,
+          message: '当前酒馆已限制网页端更新此扩展（403），请联系管理员或在本地酒馆扩展页更新。'
+        }, false);
+        return;
+      }
+      if (!res || !res.ok) {
+        applyExtUpdateStatus({
+          state: 'manual',
+          hasUpdate: true,
+          canSelfUpdate: false,
+          needsReload: false,
+          message: '扩展自动更新未成功（HTTP ' + (res ? res.status : '?') + '），请从 GitHub 仓库手动更新。'
+        }, false);
+        return;
+      }
+      var data = {};
+      try { data = await res.json(); } catch (_e) {}
+      if (data && data.isUpToDate) {
+        applyExtUpdateStatus({
+          state: 'up-to-date',
+          hasUpdate: false,
+          canSelfUpdate: true,
+          needsReload: false,
+          message: 'MDPro3 扩展已是最新版本。'
+        }, false);
+        return;
+      }
+      var hash = data && data.shortCommitHash ? String(data.shortCommitHash) : '';
+      applyExtUpdateStatus({
+        state: 'updated',
+        hasUpdate: false,
+        canSelfUpdate: true,
+        needsReload: true,
+        message: hash ? ('扩展已更新至 ' + hash + '，请点击刷新酒馆以生效。') : '扩展已更新完成，请点击刷新酒馆以生效。'
+      }, false);
+    } catch (err) {
+      applyExtUpdateStatus({
+        state: 'error',
+        hasUpdate: true,
+        canSelfUpdate: true,
+        needsReload: false,
+        message: '更新失败：' + (err && err.message ? err.message : String(err))
+      }, false);
+    }
+  }
+  function requestExtUpdateCheck(force) {
+    if (force) {
+      extManualCheckPending = true;
+      extUpdateDismissed = false;
+      applyExtUpdateStatus({ state: 'checking', message: '正在检查 MDPro3 扩展更新…' }, false);
+    }
+    var sent = postUpdateCommand({ type: 'mdpro3-duel:check-update', force: Boolean(force) });
+    if (extFallbackTimer) clearTimeout(extFallbackTimer);
+    if (!sent) {
+      void fallbackCheckViaTavernHelper(Boolean(force));
+      return;
+    }
+    extFallbackTimer = setTimeout(function () {
+      extFallbackTimer = null;
+      if (!extHostResponded) void fallbackCheckViaTavernHelper(Boolean(force));
+    }, 1200);
+  }
+  function requestExtUpdateAction() {
+    extManualCheckPending = true;
+    extUpdateDismissed = false;
+    if (extUpdateState.needsReload) {
+      if (extHostResponded) {
+        postUpdateCommand({ type: 'mdpro3-duel:reload-host' });
+      } else {
+        try { (window.top || window.parent || window).location.reload(); }
+        catch (_e) { window.location.reload(); }
+      }
+      return;
+    }
+    if (extUpdateState.hasUpdate && extUpdateState.canSelfUpdate) {
+      if (extHostResponded) {
+        applyExtUpdateStatus({ state: 'updating', message: '正在拉取最新 MDPro3 扩展…' }, false);
+        postUpdateCommand({ type: 'mdpro3-duel:trigger-update' });
+      } else {
+        void fallbackUpdateViaTavernHelper();
+      }
+      return;
+    }
+    requestExtUpdateCheck(true);
+  }
+  function onExtUpdateMessage(ev) {
+    if (!ev || !ev.data || typeof ev.data !== 'object') return;
+    if (ev.source && ev.source !== window.top && ev.source !== window.parent) return;
+    if (window.location && window.location.origin && window.location.origin !== 'null' && ev.origin !== window.location.origin) return;
+    if (ev.data.type === 'mdpro3-duel:update-status' && ev.data.status) {
+      applyExtUpdateStatus(ev.data.status, true);
+    }
+  }
+  window.addEventListener('message', onExtUpdateMessage);
+  if (btnExtUpdate) btnExtUpdate.addEventListener('click', requestExtUpdateAction);
+  if (btnExtUpdateNow) btnExtUpdateNow.addEventListener('click', requestExtUpdateAction);
+  if (btnExtUpdateDismiss) {
+    btnExtUpdateDismiss.addEventListener('click', function () {
+      extUpdateDismissed = true;
+      renderExtUpdateUI();
+    });
+  }
+  window.addEventListener('pagehide', function () {
+    stopBgmPreview(false);
+    window.removeEventListener('message', onExtUpdateMessage);
+    if (extFallbackTimer) { clearTimeout(extFallbackTimer); extFallbackTimer = null; }
+    if (extBootTimer) { clearTimeout(extBootTimer); extBootTimer = null; }
+  });
 
   document.addEventListener('keydown', function (e) {
     if (castLightbox.classList.contains('open')) {
@@ -3743,6 +4269,10 @@
     render();
     bindMvuEvents();
     setTimeout(render, 350);
+    extBootTimer = setTimeout(function () {
+      extBootTimer = null;
+      requestExtUpdateCheck(false);
+    }, 1200);
   }
   if (typeof $ === 'function') $(boot); else boot();
 })();

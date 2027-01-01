@@ -9,7 +9,8 @@ import { SourceCardAction, type SourceCardActionKind, type SourceBattleAction } 
 import { SourceHandInteraction } from './SourceHandInteraction';
 import { SourceHandShuffle } from './SourceHandShuffle';
 import { SourceDeckPiles } from './SourceDeckPiles';
-import { SourceMonsterStatus } from '../renderer/SourceMonsterStatus';
+import type { RenderQualityPreset } from '../duel/DuelPreferences';
+import { SourceMonsterStatus, type StatusHudLabel } from '../renderer/SourceMonsterStatus';
 import { SourceCardCloseups } from './SourceCardCloseups';
 import { SourceXyzPresentation } from './SourceXyzPresentation';
 import { SourceCardBreakRelease } from './SourceCardBreakRelease';
@@ -41,7 +42,23 @@ import {
 } from './SourceCardMotion';
 
 /** Return a complete card face URL. Art-only images are not complete card faces. */
-export type CardFaceResolver = (card: DuelCardInput) => string | null | Promise<string | null>;
+type FaceScale = 0.25 | 0.5 | 1;
+type FocusCard = Pick<DuelCardInput, 'id' | 'code' | 'controller' | 'location'>;
+type FacePolicy = Record<'hand' | 'focus' | 'field' | 'remote', FaceScale>;
+const facePolicies: Record<RenderQualityPreset, FacePolicy> = {
+  high: { hand: 1, focus: 1, field: 1, remote: 1 },
+  balanced: { hand: 1, focus: 1, field: 1, remote: 1 },
+  performance: { hand: 1, focus: 1, field: 1, remote: .5 },
+  low: { hand: 1, focus: 1, field: 1, remote: .5 },
+  potato: { hand: 1, focus: 1, field: .5, remote: .5 },
+};
+const crowdedHand: FacePolicy = { ...facePolicies.potato, hand: .5 };
+const faceBudgetMiB = { high: 160, balanced: 112, performance: 72, low: 64, potato: 44 };
+export type CardFaceResolver = (card: DuelCardInput, targetScale?: FaceScale) => string | null | Promise<string | null>;
+type RuntimeAction = SourceCardAction & {
+  refreshFace?: () => void;
+  ownsFace?: () => boolean;
+};
 type Move = DuelCardView['moves'][number];
 interface Pose {
   p: THREE.Vector3;
@@ -84,13 +101,146 @@ export class CardModelRuntime {
     return !!(this.flights.size || this.actions.size || this.shuffles.size || this.landShakes.length || this.state.moves.length);
   }
   private faceViewer = 0;
-  setQuality(quality: 'high' | 'balanced' | 'performance' | 'low' | 'potato', refresh = true) {
-    const finishesEnabled = quality !== 'potato';
-    if (this.finishes && this.finishes.enabled !== finishesEnabled) {
-      this.finishes.enabled = finishesEnabled;
+  private quality: RenderQualityPreset = 'high';
+  private overrideScale?: FaceScale;
+  private focusId: string | null = null;
+  private candidate: FocusCard | null = null;
+  private selectedFace: FocusCard | null = null;
+  private focusAt = 0;
+  private shortViewport = false;
+  private handSize = 0;
+  /** Collect lightweight gameplay cards and card-bound visuals (both sides'
+   * field/hand cards, active flights/actions, and card overlays) for the native-
+   * resolution foreground pass, leaving heavy 3D board/graves/decks in layer 0. */
+  appendForegroundObjects(roots: THREE.Object3D[]) {
+    for (const [id, view] of this.normal) {
+      const card = this.cardsById.get(id);
+      if (!card || card.temporary || ![2, 4, 8].includes(card.location)) continue;
+      roots.push(view.group);
+    }
+    for (const flight of this.flights?.values() ?? []) {
+      if (flight.model) roots.push(flight.model.group);
+      if (flight.dummy) roots.push(flight.dummy.group);
+    }
+    for (const action of this.actions?.values() ?? []) {
+      if (action.temporary) roots.push(action.view.group);
+    }
+    if (this.xyz?.renderObjects?.length) roots.push(...this.xyz.renderObjects);
+    if (this.breakRelease?.renderObjects?.length) roots.push(...this.breakRelease.renderObjects);
+    if (this.tokens?.renderObjects?.length) roots.push(...this.tokens.renderObjects);
+    if (this.materials?.renderObjects?.length) roots.push(...this.materials.renderObjects);
+    if (this.fieldInfo?.renderObjects?.length) roots.push(...this.fieldInfo.renderObjects);
+  }
+  appendForegroundHands(roots: THREE.Object3D[]) {
+    this.appendForegroundObjects(roots);
+  }
+  selectingZones = false;
+  private hudEnabled = true;
+  enableHud(enabled: boolean) {
+    this.hudEnabled = enabled;
+    for (const label of this.statusLabels.values()) label.setDomMode(this.domStatus);
+  }
+  appendStatusHud(out: StatusHudLabel[], width: number, height: number, dpr: number) {
+    if (!this.domStatus) return;
+    for (const [id, label] of this.statusLabels) {
+      const card = this.cardsById.get(id);
+      if (!card || !showsCardFront(card, this.faceViewer) || this.actions.has(id)) continue;
+      label.appendHud(out, this.camera, width, height, dpr);
+    }
+  }
+  setHandViewport(width: number, height: number) {
+    this.shortViewport = height <= 480 && width > height;
+  }
+  private detachHand(id: string) {
+    if (this.previous.get(id)?.location === 2) this.normal.get(id)?.node('Pivot').scale.setScalar(1);
+    this.hand.detach(id);
+  }
+  private applyHandReadability() {
+    // The native hand tween writes a fresh pivot/offset each frame. Adjust the
+    // same nodes used by raycasting, never the CSS canvas or drag coordinates.
+    const layout = this.hand.layout;
+    const enhance = (this.shortViewport || this.economy) && !this.selectingZones && !layout.isDragging;
+    const focus = this.candidate?.location === 2 && this.candidate.controller === this.faceViewer ? this.candidate : null;
+    const selected = focus && this.cardsById.get(focus.id);
+    const spread = enhance && selected && this.handSize >= 7;
+    for (const [id, view] of this.normal) {
+      const card = this.cardsById.get(id);
+      if (card?.location !== 2 || this.actions.has(id) || this.shuffles.has(id)) continue;
+      const pivot = view.node('Pivot');
+      if (!enhance || card.controller !== this.faceViewer) {
+        pivot.scale.setScalar(1);
+        continue;
+      }
+      const focused = selected?.id === id;
+      pivot.scale.setScalar(focused ? 1.09 : 1.035);
+      const rotation = view.node('Offset').rotation;
+      rotation.z *= focused ? .55 : .88;
+      if (focused) {
+        rotation.y *= .65;
+        pivot.position.y += .24;
+      } else if (spread && selected) {
+        const distance = card.sequence - selected.sequence;
+        pivot.position.x += Math.sign(distance) * (card.controller ? -1 : 1) * .48 / Math.max(1, Math.abs(distance));
+      }
+    }
+  }
+  get facePolicy(): FacePolicy {
+    const override = this.overrideScale;
+    return override ? { hand: override, focus: override, field: override, remote: override }
+      : this.quality === 'potato' && this.handSize > 8 ? crowdedHand
+      : facePolicies[this.quality ?? 'high'];
+  }
+  private faceScale(card: DuelCardInput): FaceScale {
+    const policy = this.facePolicy;
+    if (card.id === this.focusId) return policy.focus;
+    if (card.location === 4 || card.location === 8) return policy.field;
+    if (card.controller !== this.faceViewer) return policy.remote;
+    return card.location === 2 ? policy.hand : policy.remote;
+  }
+  private liveFocus(identity: FocusCard) {
+    const card = this.cardsById.get(identity.id);
+    return card && card.code === identity.code && card.controller === identity.controller &&
+      card.location === identity.location && showsCardFront(card, this.faceViewer) ? card : null;
+  }
+  hoverFace(card: DuelCardInput | null) {
+    this.setFaceFocus(card ?? (this.selectedFace && this.liveFocus(this.selectedFace)), performance.now(), false);
+  }
+  setFaceFocus(card: DuelCardInput | null, now = performance.now(), select = true) {
+    const next = card && showsCardFront(card, this.faceViewer) ? card : null;
+    if (select) this.selectedFace = next && { id: next.id, code: next.code, controller: next.controller, location: next.location };
+    if (next?.id === this.candidate?.id && next?.code === this.candidate?.code &&
+        next?.location === this.candidate?.location && next?.controller === this.candidate?.controller) return;
+    this.candidate = next && { id: next.id, code: next.code, controller: next.controller, location: next.location };
+    this.focusAt = now + 150;
+    if (this.focusId) {
+      const previous = this.cardsById.get(this.focusId);
+      this.focusId = null;
+      if (this.loaded && previous) this.syncFaces(previous);
+    }
+  }
+  private updateFocus(now: number) {
+    if (!this.candidate || this.focusId || now < this.focusAt) return;
+    const card = this.liveFocus(this.candidate);
+    if (!card) {
+      this.candidate = null;
+      return;
+    }
+    this.focusId = card.id;
+    this.syncFaces(card);
+  }
+  get domStatus() { return this.hudEnabled && this.economy; }
+  private get economy() { return this.quality === 'performance' || this.quality === 'low' || this.quality === 'potato'; }
+  setQuality(quality: RenderQualityPreset, refresh = true, override?: FaceScale) {
+    const changed = this.quality !== quality || this.overrideScale !== override;
+    this.quality = quality;
+    this.overrideScale = override;
+    if (this.finishes) this.finishes.enabled = quality !== 'potato';
+    if (changed) {
+      for (const label of this.statusLabels?.values() ?? []) label.setDomMode(this.domStatus);
+      this.textureSweepDelay = 0;
       if (refresh && this.loaded) this.refreshFaces();
     }
-    this.anisotropy = quality === 'high' ? 16 : quality === 'balanced' ? 8 : 4;
+    this.anisotropy = quality === 'high' ? 16 : 8;
     for (const texture of this.ownedTextures.values()) {
       if (texture.anisotropy === this.anisotropy || canMutateTextureAnisotropy?.(texture) === false) continue;
       texture.anisotropy = this.anisotropy;
@@ -99,7 +249,9 @@ export class CardModelRuntime {
   }
   refreshFaces() {
     this.faceEpoch++;
-    if (this.loaded) this.syncFaces();
+    if (!this.loaded) return;
+    this.syncFaces();
+    this.actions?.forEach(action => action.refreshFace?.());
   }
   readonly group = new THREE.Group();
   private initialization?: Promise<void>;
@@ -153,6 +305,11 @@ export class CardModelRuntime {
   setDisquietState(state: NativeState, viewer = state.sourceEventViewer ?? 0) {
     if (this.faceViewer !== viewer) {
       this.faceViewer = viewer;
+      this.handSize = this.state.cards.filter(c => c.location === 2 && c.controller === viewer && !c.temporary).length;
+      this.selectedFace = this.candidate = this.focusId = null;
+      for (const flight of this.flights.values()) {
+        if (!showsCardFront(flight.from, viewer)) flight.sourceTexture = null;
+      }
       if (this.loaded) this.syncFaces();
     }
     this.disquiet.setState(state, viewer);
@@ -212,7 +369,9 @@ export class CardModelRuntime {
         if (this.disposed) texture.dispose();
         else {
           trackCardTexture(texture);
+          this.faceSizes.set(texture, this.textureBytes(texture));
           this.ownedTextures.set(url, texture);
+          this.textureSweepDelay = 0;
         }
         return texture;
       });
@@ -253,7 +412,7 @@ export class CardModelRuntime {
   interactionCards() {
     return this.state.cards.filter(c => this.normal.has(c.id) && !this.actions.has(c.id));
   }
-  private actions = new Map<string, SourceCardAction>();
+  private actions = new Map<string, RuntimeAction>();
   private shuffles = new Map<string, SourceHandShuffle>();
   private flights = new Map<string, Flight>();
   private previous = new Map<string, DuelCardInput>();
@@ -269,16 +428,32 @@ export class CardModelRuntime {
   private ownedTextures = new Map<string, THREE.Texture>();
   private textureOrder = new Map<string, number>();
   private textureClock = 0;
+  // Bitmap dimensions can become zero on upload. Keep the pre-upload estimate.
+  private faceSizes = new WeakMap<THREE.Texture, number>();
+  private textureBytes(texture: THREE.Texture) {
+    const image = texture.image as { width?: number; height?: number } | null;
+    return this.faceSizes.get(texture) ?? Math.ceil((image?.width || 724) * (image?.height || 1054) * 4 * 4 / 3);
+  }
   private textureSweepDelay = 0;
   private trimFaceTextures(delta: number) {
-    const limit = 128;
-    if (this.ownedTextures.size <= limit && !this.finishes.needsNameTrim) return;
     this.textureSweepDelay -= delta;
     if (this.textureSweepDelay > 0) return;
-    this.textureSweepDelay = 1;
+    this.textureSweepDelay = 0.5;
+    const budget = faceBudgetMiB[this.quality] * 1024 ** 2;
+    const fullSize = (texture: THREE.Texture) => this.textureBytes(texture) >= 724 * 1054 * 4;
+    const limitFull = this.economy && this.overrideScale !== 1;
+    let bytes = 0, full = 0;
+    for (const texture of this.ownedTextures.values()) {
+      bytes += this.textureBytes(texture);
+      if (fullSize(texture)) full++;
+    }
     const active = new Set<THREE.Texture>();
     for (const face of this.faces.values()) if (face.texture) active.add(face.texture);
     for (const flight of this.flights.values()) if (flight.sourceTexture) active.add(flight.sourceTexture);
+    // Count distinct live prints, not hand slots (duplicates share one GPU upload).
+    let maxFull = limitFull ? 0 : Infinity;
+    if (limitFull) for (const texture of active) if (fullSize(texture)) maxFull++;
+    if (this.ownedTextures.size <= 128 && bytes <= budget && full <= maxFull && !this.finishes.needsNameTrim) return;
     // Cinematics and token/material effects may still use a face after its card
     // left membership. Check bound samplers in the scene as well as card IDs.
     let scene: THREE.Object3D = this.group;
@@ -292,8 +467,13 @@ export class CardModelRuntime {
     });
     this.finishes.trimNames(active);
     const unused = [...this.ownedTextures].filter(([, texture]) => !active.has(texture) && !cardTextureInUse(texture))
-      .sort(([a], [b]) => this.textureOrder.get(a)! - this.textureOrder.get(b)!);
-    for (const [url, texture] of unused.slice(0, Math.max(0, this.ownedTextures.size - limit))) {
+      .sort(([a, x], [b, y]) => (limitFull && Number(fullSize(y)) - Number(fullSize(x))) ||
+        this.textureOrder.get(a)! - this.textureOrder.get(b)!);
+    for (const [url, texture] of unused) {
+      const hd = fullSize(texture);
+      if (this.ownedTextures.size <= 128 && bytes <= budget && (!hd || full <= maxFull)) continue;
+      bytes -= this.textureBytes(texture);
+      if (hd) full--;
       this.textures.delete(url);
       this.textureOrder.delete(url);
       this.ownedTextures.delete(url);
@@ -395,9 +575,9 @@ export class CardModelRuntime {
   }
   setFaceResolver(resolver: CardFaceResolver | null): void {
     this.resolver = resolver;
-    this.faceEpoch++;
     this.faces.clear();
-    if (this.loaded) this.syncFaces();
+    this.selectedFace = this.candidate = this.focusId = null;
+    this.refreshFaces();
   }
   /** Pick committed ordinary cards only; moving models and hidden data never become UI commands. */
   pick(raycaster: THREE.Raycaster): DuelCardInput | null {
@@ -459,7 +639,7 @@ export class CardModelRuntime {
     for (const mesh of view.meshes) mesh.castShadow = mesh.parent?.name !== 'CloseUp' && !mesh.parent?.name.startsWith('MagicPendulum') && sourceCardCastsShadow(card);
   }
   private makeFlight(move: Move, card: DuelCardInput): Flight {
-    this.hand.detach(card.id);
+    this.detachHand(card.id);
     this.closeups.remove(card.id);
     // Preserve an existing opponent hand's Off flag until MoveEndAction. A new
     // source-pile model starts with its prefab's serialized On flags.
@@ -521,17 +701,21 @@ export class CardModelRuntime {
         (card.location === 2 && card.controller === 0 ? contract.near_hand_duration : contract.travel_duration),
       model,
       dummy: null,
-      sourceTexture: this.faces.get(card.id)?.texture ?? null,
+      sourceTexture:
+        showsCardFront(from, this.faceViewer) && this.faces.get(card.id)?.code === from.code
+          ? this.faces.get(card.id)?.texture ?? null
+          : null,
       poses,
       phase: 'begun',
       summon,
     };
-    // The logical destination may already be private. This texture belongs only
-    // to the visible move and must not restore identity in the card/query state.
+    // The logical destination may already be private or face-down. This texture
+    // belongs only to the visible move and must not restore identity in the
+    // card/query state.
     if (showsCardFront(from, this.faceViewer) && !flight.sourceTexture) void this.faceTexture(from).then(texture => {
       if (!texture || this.disposed || this.flights.get(move.id) !== flight) return;
       flight.sourceTexture = texture;
-      if (!flight.card.code) {
+      if (!showsCardFront(flight.card, this.faceViewer) || !this.faces.get(flight.card.id)?.texture) {
         if (flight.model) this.applyViewFace(flight.model, from, texture);
         if (flight.dummy) this.applyViewFace(flight.dummy, from, texture);
       }
@@ -543,12 +727,13 @@ export class CardModelRuntime {
     flight.elapsed = 0;
     flight.dummy?.dispose();
     flight.dummy = null;
+    const useSourceFace = showsCardFront(flight.from, this.faceViewer) && !!flight.sourceTexture
+      && (!showsCardFront(flight.card, this.faceViewer) || !this.faces.get(flight.card.id)?.texture);
     if (phase === 'depart') {
       flight.model!.group.visible = false;
       const name = flight.from.location === 16 ? 'DuelFromGrave01' : 'DuelFromExclude01';
       flight.dummy = this.create(name, flight.card);
-      if (!flight.card.code && flight.from.code && flight.sourceTexture)
-        this.applyViewFace(flight.dummy, flight.from, flight.sourceTexture);
+      if (useSourceFace) this.applyViewFace(flight.dummy, flight.from, flight.sourceTexture!);
       flight.dummy.root.position.copy(sourceCardPosition(flight.from, 1, this.camera.fov));
       flight.dummy.root.quaternion.setFromEuler(sourceCardEuler(sourceCardRotation(flight.from)));
     } else if (phase === 'travel') {
@@ -560,16 +745,29 @@ export class CardModelRuntime {
         `DuelTo${flight.card.location === 16 ? 'Grave' : 'Exclude'}0${flight.count}`,
         flight.card,
       );
+      if (useSourceFace) this.applyViewFace(flight.dummy, flight.from, flight.sourceTexture!);
       flight.dummy.root.position.copy(flight.target);
       flight.dummy.root.quaternion.setFromEuler(sourceCardEuler(sourceCardRotation(flight.card)));
     }
   }
   private sync(): void {
+    this.handSize = this.state.cards.reduce((n, c) =>
+      n + Number(c.location === 2 && c.controller === this.faceViewer && !c.temporary), 0);
     this.hand.setCards(this.state.cards, this.camera.fov);
     this.handSyncedRevision = this.state.revision;
     this.handSyncedFov = this.camera.fov;
     this.cardsById = new Map(this.state.cards.map(c => [c.id, c]));
-    for (const id of this.faces.keys()) if (!this.cardsById.has(id)) this.faces.delete(id);
+    const retiredFaces = new Map<number, THREE.Texture>();
+    for (const [id, face] of this.faces) {
+      if (!this.cardsById.has(id)) {
+        if (face.texture && face.code > 0 && face.viewer === this.faceViewer) {
+          const existing = retiredFaces.get(face.code);
+          if (!existing || this.textureBytes(face.texture) > this.textureBytes(existing))
+            retiredFaces.set(face.code, face.texture);
+        }
+        this.faces.delete(id);
+      }
+    }
     this.statusDirty = true;
     this.transformDirty = true;
     this.decks.setCards(this.state.cards);
@@ -603,7 +801,7 @@ export class CardModelRuntime {
     for (const [id, view] of this.normal)
       if (!this.state.cards.some(c => c.id === id && ordinary(c)) || moving.has(id)) {
         this.shuffles.delete(id);
-        this.hand.detach(id);
+        this.detachHand(id);
         this.closeups.remove(id);
         this.statusLabels.get(id)?.dispose();
         this.statusLabels.delete(id);
@@ -637,7 +835,7 @@ export class CardModelRuntime {
             k => old[k as keyof DuelCardInput] !== card[k as keyof DuelCardInput],
           )
         ) {
-          this.hand.detach(card.id);
+          this.detachHand(card.id);
           this.place(view, card);
           view.node('Offset').position.set(0, 0, 0);
           if (card.location === 2 && !this.actions.has(card.id)) this.hand.attach(card.id, view, card);
@@ -646,17 +844,24 @@ export class CardModelRuntime {
     this.previous = new Map(this.state.cards.map(card => [card.id, { ...card }]));
     this.disquiet.sync(this.state.cards, this.normal);
     this.position.sync(this.views());
-    this.syncFaces();
+    this.syncFaces(undefined, retiredFaces);
   }
-  private syncFaces(): void {
-    if (this.finishes.enabled) this.finishes.refresh();
-    for (const card of this.state.cards) {
+  private syncFaces(only?: DuelCardInput, retiredFaces?: ReadonlyMap<number, THREE.Texture>): void {
+    if (this.selectedFace && !this.liveFocus(this.selectedFace)) this.selectedFace = null;
+    if (this.candidate && !this.liveFocus(this.candidate)) this.candidate = this.focusId = null;
+    // Focus changes affect one view only, without re-reading finish preferences.
+    if (!only && this.finishes.enabled) this.finishes.refresh();
+    for (const card of only ? [only] : this.state.cards) {
       const front = showsCardFront(card, this.faceViewer);
-      const key = `${front}:${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;
+      const scale = this.faceScale(card);
+      const key = `${front}:${this.faceViewer}:${scale}:${this.faceEpoch}:${card.code}:${card.controller}:${this.finishes.finish(card.code)}`;
       if (this.faces.get(card.id)?.key === key) continue;
       const previous = this.faces.get(card.id);
-      const keep = front && this.resolver && previous?.code === card.code &&
-        previous.viewer === this.faceViewer ? previous.texture : null;
+      const keep = front && this.resolver
+        ? (previous?.code === card.code && previous.viewer === this.faceViewer
+          ? previous.texture
+          : retiredFaces?.get(card.code) ?? null)
+        : null;
       const pending = { key, code: card.code, viewer: this.faceViewer, texture: keep };
       this.faces.set(card.id, pending);
       const fallback = this.library.textures.get(this.library.document.unknown_front)!;
@@ -666,7 +871,7 @@ export class CardModelRuntime {
       void Promise.resolve()
         .then(async () => {
           if (!current()) return;
-          const request = this.resolver?.({ ...card });
+          const request = this.resolver?.({ ...card }, scale);
           const url = await request;
           if (!current()) return;
           if (!url || isIncompleteFaceRequest(request)) {
@@ -686,18 +891,23 @@ export class CardModelRuntime {
     }
   }
   private applyFace(id: string, texture: THREE.Texture): void {
-    const card = this.state.cards.find(card => card.id === id);
+    const card = this.cardsById.get(id);
     if (card?.location === 64) this.decks.setFace(card, texture);
     this.xyz.setFace(id, texture);
     this.tokens.setFace(id, texture);
     this.materials.setFace(id, texture);
     const normal = this.normal.get(id);
-    if (normal && card) this.applyViewFace(normal, card, texture);
+    // Keep caching the ordinary slot face for restoration while the reveal owns the view.
+    if (normal && card && !this.actions.get(id)?.ownsFace?.()) this.applyViewFace(normal, card, texture);
+    const unknownFront = this.library.textures.get(this.library.document.unknown_front);
     for (const flight of this.flights.values())
       if (flight.card.id === id) {
-        const hiddenDestination = !flight.card.code && !!flight.from.code;
-        const display = hiddenDestination ? flight.from : flight.card;
-        const face = hiddenDestination ? flight.sourceTexture : texture;
+        const hiddenDestination = !showsCardFront(flight.card, this.faceViewer) && showsCardFront(flight.from, this.faceViewer);
+        const fallbackToSource = !hiddenDestination && showsCardFront(flight.from, this.faceViewer)
+          && texture === unknownFront && !!flight.sourceTexture;
+        const useSource = hiddenDestination || fallbackToSource;
+        const display = useSource ? flight.from : flight.card;
+        const face = useSource ? flight.sourceTexture ?? texture : texture;
         if (face && flight.model) this.applyViewFace(flight.model, display, face);
         if (face && flight.dummy) this.applyViewFace(flight.dummy, display, face);
       }
@@ -809,6 +1019,7 @@ export class CardModelRuntime {
         let label = this.statusLabels.get(id);
         if (!label && data) {
           label = new SourceMonsterStatus(view, kind => this.statusEffects.present(view, kind));
+          label.setDomMode(this.domStatus);
           this.statusLabels.set(id, label);
         }
         if (label) {
@@ -846,7 +1057,9 @@ export class CardModelRuntime {
       this.handSyncedFov = this.camera.fov;
     this.hand.setCards(this.state.cards, this.camera.fov);
     }
+    this.updateFocus(performance.now());
     this.hand.update(delta);
+    this.applyHandReadability();
     this.decks.update(delta);
     for (const [id, shuffle] of this.shuffles) {
       shuffle.update(delta);
@@ -903,7 +1116,7 @@ export class CardModelRuntime {
   }
   presentTokenOut(card: DuelCardInput) {
     const model = this.normal.get(card.id)!;
-    this.hand.detach(card.id);
+    this.detachHand(card.id);
     this.closeups.remove(card.id);
     this.statusLabels.get(card.id)?.dispose();
     this.statusLabels.delete(card.id);
@@ -933,8 +1146,9 @@ export class CardModelRuntime {
       this.landShakes.push(new SourceCardLandShake(view, origin, level));
     }
   }
-  private restoreActionFace(action: SourceCardAction) {
-    if (action.kind !== 'confirm' || action.temporary) return;
+  private restoreActionFace(action: RuntimeAction) {
+    action.refreshFace = action.ownsFace = undefined;
+    if (action.temporary || action.kind === 'target' || action.kind === 'battle') return;
     action.view.setFace(
       this.faces.get(action.card.id)?.texture ?? this.library.textures.get(this.library.document.unknown_front)!,
     );
@@ -954,7 +1168,7 @@ export class CardModelRuntime {
     if (location === 1) return this.decks.shuffle(controller);
     for (const card of this.state.cards.filter(c => c.controller === controller && c.location === 2)) {
       const view = this.normal.get(card.id)!;
-      this.hand.detach(card.id);
+      this.detachHand(card.id);
       this.shuffles.set(card.id, new SourceHandShuffle(view, () => ({
         position: this.hand.layout.position(card), controller,
         code: this.state.cards.find(c => c.id === card.id)!.code,
@@ -969,7 +1183,7 @@ export class CardModelRuntime {
     );
     const input = { ...card, id: runtimeCard?.id ?? card.id };
     if (kind === 'confirm') this.disquiet.hide(input.id);
-    this.hand.detach(input.id);
+    this.detachHand(input.id);
     const old = this.actions.get(input.id);
     old?.restorePose();
     if (old) this.restoreActionFace(old);
@@ -978,19 +1192,40 @@ export class CardModelRuntime {
       view = existing ?? this.create('DuelCardModel', input);
     if (!existing) this.place(view, input);
     if (!existing && [1, 64].includes(input.location)) view.node('Pivot').scale.set(0.9, 1, 0.9);
-    const action = new SourceCardAction(view, input, kind, !existing, battle, confirmationOrder);
+    const action: RuntimeAction = new SourceCardAction(view, input, kind, !existing, battle, confirmationOrder);
     this.actions.set(input.id, action);
     this.statusDirty = true;
     this.transformDirty = true;
-    if (input.code && this.resolver && kind !== 'target')
-      void Promise.resolve(this.resolver(input))
-        .then(async url => {
-          if (!url || this.disposed || this.actions.get(input.id) !== action) return;
-          const texture = await this.loadCachedTexture(url);
-          if (this.disposed || this.actions.get(input.id) !== action) return;
-          view.setFace(texture);
-        })
-        .catch(() => console.warn('[DuelCards] E_ACTION_FACE'));
+    // Confirmations and public MSG_CHAINING codes can temporarily reveal a
+    // private slot. Never promote that face to the slot's normal cached face.
+    const revealed = kind === 'confirm' || kind === 'confirmDeck' ||
+      ((kind === 'activate' || kind === 'negate') && card.id.startsWith('effect:'));
+    const viewer = this.faceViewer;
+    const originalCode = runtimeCard?.code;
+    const validAction = () => {
+      if (this.disposed || this.actions.get(input.id) !== action || this.faceViewer !== viewer) return false;
+      if (!runtimeCard) return true;
+      const current = this.cardsById.get(input.id);
+      return !!current && current.controller === input.controller && current.location === input.location &&
+        current.sequence === input.sequence && (revealed ? current.code === originalCode :
+          current.code === input.code && showsCardFront(current, viewer));
+    };
+    if (input.code && kind !== 'target' && (revealed || showsCardFront(input, viewer))) {
+      if (revealed) action.ownsFace = () => !!this.resolver && validAction();
+      action.refreshFace = () => {
+        if (!this.resolver || !validAction()) return;
+        const epoch = this.faceEpoch;
+        const current = () => epoch === this.faceEpoch && !!action.refreshFace && validAction();
+        void Promise.resolve(this.resolver(input, this.faceScale(input)))
+          .then(async url => {
+            if (!url || !current()) return;
+            const texture = await this.loadCachedTexture(url);
+            if (current()) view.setFace(texture);
+          })
+          .catch(() => console.warn('[DuelCards] E_ACTION_FACE'));
+      };
+      action.refreshFace();
+    }
     return {
       duration: action.duration,
       view,
@@ -1036,11 +1271,12 @@ export class CardModelRuntime {
     this.transformDirty = true;
   }
   async faceTexture(card: DuelCardInput): Promise<THREE.Texture | undefined> {
-    if (!this.resolver || this.disposed || !card.code) return;
-    const url = await this.resolver(card);
-    if (!url || this.disposed) return;
+    const viewer = this.faceViewer;
+    if (!this.resolver || this.disposed || !showsCardFront(card, viewer)) return;
+    const url = await this.resolver(card, this.faceScale(card));
+    if (!url || this.disposed || viewer !== this.faceViewer) return;
     const texture = await this.loadCachedTexture(url);
-    return this.disposed ? undefined : texture;
+    return this.disposed || viewer !== this.faceViewer ? undefined : texture;
   }
   get isReady(): boolean {
     return this.loaded;

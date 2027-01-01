@@ -151,6 +151,51 @@ for (const s of scripts) {
   const stripped = s.content.replace(/^\s*export\s+/gm, '');
   new vm.Script(`async function __check__() {\n${stripped}\n}`);
 }
+const loaderScript = scripts.find(s => s.id === 'duel-omniverse-mvu-loader');
+assert.ok(loaderScript, 'missing duel-omniverse-mvu-loader script');
+assert.ok(!/if\s*\(\s*window\.Mvu\s*\)\s*return/.test(loaderScript.content), 'mvu_loader must not gate mirror loop on synchronous window.Mvu');
+async function runMvuLoaderCase({ parent = {}, failUrls = [] }) {
+  const imported = [];
+  let readyCb = null;
+  const ctx = {
+    window: { parent },
+    console: { warn() {} },
+    $: fn => { readyCb = fn; },
+    __mockImport: async specifier => {
+      imported.push(specifier);
+      if (failUrls.includes(specifier)) throw new Error(`failed: ${specifier}`);
+      return {};
+    },
+  };
+  const rewritten = loaderScript.content.replace(/\bimport\s*\(/g, '__mockImport(');
+  assert.notEqual(rewritten, loaderScript.content, 'mvu_loader must invoke dynamic import()');
+  new vm.Script(rewritten).runInNewContext(ctx);
+  assert.equal(typeof readyCb, 'function', 'mvu_loader must register $() ready callback');
+  const loaded = await readyCb();
+  return { imported, loaded };
+}
+{
+  const r1 = await runMvuLoaderCase({});
+  assert.equal(r1.loaded, true);
+  assert.equal(r1.imported.length, 1, 'mvu_loader must stop after first successful mirror instead of double-loading MVU');
+  assert.ok(r1.imported[0].includes('testingcf.jsdelivr.net'));
+
+  const r2 = await runMvuLoaderCase({
+    failUrls: ['https://testingcf.jsdelivr.net/gh/MagicalAstrogy/MagVarUpdate/artifact/bundle.js'],
+  });
+  assert.equal(r2.loaded, true);
+  assert.equal(r2.imported.length, 2, 'mvu_loader must fall back to second mirror when first mirror fails');
+  assert.ok(r2.imported[1].includes('cdn.jsdelivr.net'));
+
+  const r3 = await runMvuLoaderCase({ parent: { Mvu: {} } });
+  assert.equal(r3.loaded, true);
+  assert.equal(r3.imported.length, 0, 'mvu_loader must skip loading when window.parent.Mvu already exists');
+
+  const r4 = await runMvuLoaderCase({ parent: { 'th_unique_check.MVU变量框架': new Set(['global-mvu']) } });
+  assert.equal(r4.loaded, true);
+  assert.equal(r4.imported.length, 0, 'mvu_loader must skip loading when MVU unique registry already has an instance');
+}
+
 const zodScript = scripts.find(s => s.id === 'duel-omniverse-mvu-zod-schema');
 assert.ok(zodScript.content.includes('世界') && zodScript.content.includes('玩家') && zodScript.content.includes('角色'));
 assert.ok(!/物品|备注|关系|\bitems\b|\bnote\b|\brelation\b/.test(zodScript.content), 'zod schema must not contain removed fields');

@@ -69,8 +69,8 @@
             <button type="button" :aria-pressed="perfSettings.quality === 'high'" @click="applyPerfPreset('high')">高画质</button>
             <button type="button" :aria-pressed="perfSettings.quality === 'balanced'" @click="applyPerfPreset('balanced')">平衡</button>
             <button type="button" :aria-pressed="perfSettings.quality === 'performance'" @click="applyPerfPreset('performance')">极速省内存</button>
-            <button type="button" :aria-pressed="perfSettings.quality === 'low'" @click="applyPerfPreset('low')">低配 540p</button>
-            <button type="button" :aria-pressed="perfSettings.quality === 'potato'" @click="applyPerfPreset('potato')">极省 384p</button>
+            <button type="button" :aria-pressed="perfSettings.quality === 'low'" @click="applyPerfPreset('low')">低配 ≤540p</button>
+            <button type="button" :aria-pressed="perfSettings.quality === 'potato'" @click="applyPerfPreset('potato')">极省 ≤384p</button>
           </div>
           <label>渲染缩放 <output>{{ Math.round(perfSettings.renderScale * 100) }}%</output>
             <input type="range" aria-label="渲染缩放" min="0.5" max="1" step="0.05" :value="perfSettings.renderScale"
@@ -78,15 +78,15 @@
           </label>
           <label>帧率上限
             <select aria-label="帧率上限" :value="perfSettings.maxFps"
-              @change="updatePerfSetting('maxFps', Number(($event.target as HTMLSelectElement).value) as FpsCap)">
+              @change="setFrameLimit($event)">
               <option :value="0">不限</option>
               <option :value="60">60 FPS</option>
               <option :value="30">30 FPS（手机省电）</option>
             </select>
           </label>
-          <label>场景贴图分辨率（卡面始终高清）
+          <label>场景贴图分辨率（卡面独立分级）
             <select aria-label="场景贴图分辨率" :value="perfSettings.textureResolution"
-              @change="updatePerfSetting('textureResolution', ($event.target as HTMLSelectElement).value as TextureResolutionMode)">
+              @change="setSceneTextureSize($event)">
               <option value="full">原始分辨率（100%）</option>
               <option value="half">省内存半分辨率（50%，省 75% 显存）</option>
             </select>
@@ -114,7 +114,16 @@
               <option value="close">彻底关闭（释放全部内存，下次重新加载）</option>
             </select>
           </label>
-          <small>卡面始终保持 724×1054 高清并开启三线性 Mipmap + 16× 各向异性过滤；关闭演出会立即释放已驻留 Spine 图集显存；热待机时会自动暂停渲染与音乐，但会保留引擎内存以便下一局秒开。</small>
+          <small v-if="displayInfo" class="perf-display-info">
+            <template v-if="displayInfo.splitResolutionActive">场地 {{ displayInfo.fieldBufferWidth }}×{{ displayInfo.fieldBufferHeight }} · 全卡牌前景</template>
+            <template v-else>实际画布</template>
+            {{ displayInfo.drawingBufferWidth }}×{{ displayInfo.drawingBufferHeight }} ·
+            {{ displayInfo.maxFps ? '固定上限 ' + displayInfo.maxFps + ' FPS（最低可选 30 帧）' : '不限帧' }}，静止不降帧<br />
+            卡面目标精度　手牌 {{ faceSize(displayInfo.cardFacePolicy.hand) }} · 焦点 {{ faceSize(displayInfo.cardFacePolicy.focus) }} ·
+            双方场上 {{ faceSize(displayInfo.cardFacePolicy.field) }} · 其余 {{ faceSize(displayInfo.cardFacePolicy.remote) }}<br />
+            详情 724×1054 · 高清 HUD {{ displayInfo.hudOverlayMode === 'numbers-and-phase' ? '数值和阶段' : displayInfo.hudOverlayMode === 'numbers' ? '数值' : '关闭' }}
+          </small>
+          <small>切换 MSAA 需重开画布。热待机会暂停渲染与音乐，保留引擎内存以便下一局快速启动。</small>
         </fieldset>
         <fieldset class="duel-hot-update-settings" aria-label="云端策略与卡组库热更新">
           <legend>AI 策略与卡组库热更新（免更新扩展）</legend>
@@ -601,6 +610,7 @@ import { nativePhase, type NativeState, type NativeCard } from '../core/duel/Nat
 import { duelCardAPI } from '../core/cards/DuelCardAPI';
 import type { DuelMessageSession } from '../core/cards/DuelMessageSession';
 import type { DuelCardRuntime } from '../core/cards/DuelCardRuntime';
+import type { StatusHudLabel } from '../core/renderer/SourceMonsterStatus';
 import { DuelScene3D, type DuelSceneInitProgress } from '../core/renderer/DuelScene3D';
 import { CameraViewMode } from '../core/types/camera';
 import { DuelPhase } from '../core/types/duel';
@@ -631,10 +641,8 @@ import {
   savePostReportWindowAction,
   type DuelHotUpdateSettings,
   type DuelPerformanceSettings,
-  type FpsCap,
   type PostReportWindowAction,
   type RenderQualityPreset,
-  type TextureResolutionMode,
 } from '../core/duel/DuelPreferences';
 import {
   checkAndApplyHotUpdate,
@@ -719,6 +727,10 @@ const postReportAction = ref<PostReportWindowAction>(readPostReportWindowAction(
 const hotUpdateSettings = ref<DuelHotUpdateSettings>(readDuelHotUpdateSettings());
 const hotUpdateStatus = ref<HotUpdateStatus>(getHotUpdateStatus());
 let unbindHotUpdateStatus: (() => void) | undefined;
+const statusHud = shallowRef<readonly StatusHudLabel[]>([]);
+provide('duel-status-hud', statusHud);
+const displayInfo = shallowRef<ReturnType<DuelScene3D['displaySettings']>>();
+const faceSize = (scale: number) => scale === 1 ? '724×1054' : scale === .5 ? '362×527' : '181×264';
 const liveAntialias = ref(true);
 const weakGpu = ref(false);
 function setHotUpdateEnabled(enabled: boolean) {
@@ -768,12 +780,21 @@ function applyPerfSettings(next: DuelPerformanceSettings) {
 function applyPerfPreset(preset: RenderQualityPreset) {
   applyPerfSettings(devicePerformanceSettings(preset));
 }
+function setFrameLimit(event: Event) {
+  const value = Number((event.target as HTMLSelectElement).value);
+  if (value === 0 || value === 30 || value === 60) updatePerfSetting('maxFps', value);
+}
+function setSceneTextureSize(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  if (value === 'full' || value === 'half') updatePerfSetting('textureResolution', value);
+}
 function updatePerfSetting<K extends keyof DuelPerformanceSettings>(key: K, value: DuelPerformanceSettings[K]) {
   applyPerfSettings({ ...savedPerf.value, [key]: value });
 }
 watch(
   [nativeMode, showDebug],
   () => {
+    scene3D?.setHudEnabled(nativeMode.value && !showDebug.value);
     scene3D?.setDebugZones(!nativeMode.value || showDebug.value);
     if (!showDebug.value) scene3D?.interactions.preview('clear');
     if (showDebug.value && scene3D) capturePresentationDiagnostics();
@@ -783,6 +804,7 @@ watch(
 );
 const nativeControls = ref<{
   restorePresentation(): Promise<boolean>;
+  currentRecoverableState(): { state: NativeState; viewer: number } | undefined;
   openPhases(): void;
   openAppearance(): void;
   chooseZone(zone: string): void;
@@ -1057,7 +1079,6 @@ function updateSourcePhase(state: NativeState) {
     sourcePhaseBelow(state),
   );
 }
-let interruptPresentation: ((result: PresentationResult) => void) | undefined;
 async function presentNativeState(
   state: NativeState, player: number, resync: boolean, onFrame: (frame: NativeState) => void,
 ): Promise<PresentationResult> {
@@ -1080,6 +1101,7 @@ async function presentNativeState(
     if (epoch === presentEpoch) interruptPresentation = undefined;
   }
 }
+let interruptPresentation: ((result: PresentationResult) => void) | undefined;
 async function playNativeState(
   epoch: number,
   state: NativeState,
@@ -1095,8 +1117,6 @@ async function playNativeState(
   const chainViewerChanged = tossViewer.value !== player;
   tossViewer.value = player;
   scene3D.cinematics.tossViewer = player;
-  scene3D.cinematics.coinEnabled = !minimal.value && tossEnabled.value.coin;
-  scene3D.cinematics.diceEnabled = !minimal.value && tossEnabled.value.dice;
   scene3D.cinematics.onToss = results => { tossResults.value = results; };
   scene3D.messages.setPaused(true);
   scene3D.messages.cancel();
@@ -1117,11 +1137,13 @@ async function playNativeState(
       scene3D.chainSpots.clear();
       scene3D.cinematics.clear();
       closeConfirmation();
-      scene3D.confirmations.rebuild(state);
+      if (!newDuel) scene3D.confirmations.rebuild(state);
     }
-    scene3D.duelEffects.seedCards(statusCards);
-    scene3D.cinematics.seedState(previousState);
-    scene3D.confirmations.seedCards(previousState.cards);
+    if (!newDuel) {
+      scene3D.duelEffects.seedCards(statusCards);
+      scene3D.cinematics.seedState(previousState);
+      scene3D.confirmations.seedCards(previousState.cards);
+    }
     scene3D.cinematics.onSummonSkip = seconds => nativeBridge?.playback?.advancePresentation(seconds);
     if (nativeBridge.playback) {
       nativeBridge.playback.onPosition = card => scene3D!.cardModels.presentPosition(card);
@@ -1148,20 +1170,24 @@ async function playNativeState(
     };
     const catalog = await nativeFaces.catalog();
     if (epoch !== presentEpoch || scene3D !== scene) return { status: 'cancelled' };
+    scene3D.cinematics.coinEnabled = !minimal.value && tossEnabled.value.coin;
+    scene3D.cinematics.diceEnabled = !minimal.value && tossEnabled.value.dice;
     scene.cardModels.setStatusCatalog(catalog);
     scene.duelEffects.setCatalog(catalog);
     scene.cinematics.setCatalog(catalog);
     scene.confirmations.setCatalog(catalog);
     if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
-    await Promise.all([scene3D.cinematics.prepare(state), scene3D.confirmations.prepare(state)]);
-    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
-    if (newDuel) {
-      const initial = sourceDuelStartState(state);
-      nativeBridge.apply(initial, player);
+    const initial = newDuel ? sourceDuelStartState(state) : undefined;
+    if (initial) {
+      scene3D.confirmations.rebuild(initial);
       scene3D.duelEffects.seedCards(initial.cards);
       scene3D.cinematics.seedState(initial);
-      scene3D.confirmations.seedCards(initial.cards);
       statusCards = initial.cards;
+    }
+    await Promise.all([scene3D.cinematics.prepare(state), scene3D.confirmations.prepare(state)]);
+    if (epoch !== presentEpoch || !nativeMode.value || !scene3D || !nativeBridge) return { status: 'cancelled' };
+    if (initial) {
+      nativeBridge.apply(initial, player);
       // DuelBGManager enables AutoAcc after loading, before the deck/DUEL presentation.
       setDuelAccelerating(duelAutoAcc.value);
       await waitPresentation(scene3D.cardModels.decks.showEntrance());
@@ -1186,7 +1212,7 @@ async function playNativeState(
     scene3D?.cardModels.setStatusCards(statusCards);
     updateFieldInfo(frame, statusCards);
     scene3D?.cardModels.setDisquietState(frame, player);
-    scene3D?.cardModels.setCounterState(frame);
+    scene3D?.cardModels.setCounterState(frame, player);
     onFrame(frame);
     updateSourcePhase(frame);
   };
@@ -1221,7 +1247,7 @@ function onNativeBusy(value: boolean) {
   if (value && scene3D) duelCardAPI.dispatch({ type: 'clear-response' });
 }
 function bindNativeFaces() {
-  duelCardAPI.setFaceResolver(card => nativeFaces.getFieldFace(card));
+  duelCardAPI.setFaceResolver((card, scale) => nativeFaces.getFieldFace(card, scale));
 }
 let nativeInteraction: NativeInteractionState | undefined;
 function setNativeInteraction(interaction: NativeInteractionState) {
@@ -1264,7 +1290,7 @@ function toggleNativeMode() {
     resetDuel();
   } else bindNativeFaces();
 }
-function applyNativeState(state: NativeState, player: number, resync: boolean) {
+function applyNativeState(state: NativeState, _player: number, _resync: boolean) {
   if (!scene3D || !nativeBridge) return;
   scene3D.messages.setPaused(true);
   scene3D.messages.cancel();
@@ -1766,6 +1792,17 @@ function mountScene(container: HTMLDivElement, controller: AbortController): Due
     controller,
   );
   scene3D = created;
+  created.onStatusHud = labels => {
+    if (scene3D === created) statusHud.value = labels;
+  };
+  created.onPhaseReadyChange = ready => {
+    if (scene3D === created) phaseReady.value = ready;
+  };
+  created.onDisplayChange = info => {
+    if (scene3D === created) displayInfo.value = info;
+  };
+  created.setHudEnabled(nativeMode.value && !showDebug.value);
+  displayInfo.value = created.displaySettings();
   presentationScale.value = 1;
   created.setHostVisible(hostVisible.value);
   created.onPresentationRate = scale => {
@@ -1804,8 +1841,6 @@ function mountScene(container: HTMLDivElement, controller: AbortController): Due
       wait.remaining -= dt;
       if (wait.remaining <= 0) { presentationWaits.delete(wait); wait.done(); }
     }
-    const nextPhaseReady = scene3D?.phaseButtonInView ?? false;
-    if (phaseReady.value !== nextPhaseReady) phaseReady.value = nextPhaseReady;
     diagnosticsElapsed += dt;
     if (showDebug.value && diagnosticsElapsed >= 0.2) {
       diagnosticsElapsed = 0;
@@ -1929,10 +1964,13 @@ async function retrySceneInitialization(resourcesRetried = false) {
     await initializeScene();
     if (mounted && scene3D && !sceneError.value && nativeMode.value) {
       nativeBridge?.playback?.setPaused(presentationPaused.value);
-      if (await nativeControls.value?.restorePresentation()) return;
-      if (!nativeState) return;
-      const result = await presentNativeState(nativeState, tossViewer.value, true, () => {});
-      if (result.status !== 'completed') return;
+      const controls = typeof nativeControls === 'undefined' ? null : nativeControls.value;
+      if (await controls?.restorePresentation()) return;
+      if (!nativeState?.session) return;
+      const latest = controls?.currentRecoverableState();
+      const snapshot = latest?.state.session === nativeState.session ? latest : { state: nativeState, viewer: tossViewer.value };
+      const result = await presentNativeState(snapshot.state, snapshot.viewer, true, () => {});
+      if (result.status === 'failed' || result.status === 'cancelled') return;
       if (!sceneError.value && scene3D && nativeMode.value) {
         setNativePlaces(selectableZones);
         if (nativeInteraction) setNativeInteraction(nativeInteraction);
@@ -1991,6 +2029,8 @@ function disposeScene() {
   unbindNativeAction?.();
   unbindNativeAction = undefined;
   phaseReady.value = false;
+  statusHud.value = [];
+  displayInfo.value = undefined;
   if (unbindFieldListener) {
     unbindFieldListener();
     unbindFieldListener = null;

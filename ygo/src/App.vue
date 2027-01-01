@@ -10,7 +10,12 @@
       @deck="editingDeck = true"
     />
     <button v-if="!editingDeck && debugView" class="deck-entry" @click="editingDeck = true">卡组编辑</button>
-    <DeckEditor v-if="editingDeck" @close="closeDeck" />
+    <DeckEditor
+      v-if="editingDeck"
+      :requested-deck-key="requestedDeckKey"
+      :deck-sync-nonce="deckSyncNonce"
+      @close="closeDeck"
+    />
   </div>
 </template>
 
@@ -22,6 +27,8 @@ const DeckEditor = defineAsyncComponent(() => import('./components/DeckEditor.vu
 const boardRef = ref<{ openAppearance(): void } | null>(null);
 const standaloneDeck = ref(window.location.hash === '#deck' && new URLSearchParams(window.location.search).get('standalone') === '1');
 const editingDeck = ref(window.location.hash === '#deck');
+const requestedDeckKey = ref<string | undefined>(undefined);
+const deckSyncNonce = ref(0);
 const fieldMounted = ref(!editingDeck.value);
 const debugView = ref(new URLSearchParams(window.location.search).get('duel') !== '1');
 function closeDeck() {
@@ -35,11 +42,21 @@ function closeDeck() {
 function onHostMessage(event: MessageEvent) {
   if (event.origin !== window.location.origin || event.source !== window.parent) return;
   if (!event.data || Object.getPrototypeOf(event.data) !== Object.prototype ||
-      !Object.hasOwn(event.data, 'type') || Reflect.ownKeys(event.data).length !== 1) return;
-  const data = event.data as { type?: unknown } | null;
-  if (data && data.type === 'mdpro3-duel:open-deck-editor') {
-    editingDeck.value = true;
-  } else if (data && data.type === 'mdpro3-duel:open-appearance') {
+      !Object.hasOwn(event.data, 'type')) return;
+  const keys = Reflect.ownKeys(event.data);
+  const data = event.data as { type?: unknown; deckKey?: unknown };
+  if (data.type === 'mdpro3-duel:open-deck-editor') {
+    if (keys.length === 1) {
+      editingDeck.value = true;
+      requestedDeckKey.value = undefined;
+      deckSyncNonce.value++;
+    } else if (keys.length === 2 && Object.hasOwn(data, 'deckKey') &&
+        typeof data.deckKey === 'string' && data.deckKey.length <= 256) {
+      editingDeck.value = true;
+      requestedDeckKey.value = data.deckKey;
+      deckSyncNonce.value++;
+    }
+  } else if (data.type === 'mdpro3-duel:open-appearance' && keys.length === 1) {
     standaloneDeck.value = false;
     editingDeck.value = false;
     fieldMounted.value = true;

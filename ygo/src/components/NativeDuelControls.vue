@@ -215,6 +215,7 @@
       :active="props.active"
       :quality="props.quality"
       :state="effectPreviewState"
+      :viewer="view"
       :busy="false"
       error=""
       connected
@@ -244,6 +245,7 @@
       :active="props.active"
       :quality="props.quality"
       :state="lifePreviewState"
+      :viewer="lifePreviewViewer"
       :accelerating="accelerating"
       :acceleration-speed="accelerationSpeed"
       :life-preview-stop="lifeFreeze ? 0.45 : undefined"
@@ -787,7 +789,7 @@ const effectPreviewState = computed(() => {
       prompt: {
         id: 'debug-action-popup',
         opcode: 11,
-        player: 0,
+        player: view.value,
         kind: 'choice',
         choices: [
           { card: cards[0], value: 5, label: '发动', effect: '预览效果一' },
@@ -802,7 +804,7 @@ const effectPreviewState = computed(() => {
       ? {
           id: 'debug-card-popup',
           opcode: ['finish', 'materials'].includes(effectPreviewMode.value) ? 26 : 15,
-          player: 0,
+          player: view.value,
           kind: ['finish', 'materials'].includes(effectPreviewMode.value) ? 'toggle' : 'cards',
           cancelable: ['cards-cancel', 'field-cancel'].includes(effectPreviewMode.value),
           finishable: effectPreviewMode.value === 'finish',
@@ -816,7 +818,7 @@ const effectPreviewState = computed(() => {
         ? {
             id: 'debug-yesno-popup',
             opcode: 12,
-            player: 0,
+            player: view.value,
             kind: 'choice',
             card: cards[0],
             hint:
@@ -831,7 +833,7 @@ const effectPreviewState = computed(() => {
         : {
             id: 'debug-effect-popup',
             opcode: 16,
-            player: 0,
+            player: view.value,
             kind: 'choice',
             choices: [
               { card: cards[0], value: 7, label: '发动效果', effect: '预览效果一' },
@@ -847,6 +849,7 @@ function finishEffectPreview(answer: NativeAnswer) {
   effectPopupPreview.value = false;
 }
 const lifePreviewState = shallowRef<NativeState | null>(null),
+  lifePreviewViewer = ref(0),
   lifeFreeze = ref(true);
 let lifePreviewSerial = 0;
 async function previewLife(side: number, delta: number) {
@@ -859,6 +862,7 @@ async function previewLife(side: number, delta: number) {
     lp: [...state.value.lp],
     lifeChange: undefined,
   };
+  lifePreviewViewer.value = view.value;
   lifePreviewState.value = before;
   await nextTick();
   const from = before.lp[side],
@@ -1289,7 +1293,7 @@ const interrupted = shallowRef<NativeState | null>(null);
 const interactionBlocked = computed(() => busy.value || !!interrupted.value || !!props.presentationFault);
 const prompt = computed(() => interrupted.value || props.presentationFault ? null : state.value?.prompt ?? null);
 const viewPlayer = ref(0);
-const view = computed(() => (state.value?.opponent === 'manual' ? (prompt.value?.player ?? viewPlayer.value) : 0));
+const view = computed(() => (state.value?.opponent === 'manual' ? (prompt.value?.player ?? state.value?.sourceEventViewer ?? viewPlayer.value) : 0));
 const cantCheckGrave = computed(() => nativeCantCheckGrave(state.value, view.value));
 watch(cantCheckGrave, blocked => {
   notice.value = '';
@@ -1492,6 +1496,12 @@ async function applyFrame(next: NativeState, resync = false, automaticResponse: 
   if (finalNext.fault) error.value = finalNext.fault;
   return result;
 }
+function currentRecoverableState() {
+  if (disposed || interrupted.value || !state.value?.session) return;
+  // applyFrame commits finalNext as raw input. Include mounts since that commit.
+  const raw = selectionLifecycle.snapshot();
+  if (raw?.session === state.value.session) return { state: raw, viewer: view.value };
+}
 async function restorePresentation() {
   const next = interrupted.value;
   if (!next || disposed || busy.value) return false;
@@ -1528,7 +1538,7 @@ function invalidateSession() {
   setup.value = true;
   const visible = state.value;
   if (visible && !visible.winner) {
-    state.value = { ...visible, session: '', prompt: null };
+    state.value = { ...visible, session: '', prompt: null, sourceEventViewer: undefined };
     selected.value = [];
     fieldCandidate.value = null;
     sourceList.value = null;
@@ -1849,6 +1859,7 @@ function submitAction(responseId: string, actionId: string) {
 }
 defineExpose({
   restorePresentation,
+  currentRecoverableState,
   sourceSelectionStart,
   openPhases: () => sourceUI.value?.openPhases(),
   openAppearance: cancelPreparation,

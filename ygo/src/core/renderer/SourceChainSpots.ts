@@ -200,6 +200,9 @@ export class SourceChainSpots {
       }
     }
   }
+  appendForegroundObjects(roots: THREE.Object3D[]) {
+    for (const spot of this.spots) roots.push(spot.view.group);
+  }
   get renderObjects() { return this.spots.flatMap(s => s.view.renderObjects); }
   get requiresSceneDepth() { return this.spots.some(s => s.view.requiresSceneDepth); }
   inspect() {
