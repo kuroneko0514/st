@@ -1,6 +1,6 @@
 <template>
-  <fieldset class="duel-bgm-settings" aria-label="背景音乐设置">
-    <legend>背景音乐（BGM 选曲与试听）</legend>
+  <fieldset class="duel-bgm-settings" aria-label="背景音乐与音效设置">
+    <legend>音乐与音效（BGM 选曲与音量）</legend>
 
     <div class="bgm-mode-row" role="group" aria-label="BGM 选曲规则">
       <button
@@ -42,25 +42,49 @@
       </button>
     </div>
 
-    <div class="bgm-volume-row">
-      <button
-        type="button"
-        class="bgm-mute-btn"
-        :aria-pressed="muted"
-        @click="toggleMute"
-      >
-        {{ muted ? '🔇 已静音' : '🔊 音量' }}
-      </button>
-      <input
-        type="range"
-        aria-label="BGM 音量"
-        min="0"
-        max="100"
-        step="1"
-        :value="volumePercent"
-        @input="onVolumeInput"
-      />
-      <output class="bgm-vol-val">{{ volumePercent }}%</output>
+    <div class="audio-volume-stack">
+      <div class="bgm-volume-row">
+        <button
+          type="button"
+          class="bgm-mute-btn"
+          :aria-pressed="muted"
+          @click="toggleMute"
+        >
+          {{ muted ? '🔇 音乐静音' : '🎵 音乐' }}
+        </button>
+        <input
+          type="range"
+          aria-label="BGM 音量"
+          min="0"
+          max="100"
+          step="1"
+          :value="volumePercent"
+          @input="onVolumeInput"
+        />
+        <output class="bgm-vol-val">{{ volumePercent }}%</output>
+      </div>
+
+      <div class="bgm-volume-row">
+        <button
+          type="button"
+          class="bgm-mute-btn"
+          :aria-pressed="seMuted"
+          @click="toggleSeMute"
+        >
+          {{ seMuted ? '🔇 音效静音' : '💥 音效' }}
+        </button>
+        <input
+          type="range"
+          aria-label="音效音量"
+          min="0"
+          max="100"
+          step="1"
+          :value="seVolumePercent"
+          @input="onSeVolumeInput"
+          @change="onSeVolumeCommit"
+        />
+        <output class="bgm-vol-val">{{ seVolumePercent }}%</output>
+      </div>
     </div>
 
     <div class="bgm-library-tools">
@@ -148,6 +172,7 @@ import {
   type BgmSelectionMode,
   type DuelBgmSettings,
 } from '../core/audio/FieldBgmPlayer';
+import { fieldSoundPlayer } from '../core/audio/FieldSoundPlayer';
 
 const MODE_OPTIONS: ReadonlyArray<{ value: BgmSelectionMode; label: string; hint: string }> = [
   { value: 'balanced', label: '双方随机', hint: '每局 50% 由对方场地决定，50% 由我方场地决定' },
@@ -166,6 +191,8 @@ const CATEGORY_OPTIONS: ReadonlyArray<{ value: 'all' | BgmCategory; label: strin
 const settings = ref<DuelBgmSettings>(fieldBgmPlayer.getBgmSettings());
 const muted = ref(fieldBgmPlayer.getIsMuted());
 const volumePercent = ref(Math.round(fieldBgmPlayer.getVolume() * 100));
+const seMuted = ref(fieldSoundPlayer.getIsMuted());
+const seVolumePercent = ref(Math.round(fieldSoundPlayer.getVolume() * 100));
 const currentTrack = ref(fieldBgmPlayer.getCurrentBgmName());
 const previewTrack = ref(fieldBgmPlayer.getPreviewTrackName());
 const previewStatus = ref<BgmPreviewStatus>(fieldBgmPlayer.getPreviewStatus());
@@ -181,6 +208,11 @@ function syncFromPlayer() {
   previewTrack.value = fieldBgmPlayer.getPreviewTrackName();
   previewStatus.value = fieldBgmPlayer.getPreviewStatus();
   sourceSide.value = fieldBgmPlayer.getCurrentSourceSide();
+}
+
+function syncFromSoundPlayer() {
+  seMuted.value = fieldSoundPlayer.getIsMuted();
+  seVolumePercent.value = Math.round(fieldSoundPlayer.getVolume() * 100);
 }
 
 const currentModeLabel = computed(() => {
@@ -257,14 +289,49 @@ function onVolumeInput(event: Event) {
   }
 }
 
+function previewSeClick() {
+  if (seVolumePercent.value > 0 && !fieldSoundPlayer.getIsMuted() && typeof fieldSoundPlayer.playSound === 'function') {
+    void fieldSoundPlayer.playSound('SE_MENU_DECIDE', 1, undefined, { clock: 'ui' });
+  }
+}
+
+function toggleSeMute() {
+  const nowMuted = fieldSoundPlayer.toggleMute();
+  syncFromSoundPlayer();
+  if (!nowMuted) {
+    previewSeClick();
+  }
+}
+
+function onSeVolumeInput(event: Event) {
+  const val = Number((event.target as HTMLInputElement).value);
+  seVolumePercent.value = val;
+  fieldSoundPlayer.setVolume(val / 100);
+  if (val > 0 && fieldSoundPlayer.getIsMuted()) {
+    fieldSoundPlayer.toggleMute();
+  }
+  syncFromSoundPlayer();
+}
+
+function onSeVolumeCommit() {
+  previewSeClick();
+}
+
 let unsubscribe: (() => void) | undefined;
+let unsubscribeSe: (() => void) | undefined;
 onMounted(() => {
   syncFromPlayer();
+  syncFromSoundPlayer();
   unsubscribe = fieldBgmPlayer.subscribe(syncFromPlayer);
+  unsubscribeSe = typeof fieldSoundPlayer.subscribe === 'function'
+    ? fieldSoundPlayer.subscribe(syncFromSoundPlayer)
+    : undefined;
 });
 onUnmounted(() => {
   unsubscribe?.();
   unsubscribe = undefined;
+  unsubscribeSe?.();
+  unsubscribeSe = undefined;
   fieldBgmPlayer.stopPreview(true);
 });
 </script>
@@ -350,11 +417,27 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+.audio-volume-stack {
+  display: grid;
+  gap: 6px;
+}
+
 .bgm-volume-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 3.2em;
+  grid-template-columns: minmax(86px, auto) minmax(0, 1fr) 3.2em;
   align-items: center;
   gap: 8px;
+}
+
+.bgm-mute-btn {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bgm-mute-btn[aria-pressed='true'] {
+  border-color: #f59e0b;
+  color: #fde68a;
+  background: #3b2a0f;
 }
 
 .bgm-volume-row input[type='range'] {

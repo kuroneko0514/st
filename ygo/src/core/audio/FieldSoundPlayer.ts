@@ -150,6 +150,30 @@ export function soundNamesForAssetPaths(paths: Iterable<string>): string[] {
 type SoundClock = 'duel' | 'background' | 'ui';
 type SoundOptions = { scaled?: boolean; clock?: SoundClock };
 
+const SE_VOLUME_STORAGE_KEY = 'mdpro3_se_volume';
+const SE_MUTED_STORAGE_KEY = 'mdpro3_se_muted';
+const DEFAULT_SE_VOLUME = 0.7;
+
+function getSoundStorage(): Storage | undefined {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+    if (typeof localStorage !== 'undefined') return localStorage;
+  } catch {
+    // Storage may be blocked in restricted iframes.
+  }
+  return undefined;
+}
+
+function readSoundPreference(key: string): string | null {
+  try { return getSoundStorage()?.getItem(key) ?? null; }
+  catch { return null; }
+}
+
+function writeSoundPreference(key: string, value: string): void {
+  try { getSoundStorage()?.setItem(key, value); }
+  catch (error) { console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error); }
+}
+
 export class FieldSoundPlayer {
   private static instance: FieldSoundPlayer;
   private pcmBudget = 24 * 1024 * 1024;
@@ -158,8 +182,9 @@ export class FieldSoundPlayer {
   private customBasePath: string | null = null;
 
   // 原厂 SettingServant.cs: SEVol 默认 0.7f
-  private masterVolume = 0.7;
+  private masterVolume = DEFAULT_SE_VOLUME;
   private isMuted = false;
+  private listeners = new Set<() => void>();
 
   // 原厂 AudioManager.cs 0.1s 去重节流记录
   private lastSound = new Map<SoundClock, { name: string; seconds: number }>();
@@ -213,12 +238,14 @@ export class FieldSoundPlayer {
   private suspendedByVisibility = false;
   private unlockHandler: (() => void) | null = null;
   private visibilityHandler: (() => void) | null = null;
+  private storageHandler: ((event: StorageEvent) => void) | null = null;
 
   private constructor() {
     this.restoreStoredSettings();
     this.initAudioContext();
     this.setupGestureUnlock();
     this.setupVisibilityLifecycle();
+    this.setupStorageSync();
   }
 
   public static getInstance(): FieldSoundPlayer {
@@ -228,26 +255,77 @@ export class FieldSoundPlayer {
     return this.instance;
   }
 
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (error) {
+        console.warn('[FieldSoundPlayer] Listener failed', error);
+      }
+    }
+  }
+
   /**
    * 恢复本地保存的音效音量与静音偏好
    */
   private restoreStoredSettings(): void {
-    if (typeof window === 'undefined') return;
     try {
-      const storedVol = localStorage.getItem('mdpro3_se_volume');
+      const storedVol = readSoundPreference(SE_VOLUME_STORAGE_KEY);
       if (storedVol !== null) {
         const val = parseFloat(storedVol);
         if (!isNaN(val) && val >= 0 && val <= 1) {
           this.masterVolume = val;
         }
       }
-      const storedMute = localStorage.getItem('mdpro3_se_muted');
+      const storedMute = readSoundPreference(SE_MUTED_STORAGE_KEY);
       if (storedMute !== null) {
         this.isMuted = storedMute === 'true';
       }
     } catch (error) {
       console.warn('[FieldSoundPlayer] Could not read preferences', error);
     }
+  }
+
+  private setupStorageSync(): void {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const onStorage = (event: StorageEvent) => {
+      let changed = false;
+      if (event.key === null) {
+        if (Math.abs(this.masterVolume - DEFAULT_SE_VOLUME) > 1e-4) {
+          this.masterVolume = DEFAULT_SE_VOLUME;
+          changed = true;
+        }
+        if (this.isMuted) {
+          this.isMuted = false;
+          changed = true;
+        }
+      } else if (event.key === SE_VOLUME_STORAGE_KEY) {
+        const nextVol = event.newValue === null ? DEFAULT_SE_VOLUME : parseFloat(event.newValue);
+        if (Number.isFinite(nextVol) && nextVol >= 0 && nextVol <= 1 && Math.abs(nextVol - this.masterVolume) > 1e-4) {
+          this.masterVolume = nextVol;
+          changed = true;
+        }
+      } else if (event.key === SE_MUTED_STORAGE_KEY) {
+        const muted = event.newValue === 'true';
+        if (muted !== this.isMuted) {
+          this.isMuted = muted;
+          changed = true;
+        }
+      }
+      if (changed) {
+        this.syncVolume();
+        this.notify();
+      }
+    };
+    this.storageHandler = onStorage;
+    window.addEventListener('storage', onStorage);
   }
 
   private initAudioContext(): void {
@@ -369,31 +447,25 @@ export class FieldSoundPlayer {
   public setVolume(vol: number): void {
     if (!Number.isFinite(vol)) return;
     this.masterVolume = Math.max(0, Math.min(1, vol));
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('mdpro3_se_volume', this.masterVolume.toFixed(2));
-      } catch (error) {
-        console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
-      }
-    }
+    writeSoundPreference(SE_VOLUME_STORAGE_KEY, this.masterVolume.toFixed(2));
     this.syncVolume();
+    this.notify();
   }
 
   public getVolume(): number {
     return this.masterVolume;
   }
 
-  public toggleMute(): boolean {
-    this.isMuted = !this.isMuted;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('mdpro3_se_muted', String(this.isMuted));
-      } catch (error) {
-        console.debug('[FieldSoundPlayer] Audio setting or cleanup failed', error);
-      }
-    }
+  public setMuted(muted: boolean): boolean {
+    this.isMuted = Boolean(muted);
+    writeSoundPreference(SE_MUTED_STORAGE_KEY, String(this.isMuted));
     this.syncVolume();
+    this.notify();
     return this.isMuted;
+  }
+
+  public toggleMute(): boolean {
+    return this.setMuted(!this.isMuted);
   }
 
   public getIsMuted(): boolean {
@@ -799,6 +871,11 @@ export class FieldSoundPlayer {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
     }
+    if (this.storageHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('storage', this.storageHandler);
+      this.storageHandler = null;
+    }
+    this.listeners.clear();
     while (this.decodeQueue.length) {
       this.decodeQueue.shift()?.();
     }

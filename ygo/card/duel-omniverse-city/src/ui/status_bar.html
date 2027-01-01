@@ -1500,12 +1500,17 @@
   }
   .fer-bgm-now { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
   .fer-bgm-now b { color: var(--aqua); font-weight: 600; }
+  .fer-bgm-vol-group {
+    display: grid; gap: 6px;
+    padding: 8px 4px 10px; margin-bottom: 10px;
+    border-bottom: 1px solid rgba(184, 243, 255, 0.16);
+  }
   .fer-bgm-vol-wrap {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 10px 4px; margin-bottom: 8px;
-    border-bottom: 1px solid rgba(184, 243, 255, 0.16);
     font-size: 12.5px;
   }
+  .fer-bgm-vol-wrap .fer-bgm-mini-btn { min-width: 88px; text-align: left; }
+  .fer-bgm-vol-wrap b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
   .fer-bgm-vol-wrap input[type="range"] { flex: 1; min-width: 120px; accent-color: #dfca6f; }
   .fer-bgm-tools { display: grid; gap: 8px; margin-bottom: 10px; }
   .fer-bgm-cats { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1991,7 +1996,7 @@
       <div class="fer-tabs" id="appTabs" role="tablist">
         <button class="fer-tab-btn active" type="button" data-apptab="near">我方外观</button>
         <button class="fer-tab-btn" type="button" data-apptab="far">对方外观</button>
-        <button class="fer-tab-btn" type="button" data-apptab="bgm">背景音乐</button>
+        <button class="fer-tab-btn" type="button" data-apptab="bgm">音乐与音效</button>
         <button class="fer-tab-btn" type="button" data-apptab="fx">演出与战报</button>
       </div>
       <input class="fer-search-bar" id="appSearch" type="search" style="display:none" placeholder="搜索名称（如：青眼、闪刀、黑魔导、白银、龙女仆…）" />
@@ -2396,6 +2401,30 @@
     if (bgmAudio) bgmAudio.volume = flag ? 0 : getBgmVolume();
     appSaveStatus.textContent = flag ? '✓ 已静音 BGM' : '✓ 已开启 BGM';
   }
+  function getSeVolume() {
+    try {
+      var raw = localStorage.getItem('mdpro3_se_volume');
+      if (raw !== null) {
+        var n = parseFloat(raw);
+        if (Number.isFinite(n) && n >= 0 && n <= 1) return n;
+      }
+    } catch (_e) {}
+    return 0.7;
+  }
+  function setSeVolume(vol) {
+    var clamped = Math.max(0, Math.min(1, Number(vol)));
+    if (!Number.isFinite(clamped)) return;
+    try { localStorage.setItem('mdpro3_se_volume', clamped.toFixed(2)); } catch (_e) {}
+    appSaveStatus.textContent = '✓ 已保存音效音量（' + Math.round(clamped * 100) + '%）';
+  }
+  function getSeMuted() {
+    try { return localStorage.getItem('mdpro3_se_muted') === 'true'; } catch (_e) { return false; }
+  }
+  function setSeMuted(muted) {
+    var flag = Boolean(muted);
+    try { localStorage.setItem('mdpro3_se_muted', String(flag)); } catch (_e) {}
+    appSaveStatus.textContent = flag ? '✓ 已静音音效' : '✓ 已开启音效';
+  }
   function resolveBgmBaseUrl() {
     if (bgmResolvedBaseUrl) return Promise.resolve(bgmResolvedBaseUrl);
     if (bgmBasePromise) return bgmBasePromise;
@@ -2708,6 +2737,8 @@
       var bgmPref = getBgmPref();
       var bgmVolPct = Math.round(getBgmVolume() * 100);
       var bgmMuted = getBgmMuted();
+      var seVolPct = Math.round(getSeVolume() * 100);
+      var seMuted = getSeMuted();
       var allSets = getBgmSets();
       var modes = [
         { id: 'balanced', name: '双方随机（默认）', desc: '每局 50% 由对方场地决定、50% 由我方场地决定' },
@@ -2806,10 +2837,17 @@
             }).join('') +
           '</div>' +
         '</div>' +
-        '<div class="fer-bgm-vol-wrap">' +
-          '<button type="button" class="fer-bgm-mini-btn' + (bgmMuted ? ' stop' : '') + '" id="bgmMuteBtn">' + (bgmMuted ? '🔇 已静音' : '🔊 音量') + '</button>' +
-          '<input type="range" id="bgmVolRange" min="0" max="100" step="1" value="' + bgmVolPct + '" aria-label="BGM 音量" />' +
-          '<b id="bgmVolText">' + bgmVolPct + '%</b>' +
+        '<div class="fer-bgm-vol-group">' +
+          '<div class="fer-bgm-vol-wrap">' +
+            '<button type="button" class="fer-bgm-mini-btn' + (bgmMuted ? ' stop' : '') + '" id="bgmMuteBtn">' + (bgmMuted ? '🔇 音乐静音' : '🎵 音乐') + '</button>' +
+            '<input type="range" id="bgmVolRange" min="0" max="100" step="1" value="' + bgmVolPct + '" aria-label="BGM 音量" />' +
+            '<b id="bgmVolText">' + bgmVolPct + '%</b>' +
+          '</div>' +
+          '<div class="fer-bgm-vol-wrap">' +
+            '<button type="button" class="fer-bgm-mini-btn' + (seMuted ? ' stop' : '') + '" id="seMuteBtn">' + (seMuted ? '🔇 音效静音' : '💥 音效') + '</button>' +
+            '<input type="range" id="seVolRange" min="0" max="100" step="1" value="' + seVolPct + '" aria-label="音效音量" />' +
+            '<b id="seVolText">' + seVolPct + '%</b>' +
+          '</div>' +
         '</div>' +
         '<div class="fer-bgm-bar">' +
           '<span class="fer-bgm-now">' + statusLine + '</span>' +
@@ -2842,8 +2880,32 @@
           var pct = Number(e.target.value);
           var txt = document.getElementById('bgmVolText');
           if (txt) txt.textContent = pct + '%';
-          if (pct > 0 && getBgmMuted()) setBgmMuted(false);
+          if (pct > 0 && getBgmMuted()) {
+            setBgmMuted(false);
+            if (muteBtn) {
+              muteBtn.classList.remove('stop');
+              muteBtn.textContent = '🎵 音乐';
+            }
+          }
           setBgmVolume(pct / 100);
+        };
+      }
+      var seMuteBtn = document.getElementById('seMuteBtn');
+      if (seMuteBtn) seMuteBtn.onclick = function () { setSeMuted(!getSeMuted()); renderAppearanceView(); };
+      var seVolRange = document.getElementById('seVolRange');
+      if (seVolRange) {
+        seVolRange.oninput = function (e) {
+          var pct = Number(e.target.value);
+          var txt = document.getElementById('seVolText');
+          if (txt) txt.textContent = pct + '%';
+          if (pct > 0 && getSeMuted()) {
+            setSeMuted(false);
+            if (seMuteBtn) {
+              seMuteBtn.classList.remove('stop');
+              seMuteBtn.textContent = '💥 音效';
+            }
+          }
+          setSeVolume(pct / 100);
         };
       }
       var stopBtn = document.getElementById('bgmStopPreviewBtn');
@@ -3771,6 +3833,8 @@
     if (ev.key === DECK_LIB_KEY || ev.key === DECK_COVERS_KEY || ev.key === 'mdpro3-protector-appearance') {
       render();
       if (deckOverlay.classList.contains('open')) renderDeckGalleryView();
+    } else if (ev.key === null || ev.key === BGM_SETTINGS_KEY || ev.key === 'mdpro3_bgm_volume' || ev.key === 'mdpro3_bgm_muted' || ev.key === 'mdpro3_se_volume' || ev.key === 'mdpro3_se_muted') {
+      if (appOverlay.classList.contains('open') && appTab === 'bgm' && !appCategory) renderAppearanceView();
     }
   });
   window.addEventListener('focus', function () {
@@ -3833,12 +3897,12 @@
       stopBgmPreview(false);
       ['mdpro3-field-appearance', 'mdpro3-protector-appearance', 'mdpro3-mate-appearance',
        'mdpro3-duel-closeup', 'mdpro3-duel-coin', 'mdpro3-duel-dice', 'mdpro3-DuelAcc', 'mdpro3-DuelAutoAcc',
-       BGM_SETTINGS_KEY, 'mdpro3_bgm_volume', 'mdpro3_bgm_muted',
+       BGM_SETTINGS_KEY, 'mdpro3_bgm_volume', 'mdpro3_bgm_muted', 'mdpro3_se_volume', 'mdpro3_se_muted',
        REPORT_MODE_KEY
       ].forEach(function (k) { localStorage.removeItem(k); });
       currentReportMode = 'novel';
       applyReportMode('novel');
-      appSaveStatus.textContent = '✓ 已恢复默认外观、BGM 与战报演绎设置';
+      appSaveStatus.textContent = '✓ 已恢复默认外观、音频与战报演绎设置';
       refreshDockThumbs();
       renderAppearanceView();
     } catch (_e) {}

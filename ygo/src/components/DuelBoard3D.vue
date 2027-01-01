@@ -302,9 +302,18 @@
                 <span class="md-slider-val">{{ bgmVolume }}%</span>
               </div>
               <div class="md-audio-slider-row">
-                <span class="md-slider-label">💥 SE 音效</span>
+                <button
+                  type="button"
+                  class="md-slider-label md-slider-mute-btn"
+                  :aria-pressed="isSeMuted"
+                  :title="isSeMuted ? '点击开启音效' : '点击静音音效'"
+                  @click="toggleSe"
+                >
+                  {{ isSeMuted ? '🔇 SE 静音' : '💥 SE 音效' }}
+                </button>
                 <input
                   type="range"
+                  aria-label="音效音量"
                   min="0"
                   max="100"
                   step="1"
@@ -1497,6 +1506,7 @@ const isClimaxActive = computed(() => {
 const isBgmMuted = ref(fieldBgmPlayer.getIsMuted());
 const bgmVolume = ref(Math.round(fieldBgmPlayer.getVolume() * 100));
 const activeBgmName = ref(fieldBgmPlayer.getCurrentBgmName());
+const isSeMuted = ref(fieldSoundPlayer.getIsMuted());
 const seVolume = ref(Math.round(fieldSoundPlayer.getVolume() * 100));
 const showAudioSettings = ref(false);
 
@@ -1505,7 +1515,12 @@ function syncBgmUiState() {
   bgmVolume.value = Math.round(fieldBgmPlayer.getVolume() * 100);
   activeBgmName.value = fieldBgmPlayer.getCurrentBgmName();
 }
+function syncSeUiState() {
+  isSeMuted.value = fieldSoundPlayer.getIsMuted();
+  seVolume.value = Math.round(fieldSoundPlayer.getVolume() * 100);
+}
 let unbindBgmPlayer: (() => void) | undefined;
+let unbindSoundPlayer: (() => void) | undefined;
 
 const currentBgmTitle = computed(() => {
   void showAudioSettings.value;
@@ -1532,10 +1547,17 @@ function onBgmVolumeChange(e: Event) {
   }
 }
 
+function toggleSe() {
+  isSeMuted.value = fieldSoundPlayer.toggleMute();
+}
+
 function onSeVolumeChange(e: Event) {
   const val = Number((e.target as HTMLInputElement).value);
   seVolume.value = val;
   fieldSoundPlayer.setVolume(val / 100);
+  if (val > 0 && fieldSoundPlayer.getIsMuted()) {
+    isSeMuted.value = fieldSoundPlayer.toggleMute();
+  }
 }
 
 function toggleAudioSettings() {
@@ -2011,6 +2033,10 @@ onMounted(() => {
   unbindHotUpdateStatus = onHotUpdateStatus(status => { hotUpdateStatus.value = status; });
   unbindBgmPlayer = fieldBgmPlayer.subscribe(syncBgmUiState);
   syncBgmUiState();
+  unbindSoundPlayer = typeof fieldSoundPlayer.subscribe === 'function'
+    ? fieldSoundPlayer.subscribe(syncSeUiState)
+    : undefined;
+  syncSeUiState();
   void hydrateCachedHotUpdate();
   void initializeScene();
 });
@@ -2061,6 +2087,8 @@ onUnmounted(() => {
   unbindHotUpdateStatus = undefined;
   unbindBgmPlayer?.();
   unbindBgmPlayer = undefined;
+  unbindSoundPlayer?.();
+  unbindSoundPlayer = undefined;
   disposeScene();
 });
 
@@ -3198,6 +3226,18 @@ defineExpose({
   font-size: 0.68rem;
   font-weight: 600;
   color: #e2e8f0;
+}
+
+.md-slider-mute-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.md-slider-mute-btn[aria-pressed='true'] {
+  color: #fde68a;
 }
 
 .md-volume-range {
