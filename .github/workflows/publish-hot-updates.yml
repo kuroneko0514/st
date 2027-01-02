@@ -6,6 +6,7 @@ on:
     branches:
       - main
     paths:
+      - 'ygo/src/core/duel/*.ts'
       - 'ygo/src/core/duel/strategy/**'
       - 'ygo/src/core/duel/browser/**'
       - 'ygo/src/core/diy/**'

@@ -10,7 +10,7 @@ export function nativeSetShuffle(event: Event): SetShuffleMove[] | null {
   if (b[0] !== 36 || ![4, 8].includes(b[1]) || !count || count > 8 || b.length !== 3 + count * 8)
     throw Error('Invalid native SHUFFLE_SET_CARD');
   const gps = (at: number): NativeCard => {
-    if (b[at] > 1 || b[at + 1] !== b[1] || b[at + 2] >= (b[1] === 4 ? 5 : 8) || ![2, 8].includes(b[at + 3]))
+    if (b[at] > 1 || b[at + 1] !== b[1] || b[at + 2] >= (b[1] === 4 ? 5 : 8) || ![2, 8, 10].includes(b[at + 3]))
       throw Error('Invalid native shuffled card address');
     return { controller: b[at], location: b[at + 1], sequence: b[at + 2], position: b[at + 3], code: 0, name: '' };
   };
