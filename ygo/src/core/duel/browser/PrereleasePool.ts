@@ -11,7 +11,7 @@ import stringsPack from '../../../../assets/prerelease/strings.json' with { type
  * prerelease cards) rely on `Card.*CardType*` C++ methods, constants, and
  * `Auxiliary` helpers added after the W-04 WASM binary was compiled.
  */
-export const CORE_LUA_COMPAT_VERSION = 'w04-lua-compat-v1';
+export const CORE_LUA_COMPAT_VERSION = 'w04-lua-compat-v2';
 
 export const CORE_LUA_COMPAT_SCRIPT = `
 -- ${CORE_LUA_COMPAT_VERSION}: forward-compatibility shim for pinned W-04 ocgcore.wasm
@@ -64,6 +64,47 @@ do
 	end
 
 	if not Card.GetCardType then
+		local card_type_mirror_map={
+			[EFFECT_ADD_CARD_TYPE]=EFFECT_ADD_TYPE,
+			[EFFECT_REMOVE_CARD_TYPE]=EFFECT_REMOVE_TYPE,
+			[EFFECT_CHANGE_CARD_TYPE]=EFFECT_CHANGE_TYPE,
+		}
+		local mirrored_effects=setmetatable({},{__mode="k"})
+		local function make_type_mirror(e)
+			if not e then return nil end
+			local mirror_code=card_type_mirror_map[e:GetCode()]
+			if not mirror_code then return nil end
+			local m=e:Clone()
+			m:SetCode(mirror_code)
+			local p1,p2=e:GetProperty()
+			m:SetProperty((p1 or 0)&(~EFFECT_FLAG_CLIENT_HINT),p2 or 0)
+			mirrored_effects[e]=m
+			return m
+		end
+		local orig_card_register=Card.RegisterEffect
+		function Card.RegisterEffect(c,e,...)
+			local res=orig_card_register(c,e,...)
+			local m=make_type_mirror(e)
+			if m then orig_card_register(c,m,...) end
+			return res
+		end
+		local orig_duel_register=Duel.RegisterEffect
+		function Duel.RegisterEffect(e,tp)
+			local res=orig_duel_register(e,tp)
+			local m=make_type_mirror(e)
+			if m then orig_duel_register(m,tp) end
+			return res
+		end
+		local orig_effect_reset=Effect.Reset
+		function Effect.Reset(e)
+			local m=mirrored_effects[e]
+			if m then
+				mirrored_effects[e]=nil
+				orig_effect_reset(m)
+			end
+			return orig_effect_reset(e)
+		end
+
 		function Card.GetCardType(c)
 			local cached=card_type_temp[c]
 			if cached~=nil then return cached end

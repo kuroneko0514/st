@@ -302,3 +302,92 @@ test('general ygopro data_manager rule automatically distinguishes rules-name ca
   assert.equal(mv.getUint32(84, true), 89631139, 'genuine alt-art card must retain alias');
   assert.equal(mv.getUint32(156, true), 0, 'genuine alt-art card must keep rule_code=0');
 });
+
+test('non-Effect Fusion summoned by c9762295 satisfies Primite Drillbeam (29095457) and Normal-Monster-only Equip Spell (5183693) in real ocgcore.wasm', async () => {
+  const filler = Array.from({ length: 20 }, () => 'Debug.AddCard(89631139,0,0,LOCATION_DECK,0,POS_FACEDOWN)').join('\n');
+  const enemyFiller = Array.from({ length: 20 }, () => 'Debug.AddCard(89631139,1,1,LOCATION_DECK,0,POS_FACEDOWN)').join('\n');
+  const fixture = `
+Debug.ReloadFieldBegin(5*65536+16)
+Debug.SetPlayerInfo(0,8000,0,0)
+Debug.SetPlayerInfo(1,8000,0,0)
+Debug.AddCard(9762295,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+Debug.AddCard(29095457,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+Debug.AddCard(5183693,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+Debug.AddCard(1641882,0,0,LOCATION_EXTRA,0,POS_FACEDOWN_DEFENSE)
+Debug.AddCard(38517737,1,1,LOCATION_MZONE,0,POS_FACEUP_ATTACK)
+${filler}
+${enemyFiller}
+Debug.ReloadFieldEnd()
+`;
+  const host = await CoreHost.create(data, { 'script/compat-senet-drillbeam-equip.lua': fixture });
+  let senetDone = false;
+  let equipped = false;
+  let drillbeamed = false;
+  try {
+    const handle = host.createDuel(2030);
+    assert.equal(host.preload(handle, 'script/compat-senet-drillbeam-equip.lua'), 1, JSON.stringify(host.logs));
+    host.module._start_duel(handle, (5 << 16) | 0x10);
+    for (let budget = 0; budget < 400; budget++) {
+      const current = host.process(handle);
+      let prompt;
+      for (const message of splitMessages(current.bytes)) {
+        assert.notEqual(message.opcode, 1, 'Native RETRY');
+        if (message.prompt) prompt = message.prompt;
+      }
+      assert.deepEqual(host.logs, [], `Unexpected Lua error: ${JSON.stringify(host.logs)}`);
+      if (!prompt) continue;
+      let answer;
+      if (prompt.opcode === 11) {
+        if (!senetDone) {
+          const act = prompt.choices.find(c => c.label === '发动' && c.card?.code === 9762295);
+          assert.ok(act, 'c9762295 should be activatable using 2 Normal Monsters in Deck');
+          senetDone = true;
+          answer = { value: act.value };
+        } else if (!equipped) {
+          const eq = prompt.choices.find(c => c.label === '发动' && c.card?.code === 5183693);
+          assert.ok(eq, 'Normal-Monster-only Equip Spell (5183693) must be activatable targeting the Fusion summoned by c9762295');
+          equipped = true;
+          answer = { value: eq.value };
+        } else if (!drillbeamed) {
+          const db = prompt.choices.find(c => c.label === '发动' && c.card?.code === 29095457);
+          assert.ok(db, 'Primite Drillbeam (29095457) must be activatable with zero Normal/Primite cards in hand using the Fusion on field');
+          drillbeamed = true;
+          answer = { value: db.value };
+        } else {
+          break;
+        }
+      } else if (prompt.opcode === 15) {
+        if (!equipped) {
+          const fusionIdx = prompt.cards.findIndex(c => c.code === 1641882);
+          answer = fusionIdx >= 0 ? { indices: [fusionIdx] } : { indices: [0, 1] };
+        } else if (!drillbeamed) {
+          const fusionIdx = prompt.cards.findIndex(c => c.code === 1641882 && c.location === 4);
+          assert.ok(fusionIdx >= 0, 'Equip target list must include the summoned Fusion 1641882');
+          answer = { indices: [fusionIdx] };
+        } else {
+          const enemyIdx = prompt.cards.findIndex(c => c.controller === 1 && c.location === 4);
+          assert.ok(enemyIdx >= 0, 'Drillbeam must target opponent face-up monster');
+          answer = { indices: [enemyIdx] };
+        }
+      } else if (prompt.kind === 'places') {
+        answer = { indices: [0] };
+      } else if (prompt.opcode === 19) {
+        answer = { value: prompt.choices[0].value };
+      } else if (prompt.opcode === 13) {
+        answer = { value: 0 };
+      } else if (prompt.opcode === 16 && !prompt.forced) {
+        answer = { value: -1 };
+      } else {
+        throw Error(`Unexpected prompt: ${JSON.stringify(prompt)}`);
+      }
+      host.respond(handle, responseBytes(prompt, answer));
+    }
+    assert.ok(senetDone && equipped && drillbeamed, 'c9762295 -> Normal Equip -> Primite Drillbeam chain must all succeed');
+    assert.equal(host.count(handle, 0, 8), 1, 'Normal-Monster Equip Spell (5183693) must remain equipped on field');
+    assert.equal(host.count(handle, 1, 4), 0, 'Opponent Blue-Eyes must be banished by Primite Drillbeam');
+    assert.equal(host.count(handle, 1, 32), 1, 'Opponent Blue-Eyes must be in Banished zone');
+    assert.deepEqual(host.logs, []);
+  } finally {
+    host.dispose();
+  }
+});
