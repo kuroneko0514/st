@@ -52,29 +52,42 @@ export const cloneDeck = (deck: Deck): Deck => DraftSchema.parse(deck);
 export const isExtra = (c: Card) => (c.type & (0x40 | 0x2000 | 0x800000 | 0x4000000)) !== 0;
 export const cardLevel = (c: Card) => c.level & 0xff;
 export const cardScale = (c: Card) => (c.level >>> 24) & 0xff;
-export const identity = (c: Card) => c.alias || c.id;
+export const identity = (c: Card, db?: ReadonlyMap<number, Card>): number => {
+  let id = c.alias || c.id;
+  if (!db || !c.alias) return id;
+  let hops = 0;
+  while (hops++ < 4) {
+    const parent = db.get(id);
+    if (!parent || !parent.alias || parent.alias === id) break;
+    id = parent.alias;
+  }
+  return id;
+};
 /** DeckView.GetCardByData: exact print first, then the first alias across deck order. */
 export function findCardForRemoval(deck: Deck, card: Card, db: Map<number, Card>): { section: Section; index: number } | null {
   let alias: { section: Section; index: number } | null = null;
+  const targetKey = identity(card, db);
   for (const section of sections) for (let index = 0; index < deck[section].length; index++) {
     const id = deck[section][index];
     if (id === card.id) return { section, index };
     const candidate = db.get(id);
-    if (!alias && candidate && identity(candidate) === identity(card)) alias = { section, index };
+    if (!alias && candidate && identity(candidate, db) === targetKey) alias = { section, index };
   }
   return alias;
 }
-export const quantity = (c: Card, ban: Banlist) => ban.quantities[identity(c)] ?? (ban.whitelist ? 0 : 3);
-export const countCard = (deck: Deck, card: Card, db: Map<number, Card>) =>
-  sections.reduce(
+export const quantity = (c: Card, ban: Banlist, db?: ReadonlyMap<number, Card>) => ban.quantities[identity(c, db)] ?? (ban.whitelist ? 0 : 3);
+export const countCard = (deck: Deck, card: Card, db: Map<number, Card>) => {
+  const targetKey = identity(card, db);
+  return sections.reduce(
     (n, s) =>
       n +
       deck[s].filter(id => {
         const c = db.get(id);
-        return c ? identity(c) === identity(card) : id === identity(card);
+        return c ? identity(c, db) === targetKey : id === targetKey;
       }).length,
     0,
   );
+};
 
 export function parseBanlists(text: string, db?: ReadonlyMap<number, Card>): Banlist[] {
   const result: Banlist[] = [];
@@ -90,7 +103,7 @@ export function parseBanlists(text: string, db?: ReadonlyMap<number, Card>): Ban
       if (match) {
         const id = Number(match[1]);
         const card = db?.get(id);
-        const key = card ? identity(card) : id;
+        const key = card ? identity(card, db) : id;
         const limit = Number(match[2]);
         current.quantities[key] = Math.min(current.quantities[key] ?? limit, limit);
       }
@@ -214,7 +227,7 @@ export function addCard(
   section?: Section,
   index?: number,
 ): Deck {
-  const limit = quantity(card, ban);
+  const limit = quantity(card, ban, db);
   if (countCard(deck, card, db) >= limit)
     throw Error(limit === 0 ? '无法将禁止卡片放入卡组' : `卡组中同名卡片不得超过 ${limit} 张`);
   const preferred = isExtra(card) ? 'extra' : 'main';
@@ -272,7 +285,7 @@ export function validateDeck(deck: Deck, db: Map<number, Card>, ban: Banlist): s
   const counts = new Map<number, number>();
   for (const section of sections) for (const id of deck[section]) {
     const card = db.get(id);
-    const key = card ? identity(card) : id;
+    const key = card ? identity(card, db) : id;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   for (const section of sections)
@@ -284,12 +297,13 @@ export function validateDeck(deck: Deck, db: Map<number, Card>, ban: Banlist): s
       }
       const error = targetError(card, section);
       if (error) errors.push(`${card.name}：${error}`);
-      const key = identity(card);
+      const key = identity(card, db);
       const count = counts.get(key);
       if (count === undefined) continue;
       counts.delete(key);
-      if (count > quantity(card, ban))
-        errors.push(`${card.name}：超过禁限数量 ${quantity(card, ban)}`);
+      const limit = quantity(card, ban, db);
+      if (count > limit)
+        errors.push(`${card.name}：超过禁限数量 ${limit}`);
     }
   return [...new Set(errors)];
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withPrereleasePool, CORE_LUA_COMPAT_VERSION } from '../src/core/duel/browser/PrereleasePool.ts';
 import { browserDeck } from '../src/core/duel/browser/BrowserDeck.ts';
+import { identity, countCard, validateDeck, noBanlist } from '../src/core/deck/DeckEditorModel.ts';
 import { CoreHost } from '../work/browser-duel/20261029-W04/site/core-host.mjs';
 import { splitMessages, responseBytes } from '../experiments/browser-duel/live/protocol.ts';
 
@@ -390,4 +391,51 @@ Debug.ReloadFieldEnd()
   } finally {
     host.dispose();
   }
+});
+
+test('Onomatokage (55088578) has full 5 setcodes including 0x13a, and Card.IsController / IsRelatedToChain typo shims work in ocgcore.wasm', async () => {
+  const fixture = `
+Debug.ReloadFieldBegin(5*65536)
+Debug.SetPlayerInfo(0,8000,0,0)
+Debug.SetPlayerInfo(1,8000,0,0)
+local kage=Debug.AddCard(55088578,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+local utopia=Debug.AddCard(8512558,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+Debug.ReloadFieldEnd()
+for _,sc in ipairs({0x8f,0x54,0x59,0x82,0x13a}) do
+  assert(kage:IsSetCard(sc),'Onomatokage (55088578) must match setcode '..string.format('0x%x',sc))
+  assert(utopia:IsSetCard(sc),'Utopic Onomatopoeia (8512558) must match setcode '..string.format('0x%x',sc))
+end
+assert(kage:IsController(0),'Card.IsController shim must work for c96378317')
+assert(not kage:IsController(1),'Card.IsController shim returns false for opponent')
+assert(not kage:IsRelatedToChain(),'Card.IsRelatedToChain shim must work for c82970905')
+`;
+  const host = await CoreHost.create(data, { 'script/compat-onomatokage-typos.lua': fixture });
+  try {
+    const handle = host.createDuel(2031);
+    assert.equal(host.preload(handle, 'script/compat-onomatokage-typos.lua'), 1, JSON.stringify(host.logs));
+    assert.deepEqual(host.logs, []);
+  } finally {
+    host.dispose();
+  }
+});
+
+test('DeckEditorModel identity/countCard/validateDeck resolve 2-hop alt-art rules-name chains (59128242 -> 59128241 -> 41463181)', () => {
+  const make = (id, alias) => ({
+    id, ot: 3, alias, setcode: '0', type: 0x4000021, atk: 2300, def: 5, level: 3,
+    race: 0x80000, attribute: 0x04, category: 0, name: `card-${id}`, desc: '',
+  });
+  const base = make(41463181, 0);
+  const retrain = make(59128241, 41463181);
+  const altRetrain = make(59128242, 59128241);
+  const filler = {
+    id: 89631139, ot: 3, alias: 0, setcode: '0', type: 0x11, atk: 3000, def: 2500, level: 8,
+    race: 0x2000, attribute: 0x10, category: 0, name: 'BEWD', desc: '',
+  };
+  const db = new Map([[base.id, base], [retrain.id, retrain], [altRetrain.id, altRetrain], [filler.id, filler]]);
+  assert.equal(identity(altRetrain, db), 41463181);
+  const deck = { name: 'test', main: Array(40).fill(89631139), extra: [41463181, 59128241, 59128242, 59128242], side: [] };
+  assert.equal(countCard(deck, base, db), 4);
+  assert.equal(countCard(deck, altRetrain, db), 4);
+  const errs = validateDeck(deck, db, noBanlist);
+  assert.ok(errs.some(e => e.includes('超过禁限数量 3')), `expected >3 error, got: ${JSON.stringify(errs)}`);
 });

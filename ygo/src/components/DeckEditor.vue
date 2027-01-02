@@ -83,7 +83,7 @@
             </button>
             <span
               >使用中 {{ countCard(store.deck, selectedCard, store.db) }} /
-              {{ quantity(selectedCard, store.ban) }}</span
+              {{ quantity(selectedCard, store.ban, store.db) }}</span
             >
             <button aria-label="增加一张选中卡片" @click="add(selectedCard)">
               <img :src="resourceImageURL(icon('CardActionMenu_IconCardAdd'))" alt="" />＋1
@@ -326,14 +326,14 @@
             >
               <DeckCard :card="card" :code="card.id" :base="base" :finish="store.finishFor(card.id)" />
               <img
-                v-if="quantity(card, store.ban) < 3"
+                v-if="quantity(card, store.ban, store.db) < 3"
                 class="limit-badge"
-                :src="resourceImageURL(limitIcon(quantity(card, store.ban)))"
-                :alt="`限用 ${quantity(card, store.ban)} 张`"
+                :src="resourceImageURL(limitIcon(quantity(card, store.ban, store.db)))"
+                :alt="`限用 ${quantity(card, store.ban, store.db)} 张`"
               />
               <span
                 class="use-count"
-                :class="{ full: countCard(store.deck, card, store.db) >= quantity(card, store.ban) }"
+                :class="{ full: countCard(store.deck, card, store.db) >= quantity(card, store.ban, store.db) }"
                 ><img
                   v-for="i in Math.min(3, countCard(store.deck, card, store.db))"
                   :key="i"
@@ -786,7 +786,7 @@ function switchSide() {
 }
 function limit(id: number) {
   const c = store.db.get(id);
-  return c ? quantity(c, store.ban) : 3;
+  return c ? quantity(c, store.ban, store.db) : 3;
 }
 function favorite(id: number) {
   if (store.toggleFavorite(id)) notify('收藏已保存');

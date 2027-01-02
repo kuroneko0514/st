@@ -1,6 +1,6 @@
 {
   "schema": "browser-base-rule-codes-1",
-  "compatibility": "base-rules-names-reviewed-v4",
+  "compatibility": "base-rules-names-reviewed-v5",
   "rule_codes": {
     "295517": 22702055,
     "2819435": 22702055,
@@ -21,5 +21,9 @@
     "80316585": 76812113,
     "82616239": 85066822,
     "91932350": 76812113
+  },
+  "extra_setcodes": {
+    "8512558": [143, 84, 89, 130, 314],
+    "55088578": [143, 84, 89, 130, 314]
   }
 }

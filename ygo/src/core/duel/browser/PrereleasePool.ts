@@ -11,7 +11,7 @@ import stringsPack from '../../../../assets/prerelease/strings.json' with { type
  * prerelease cards) rely on `Card.*CardType*` C++ methods, constants, and
  * `Auxiliary` helpers added after the W-04 WASM binary was compiled.
  */
-export const CORE_LUA_COMPAT_VERSION = 'w04-lua-compat-v2';
+export const CORE_LUA_COMPAT_VERSION = 'w04-lua-compat-v3';
 
 export const CORE_LUA_COMPAT_SCRIPT = `
 -- ${CORE_LUA_COMPAT_VERSION}: forward-compatibility shim for pinned W-04 ocgcore.wasm
@@ -131,6 +131,12 @@ do
 			return (c:GetPreviousCardTypeOnField()&ttype)~=0
 		end
 	end
+	if not Card.IsController then
+		Card.IsController=Card.IsControler
+	end
+	if not Card.IsRelatedToChain then
+		Card.IsRelatedToChain=Card.IsRelateToChain
+	end
 end
 
 if not Auxiliary.mzctcheckgroup then
@@ -243,6 +249,13 @@ export async function withPrereleasePool(assets: any) {
       baseView.setUint32(at + 76, alias, true);
       autoRuleCodes[String(code)] = alias;
     }
+  }
+  // Mirror upstream ygopro/gframe/data_manager.cpp extra_setcode for cards with >4 archetypes
+  // (e.g. 55088578 Onomatokage missing 0x13a because SQLite setcode only holds 4x16-bit words).
+  for (const [codeStr, setcodes] of Object.entries((baseRules as { extra_setcodes?: Record<string, number[]> }).extra_setcodes ?? {})) {
+    const at = assets.data.indices.get(Number(codeStr));
+    if (at === undefined) continue;
+    for (let i = 0; i < 16; i++) baseView.setUint16(at + 8 + 2 * i, setcodes[i] ?? 0, true);
   }
   const records: Uint8Array[] = [baseCards], scripts: Uint8Array[] = [assets.data.scripts];
   const scriptIndex = { ...assets.data.manifest.scripts };
