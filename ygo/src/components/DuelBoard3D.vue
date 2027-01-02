@@ -201,7 +201,7 @@
             <p v-if="graveLoading.near || graveLoading.far" role="status">正在加载墓地套件…</p>
             <p v-if="graveError" role="alert">{{ graveError }}</p>
           </div>
-          <MateSettings v-if="scene3D && !sceneInitializing" :peripherals="scene3D.peripherals" :auto-opponent="autoOpponentAppearance"
+          <MateSettings :key="mateRevision" v-if="scene3D && !sceneInitializing" :peripherals="scene3D.peripherals" :auto-opponent="autoOpponentAppearance"
             @loading="mateLoading = $event" @manual-opponent-change="manualAccessory" />
           <ProtectorSettings :key="protectorRevision" v-if="scene3D && !sceneInitializing" :cards="scene3D.cardModels" :auto-opponent="autoOpponentAppearance"
             @loading="protectorLoading = $event" @manual-opponent-change="manualAccessory('protector')" />
@@ -210,7 +210,7 @@
     </NativeDuelControls>
     <details v-if="cardRuntime && scene3D && !sceneInitializing && !nativeMode" class="mate-demo-settings">
       <summary>桌宠与伴侣台</summary>
-      <MateSettings :peripherals="scene3D.peripherals" />
+      <MateSettings :key="mateRevision" :peripherals="scene3D.peripherals" />
     </details>
     <button
       v-show="!nativeMode || showDebug"
@@ -635,9 +635,12 @@ import { sourceDuelStartState } from '../core/duel/SourceDuelStart';
 import { tossText, type NativeToss } from '../core/duel/SourceToss';
 import { GRAVE_KITS } from '../core/renderer/GraveKits';
 import {
+  DUEL_PERFORMANCE_KEY,
   DUEL_POST_REPORT_ACTION_EVENT,
   DUEL_POST_REPORT_ACTION_KEY,
   FIELD_APPEARANCE_KEY,
+  MATE_KEY,
+  PROTECTOR_KEY,
   devicePerformanceSettings,
   resolveEffectivePerformanceSettings,
   readDuelHotUpdateSettings,
@@ -943,6 +946,7 @@ const phaseReady = ref(false);
 const presentationDiagnostics = ref('');
 const graveSides = ['near', 'far'] as const;
 const protectorRevision = ref(0);
+const mateRevision = ref(0);
 const savedAppearance = readFieldAppearance();
 const autoOpponentAppearance = ref(savedAppearance.autoOpponent);
 const manualOpponentOverrides = reactive({
@@ -953,6 +957,9 @@ const manualOpponentOverrides = reactive({
   protector: false,
 });
 let applyingAutoOpponent = false;
+let applyingExternalAppearance = false;
+let pendingExternalAppearanceSync = false;
+let externalAppearanceSyncChain: Promise<void> = Promise.resolve();
 const sessionAppearance = reactive({
   near: savedAppearance.near, far: savedAppearance.far,
   graves: { near: savedAppearance.nearGrave, far: savedAppearance.farGrave },
@@ -989,9 +996,129 @@ async function restoreAccessories(scene: DuelScene3D, editorOnly = false) {
     }
   }));
 }
+function syncPerfFromStorage(scene?: DuelScene3D | null) {
+  const latestPerf = readDuelPerformanceSettings();
+  const changed =
+    latestPerf.quality !== perfSettings.value.quality ||
+    latestPerf.renderScale !== perfSettings.value.renderScale ||
+    latestPerf.maxFps !== perfSettings.value.maxFps ||
+    latestPerf.antialias !== perfSettings.value.antialias ||
+    latestPerf.textureResolution !== perfSettings.value.textureResolution ||
+    latestPerf.preferKtx2 !== perfSettings.value.preferKtx2 ||
+    latestPerf.cutinEnabled !== perfSettings.value.cutinEnabled ||
+    latestPerf.cardEffectsEnabled !== perfSettings.value.cardEffectsEnabled ||
+    latestPerf.summonEffectsEnabled !== perfSettings.value.summonEffectsEnabled ||
+    latestPerf.matesEnabled !== perfSettings.value.matesEnabled;
+  if (!changed) return;
+  perfSettings.value = latestPerf;
+  scene?.applyPerformanceSettings(latestPerf);
+}
+async function syncExternalAppearance(scene: DuelScene3D, includeOpponent = !nativeState) {
+  const task = async () => {
+    await scene.ready;
+    const current = () => mounted && scene === scene3D;
+    if (!current()) return;
+    syncPerfFromStorage(scene);
+    const latestField = readFieldAppearance();
+    Object.assign(savedAppearance, latestField);
+    autoOpponentAppearance.value = latestField.autoOpponent;
+    const saved = readAccessories();
+    sessionAppearance.accessories[0] = { ...saved[0] };
+    const syncOpponent = includeOpponent && !nativeState;
+    if (syncOpponent) sessionAppearance.accessories[1] = { ...saved[1] };
+
+    applyingExternalAppearance = true;
+    try {
+      if (current() && duelFieldAPI.getPlayerField().id !== latestField.near) {
+        try {
+          await duelFieldAPI.setPlayerField(latestField.near);
+          if (current()) nearTheme.value = duelFieldAPI.getPlayerField().id;
+        } catch (error) {
+          console.warn('[Appearance] 我方场地同步失败', latestField.near, error);
+        }
+      }
+      if (syncOpponent && current() && duelFieldAPI.getOpponentField().id !== latestField.far) {
+        try {
+          await duelFieldAPI.setOpponentField(latestField.far);
+          if (current()) farTheme.value = duelFieldAPI.getOpponentField().id;
+        } catch (error) {
+          console.warn('[Appearance] 对方场地同步失败', latestField.far, error);
+        }
+      }
+      const graveTasks: Array<Promise<unknown>> = [];
+      if (current() && graveKits.near !== latestField.nearGrave) {
+        graveTasks.push(
+          scene.setGraveKit('near', latestField.nearGrave)
+            .then(ok => { if (ok && current()) graveKits.near = latestField.nearGrave; })
+            .catch(error => console.warn('[Appearance] 我方墓地套件同步失败', latestField.nearGrave, error)),
+        );
+      }
+      if (syncOpponent && current() && graveKits.far !== latestField.farGrave) {
+        graveTasks.push(
+          scene.setGraveKit('far', latestField.farGrave)
+            .then(ok => { if (ok && current()) graveKits.far = latestField.farGrave; })
+            .catch(error => console.warn('[Appearance] 对方墓地套件同步失败', latestField.farGrave, error)),
+        );
+      }
+      const sides = syncOpponent ? ([0, 1] as const) : ([0] as const);
+      let protectorChanged = false;
+      let mateChanged = false;
+      await Promise.all([
+        ...graveTasks,
+        ...sides.map(async side => {
+          const choice = saved[side];
+          if (current() && choice.protector !== scene.cardModels.protectors.choices[side] &&
+              protectorItems.some(p => p.id === choice.protector)) {
+            const changed = await scene.cardModels.setProtector(side, choice.protector)
+              .catch(error => console.warn('[Appearance] 卡背同步失败', error));
+            if (changed) protectorChanged = true;
+          }
+          for (const kind of ['stand', 'mate'] as const) {
+            if (!current()) return;
+            const id = choice[kind];
+            const model = kind === 'stand' ? standPrefab(id, side) : mateModelPrefab(id);
+            if (id && !model) continue;
+            if (scene.peripherals.inspect().choices[side][kind] === id) continue;
+            const changed = await scene.peripherals.replace(side, kind, id, model)
+              .catch(error => console.warn('[Appearance] 桌宠/伴侣台同步失败', kind, error));
+            if (changed) mateChanged = true;
+          }
+        }),
+      ]);
+      if (current()) {
+        if (protectorChanged) protectorRevision.value++;
+        if (mateChanged) mateRevision.value++;
+      }
+    } finally {
+      applyingExternalAppearance = false;
+    }
+  };
+  externalAppearanceSyncChain = externalAppearanceSyncChain.then(task, task);
+  return externalAppearanceSyncChain;
+}
+function onAppearanceStorageSync(event: StorageEvent) {
+  if (
+    event.key !== null &&
+    event.key !== MATE_KEY &&
+    event.key !== PROTECTOR_KEY &&
+    event.key !== FIELD_APPEARANCE_KEY &&
+    event.key !== DUEL_PERFORMANCE_KEY
+  ) {
+    return;
+  }
+  const scene = scene3D;
+  if (!mounted || !scene) return;
+  if (sceneInitializing.value) {
+    pendingExternalAppearanceSync = true;
+    return;
+  }
+  void syncExternalAppearance(scene, !nativeState).catch(console.warn);
+}
 watch(() => props.active, active => {
   const scene = scene3D;
-  if (active && scene) void scene.ready.then(() => restoreAccessories(scene, true)).catch(console.warn);
+  if (active && scene && !sceneInitializing.value) {
+    void syncExternalAppearance(scene, !nativeState).catch(console.warn);
+  }
 });
 function setAutoOpponentAppearance(enabled: boolean) {
   autoOpponentAppearance.value = Boolean(enabled);
@@ -1330,11 +1457,22 @@ async function prepareDuelStart(
   if (!scene || sceneError.value) throw Error('决斗场尚未就绪，请点击「重试初始化」。');
   await scene.ready;
   if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
+  syncPerfFromStorage(scene);
+  const latestField = readFieldAppearance();
+  Object.assign(savedAppearance, latestField);
+  autoOpponentAppearance.value = latestField.autoOpponent;
+  const savedAccessories = readAccessories();
+  const savedNear = savedAccessories[0];
+  const savedFar = savedAccessories[1];
   const peripheralChoices = scene.peripherals.inspect().choices;
   const protectorChoices = scene.cardModels.protectors.choices;
-  const savedFar = readAccessories()[1];
-  let targetFarField = savedAppearance.far;
-  let targetFarGrave = savedAppearance.farGrave;
+  const targetNearField = latestField.near;
+  const targetNearGrave = latestField.nearGrave;
+  const targetNearMate = savedNear.mate;
+  const targetNearStand = savedNear.stand;
+  const targetNearProtector = savedNear.protector;
+  let targetFarField = latestField.far;
+  let targetFarGrave = latestField.farGrave;
   let targetFarMate = savedFar.mate;
   let targetFarStand = savedFar.stand;
   let targetFarProtector = savedFar.protector;
@@ -1364,10 +1502,10 @@ async function prepareDuelStart(
   }
 
   const appearance = {
-    graves: [graveKits.near, targetFarGrave],
-    protectors: [protectorChoices[0], targetFarProtector],
-    mates: [peripheralChoices[0].mate, targetFarMate],
-    stands: [peripheralChoices[0].stand, targetFarStand],
+    graves: [targetNearGrave, targetFarGrave],
+    protectors: [targetNearProtector, targetFarProtector],
+    mates: [targetNearMate, targetFarMate],
+    stands: [targetNearStand, targetFarStand],
     skipCutins: !perfSettings.value.cutinEnabled,
     skipCardEffects: !perfSettings.value.cardEffectsEnabled,
     skipMates: !perfSettings.value.matesEnabled,
@@ -1376,17 +1514,41 @@ async function prepareDuelStart(
   };
   backgroundWarmup?.abort();
   backgroundWarmup = null;
-  const result = await prepareDuelBytes(decks, [nearTheme.value, targetFarField],
-    fieldBgmPlayer.reserveDuelBgm(nearTheme.value, targetFarField), windbot, notify, signal, appearance);
+  const result = await prepareDuelBytes(decks, [targetNearField, targetFarField],
+    fieldBgmPlayer.reserveDuelBgm(targetNearField, targetFarField), windbot, notify, signal, appearance);
   try {
     if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
 
-    if (autoApplied || farTheme.value !== targetFarField || graveKits.far !== targetFarGrave ||
-        peripheralChoices[1].stand !== targetFarStand || peripheralChoices[1].mate !== targetFarMate ||
-        protectorChoices[1] !== targetFarProtector) {
-      notify({ ...result.progress, stage: '正在布置对手场地与外观' });
+    const nearNeedsSync =
+      nearTheme.value !== targetNearField ||
+      graveKits.near !== targetNearGrave ||
+      peripheralChoices[0].stand !== targetNearStand ||
+      peripheralChoices[0].mate !== targetNearMate ||
+      protectorChoices[0] !== targetNearProtector;
+    const farNeedsSync =
+      Boolean(autoApplied) ||
+      farTheme.value !== targetFarField ||
+      graveKits.far !== targetFarGrave ||
+      peripheralChoices[1].stand !== targetFarStand ||
+      peripheralChoices[1].mate !== targetFarMate ||
+      protectorChoices[1] !== targetFarProtector;
+
+    if (nearNeedsSync || farNeedsSync) {
+      notify({ ...result.progress, stage: nearNeedsSync && !farNeedsSync ? '正在同步我方场地与外观' : '正在布置双方场地与外观' });
       applyingAutoOpponent = true;
+      applyingExternalAppearance = true;
+      let mateUpdated = false;
+      let protectorUpdated = false;
       try {
+        if (duelFieldAPI.getPlayerField().id !== targetNearField) {
+          try {
+            await duelFieldAPI.setPlayerField(targetNearField);
+            nearTheme.value = duelFieldAPI.getPlayerField().id;
+          } catch (cause) {
+            console.warn('[Appearance] 我方场地切换失败，沿用当前场地', targetNearField, cause);
+          }
+        }
+        if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
         if (duelFieldAPI.getOpponentField().id !== targetFarField) {
           try {
             await duelFieldAPI.setOpponentField(targetFarField);
@@ -1397,6 +1559,13 @@ async function prepareDuelStart(
         }
         if (signal.aborted || scene3D !== scene) throw new DOMException('开局准备已取消', 'AbortError');
         const tasks: Array<Promise<unknown>> = [];
+        if (graveKits.near !== targetNearGrave) {
+          tasks.push(
+            scene.setGraveKit('near', targetNearGrave)
+              .then(ok => { if (ok) graveKits.near = targetNearGrave; })
+              .catch(cause => console.warn('[Appearance] 我方墓地套件切换失败', targetNearGrave, cause)),
+          );
+        }
         if (graveKits.far !== targetFarGrave) {
           tasks.push(
             scene.setGraveKit('far', targetFarGrave)
@@ -1405,28 +1574,60 @@ async function prepareDuelStart(
           );
         }
         tasks.push((async () => {
+          if (scene.peripherals.inspect().choices[0].stand !== targetNearStand) {
+            const nearStandModel = standPrefab(targetNearStand, 0);
+            if (!targetNearStand || nearStandModel) {
+              const ok = await scene.peripherals.replace(0, 'stand', targetNearStand, nearStandModel)
+                .catch(cause => console.warn('[Appearance] 我方伴侣台切换失败', targetNearStand, cause));
+              if (ok) mateUpdated = true;
+            }
+          }
+          if (scene.peripherals.inspect().choices[0].mate !== targetNearMate) {
+            const nearMateModel = mateModelPrefab(targetNearMate);
+            if (!targetNearMate || nearMateModel) {
+              const ok = await scene.peripherals.replace(0, 'mate', targetNearMate, nearMateModel)
+                .catch(cause => console.warn('[Appearance] 我方桌宠切换失败', targetNearMate, cause));
+              if (ok) mateUpdated = true;
+            }
+          }
+        })());
+        tasks.push((async () => {
           if (scene.peripherals.inspect().choices[1].stand !== targetFarStand) {
             const farModel = standPrefab(targetFarStand, 1);
             if (!targetFarStand || farModel) {
-              await scene.peripherals.replace(1, 'stand', targetFarStand, farModel)
+              const ok = await scene.peripherals.replace(1, 'stand', targetFarStand, farModel)
                 .catch(cause => console.warn('[OpponentAppearance] 对手伴侣台切换失败', targetFarStand, cause));
+              if (ok) mateUpdated = true;
             }
           }
           if (scene.peripherals.inspect().choices[1].mate !== targetFarMate) {
             const model = mateModelPrefab(targetFarMate);
             if (!targetFarMate || model) {
-              await scene.peripherals.replace(1, 'mate', targetFarMate, model)
+              const ok = await scene.peripherals.replace(1, 'mate', targetFarMate, model)
                 .catch(cause => console.warn('[OpponentAppearance] 对手桌宠切换失败', targetFarMate, cause));
+              if (ok) mateUpdated = true;
             }
           }
         })());
-        if (scene.cardModels.protectors.choices[1] !== targetFarProtector) {
+        if (scene.cardModels.protectors.choices[0] !== targetNearProtector &&
+            protectorItems.some(p => p.id === targetNearProtector)) {
+          tasks.push(
+            scene.cardModels.setProtector(0, targetNearProtector)
+              .then(ok => { if (ok) protectorUpdated = true; })
+              .catch(cause => console.warn('[Appearance] 我方卡背切换失败', targetNearProtector, cause)),
+          );
+        }
+        if (scene.cardModels.protectors.choices[1] !== targetFarProtector &&
+            protectorItems.some(p => p.id === targetFarProtector)) {
           tasks.push(
             scene.cardModels.setProtector(1, targetFarProtector)
+              .then(ok => { if (ok) protectorUpdated = true; })
               .catch(cause => console.warn('[OpponentAppearance] 对手卡背切换失败', targetFarProtector, cause)),
           );
         }
         await Promise.all(tasks);
+        if (mateUpdated) mateRevision.value++;
+        if (protectorUpdated) protectorRevision.value++;
         manualOpponentOverrides.field = false;
         manualOpponentOverrides.grave = false;
         manualOpponentOverrides.mate = false;
@@ -1434,6 +1635,7 @@ async function prepareDuelStart(
         manualOpponentOverrides.protector = false;
       } finally {
         applyingAutoOpponent = false;
+        applyingExternalAppearance = false;
       }
     }
 
@@ -1451,6 +1653,7 @@ async function prepareDuelStart(
     rollback() { if (!committed) result.release(); },
     commit() {
       committed = true;
+      sessionAppearance.accessories[0] = { ...scene.peripherals.inspect().choices[0], protector: scene.cardModels.protectors.choices[0] };
       sessionAppearance.accessories[1] = { ...scene.peripherals.inspect().choices[1], protector: scene.cardModels.protectors.choices[1] };
       releaseSessionPins?.();
       releaseSessionPins = result.release;
@@ -1931,7 +2134,7 @@ function mountScene(container: HTMLDivElement, controller: AbortController): Due
     } else {
       farTheme.value = event.theme.id;
     }
-    if (!applyingAutoOpponent && !sceneInitializing.value)
+    if (!applyingAutoOpponent && !applyingExternalAppearance && !sceneInitializing.value)
       saveAppearance(event.side === 'player' ? { near: event.theme.id } : { far: event.theme.id });
   });
 
@@ -1973,6 +2176,10 @@ async function initializeScene() {
     resourceStats(controller.signal)?.finish();
     for (const side of graveSides) graveLoading[side] = false;
     sceneInitializing.value = false;
+    if (pendingExternalAppearanceSync && mounted && scene3D && !sceneError.value) {
+      pendingExternalAppearanceSync = false;
+      void syncExternalAppearance(scene3D, !nativeState).catch(console.warn);
+    }
   }
 }
 
@@ -2017,9 +2224,13 @@ function onResourcesRetried() {
 function onHostVisibility(event: MessageEvent) {
   if (event.source !== window.parent || event.origin !== location.origin) return;
   if (event.data?.type !== 'mdpro3-duel:host-visibility' || typeof event.data.visible !== 'boolean') return;
+  const becameVisible = !hostVisible.value && event.data.visible;
   hostVisible.value = event.data.visible;
   fieldBgmPlayer.setHostVisible(hostVisible.value);
   fieldSoundPlayer.setHostVisible(hostVisible.value);
+  if (becameVisible && scene3D && !sceneInitializing.value) {
+    void syncExternalAppearance(scene3D, !nativeState).catch(console.warn);
+  }
 }
 
 onMounted(() => {
@@ -2030,6 +2241,7 @@ onMounted(() => {
   window.addEventListener('mdpro3:resources-retried', onResourcesRetried);
   window.addEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
   window.addEventListener('storage', onPostReportActionSync);
+  window.addEventListener('storage', onAppearanceStorageSync);
   unbindHotUpdateStatus = onHotUpdateStatus(status => { hotUpdateStatus.value = status; });
   unbindBgmPlayer = fieldBgmPlayer.subscribe(syncBgmUiState);
   syncBgmUiState();
@@ -2083,6 +2295,7 @@ onUnmounted(() => {
   window.removeEventListener('mdpro3:resources-retried', onResourcesRetried);
   window.removeEventListener(DUEL_POST_REPORT_ACTION_EVENT, onPostReportActionSync);
   window.removeEventListener('storage', onPostReportActionSync);
+  window.removeEventListener('storage', onAppearanceStorageSync);
   unbindHotUpdateStatus?.();
   unbindHotUpdateStatus = undefined;
   unbindBgmPlayer?.();

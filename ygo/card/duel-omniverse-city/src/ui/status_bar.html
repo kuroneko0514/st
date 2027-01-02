@@ -1369,7 +1369,50 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .fer-slot-cta { font-size: 11.5px; letter-spacing: 0.08em; color: var(--sub); white-space: nowrap; }
+  .fer-slot-cta.warn { color: var(--gold-text); }
   .fer-slot-card:hover .fer-slot-cta { color: var(--gold-text); }
+
+  .fer-app-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(243, 223, 133, 0.45);
+    background: rgba(243, 223, 133, 0.11);
+    color: var(--gold-text);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .fer-app-notice-btn {
+    border: 1px solid var(--gold-text);
+    background: var(--gold-bar);
+    color: var(--gold-ink);
+    padding: 5px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .fer-app-toggle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(184, 243, 255, 0.24);
+    background: rgba(3, 18, 50, 0.68);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .fer-app-toggle-meta { display: grid; gap: 3px; min-width: 0; }
+  .fer-app-toggle-title { color: var(--white); font-weight: 500; letter-spacing: 0.05em; }
+  .fer-app-toggle-sub { color: var(--sub); font-size: 11px; line-height: 1.4; }
+  .fer-app-toggle-bar input[type="checkbox"] { width: 16px; height: 16px; accent-color: #dfca6f; flex-shrink: 0; }
 
   .fer-search-bar {
     width: 100%;
@@ -2224,9 +2267,35 @@
     }
   }
   function getFieldPref() {
-    var d = { near: 'Mat_001', far: 'Mat_001', nearGrave: 'Grave_002', farGrave: 'Grave_002' };
+    var d = { near: 'Mat_001', far: 'Mat_001', nearGrave: 'Grave_002', farGrave: 'Grave_002', autoOpponent: true };
     var v = lsRead('mdpro3-field-appearance', null);
-    return (v && typeof v === 'object') ? Object.assign(d, v) : d;
+    if (!v || typeof v !== 'object') return d;
+    var merged = Object.assign(d, v);
+    merged.autoOpponent = v.autoOpponent !== false;
+    return merged;
+  }
+  function setAutoOpponentPref(enabled) {
+    var c = getFieldPref();
+    c.autoOpponent = Boolean(enabled);
+    lsWrite('mdpro3-field-appearance', c);
+    appSaveStatus.textContent = c.autoOpponent
+      ? '✓ 已开启对手外观随卡组自动匹配'
+      : '✓ 已关闭对手自动匹配，将使用下方手动设置的对方外观';
+  }
+  function isMatesEnabledInPerf() {
+    var v = lsRead('mdpro3-duel-performance', null);
+    if (!v || typeof v !== 'object') return true;
+    if (typeof v.matesEnabled === 'boolean') return v.matesEnabled;
+    if (v.quality === 'performance' || v.quality === 'low' || v.quality === 'potato') return false;
+    return true;
+  }
+  function enableMatesInPerf() {
+    var v = lsRead('mdpro3-duel-performance', null);
+    var next = (v && typeof v === 'object' && !Array.isArray(v)) ? Object.assign({}, v) : {};
+    next.matesEnabled = true;
+    lsWrite('mdpro3-duel-performance', next);
+    appSaveStatus.textContent = '✓ 已开启局内 3D 桌宠显示（已选桌宠将立即同步生效）';
+    renderAppearanceView();
   }
   function getProtectorPref() {
     var v = lsRead('mdpro3-protector-appearance', null);
@@ -2254,11 +2323,43 @@
   }
   function setCurrentValue(cat, isNear, val) {
     var idx = isNear ? 0 : 1;
-    if (cat === 'fields') { var c = getFieldPref(); c[isNear ? 'near' : 'far'] = String(val); lsWrite('mdpro3-field-appearance', c); }
-    else if (cat === 'graves') { var c = getFieldPref(); c[isNear ? 'nearGrave' : 'farGrave'] = String(val); lsWrite('mdpro3-field-appearance', c); }
-    else if (cat === 'protectors') { var c = getProtectorPref(); c[idx] = Number(val); lsWrite('mdpro3-protector-appearance', c); }
-    else if (cat === 'mates') { var c = getMatePref(); c[idx].mate = Number(val); lsWrite('mdpro3-mate-appearance', c); }
-    else if (cat === 'stands') { var c = getMatePref(); c[idx].stand = Number(val); lsWrite('mdpro3-mate-appearance', c); }
+    var disabledAuto = false;
+    if (cat === 'fields') {
+      var cf = getFieldPref();
+      cf[isNear ? 'near' : 'far'] = String(val);
+      if (!isNear && cf.autoOpponent) { cf.autoOpponent = false; disabledAuto = true; }
+      lsWrite('mdpro3-field-appearance', cf);
+    } else if (cat === 'graves') {
+      var cg = getFieldPref();
+      cg[isNear ? 'nearGrave' : 'farGrave'] = String(val);
+      if (!isNear && cg.autoOpponent) { cg.autoOpponent = false; disabledAuto = true; }
+      lsWrite('mdpro3-field-appearance', cg);
+    } else if (cat === 'protectors') {
+      var cp = getProtectorPref();
+      cp[idx] = Number(val);
+      lsWrite('mdpro3-protector-appearance', cp);
+    } else if (cat === 'mates') {
+      var cm = getMatePref();
+      cm[idx].mate = Number(val);
+      lsWrite('mdpro3-mate-appearance', cm);
+    } else if (cat === 'stands') {
+      var cs = getMatePref();
+      cs[idx].stand = Number(val);
+      lsWrite('mdpro3-mate-appearance', cs);
+    }
+    if (!isNear && cat !== 'fields' && cat !== 'graves') {
+      var cfAuto = getFieldPref();
+      if (cfAuto.autoOpponent) {
+        cfAuto.autoOpponent = false;
+        lsWrite('mdpro3-field-appearance', cfAuto);
+        disabledAuto = true;
+      }
+    }
+    if (cat === 'mates' && Number(val) !== 0 && !isMatesEnabledInPerf()) {
+      appSaveStatus.textContent = '✓ 已保存桌宠；当前画质已关闭「3D 桌宠」，点击上方「立即开启 3D 桌宠」即可显示';
+    } else if (disabledAuto) {
+      appSaveStatus.textContent = '✓ 已保存对方外观并关闭自动匹配（可在「对方外观」页重新开启）';
+    }
   }
   function findItem(cat, val) {
     if (String(val) === '0') return [0, '无', 0];
@@ -2272,23 +2373,22 @@
     return 'assets/cosmetics/' + cat + '/' + encodeURIComponent(String(id)) + '.webp';
   }
 
+  function applyThumbImg(el, url) {
+    if (!el) return;
+    if (!url) { el.style.display = 'none'; return; }
+    el.onerror = function () { el.style.display = 'none'; };
+    el.onload = function () { el.style.display = 'block'; };
+    if (el.getAttribute('src') !== url) el.src = url;
+    if (el.complete && el.naturalWidth > 0) el.style.display = 'block';
+  }
+
   function refreshDockThumbs() {
     var fId = getCurrentValue('fields', true);
     var mId = getCurrentValue('mates', true);
     var fEl = document.getElementById('dockFieldThumb');
     var mEl = document.getElementById('dockMateThumb');
-    if (fId) {
-      fEl.src = thumbUrl('fields', fId);
-      fEl.onerror = function () { fEl.style.display = 'none'; };
-      fEl.onload = function () { fEl.style.display = 'block'; };
-    }
-    if (mId && Number(mId) !== 0) {
-      mEl.src = thumbUrl('mates', mId);
-      mEl.onerror = function () { mEl.style.display = 'none'; };
-      mEl.onload = function () { mEl.style.display = 'block'; };
-    } else {
-      mEl.style.display = 'none';
-    }
+    applyThumbImg(fEl, fId ? thumbUrl('fields', fId) : '');
+    applyThumbImg(mEl, (mId && Number(mId) !== 0) ? thumbUrl('mates', mId) : '');
   }
 
   var BGM_SETTINGS_KEY = 'mdpro3-bgm-settings';
@@ -2698,12 +2798,21 @@
       }
 
       appModalTitle.textContent = '选择' + sideTag + meta.title + '（' + list.length + '）';
+      var mateNoticeHtml = (appCategory === 'mates' && !isMatesEnabledInPerf())
+        ? '<div class="fer-app-notice" role="status">' +
+            '<span>当前画质预设关闭了「3D 桌宠」，局内不会显示已选桌宠。</span>' +
+            '<button type="button" class="fer-app-notice-btn" id="btnEnableMatesPerf">立即开启 3D 桌宠</button>' +
+          '</div>'
+        : '';
       if (list.length === 0) {
-        appContent.innerHTML = '<div class="fer-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
+        appContent.innerHTML = mateNoticeHtml + '<div class="fer-empty">没有找到匹配的外观项，试试换个关键词吧。</div>';
+        var btnEmptyMate = document.getElementById('btnEnableMatesPerf');
+        if (btnEmptyMate) btnEmptyMate.onclick = enableMatesInPerf;
         return;
       }
 
       appContent.innerHTML =
+        mateNoticeHtml +
         '<div class="fer-picker-grid fer-slide-in ' + meta.gridCls + '">' +
         list.map(function (it, idx) {
           var id = it[0], name = it[1], hasThumb = it[2];
@@ -2724,6 +2833,8 @@
           );
         }).join('') +
         '</div>';
+      var btnEnableMate = document.getElementById('btnEnableMatesPerf');
+      if (btnEnableMate) btnEnableMate.onclick = enableMatesInPerf;
       return;
     }
 
@@ -2997,8 +3108,22 @@
     }
 
     var isNear = appTab === 'near';
+    var matesEnabledNow = isMatesEnabledInPerf();
+    var farAutoHtml = '';
+    if (!isNear) {
+      var autoOpp = getFieldPref().autoOpponent;
+      farAutoHtml =
+        '<label class="fer-app-toggle-bar">' +
+          '<span class="fer-app-toggle-meta">' +
+            '<span class="fer-app-toggle-title">对手外观随卡组自动匹配</span>' +
+            '<span class="fer-app-toggle-sub">' + (autoOpp ? '当前自动按对手卡组切换；点选下方任意对方外观将自动改为手动配置' : '当前已锁定手动配置，每局固定使用下方所选对方外观') + '</span>' +
+          '</span>' +
+          '<input type="checkbox" id="chkAutoOpponent"' + (autoOpp ? ' checked' : '') + ' />' +
+        '</label>';
+    }
     var order = ['fields', 'protectors', 'mates', 'graves', 'stands'];
     appContent.innerHTML =
+      farAutoHtml +
       '<div class="fer-slot-grid fer-slide-in">' +
       order.map(function (cat, idx) {
         var meta = CAT_META[cat];
@@ -3009,6 +3134,8 @@
         var imgHtml = hasThumb
           ? ('<img' + slotProtCls + ' src="' + thumbUrl(cat, item[0]) + '" alt="' + esc(item[1]) + '" onerror="this.style.display=\'none\'" />')
           : ('<span class="fer-item-fallback">' + esc(item[0] === 0 ? '∅' : String(item[1]).slice(0, 2)) + '</span>');
+        var ctaText = (cat === 'mates' && !matesEnabledNow) ? '3D已关 ›' : '更换 ›';
+        var ctaCls = (cat === 'mates' && !matesEnabledNow) ? 'fer-slot-cta warn' : 'fer-slot-cta';
         return (
           '<button type="button" class="fer-slot-card" style="--i:' + idx + '" data-open-cat="' + cat + '">' +
             '<div class="fer-slot-media' + (meta.contain ? ' contain' : '') + '">' +
@@ -3017,12 +3144,19 @@
             '</div>' +
             '<div class="fer-slot-info">' +
               '<span class="fer-slot-name" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span>' +
-              '<span class="fer-slot-cta">更换 ›</span>' +
+              '<span class="' + ctaCls + '">' + ctaText + '</span>' +
             '</div>' +
           '</button>'
         );
       }).join('') +
       '</div>';
+    var chkAutoOpp = document.getElementById('chkAutoOpponent');
+    if (chkAutoOpp) {
+      chkAutoOpp.onchange = function (e) {
+        setAutoOpponentPref(Boolean(e.target.checked));
+        renderAppearanceView();
+      };
+    }
   }
 
   function loadAppCatalog() {
@@ -3833,8 +3967,13 @@
     if (ev.key === DECK_LIB_KEY || ev.key === DECK_COVERS_KEY || ev.key === 'mdpro3-protector-appearance') {
       render();
       if (deckOverlay.classList.contains('open')) renderDeckGalleryView();
+      if (appOverlay.classList.contains('open') && (appTab === 'near' || appTab === 'far')) renderAppearanceView();
+    } else if (ev.key === 'mdpro3-mate-appearance' || ev.key === 'mdpro3-field-appearance' || ev.key === 'mdpro3-duel-performance') {
+      refreshDockThumbs();
+      if (appOverlay.classList.contains('open') && (appTab === 'near' || appTab === 'far')) renderAppearanceView();
     } else if (ev.key === null || ev.key === BGM_SETTINGS_KEY || ev.key === 'mdpro3_bgm_volume' || ev.key === 'mdpro3_bgm_muted' || ev.key === 'mdpro3_se_volume' || ev.key === 'mdpro3_se_muted') {
-      if (appOverlay.classList.contains('open') && appTab === 'bgm' && !appCategory) renderAppearanceView();
+      refreshDockThumbs();
+      if (appOverlay.classList.contains('open') && !appCategory) renderAppearanceView();
     }
   });
   window.addEventListener('focus', function () {
