@@ -23,6 +23,30 @@ export const HOT_UPDATE_CACHE_NAME = 'mdpro3-hot-updates-v1';
 export const HOT_UPDATE_CACHE_KEY_PREFIX = 'https://mdpro3.hot-update.invalid/sha256/';
 export const HOT_UPDATE_MANIFEST_STORAGE_KEY = 'mdpro3-duel-hot-update-manifest-v1';
 
+declare const __MDPRO3_EXTENSION_BUILT_AT__: string | undefined;
+
+function getBuiltinBuiltAtMs(): number {
+  const raw = typeof __MDPRO3_EXTENSION_BUILT_AT__ === 'string' ? __MDPRO3_EXTENSION_BUILT_AT__ : '';
+  if (!raw) return Number.NaN;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+/**
+ * Return true when a hot-update manifest was built on or before the currently
+ * installed extension bundle, meaning the built-in worker/data already includes
+ * (or supersedes) that hot-update pack.
+ */
+export function isHotManifestOlderThanBuiltin(
+  manifest: Pick<HotUpdateManifest, 'builtAt'>,
+  builtinBuiltAtMs = getBuiltinBuiltAtMs(),
+): boolean {
+  if (!Number.isFinite(builtinBuiltAtMs) || !manifest.builtAt) return false;
+  const manifestMs = Date.parse(manifest.builtAt);
+  if (!Number.isFinite(manifestMs)) return false;
+  return manifestMs <= builtinBuiltAtMs;
+}
+
 export const DEFAULT_HOT_UPDATE_BASES = [
   'https://assets.kuroneko521.cc.cd/hot-updates/',
   'https://cdn.jsdelivr.net/gh/kuroneko0514/st@hot-updates/',
@@ -527,6 +551,12 @@ async function hydrate(generation: number): Promise<HotUpdateStatus> {
   const current = () => generation === configGeneration && settingsForSession().enabled;
   const stored = parseStoredManifest();
   if (!stored || !resolveHotUpdateBases().includes(stored.baseUrls[0])) return getHotUpdateStatus();
+  if (isHotManifestOlderThanBuiltin(stored.manifest)) {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(HOT_UPDATE_MANIFEST_STORAGE_KEY);
+    } catch { /* ignore storage errors */ }
+    return getHotUpdateStatus();
+  }
   try {
     const pack = await prepareManifest(stored.manifest, [], await openHotCache(), current);
     if (!current()) return getHotUpdateStatus();
@@ -603,6 +633,28 @@ export async function checkAndApplyHotUpdate(options?: { force?: boolean; timeou
     // Prioritize the mirror that actually responded cleanly, keeping all others as failover.
     const orderedBases = [winningBase, ...bases.filter(b => b !== winningBase)];
     const sourceLabel = describeHotUpdateSource(winningBase);
+
+    if (isHotManifestOlderThanBuiltin(fetchedManifest)) {
+      if (activeManifest) {
+        activeManifest = null;
+        activeBaseUrls = [];
+        activePresets = BUILTIN_PRESETS;
+        resetHotDeckLibrary(() => {
+          resetHotPilotCatalog();
+        });
+      }
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.removeItem(HOT_UPDATE_MANIFEST_STORAGE_KEY);
+      } catch { /* ignore storage errors */ }
+      return setStatus({
+        state: 'builtin',
+        enabled: true,
+        version: 'builtin',
+        sourceLabel: `内置版已是最新（已含 ${fetchedManifest.version}）`,
+        checkedAt: Date.now(),
+        error: '',
+      });
+    }
 
     try {
       const pack = await prepareManifest(fetchedManifest, orderedBases, cache, current, options?.timeoutMs ?? 10_000);

@@ -120,8 +120,13 @@ config.module.rules = [
   },
   { test: /KTX2Loader\.js$/, parser: { url: false } },
 ];
+const builtAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 config.plugins = config.plugins.filter(plugin => !(plugin instanceof HtmlWebpackPlugin));
-config.plugins.push(new webpack.DefinePlugin({ __MDPRO3_RESOURCE_VERSION__: JSON.stringify('w15-ktx2-90b1181e79ca459165add3c5'), __MDPRO3_LOCAL_WORKER__:JSON.stringify('./'+workerName) }));
+config.plugins.push(new webpack.DefinePlugin({
+  __MDPRO3_RESOURCE_VERSION__: JSON.stringify('w15-ktx2-90b1181e79ca459165add3c5'),
+  __MDPRO3_LOCAL_WORKER__: JSON.stringify('./' + workerName),
+  __MDPRO3_EXTENSION_BUILT_AT__: JSON.stringify(builtAt),
+}));
 config.plugins.push(new HtmlWebpackPlugin({ scriptLoading: 'defer', templateContent:
   `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="mdpro3-extension-version" content="${version}"><title>MDPro3 决斗</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030a1a;color:#e6f7ff;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}#ygo-app>button{margin:16px;padding:10px}.boot-wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px}.boot-card{width:min(420px,88vw);padding:20px 24px;border:1px solid rgba(184,243,255,.30);background:linear-gradient(180deg,rgba(10,44,86,.94),rgba(3,13,36,.97));box-shadow:0 18px 48px rgba(1,8,24,.68);display:flex;flex-direction:column;gap:10px;box-sizing:border-box}.boot-title{font-size:18px;font-weight:500;letter-spacing:.06em;color:#fff}.boot-row{display:flex;align-items:center;gap:10px}.boot-track{flex:1;height:8px;background:rgba(184,243,255,.14);border:1px solid rgba(184,243,255,.24);overflow:hidden}.boot-fill{height:100%;width:5%;background:linear-gradient(90deg,#3fb8ff,#9eeeff 58%,#f3df85);animation:bootPulse 1.5s ease-in-out infinite}.boot-pct{min-width:38px;text-align:right;font-size:12.5px;font-weight:600;color:#f3df85;font-variant-numeric:tabular-nums}.boot-sub{font-size:12.5px;color:#cde9ff}@keyframes bootPulse{0%,100%{opacity:.78}50%{opacity:1}}</style></head><body><div id="ygo-app" role="main"><div class="boot-wrap"><div class="boot-card"><strong class="boot-title">正在初始化决斗…</strong><div class="boot-row"><div class="boot-track"><div class="boot-fill"></div></div><span class="boot-pct">5%</span></div><span class="boot-sub">正在加载游戏程序…</span></div></div></div></body></html>` }));
 await compile(config, 'production');
@@ -132,7 +137,6 @@ for (const name of ['basis_transcoder.js', 'basis_transcoder.wasm']) {
   fs.copyFileSync(path.join(basisSrc, name), path.join(basisOut, name));
 }
 const buildId = hash(fs.readFileSync(path.join(output,'game/index.html')));
-const builtAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const hostStats = await compile({
   mode: 'production', devtool: false, target: 'web',
   entry: path.join(root, 'src/extension/index.ts'),

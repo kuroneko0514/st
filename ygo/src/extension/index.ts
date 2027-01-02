@@ -66,11 +66,26 @@ export function onActivate(): void {
   const row = element('div'); row.className = 'mdpro3-duel-settings-actions'; row.append(save, reset);
   const updateBox = element('div'); updateBox.className = 'mdpro3-duel-update-box';
   const updateActions = element('div'); updateActions.className = 'mdpro3-duel-settings-actions';
-  const updateBtn = element('button', '检查扩展更新'); updateBtn.type = 'button'; updateBtn.className = 'menu_button mdpro3-duel-btn mdpro3-duel-update-btn';
-  const updateInfo = element('small', `当前版本：${EXTENSION_VERSION}`);
+  const updateBtn = element('button', '检查扩展与热更新'); updateBtn.type = 'button'; updateBtn.className = 'menu_button mdpro3-duel-btn mdpro3-duel-update-btn';
+  const updateInfo = element('small', `扩展本体：${EXTENSION_VERSION}`);
   updateInfo.setAttribute('role', 'status'); updateInfo.setAttribute('aria-live', 'polite');
+  const hotUpdateInfo = element('small', '策略与规则热更新：内置离线版');
+  const readHotUpdateSummary = () => {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('mdpro3-duel-hot-update-manifest-v1') : null;
+      if (!raw) return '策略与规则热更新：内置最新版（自动同步）';
+      const parsed = JSON.parse(raw) as { manifest?: { version?: string }; sourceLabel?: string };
+      const ver = parsed?.manifest?.version;
+      const src = parsed?.sourceLabel;
+      return ver ? `策略与规则热更新：${ver}${src ? `（${src}）` : ''}` : '策略与规则热更新：内置最新版（自动同步）';
+    } catch {
+      return '策略与规则热更新：内置最新版（自动同步）';
+    }
+  };
+  const renderHotUpdateSummary = () => { hotUpdateInfo.textContent = readHotUpdateSummary(); };
+  renderHotUpdateSummary();
   updateActions.append(updateBtn);
-  updateBox.append(updateActions, updateInfo);
+  updateBox.append(updateActions, updateInfo, hotUpdateInfo);
   body.append(element('small', '作者：千叶の堕天圣'), launch, label, input, row,
     element('small', `资源版本：${RESOURCE_VERSION}。地址变更在结束并重新打开后生效。`), status, updateBox);
   details.append(body); panel.append(details);
@@ -122,8 +137,9 @@ export function onActivate(): void {
     else if (updateState.state === 'updating') updateBtn.textContent = '正在更新扩展…';
     else if (updateState.needsReload) updateBtn.textContent = '更新完成 · 刷新酒馆生效';
     else if (updateState.hasUpdate) updateBtn.textContent = '发现新版本 · 点击更新';
-    else updateBtn.textContent = '检查扩展更新';
-    updateInfo.textContent = updateState.message || `当前版本：${updateState.currentVersion}`;
+    else updateBtn.textContent = '检查扩展与热更新';
+    updateInfo.textContent = updateState.message || `扩展本体：${EXTENSION_VERSION}`;
+    renderHotUpdateSummary();
   };
   const notifyUpdateSubscribers = (target?: MessageEventSource | null) => {
     const payload = { type: 'mdpro3-duel:update-status', status: { ...updateState } };
@@ -595,6 +611,9 @@ export function onActivate(): void {
         void runExtensionUpdateApply();
       } else {
         void runExtensionUpdateCheck(true);
+        if (frameReady && frame?.contentWindow) {
+          try { frame.contentWindow.postMessage({ type: 'mdpro3-duel:check-hot-update' }, location.origin); } catch {}
+        }
       }
     });
     if (hasUpdater && typeof fetch === 'function' && typeof window.setTimeout === 'function') {
@@ -617,7 +636,10 @@ export function onActivate(): void {
         else openDuelWindow('launch', directive.raw, targetKey);
       } catch (error) { console.warn('[MDPro3-ST] 决斗卡片指令读取失败', error); }
     });
-    listen(window, 'storage', syncRenderedDuelCards);
+    listen(window, 'storage', () => {
+      syncRenderedDuelCards();
+      renderHotUpdateSummary();
+    });
     if (host.eventSource?.on && host.eventTypes) {
       for (const key of ['MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_SWIPED', 'CHAT_CHANGED']) {
         const eventName = host.eventTypes[key];

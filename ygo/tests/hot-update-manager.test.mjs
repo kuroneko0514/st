@@ -295,7 +295,18 @@ test('hot-update wiring across BrowserWorkerFactory, BrowserFieldClient, DuelBoa
   const vueSrc = fs.readFileSync(path.join(ygoRoot, 'src/components/DuelBoard3D.vue'), 'utf8');
   assert.match(vueSrc, /duel-hot-update-settings/);
   assert.match(vueSrc, /triggerHotUpdateCheck/);
+  assert.match(vueSrc, /triggerAllUpdatesCheck/);
+  assert.match(vueSrc, /mdpro3-duel:check-update/);
+  assert.match(vueSrc, /mdpro3-duel:trigger-update/);
+  assert.match(vueSrc, /mdpro3-duel:reload-host/);
   assert.match(vueSrc, /AI 策略与卡组库热更新/);
+
+  // Stale hot-update guard: manifests built on or before the extension bundle are superseded by built-in
+  const builtinMs = Date.parse('2027-01-02T14:00:00Z');
+  assert.equal(hotMod.isHotManifestOlderThanBuiltin({ builtAt: '2027-01-02T13:55:00Z' }, builtinMs), true);
+  assert.equal(hotMod.isHotManifestOlderThanBuiltin({ builtAt: '2027-01-02T14:00:00Z' }, builtinMs), true);
+  assert.equal(hotMod.isHotManifestOlderThanBuiltin({ builtAt: '2027-01-02T14:05:00Z' }, builtinMs), false);
+  assert.equal(hotMod.isHotManifestOlderThanBuiltin({ builtAt: '2027-01-02T13:55:00Z' }, Number.NaN), false);
 
   const workflowPath = fs.existsSync(path.join(ygoRoot, '../.github/workflows/publish-hot-updates.yml'))
     ? path.join(ygoRoot, '../.github/workflows/publish-hot-updates.yml')

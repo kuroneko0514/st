@@ -125,19 +125,41 @@
           </small>
           <small>切换 MSAA 需重开画布。热待机会暂停渲染与音乐，保留引擎内存以便下一局快速启动。</small>
         </fieldset>
-        <fieldset class="duel-hot-update-settings" aria-label="云端策略与卡组库热更新">
-          <legend>AI 策略与卡组库热更新（免更新扩展）</legend>
-          <label><input type="checkbox" aria-label="启用云端策略热更新" :checked="hotUpdateSettings.enabled"
-            @change="setHotUpdateEnabled(($event.target as HTMLInputElement).checked)" />自动从 GitHub / R2 拉取最新 AI 策略与随机卡组库</label>
-          <small>
-            当前状态：{{ hotUpdateStatus.version === 'builtin' ? '内置离线版' : hotUpdateStatus.version }}（{{ hotUpdateStatus.sourceLabel }} · {{ hotUpdateStatus.pilotCount }} 套 AI · {{ hotUpdateStatus.deckCount }} 副卡组）
-          </small>
-          <small v-if="hotUpdateStatus.error" class="perf-msaa-hint">{{ hotUpdateStatus.error }}</small>
+        <fieldset class="duel-hot-update-settings" aria-label="扩展与云端热更新中心">
+          <legend>更新中心（扩展本体 + AI 策略与卡组库热更新）</legend>
           <div class="perf-preset-row">
-            <button type="button" :disabled="!hotUpdateSettings.enabled || hotUpdateStatus.state === 'checking'" @click="triggerHotUpdateCheck">
-              {{ hotUpdateStatus.state === 'checking' ? '正在检查更新…' : '立即检查策略与卡组更新' }}
+            <button
+              type="button"
+              :disabled="allUpdatesChecking"
+              @click="triggerAllUpdatesCheck"
+            >
+              {{ allUpdatesChecking ? '正在检查全部更新…' : '一键检查全部更新' }}
+            </button>
+            <button
+              v-if="hostedUpdateBridge && extUpdateStatus.needsReload"
+              type="button"
+              @click="reloadHostForExtensionUpdate"
+            >
+              更新完成 · 刷新酒馆生效
+            </button>
+            <button
+              v-else-if="hostedUpdateBridge && extUpdateStatus.hasUpdate && extUpdateStatus.canSelfUpdate"
+              type="button"
+              :disabled="extUpdateStatus.state === 'updating'"
+              @click="triggerExtensionUpdateApply"
+            >
+              {{ extUpdateStatus.state === 'updating' ? '正在更新扩展…' : '发现新版本 · 更新扩展本体' }}
             </button>
           </div>
+          <small v-if="hostedUpdateBridge">
+            扩展本体：{{ extUpdateStatus.message || `当前版本 ${extUpdateStatus.currentVersion || '1.0.0'}` }}
+          </small>
+          <small>
+            热更新包：{{ hotUpdateStatus.version === 'builtin' ? '内置版' : hotUpdateStatus.version }}（{{ hotUpdateStatus.sourceLabel }} · {{ hotUpdateStatus.pilotCount }} 套 AI · {{ hotUpdateStatus.deckCount }} 副卡组）
+          </small>
+          <small v-if="hotUpdateStatus.error" class="perf-msaa-hint">{{ hotUpdateStatus.error }}</small>
+          <label><input type="checkbox" aria-label="启用云端策略热更新" :checked="hotUpdateSettings.enabled"
+            @change="setHotUpdateEnabled(($event.target as HTMLInputElement).checked)" />自动从 GitHub / R2 拉取最新 AI 策略、规则补丁与随机卡组库</label>
           <label>自定义热更新源（可选，留空自动走 R2 → jsDelivr → GitHub）
             <input type="url" aria-label="自定义热更新源" placeholder="https://assets.kuroneko521.cc.cd/hot-updates/"
               :value="hotUpdateSettings.customBaseUrl"
@@ -739,6 +761,51 @@ const postReportAction = ref<PostReportWindowAction>(readPostReportWindowAction(
 const hotUpdateSettings = ref<DuelHotUpdateSettings>(readDuelHotUpdateSettings());
 const hotUpdateStatus = ref<HotUpdateStatus>(getHotUpdateStatus());
 let unbindHotUpdateStatus: (() => void) | undefined;
+interface HostedExtensionUpdateState {
+  state: string;
+  hasUpdate: boolean;
+  canSelfUpdate: boolean;
+  needsReload: boolean;
+  currentVersion: string;
+  message: string;
+}
+const hostedUpdateBridge =
+  typeof window !== 'undefined' &&
+  window.parent !== window &&
+  new URLSearchParams(window.location.search).get('hosted') === '1';
+const extUpdateStatus = ref<HostedExtensionUpdateState>({
+  state: 'idle',
+  hasUpdate: false,
+  canSelfUpdate: false,
+  needsReload: false,
+  currentVersion: new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('extensionVersion') || '1.0.0',
+  message: '点击「一键检查全部更新」检查扩展本体与热更新包',
+});
+const allUpdatesChecking = computed(
+  () => hotUpdateStatus.value.state === 'checking' || extUpdateStatus.value.state === 'checking',
+);
+function requestHostExtensionUpdateCheck(force: boolean) {
+  if (!hostedUpdateBridge) return;
+  try {
+    window.parent.postMessage({ type: 'mdpro3-duel:check-update', force }, location.origin);
+  } catch { /* ignore cross-window errors */ }
+}
+function triggerExtensionUpdateApply() {
+  if (!hostedUpdateBridge) return;
+  try {
+    window.parent.postMessage({ type: 'mdpro3-duel:trigger-update' }, location.origin);
+  } catch { /* ignore cross-window errors */ }
+}
+function reloadHostForExtensionUpdate() {
+  if (!hostedUpdateBridge) return;
+  try {
+    window.parent.postMessage({ type: 'mdpro3-duel:reload-host' }, location.origin);
+  } catch { /* ignore cross-window errors */ }
+}
+function triggerAllUpdatesCheck() {
+  requestHostExtensionUpdateCheck(true);
+  triggerHotUpdateCheck();
+}
 const statusHud = shallowRef<readonly StatusHudLabel[]>([]);
 provide('duel-status-hud', statusHud);
 const displayInfo = shallowRef<ReturnType<DuelScene3D['displaySettings']>>();
@@ -2223,6 +2290,22 @@ function onResourcesRetried() {
 // Track visibility even while the renderer is being rebuilt.
 function onHostVisibility(event: MessageEvent) {
   if (event.source !== window.parent || event.origin !== location.origin) return;
+  if (event.data?.type === 'mdpro3-duel:update-status' && event.data.status && typeof event.data.status === 'object') {
+    const s = event.data.status as Partial<HostedExtensionUpdateState>;
+    extUpdateStatus.value = {
+      state: typeof s.state === 'string' ? s.state : 'idle',
+      hasUpdate: Boolean(s.hasUpdate),
+      canSelfUpdate: Boolean(s.canSelfUpdate),
+      needsReload: Boolean(s.needsReload),
+      currentVersion: typeof s.currentVersion === 'string' ? s.currentVersion : extUpdateStatus.value.currentVersion,
+      message: typeof s.message === 'string' ? s.message : extUpdateStatus.value.message,
+    };
+    return;
+  }
+  if (event.data?.type === 'mdpro3-duel:check-hot-update') {
+    if (hotUpdateSettings.value.enabled) void checkAndApplyHotUpdate({ force: true });
+    return;
+  }
   if (event.data?.type !== 'mdpro3-duel:host-visibility' || typeof event.data.visible !== 'boolean') return;
   const becameVisible = !hostVisible.value && event.data.visible;
   hostVisible.value = event.data.visible;
@@ -2243,6 +2326,7 @@ onMounted(() => {
   window.addEventListener('storage', onPostReportActionSync);
   window.addEventListener('storage', onAppearanceStorageSync);
   unbindHotUpdateStatus = onHotUpdateStatus(status => { hotUpdateStatus.value = status; });
+  requestHostExtensionUpdateCheck(false);
   unbindBgmPlayer = fieldBgmPlayer.subscribe(syncBgmUiState);
   syncBgmUiState();
   unbindSoundPlayer = typeof fieldSoundPlayer.subscribe === 'function'
