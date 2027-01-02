@@ -509,7 +509,7 @@ test('Level/Rank star icons align with CardBuilderOCG layout.json and Shine/Roya
   t.after(() => app.unmount());
   await flush();
   const images = collectNodes(root).filter(n => n.type === 'image');
-  const starImages = images.filter(el => el.props['data-resource-url']?.endsWith('/native-card-faces/Texture/Icons_Types/GUI_T_Icon1_Other_Level.png'));
+  const starImages = images.filter(el => el.props['data-resource-url']?.endsWith('/ui/Icons_Types/GUI_T_Icon1_Other_Level.png'));
   assert.equal(starImages.length, 12);
   assert.deepEqual([starImages[0].props.x, starImages[0].props.y, starImages[0].props.width, starImages[0].props.height], [612, 128, 50, 50]);
   assert.deepEqual([starImages[11].props.x, starImages[11].props.y, starImages[11].props.width, starImages[11].props.height], [62, 128, 50, 50]);

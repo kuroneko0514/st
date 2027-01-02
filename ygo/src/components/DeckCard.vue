@@ -84,7 +84,7 @@
         <image
           v-for="(star, idx) in stars"
           :key="`${star.kind}-${idx}`"
-          v-bind="imageResource(`${base}/../native-card-faces/Texture/Icons_Types/${star.file}`)"
+          v-bind="imageResource(`${base}/ui/Icons_Types/${star.file}`)"
           :x="star.x"
           :y="star.y"
           :width="star.w"
