@@ -697,6 +697,7 @@ export function onActivate(): void {
       | { type: 'mdpro3-duel:check-update'; force?: boolean }
       | { type: 'mdpro3-duel:trigger-update' }
       | { type: 'mdpro3-duel:reload-host' }
+      | { type: 'mdpro3-duel:check-hot-update' }
       | undefined {
       if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype) return undefined;
       if (!Object.hasOwn(data, 'type')) return undefined;
@@ -723,6 +724,9 @@ export function onActivate(): void {
         return { type };
       }
       if (type === 'mdpro3-duel:reload-host' && keys.length === 1) {
+        return { type };
+      }
+      if (type === 'mdpro3-duel:check-hot-update' && keys.length === 1) {
         return { type };
       }
       return undefined;
@@ -756,6 +760,12 @@ export function onActivate(): void {
           window.location.reload();
         } else if (hasSession()) {
           publishUpdateState({ ...updateState, state: 'duel-active', message: '请先结束当前决斗，再刷新页面使更新生效。' }, source);
+        }
+        return;
+      }
+      if (nav?.type === 'mdpro3-duel:check-hot-update') {
+        if (frameReady && frame?.contentWindow) {
+          try { frame.contentWindow.postMessage({ type: 'mdpro3-duel:check-hot-update' }, location.origin); } catch {}
         }
         return;
       }

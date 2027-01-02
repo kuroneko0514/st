@@ -317,6 +317,10 @@ test('built rolecard status_bar.html includes update badge, button, banner, and 
   assert.ok(html.includes('id="btnExtUpdate"'));
   assert.ok(html.includes('id="extUpdateBanner"'));
   assert.ok(html.includes('id="btnExtUpdateNow"'));
+  assert.ok(html.includes('id="updateCenterOverlay"'));
+  assert.ok(html.includes('id="btnCheckAllUpdates"'));
+  assert.ok(html.includes('id="ucHotEnabled"'));
+  assert.ok(html.includes('mdpro3-duel:check-hot-update'));
   assert.ok(html.includes('mdpro3-duel:check-update'));
   assert.ok(html.includes('mdpro3-duel:trigger-update'));
   assert.ok(html.includes('mdpro3-duel:reload-host'));
