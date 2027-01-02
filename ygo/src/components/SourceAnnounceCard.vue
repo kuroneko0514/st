@@ -28,6 +28,8 @@ import { onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { NativeAnswer, NativeCard, NativePrompt } from '../core/duel/NativeDuelClient';
 import { nativeCardFaces } from '../core/duel/NativeCardFaces';
 import { announceSearch, announceCandidate, isDeclarable } from '../core/duel/SourceAnnounceCard';
+import { prereleaseSetNames } from '../core/cards/PrereleaseCards';
+import { diySetNames } from '../core/diy/DiyCardStore';
 import setNames from '../../assets/data/announce-setnames.json';
 import SourceSelectCardItem from './SourceSelectCardItem.vue';
 import { fieldSoundPlayer } from '../core/audio/FieldSoundPlayer';
@@ -60,7 +62,10 @@ async function search() {
     const catalog = await nativeCardFaces.catalog();
     if (version !== generation || props.prompt !== prompt) return;
     if (!prompt.filters) throw Error('内核未提供宣言筛选条件，请同步局面。');
-    results.value = announceSearch(catalog.values(), keyword, prompt.filters, setNames);
+    const preSets = typeof prereleaseSetNames !== 'undefined' && Array.isArray(prereleaseSetNames) ? prereleaseSetNames : [];
+    const extraSets = typeof diySetNames === 'function' ? diySetNames() : [];
+    const mergedSets = preSets.length || extraSets.length ? [...setNames, ...preSets, ...extraSets] : setNames;
+    results.value = announceSearch(catalog.values(), keyword, prompt.filters, mergedSets);
     selected.value = null;
   } catch (cause) {
     if (version === generation) error.value = `搜索失败：${String(cause)}`;

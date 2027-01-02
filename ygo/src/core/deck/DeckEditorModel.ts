@@ -374,14 +374,20 @@ export function compareDefense(a: Card, b: Card, direction: 1 | -1): number {
   return (a.def - b.def) * direction;
 }
 
-export function matchesCard(c: Card, f: CardFilter, ban: Banlist): boolean {
+export function matchesCard(c: Card, f: CardFilter, ban: Banlist, diyIds?: ReadonlySet<number>): boolean {
   if (c.type & 0x4000) return false;
   if (f.type && (c.type & f.type) !== f.type) return false;
   if (f.race && (c.race & f.race) === 0) return false;
   if (f.attribute && c.attribute !== f.attribute) return false;
   if (f.defense.trim() && (c.type & 0x4000000)) return false;
   if (f.scale.trim() && !(c.type & 0x1000000)) return false;
-  if (f.pool && !(c.ot & f.pool)) return false;
+  if (f.pool === -1) {
+    if (!diyIds?.has(c.id)) return false;
+  } else if (f.pool === 4) {
+    if (!(c.ot & 4) && !diyIds?.has(c.id)) return false;
+  } else if (f.pool && !(c.ot & f.pool)) {
+    return false;
+  }
   if (f.limit !== '' && quantity(c, ban) !== Number(f.limit)) return false;
   if (
     !matchNumber(cardLevel(c), f.level) ||

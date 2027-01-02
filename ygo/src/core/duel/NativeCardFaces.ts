@@ -1,5 +1,11 @@
 import { resourceFetch } from '../resources/ResourceLoader';
 import { prereleaseArtURL, withPrereleaseCards } from '../cards/PrereleaseCards';
+import {
+  diyArtAsset,
+  ensureDiyCardsLoaded,
+  subscribeDiyPool,
+  withActiveDiyCards,
+} from '../diy/DiyCardStore';
 import { assetURL } from "../resources/ResourceConfig";
 import { resourceObjectURL } from '../resources/ResourceLoader';
 import { loadResourceFont } from '../resources/ResourceMedia';
@@ -185,8 +191,40 @@ export class NativeCardFaces {
   private completePrints = new WeakSet<HTMLCanvasElement>();
   private completeTextures = new Map<string, number>();
   private images = new Map<string, Promise<HTMLImageElement>>();
-  private ready?: Promise<{ layout: SourceLayout; cards: Map<number, Card> }>;
+  private ready?: Promise<{ layout: SourceLayout; baseCards: Card[]; cards: Map<number, Card> }>;
+  private diySubscribed = false;
+  private ensureDiySync() {
+    if (this.diySubscribed) return;
+    this.diySubscribed = true;
+    subscribeDiyPool(() => {
+      void this.refreshDiyCards();
+    });
+  }
+  private async refreshDiyCards() {
+    if (!this.ready) return;
+    try {
+      const loaded = await this.ready;
+      const merged = withActiveDiyCards(loaded.baseCards);
+      const prev = loaded.cards;
+      const next = new Map(merged.map(c => [c.id, c]));
+      loaded.cards = next;
+      // Clear cached textures only for cards added, removed, or replaced by DIY packs.
+      const baseSet = new Set(loaded.baseCards.map(c => c.id));
+      for (const key of [...this.cache.keys()]) {
+        const code = key % 0x100000000;
+        if (!baseSet.has(code) || prev.get(code) !== next.get(code)) {
+          this.cache.delete(key);
+        }
+      }
+      for (const url of [...this.images.keys()]) {
+        if (url.startsWith('blob:') || url.startsWith('data:')) this.images.delete(url);
+      }
+    } catch {
+      /* ignore if initial load failed */
+    }
+  }
   private load() {
+    this.ensureDiySync();
     return (this.ready ??= (async () => {
       const json = async (url: string) => {
         const r = await resourceFetch(url);
@@ -196,6 +234,7 @@ export class NativeCardFaces {
       const [layout, records] = await Promise.all([
         json(BASE + 'layout.json') as Promise<SourceLayout>,
         json(assetURL('deck-editor/cards.json')) as Promise<Card[]>,
+        ensureDiyCardsLoaded().catch(() => undefined),
       ]);
       await Promise.all(
         [
@@ -207,7 +246,8 @@ export class NativeCardFaces {
           document.fonts.add(face);
         }),
       );
-      return { layout, cards: new Map(withPrereleaseCards(records).map(c => [c.id, c])) };
+      const baseCards = withPrereleaseCards(records);
+      return { layout, baseCards, cards: new Map(withActiveDiyCards(baseCards).map(c => [c.id, c])) };
     })().catch(error => {
       this.ready = undefined;
       throw error;
@@ -343,9 +383,20 @@ export class NativeCardFaces {
       });
       fit.lines.forEach((line, i) => text(line, fit.size, x, y + fit.size * (i + 0.5), width));
     };
+    const diyArt = diyArtAsset(code);
+    if (diyArt?.mode === 'full') {
+      try {
+        const fullImage = await this.image(diyArt.url);
+        ctx.drawImage(fullImage, 0, 0, WIDTH, HEIGHT);
+        this.completePrints.add(canvas);
+        return canvas;
+      } catch {
+        console.warn('[NativeCardFaces] E_DIY_FULL_LOAD');
+      }
+    }
     let art: HTMLImageElement | undefined;
     try {
-      art = await this.image(prereleaseArtURL(code) ?? assetURL(`deck-editor/art/${code}.webp`));
+      art = await this.image(diyArt?.url ?? prereleaseArtURL(code) ?? assetURL(`deck-editor/art/${code}.webp`));
     } catch {
       console.warn('[NativeCardFaces] E_FACE_LOAD');
     }

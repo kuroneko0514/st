@@ -5,6 +5,7 @@ import { PROGRAM_VERSION, readResourceDescriptor, type ResourceReceipt } from '.
 import { configureResourceRoots, initializeResources, runtimeURL } from '../../resources/ResourceConfig';
 import { onResourceProgress, resourceFetch, resourceProgress } from '../../resources/ResourceLoader';
 import { withPrereleasePool } from './PrereleasePool';
+import { withDiyPool } from '../../diy/DiyPool';
 
 let game: BrowserWorkerSession | undefined, revision = 0, owner: { runId: string; context: string } | undefined;
 let queue = Promise.resolve();
@@ -56,7 +57,10 @@ async function execute(request: BrowserDuelRequest, from?: HistoryCursor) {
         configureResourceRoots(input.resources);
         await initializeResources();
       }
-      const assets = await withPrereleasePool(await loadCoreWorkerAssets());
+      let assets = await withPrereleasePool(await loadCoreWorkerAssets());
+      if (input?.diyPool) {
+        assets = await withDiyPool(assets, input.diyPool);
+      }
       game = await BrowserWorkerSession.create(assets, input);
       revision++;
       return game.nativeState();

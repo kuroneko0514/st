@@ -759,6 +759,8 @@ import { sourceActivatedCards, sourceDetailActivated } from '../core/duel/Source
 import sourceLayout from '../../assets/duel-ui/layout.json';
 import setNames from '../../assets/data/announce-setnames.json';
 import { sourceSetName } from '../core/duel/SourceAnnounceCard';
+import { prereleaseSetNames } from '../core/cards/PrereleaseCards';
+import { diySetNames, subscribeDiyPool } from '../core/diy/DiyCardStore';
 import { inject, type ShallowRef, provide, ref, shallowRef, computed, getCurrentInstance, onMounted, onBeforeUnmount, watch, watchEffect, triggerRef, nextTick, toRaw, type CSSProperties } from 'vue';
 import { nativeOverlayCards } from '../core/duel/NativeOverlayCards';
 import { nativeCardFaces } from '../core/duel/NativeCardFaces';
@@ -1069,7 +1071,12 @@ const previewActivated = computed(() => sourceDetailActivated(props.preview, act
 const previewFrameColors = computed(() => sourceCardFrameColors(props.preview ?? { code: 0 }, cardCatalog.value.get(props.preview?.code ?? 0)));
 const previewSeries = computed(() => {
   const origin = props.preview?.code ? cardCatalog.value.get(props.preview.code) : undefined;
-  const names = origin ? sourceSetName(origin, setNames) : '';
+  const extraSets = diySetNames();
+  const mergedSets =
+    prereleaseSetNames.length || extraSets.length
+      ? [...setNames, ...prereleaseSetNames, ...extraSets]
+      : setNames;
+  const names = origin ? sourceSetName(origin, mergedSets) : '';
   return names ? sourceDescription(1329) + names + '\n' : '';
 });
 const previewPendulumDescription = computed(() => props.preview
@@ -1185,13 +1192,23 @@ watchEffect(() => {
 const previewHints = computed(() => logPreview.value ? logPreviewHints.value : props.preview && props.state?.cards.some((c: NativeCard) =>
   addressKey(c) === addressKey(props.preview!) && c.code === props.preview!.code)
   ? cardHints.value.get(addressKey(props.preview)) ?? '' : '');
+let offDiyCatalog: (() => void) | undefined;
 onMounted(async () => {
+  offDiyCatalog = subscribeDiyPool(() => {
+    void nativeCardFaces.catalog().then(catalog => {
+      if (!unmounted) cardCatalog.value = catalog;
+    }).catch(() => undefined);
+  });
   try {
     const catalog = await nativeCardFaces.catalog();
     if (!unmounted) cardCatalog.value = catalog;
   } catch (error) {
     if (!unmounted) assetError.value = '卡片目录加载失败：' + String(error);
   }
+});
+onBeforeUnmount(() => {
+  offDiyCatalog?.();
+  offDiyCatalog = undefined;
 });
 const pileCards = computed(() => props.listZone?.location === 128
   ? nativeOverlayCards(props.state, props.listZone, cardCatalog.value) : (props.state?.cards ?? [])

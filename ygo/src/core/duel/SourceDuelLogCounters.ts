@@ -3,6 +3,8 @@ import { sourceLogBytes, sourceLogCardTimeline, sourceLogGPS, type SourceLogCard
 import { sourceLogPileSwap } from './SourceDuelLogPileSwap';
 import type { SourceLogAddress, SourceLogCard, SourceLogCatalog } from './SourceDuelLogTypes';
 import strings from '../../../assets/data/card-hint-strings.json' with { type: 'json' };
+import { prereleaseCounterName } from '../cards/PrereleaseCards';
+import { diyCounterName } from '../diy/DiyCardStore';
 
 export interface SourceLogCounterEntry {
   kind: 'counter'; index: number; opcode: 101 | 102; turn: number; phase: number; text: string;
@@ -95,7 +97,7 @@ export function nativeDuelCounterLog(state: NativeState | null, viewer = 0,
     }
     const type = v.getUint16(1, true), count = v.getInt16(6, true), delta = v.getUint16(6, true);
     const record = counters.get(card.id) ?? new Map<number, number>(), before = record.get(type) ?? 0;
-    const after = (before + (opcode === 101 ? count : -count)) | 0, name = names[type] ?? '';
+    const after = (before + (opcode === 101 ? count : -count)) | 0, name = names[type] ?? prereleaseCounterName(type) ?? diyCounterName(type) ?? '';
     const context = timeline.contextAt(index);
     const text = `${card.name || '未知卡片'} · ${name || '指示物'} ${before} → ${after}`;
     entries.push({ kind: 'counter', index, opcode, turn: context.turn, phase: context.phase,

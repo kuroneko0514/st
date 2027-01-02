@@ -8,6 +8,7 @@ on:
     paths:
       - 'ygo/src/core/duel/strategy/**'
       - 'ygo/src/core/duel/browser/**'
+      - 'ygo/src/core/diy/**'
       - 'ygo/assets/prerelease/**'
       - 'ygo/assets/strategies/**'
       - 'ygo/experiments/**'

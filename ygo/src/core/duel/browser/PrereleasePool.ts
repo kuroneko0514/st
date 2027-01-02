@@ -1,6 +1,7 @@
 import pack from '../../../../assets/prerelease/cards.json' with { type: 'json' };
 import effects from '../../../../assets/prerelease/scripts.json' with { type: 'json' };
 import baseRules from '../../../../assets/prerelease/base-rule-codes.json' with { type: 'json' };
+import stringsPack from '../../../../assets/prerelease/strings.json' with { type: 'json' };
 
 const encoder = new TextEncoder();
 const digest = async (bytes: Uint8Array<ArrayBuffer>) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
@@ -29,7 +30,11 @@ export async function withPrereleasePool(assets: any) {
   const records: Uint8Array[] = [baseCards], scripts: Uint8Array[] = [assets.data.scripts];
   const scriptIndex = { ...assets.data.manifest.scripts };
   const indices = new Map<number, number>(assets.data.indices);
-  const texts = { ...assets.texts, cards: { ...assets.texts.cards } };
+  const texts = {
+    ...assets.texts,
+    system: { ...(assets.texts?.system ?? {}), ...(stringsPack?.system ?? {}) },
+    cards: { ...assets.texts.cards },
+  };
   // Preserve the original JSON tokens: parsing/stringifying the base rows in
   // JavaScript would round 64-bit setcodes before .NET reads them.
   const botRows: string[] = [];

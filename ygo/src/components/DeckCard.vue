@@ -2,6 +2,22 @@
   <span class="deck-card-surface" :data-card-code="code" :data-finish="finish">
   <svg ref="svg" class="deck-card-image" viewBox="0 0 724 1054" role="img" :aria-label="card?.name ?? `未知卡片 ${code}`">
     <template v-if="card">
+      <template v-if="fullDiyArt && !failed">
+        <image
+          ref="art"
+          :key="artURL"
+          :href="resolvedArtHref"
+          :data-resource-url="artURL"
+          x="0"
+          y="0"
+          width="724"
+          height="1054"
+          preserveAspectRatio="xMidYMid slice"
+          @load="artLoad"
+          @error="artError"
+        />
+      </template>
+      <template v-else>
       <defs v-if="overframe">
         <clipPath :id="clipId">
           <rect :x="descBox.x" :y="descBox.y" :width="descBox.w" :height="descBox.h" />
@@ -110,6 +126,7 @@
       <text x="38" y="1030" :fill="lightName && !(card.type & 0x1000000) ? '#fff' : '#222'" font-size="19">
         {{ String(card.id).padStart(8, '0') }}
       </text>
+      </template>
     </template>
     <template v-else>
       <image v-bind="imageResource(`${base}/../cards/UnknownCard.png`)" width="724" height="1054" />
@@ -123,8 +140,9 @@
 <script setup lang="ts">
 import { resourceImageURL } from '../core/resources/ResourceMedia';
 import { prereleaseArtURL } from '../core/cards/PrereleaseCards';
+import { diyArtAsset, subscribeDiyPool } from '../core/diy/DiyCardStore';
 
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import type { CardFinish } from '../core/deck/SourceCardFinish';
 import type { DeckFinishRenderer } from '../core/deck/DeckFinishRenderer';
 import artOverrides from '../../assets/deck-editor/art2.json';
@@ -172,10 +190,18 @@ const props = withDefaults(defineProps<{ card?: Card; code: number; base: string
 const clipId = `deck-card-of-${++nextClipId}`;
 const svg = ref<SVGSVGElement>(), finishCanvas = ref<HTMLCanvasElement>(), finishError = ref(false);
 const art = ref<SVGImageElement>(), failed = ref(false);
+const diyRev = ref(0);
+const offDiy = subscribeDiyPool(() => { diyRev.value++; });
+onBeforeUnmount(() => { offDiy(); });
+const diyArt = computed(() => {
+  void diyRev.value;
+  return props.card ? diyArtAsset(props.card.id) : undefined;
+});
+const fullDiyArt = computed(() => diyArt.value?.mode === 'full');
 const artURL = computed(() => {
   const { card, base } = props;
   if (!card) return '';
-  return prereleaseArtURL(card.id) ?? (alternateArt[String(card.id)] ? `${base}/art2/${alternateArt[String(card.id)]}` : `${base}/art/${card.id}.webp`);
+  return diyArt.value?.url ?? prereleaseArtURL(card.id) ?? (alternateArt[String(card.id)] ? `${base}/art2/${alternateArt[String(card.id)]}` : `${base}/art/${card.id}.webp`);
 });
 const resolvedArtHref = computed(() => (artURL.value ? resourceImageURL(artURL.value) : undefined));
 const artShape = ref<CardArtShape>(artShapeCache.get(artURL.value) ?? 'square');

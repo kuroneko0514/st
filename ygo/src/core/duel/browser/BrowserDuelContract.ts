@@ -1,5 +1,6 @@
 import type { NativeAnswer, NativePrompt, NativeState } from '../NativeDuelClient';
 import type { ResourceReceipt } from '../../resources/ResourceManifest';
+import type { DiyWorkerPool } from '../../diy/DiyPool';
 
 export const BROWSER_DUEL_PROTOCOL = 'mdpro3-worker-1' as const;
 /** Opaque ownership key supplied by the UI host. No Tavern API is assumed. */
@@ -24,6 +25,8 @@ export interface BrowserDuelStart {
   heroReference?: boolean;
   /** Optional registered reference ID for reproducible NPC/scenario openings. */
   heroReferenceProgram?: string;
+  /** Optional player-imported DIY (.ypk/.cdb) cards and Lua scripts overlaid in the worker. */
+  diyPool?: DiyWorkerPool;
   resources?: ResourceReceipt;
 }
 export interface BrowserDuelMethods {

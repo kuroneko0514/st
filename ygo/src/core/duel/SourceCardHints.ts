@@ -2,6 +2,8 @@ import strings from '../../../assets/data/duel-strings.json' with { type: 'json'
 import hintStrings from '../../../assets/data/card-hint-strings.json' with { type: 'json' };
 import { addressKey, type NativeCard, type NativeState } from './NativeDuelClient';
 import { sourceDescription } from './SourcePromptText';
+import { prereleaseCounterName } from '../cards/PrereleaseCards';
+import { diyCounterName } from '../diy/DiyCardStore';
 import { sourceDuelOrderedState } from './SourceDuelOrderedEvents';
 import { sourceLogCardTimeline } from './SourceDuelLogCards';
 
@@ -166,7 +168,7 @@ export function nativeCardRecords(state: NativeState | null, catalog: Catalog, v
       if (full < 0) throw Error('Invalid native counter removal');
       if (full > 0) record.counters.set(type, full);
       else record.counters.delete(type);
-      const name = (hintStrings.counters as { [id: string]: string })[type] ?? '';
+      const name = (hintStrings.counters as { [id: string]: string })[type] ?? prereleaseCounterName(type) ?? diyCounterName(type) ?? '';
       for (let i = 0; i < count; i++) (op === 101 ? add : remove)(record.tails, name);
       records.set(key, record);
     } else if (op === 160) {

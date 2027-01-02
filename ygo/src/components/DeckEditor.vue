@@ -24,6 +24,9 @@
             </select></label
           >
           <button @click="openDialog('protector')">卡套</button>
+          <button @click="openDialog('diy')">
+            DIY 卡包<span v-if="store.diyCardIds.size"> ({{ store.diyCardIds.size }})</span>
+          </button>
           <button @click="sortDeck">排序</button>
           <button class="save-button" :disabled="!store.ready || saving" @click="save">
             保存<span v-if="store.dirty"> *</span>
@@ -119,6 +122,9 @@
         <div v-if="menu" class="deck-menu">
           <button @click="openDialog('library')">卡组列表</button>
           <button @click="openDialog('protector')">卡组卡套</button>
+          <button @click="openDialog('diy')">
+            DIY 卡包<span v-if="store.diyCardIds.size"> ({{ store.diyCardIds.size }})</span>
+          </button>
           <button @click="sortDeck">排序</button><button @click="shuffle">打乱主卡组</button
           ><button @click="store.undo()" :disabled="!store.past.length">撤销</button
           ><button @click="store.redo()" :disabled="!store.future.length">重做</button>
@@ -289,8 +295,14 @@
               <option :value="0">全部</option>
               <option :value="1">OCG</option>
               <option :value="2">TCG</option>
+              <option :value="-1">已导入 DIY</option>
+              <option :value="4">DIY / 其他</option>
             </select></label
           >
+        </div>
+        <div v-if="activeDiyPackFilterName" class="diy-filter-banner" role="status">
+          <span>正在筛选 DIY 卡包：{{ activeDiyPackFilterName }}</span>
+          <button type="button" @click="diyPackFilterId = ''">清除</button>
         </div>
         <div v-if="store.loading" class="collection-state" role="status">正在读取卡片数据库…</div>
         <div v-else-if="store.error && !store.ready" class="collection-state" role="alert">
@@ -415,6 +427,7 @@
           >
             新建卡组</button
           ><button @click="openDialog('import')">导入 YDK</button
+          ><button @click="openDialog('diy')">DIY 卡包</button
           ><button v-if="store.selectedKey && store.saved[store.selectedKey]" @click="deleteCurrentDeck">
             删除当前卡组
           </button>
@@ -474,6 +487,53 @@
           <button @click="closeDialog">关闭</button>
         </footer>
       </template>
+      <template v-else-if="dialogKind === 'diy'">
+        <label class="diy-upload-row">
+          导入 DIY 卡包（支持 .ypk / .zip / .cdb，可多选）
+          <input
+            type="file"
+            accept=".ypk,.zip,.cdb"
+            multiple
+            :disabled="store.diyBusy"
+            @change="onDiyFileSelect"
+          />
+        </label>
+        <p class="diy-help">
+          兼容 YGOPro / MDPro3 / KoishiPro / YGOMobile 标准 <code>.ypk</code>（内含 <code>*.cdb</code>、<code>script/c*.lua</code>、<code>pics/</code> 或 <code>art/</code> 与可选 <code>strings.conf</code>）。基础官方卡与核心脚本默认受保护不被覆盖；EDOPro 专属语法（如 <code>GetID()</code>）脚本可能会在开局时提示警告。
+        </p>
+        <p v-if="store.diyBusy" role="status">正在解析并保存 DIY 卡包…</p>
+        <p v-if="store.diyError" class="diy-error" role="alert">{{ store.diyError }}</p>
+        <div v-if="store.diyPacks.length" class="diy-pack-list">
+          <article v-for="pack in store.diyPacks" :key="pack.id" class="diy-pack-item" :class="{ disabled: !pack.enabled }">
+            <div class="diy-pack-head">
+              <label class="diy-pack-toggle">
+                <input
+                  type="checkbox"
+                  :checked="pack.enabled"
+                  :disabled="store.diyBusy"
+                  @change="onToggleDiyPack(pack.id, ($event.target as HTMLInputElement).checked)"
+                />
+                <strong>{{ pack.name }}</strong>
+              </label>
+              <div class="diy-pack-actions">
+                <button type="button" :disabled="!pack.enabled" @click="filterByDiyPack(pack.id)">查看卡片</button>
+                <button type="button" :disabled="store.diyBusy" @click="onDeleteDiyPack(pack.id, pack.name)">删除</button>
+              </div>
+            </div>
+            <p class="diy-pack-meta">
+              {{ pack.cardCount }} 张卡 · {{ pack.scriptCount }} 份脚本 · {{ pack.artCount }} 张卡图<template v-if="pack.setNameCount"> · {{ pack.setNameCount }} 个字段</template>
+            </p>
+            <ul v-if="pack.warnings.length" class="diy-pack-warnings">
+              <li v-for="(warn, idx) in pack.warnings" :key="idx">{{ warn }}</li>
+            </ul>
+          </article>
+        </div>
+        <p v-else class="diy-empty">尚未导入任何 DIY 卡包。导入后卡片将保存在本地浏览器中，可直接在组卡器搜索并在决斗中使用。</p>
+        <footer>
+          <button v-if="store.diyCardIds.size" type="button" @click="showAllDiyCards">筛选全部 DIY 卡 ({{ store.diyCardIds.size }})</button>
+          <button type="button" @click="closeDialog">关闭</button>
+        </footer>
+      </template>
       <template v-else-if="dialogKind === 'zoom' && selectedCard"
         ><div class="zoom-card"><DeckCard :card="selectedCard" :code="selectedCard.id" :base="base" :finish="store.finishFor(selectedCard.id)" /></div
       ></template>
@@ -489,6 +549,7 @@ import { assetURL } from "../core/resources/ResourceConfig";
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
 import DeckCard from './DeckCard.vue';
 import { useDeckEditorStore } from '../core/deck/DeckEditorStore';
+import { isSupersededPrereleaseCard } from '../core/cards/PrereleaseCards';
 import { DeckFinishRenderer } from '../core/deck/DeckFinishRenderer';
 import { finishOptions } from '../core/deck/SourceCardFinish';
 import {
@@ -598,8 +659,12 @@ watch(
 );
 const activeTab = ref('collection'),
   history = ref<number[]>([]),
+  diyPackFilterId = ref(''),
   page = ref(0),
   pageSize = 90;
+const activeDiyPackFilterName = computed(() =>
+  diyPackFilterId.value ? store.diyPacks.find(p => p.id === diyPackFilterId.value && p.enabled)?.name ?? '' : '',
+);
 const tabs = [
   { id: 'collection', label: '卡片列表' },
   { id: 'bookmark', label: '卡片收藏' },
@@ -608,7 +673,15 @@ const tabs = [
 const filtered = computed(() => {
   const subset =
     activeTab.value === 'history' ? history.value : activeTab.value === 'bookmark' ? store.favorites : null;
-  const items = store.cards.filter(c => (!subset || subset.includes(c.id)) && matchesCard(c, filter, store.ban));
+  const packFilterSet =
+    diyPackFilterId.value && activeDiyPackFilterName.value ? store.getDiyPackCardIds(diyPackFilterId.value) : null;
+  const items = store.cards.filter(
+    c =>
+      !isSupersededPrereleaseCard(c.id) &&
+      (!subset || subset.includes(c.id)) &&
+      (!packFilterSet || packFilterSet.has(c.id)) &&
+      matchesCard(c, filter, store.ban, store.diyCardIds),
+  );
   if (activeTab.value === 'history')
     return items.sort((a, b) => history.value.indexOf(a.id) - history.value.indexOf(b.id));
   return items.sort((a, b) => {
@@ -625,7 +698,7 @@ const filtered = computed(() => {
 });
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
 const pageCards = computed(() => filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
-watch([filter, sort, activeTab, () => store.banName], () => {
+watch([filter, sort, activeTab, diyPackFilterId, () => store.banName], () => {
   page.value = 0;
 });
 watch(pageCount, count => {
@@ -800,6 +873,7 @@ function clearDeck() {
 function resetFilter() {
   clearQueryDebounce();
   queryInput.value = '';
+  diyPackFilterId.value = '';
   Object.assign(filter, emptyFilter());
   sort.value = 'type';
 }
@@ -1101,11 +1175,61 @@ const dialogTitles: Record<string, string> = {
   library: '卡组列表',
   protector: '卡组卡套',
   import: '导入卡组',
+  diy: 'DIY 扩展卡包 (.ypk)',
   unsaved: '保存修改',
   clear: '清空卡组',
   validation: '卡组检查',
   zoom: '卡片详情',
 };
+async function onDiyFileSelect(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = input.files ? [...input.files] : [];
+  input.value = '';
+  if (!files.length) return;
+  let totalCards = 0;
+  let importedPacks = 0;
+  let lastPackId = '';
+  for (const file of files) {
+    try {
+      const summary = await store.importDiyFile(file);
+      totalCards += summary.cardCount;
+      importedPacks++;
+      lastPackId = summary.id;
+    } catch (cause) {
+      notify(`导入 ${file.name} 失败：${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+  }
+  if (importedPacks > 0) {
+    notify(`已导入 ${importedPacks} 个 DIY 卡包（共 ${totalCards} 张卡片）`);
+    if (importedPacks === 1 && lastPackId) {
+      diyPackFilterId.value = lastPackId;
+      activeTab.value = 'collection';
+    }
+  }
+}
+async function onToggleDiyPack(packId: string, enabled: boolean) {
+  await store.toggleDiyPack(packId, enabled);
+  if (!enabled && diyPackFilterId.value === packId) diyPackFilterId.value = '';
+  notify(enabled ? '已启用 DIY 卡包' : '已停用 DIY 卡包');
+}
+async function onDeleteDiyPack(packId: string, name: string) {
+  if (await store.deleteDiyPack(packId)) {
+    if (diyPackFilterId.value === packId) diyPackFilterId.value = '';
+    notify(`已删除 DIY 卡包“${name}”`);
+  }
+}
+function filterByDiyPack(packId: string) {
+  resetFilter();
+  activeTab.value = 'collection';
+  diyPackFilterId.value = packId;
+  closeDialog();
+}
+function showAllDiyCards() {
+  resetFilter();
+  activeTab.value = 'collection';
+  filter.pool = -1;
+  closeDialog();
+}
 let pendingAction: (() => void) | undefined;
 async function openDialog(kind: string) {
   if (kind !== 'import') invalidateImportRead();

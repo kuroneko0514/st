@@ -5,6 +5,8 @@ import type { Card } from '../deck/DeckEditorModel';
 import { formatBattleValue } from './SourceBattleValues';
 import { sourceCardFrameColors } from './SourceCardFrameColors';
 import { sourceSetName } from './SourceAnnounceCard';
+import { prereleaseSetNames } from '../cards/PrereleaseCards';
+import { diySetNames } from '../diy/DiyCardStore';
 import setNames from '../../../assets/data/announce-setnames.json' with { type: 'json' };
 import rawLayout from '../../../assets/card-info-detail/layout.json' with { type: 'json' };
 
@@ -92,7 +94,12 @@ export function sourceCardInfoDetail(card: NativeCard, origin?: Card) {
   const renamed = card.renamed ?? !!(origin && card.alias && card.alias !== card.code && card.alias !== origin.alias);
   const alias = renamed ? printed.alias : card.alias ?? origin?.alias ?? 0;
   const setcode = String(printed.setcode ?? '0').trim();
-  const series = /^(?:-?\d+|0x[\da-f]+)$/i.test(setcode) ? sourceSetName({ setcode }, setNames) : '';
+  const extraSetNames = diySetNames();
+  const allSetNames =
+    prereleaseSetNames.length || extraSetNames.length
+      ? [...setNames, ...prereleaseSetNames, ...extraSetNames]
+      : setNames;
+  const series = /^(?:-?\d+|0x[\da-f]+)$/i.test(setcode) ? sourceSetName({ setcode }, allSetNames) : '';
   return { code: card.code, name: ' ' + (card.name || origin?.name || ''), renamed, monster, link, pendulum,
     frameColors: sourceCardFrameColors(card, origin), ...icons,
     levelIcon, level: String(link && markers !== undefined ? (markers & 0x1ef).toString(2).split('1').length - 1 : level), scale: String(scale),

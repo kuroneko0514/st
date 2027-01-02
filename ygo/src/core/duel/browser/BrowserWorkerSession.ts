@@ -611,6 +611,7 @@ export class BrowserWorkerSession extends LiveDuel {
         matchConfidence: this.opponent === 'pilot' ? (this.pilotMatch?.confidence ?? 'none') : null,
         fixedReplayInputs: false,
         prerelease: this.assets.data.manifest.prerelease ?? null,
+        diy: this.assets.data.manifest.diy ?? null,
       },
       operations: this.operations,
       aiTrace: this.aiTrace.map(({ afterMessage, replies, packetSha256, queriesSha256 }) => ({

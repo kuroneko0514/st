@@ -1,5 +1,17 @@
 import { resourceFetch } from '../resources/ResourceLoader';
-import { withPrereleaseCards } from '../cards/PrereleaseCards';
+import { prereleaseLflistText, withPrereleaseCards } from '../cards/PrereleaseCards';
+import {
+  ensureDiyCardsLoaded,
+  getActiveDiyCardIdSet,
+  getDiyPackCardIds,
+  getDiyPacks,
+  importDiyPackageFile,
+  removeDiyPack,
+  setDiyPackEnabled,
+  subscribeDiyPool,
+  withActiveDiyCards,
+  type DiyPackSummary,
+} from '../diy/DiyCardStore';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { z } from 'zod';
@@ -62,6 +74,11 @@ function revisionOf(root: Library, key: string): string | undefined {
 
 export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
   const cards = shallowRef<Card[]>([]),
+    baseCards = shallowRef<Card[]>([]),
+    diyPacks = ref<DiyPackSummary[]>([]),
+    diyCardIds = shallowRef<ReadonlySet<number>>(new Set()),
+    diyBusy = ref(false),
+    diyError = ref(''),
     banlists = shallowRef<Banlist[]>([noBanlist]);
   const samples = shallowRef<Array<{ name: string; ydk: string }>>([]);
   const draft = ref<{ deck: Deck; past: Deck[]; future: Deck[] }>({ deck: emptyDeck(), past: [], future: [] });
@@ -162,6 +179,58 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
       throw cause;
     }
   }
+  function syncDiyCatalog() {
+    diyPacks.value = getDiyPacks();
+    const baseIds = new Set(baseCards.value.map(c => c.id));
+    diyCardIds.value = new Set([...getActiveDiyCardIdSet()].filter(id => !baseIds.has(id)));
+    if (baseCards.value.length || ready.value) {
+      cards.value = withActiveDiyCards(baseCards.value);
+    }
+  }
+  subscribeDiyPool(syncDiyCatalog);
+  async function importDiyFile(file: File): Promise<DiyPackSummary> {
+    diyBusy.value = true;
+    diyError.value = '';
+    try {
+      const summary = await importDiyPackageFile(file);
+      syncDiyCatalog();
+      return summary;
+    } catch (cause) {
+      const msg = cause instanceof Error ? cause.message : String(cause);
+      diyError.value = msg;
+      throw cause;
+    } finally {
+      diyBusy.value = false;
+    }
+  }
+  async function toggleDiyPack(packId: string, enabled: boolean): Promise<boolean> {
+    diyBusy.value = true;
+    diyError.value = '';
+    try {
+      const ok = await setDiyPackEnabled(packId, enabled);
+      syncDiyCatalog();
+      return ok;
+    } catch (cause) {
+      diyError.value = cause instanceof Error ? cause.message : String(cause);
+      return false;
+    } finally {
+      diyBusy.value = false;
+    }
+  }
+  async function deleteDiyPack(packId: string): Promise<boolean> {
+    diyBusy.value = true;
+    diyError.value = '';
+    try {
+      const ok = await removeDiyPack(packId);
+      syncDiyCatalog();
+      return ok;
+    } catch (cause) {
+      diyError.value = cause instanceof Error ? cause.message : String(cause);
+      return false;
+    } finally {
+      diyBusy.value = false;
+    }
+  }
   const dirty = computed(() => JSON.stringify(deck.value) !== baseline.value);
   let pending: Promise<void> | undefined;
   async function initialize(base: string) {
@@ -178,16 +247,30 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
           finishError.value = '卡面设置无法读取，原记录已保留。';
           console.warn('[DeckEditor] Could not restore card finishes', cause);
         }
-        const responses = await Promise.all(
-          ['cards.json', 'samples.json', '../data/lflist.conf'].map(async name => {
-            const response = await resourceFetch(`${base}/${name}`);
-            if (!response.ok) throw Error(`无法读取卡片资源 (${response.status})`);
-            return name.endsWith('.json') ? response.json() : response.text();
-          }),
-        );
-        cards.value = withPrereleaseCards(responses[0]);
+        const [responses] = await Promise.all([
+          Promise.all(
+            ['cards.json', 'samples.json', '../data/lflist.conf'].map(async name => {
+              const response = await resourceFetch(`${base}/${name}`);
+              if (!response.ok) throw Error(`无法读取卡片资源 (${response.status})`);
+              return name.endsWith('.json') ? response.json() : response.text();
+            }),
+          ),
+          ensureDiyCardsLoaded().catch(() => undefined),
+        ]);
+        baseCards.value = withPrereleaseCards(responses[0]);
+        diyPacks.value = getDiyPacks();
+        const baseIds = new Set(baseCards.value.map(c => c.id));
+        diyCardIds.value = new Set([...getActiveDiyCardIdSet()].filter(id => !baseIds.has(id)));
+        cards.value = withActiveDiyCards(baseCards.value);
         samples.value = responses[1];
-        banlists.value = parseBanlists(responses[2], db.value);
+        const mergedLflist = prereleaseLflistText ? `${prereleaseLflistText}\n${responses[2]}` : responses[2];
+        const parsedBans = parseBanlists(mergedLflist, db.value);
+        const seenBanNames = new Set<string>();
+        banlists.value = parsedBans.filter(b => {
+          if (seenBanNames.has(b.name)) return false;
+          seenBanNames.add(b.name);
+          return true;
+        });
         // Read after resource IO so migration cannot overwrite a newer favorites list.
         let hasStandaloneFavorites = false;
         try {
@@ -439,5 +522,13 @@ export const useDeckEditorStore = defineStore('mdpro3-deck-editor', () => {
     finishFor,
     changeFinish,
     finishError,
+    diyPacks,
+    diyCardIds,
+    diyBusy,
+    diyError,
+    importDiyFile,
+    toggleDiyPack,
+    deleteDiyPack,
+    getDiyPackCardIds,
   };
 });

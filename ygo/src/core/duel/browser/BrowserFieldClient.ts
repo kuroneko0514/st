@@ -14,6 +14,7 @@ import {
   getActivePilotPresets,
   markHotWorkerFailed,
 } from '../HotUpdateManager';
+import { buildActiveDiyWorkerPool, ensureDiyCardsLoaded } from '../../diy/DiyCardStore';
 
 /** Adapts static deck resources, the 85-archetype TS Pilot preset catalog, and the worker port to the field UI. */
 export class BrowserFieldClient implements FieldDuelClient {
@@ -49,6 +50,7 @@ export class BrowserFieldClient implements FieldDuelClient {
       this.multiStrategy && typeof window !== 'undefined'
         ? ensureHotUpdatesReady().catch(() => undefined)
         : Promise.resolve(undefined),
+      ensureDiyCardsLoaded().catch(() => undefined),
     ]);
     signal.throwIfAborted();
     this.decks = new Map((samples as Array<{ name: string; ydk: string }>).map(s => [s.name + '.ydk', s.ydk]));
@@ -118,6 +120,8 @@ export class BrowserFieldClient implements FieldDuelClient {
         throw Error('旧版远端 Worker 仅支持自动匹配或青眼策略');
       }
     }
+    await ensureDiyCardsLoaded().catch(() => undefined);
+    const diyPool = buildActiveDiyWorkerPool();
     const startPayload = {
       decks: [decks[0], decks[1]] as [string, string],
       opponent: normalizedOpponent as 'manual' | 'pilot',
@@ -125,6 +129,7 @@ export class BrowserFieldClient implements FieldDuelClient {
       firstPlayer: extra?.firstPlayer,
       opponentName: extra?.opponentName,
       ...(extra?.blindBox ? { blindBox: true } : {}),
+      ...(diyPool ? { diyPool } : {}),
       seed,
       noShuffle,
       resources: resourceReceipt(),
@@ -140,10 +145,14 @@ export class BrowserFieldClient implements FieldDuelClient {
         state = await this.worker.start(startPayload, () => createHotBrowserWorker(hotSpec));
       } catch (error) {
         if (run !== this.run) throw new DOMException('决斗已结束或被替换', 'AbortError');
-        if (!hotWorkerIncompatible(error)) throw error;
+        const cardsUnsupportedByOldHotWorker =
+          /原版数据库缺少卡片|Card missing from pinned CDB/i.test(String(error));
+        if (!hotWorkerIncompatible(error) && !cardsUnsupportedByOldHotWorker) throw error;
         console.warn('[MDPro3-ST] Hot-updated duel worker failed; falling back to built-in worker', hotSpec.version, error);
-        markHotWorkerFailed(hotSpec.version, hotSpec.baseUrls);
-        if (frozen && this.snapshot === frozen) this.incompatibleWorker = hotSpec;
+        if (!cardsUnsupportedByOldHotWorker) {
+          markHotWorkerFailed(hotSpec.version, hotSpec.baseUrls);
+          if (frozen && this.snapshot === frozen) this.incompatibleWorker = hotSpec;
+        }
         try {
           state = await this.worker.start(startPayload);
         } catch (fallbackError) {

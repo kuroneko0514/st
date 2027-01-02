@@ -102,9 +102,16 @@ config.output = { path: path.join(output, 'game'), filename: 'game.[contenthash:
   chunkFilename: '[name].[contenthash:16].js', clean: false, publicPath: 'auto' };
 config.optimization = { minimize: true, minimizer: [new TerserPlugin({ parallel: false, extractComments: true })] };
 // Avoid duplicating Three.js KTX2Loader's default new URL('../libs/basis/...') assets; we emit explicit game/basis/.
+// Emit prerelease/new-card artworks as separate lazy-loaded static files under game/prerelease-art/ instead of inlining into game.*.js.
 config.module = config.module || {};
 config.module.rules = [
   ...(config.module.rules || []),
+  {
+    test: /\.webp$/,
+    include: path.join(root, 'assets/prerelease/art'),
+    type: 'asset/resource',
+    generator: { filename: 'prerelease-art/[name].[contenthash:12][ext]' },
+  },
   { test: /KTX2Loader\.js$/, parser: { url: false } },
 ];
 config.plugins = config.plugins.filter(plugin => !(plugin instanceof HtmlWebpackPlugin));

@@ -171,6 +171,18 @@
         <button type="button" :disabled="busy" @click="emit('deck')">打开卡组编辑器</button>
         <button type="button" :disabled="busy" @click="useEditorDeck(0)">使用编辑器当前卡组作我方</button>
         <button type="button" :disabled="busy" @click="useEditorDeck(1)">使用编辑器当前卡组作对手</button>
+        <fieldset class="setup-diy" :disabled="busy || diyImporting">
+          <legend>DIY 扩展卡包 (.ypk)</legend>
+          <p class="pilot-match-hint">
+            <template v-if="diyEnabledCount">已启用 {{ diyEnabledCount }} 个卡包（共 {{ diyActiveCardCount }} 张 DIY 卡片）</template>
+            <template v-else>尚未启用 DIY 卡包（支持 YGOPro / MDPro3 标准 .ypk / .zip / .cdb）</template>
+          </p>
+          <label class="setup-diy-upload">
+            快捷导入 .ypk
+            <input type="file" accept=".ypk,.zip,.cdb" multiple :disabled="busy || diyImporting" @change="importDiyInSetup" />
+          </label>
+          <p v-if="diyNotice" class="pilot-match-hint" role="status">{{ diyNotice }}</p>
+        </fieldset>
         <fieldset class="setup-appearance" :disabled="busy">
           <legend>场地与外观</legend>
           <slot name="grave-kits" />
@@ -609,6 +621,13 @@ import {
 import { nativeDeckKnowledge } from '../core/duel/NativeDeckKnowledge';
 import { buildLiveCardIndex, projectDisplayCard } from '../core/duel/SourceCardReference';
 import { createFieldDuelClient } from '../core/duel/FieldDuelClient';
+import {
+  ensureDiyCardsLoaded,
+  getActiveDiyCardCount,
+  getDiyPacks,
+  importDiyPackageFile,
+  subscribeDiyPool,
+} from '../core/diy/DiyCardStore';
 import { useDeckEditorStore } from '../core/deck/DeckEditorStore';
 import { emptyDeck, parseYdk, writeYdk } from '../core/deck/DeckEditorModel';
 import {
@@ -2003,7 +2022,42 @@ watch([pendingAutoStart, connected, decksReady, () => props.appearanceBusy, busy
   pendingAutoStart.value = undefined;
   void start(token);
 });
+const diyEnabledCount = ref(0);
+const diyActiveCardCount = ref(0);
+const diyImporting = ref(false);
+const diyNotice = ref('');
+function syncDiySummary() {
+  diyEnabledCount.value = getDiyPacks().filter(p => p.enabled).length;
+  diyActiveCardCount.value = getActiveDiyCardCount();
+}
+const offDiySummary = subscribeDiyPool(syncDiySummary);
+async function importDiyInSetup(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = input.files ? [...input.files] : [];
+  input.value = '';
+  if (!files.length) return;
+  diyImporting.value = true;
+  diyNotice.value = '';
+  let count = 0;
+  let cards = 0;
+  const warnings: string[] = [];
+  try {
+    for (const file of files) {
+      const summary = await importDiyPackageFile(file);
+      count++;
+      cards += summary.cardCount;
+      warnings.push(...summary.warnings);
+    }
+    syncDiySummary();
+    diyNotice.value = `已导入 ${count} 个 DIY 卡包（${cards} 张卡）${warnings.length ? ` · 提示：${warnings[0]}` : ''}`;
+  } catch (cause) {
+    diyNotice.value = `导入失败：${cause instanceof Error ? cause.message : String(cause)}`;
+  } finally {
+    diyImporting.value = false;
+  }
+}
 onMounted(() => {
+  void ensureDiyCardsLoaded().then(syncDiySummary).catch(() => undefined);
   try {
     const saved = localStorage.getItem('ygo.chainTiming');
     if (chainTimings.includes(saved as ChainTiming)) timing.value = saved as ChainTiming;
@@ -2018,6 +2072,7 @@ onBeforeUnmount(() => {
   disposed = true;
   invalidateLaunch();
   postDuelActive(false);
+  offDiySummary();
   offResProgress();
   selectionLifecycle.clear();
   flushDuelSetupSave();
@@ -2030,6 +2085,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .setup-appearance { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 12px; border: 1px solid #6e8394; }
+.setup-diy { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 12px; border: 1px solid #6e8394; }
+.setup-diy-upload { display: grid; gap: 6px; font-size: 13px; color: #dbeeff; }
 .setup-directive { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid #6e8394; }
 .pilot-match-hint { margin: 0; font-size: 13px; color: #cde4ff; line-height: 1.45; }
 .setup-display { display: flex; flex-wrap: wrap; gap: 12px 20px; }

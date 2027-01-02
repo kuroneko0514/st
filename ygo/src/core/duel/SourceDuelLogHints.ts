@@ -3,6 +3,8 @@ import { sourceLogBytes, sourceLogCardTimeline, sourceLogGPS } from './SourceDue
 import type { SourceLogAddress, SourceLogCard, SourceLogCatalog } from './SourceDuelLogTypes';
 import strings from '../../../assets/data/duel-strings.json' with { type: 'json' };
 import hintStrings from '../../../assets/data/card-hint-strings.json' with { type: 'json' };
+import { prereleaseDescription } from '../cards/PrereleaseCards';
+import { diyDescription } from '../diy/DiyCardStore';
 
 export interface SourceLogHintEntry {
   kind: 'hint'; index: number; opcode: 2; turn: number; phase: number; text: string;
@@ -10,7 +12,7 @@ export interface SourceLogHintEntry {
   prefab: 'DuelLogText' | 'DuelLogText2' | 'DuelLogTextWithCard' | 'DuelLogTextWithCard2';
 }
 const system = strings.system as Record<string, string>, descriptions = strings.descriptions as Record<string, string>;
-const get = (id: number) => system[id] ?? '';
+const get = (id: number) => system[id] ?? prereleaseDescription(id) ?? diyDescription(id) ?? '';
 const defaultGPS = (): SourceLogAddress => ({ controller: 0, location: 0, sequence: 0, position: 0 });
 function print(code: number, catalog: SourceLogCatalog): { name: string; type?: number; pictureCode: number } {
   if (code > 0) for (let i = 0; i < 10; i++) {
@@ -24,8 +26,8 @@ function description(data: number, catalog: SourceLogCatalog) {
   const code = data >> 4, at = data & 15;
   // CardsManager.Get resolves alternate IDs before StringHelper reads Str[index].
   for (let i = 0; i < 10; i++) if (catalog.has(code - i))
-    return descriptions[(code - i) * 16 + at] || '???';
-  return descriptions[data] || '???';
+    return descriptions[(code - i) * 16 + at] || prereleaseDescription((code - i) * 16 + at) || diyDescription((code - i) * 16 + at) || '???';
+  return descriptions[data] || prereleaseDescription(data) || diyDescription(data) || '???';
 }
 function race(value: number) {
   const mask = BigInt(Math.abs(value)), parts: string[] = [];

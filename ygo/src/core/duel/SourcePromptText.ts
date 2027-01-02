@@ -1,8 +1,11 @@
 import strings from '../../../assets/data/duel-strings.json' with { type: 'json' };
+import { prereleaseDescription } from '../cards/PrereleaseCards';
+import { diyDescription } from '../diy/DiyCardStore';
 import type { NativeState, NativePrompt, NativeAnswer } from './NativeDuelClient';
 const system = strings.system as Record<string, string>,
   descriptions = strings.descriptions as Record<string, string>;
-export const sourceDescription = (id: number) => (id < 10000 ? system[id] : descriptions[id]) || '???';
+export const sourceDescription = (id: number) =>
+  (id < 10000 ? system[id] : descriptions[id]) || prereleaseDescription(id) || diyDescription(id) || '???';
 const valid = (text?: string) => !!text && text !== '???' && !/^原版(?:效果|提示)\s*#/.test(text);
 const rawBytes = (raw: string) => Uint8Array.from(raw.match(/../g) ?? [], x => parseInt(x, 16));
 const word = (b: Uint8Array, at: number) =>
