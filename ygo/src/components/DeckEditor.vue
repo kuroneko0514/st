@@ -514,10 +514,11 @@
                   @change="onToggleDiyPack(pack.id, ($event.target as HTMLInputElement).checked)"
                 />
                 <strong>{{ pack.name }}</strong>
+                <span v-if="pack.builtin" class="diy-builtin-tag">内置</span>
               </label>
               <div class="diy-pack-actions">
                 <button type="button" :disabled="!pack.enabled" @click="filterByDiyPack(pack.id)">查看卡片</button>
-                <button type="button" :disabled="store.diyBusy" @click="onDeleteDiyPack(pack.id, pack.name)">删除</button>
+                <button v-if="!pack.builtin" type="button" :disabled="store.diyBusy" @click="onDeleteDiyPack(pack.id, pack.name)">删除</button>
               </div>
             </div>
             <p class="diy-pack-meta">

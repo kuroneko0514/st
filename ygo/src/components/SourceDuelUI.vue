@@ -204,9 +204,6 @@
         {{ notice || hint }}
       </div>
     </template>
-    <p v-if="error || assetError" class="source-error" role="alert">
-      {{ error || assetError }} <button @click="emit('refresh')">重试同步</button>
-    </p>
 
     <aside v-if="preview && canPreview && !showSetup" class="source-detail source-window" aria-label="卡片详情">
       <SourceUISprite
@@ -738,6 +735,11 @@
     </template>
     <SourceCardInfoDetail v-if="fullInfo && canPreview && canInspect(fullInfo)" :card="fullInfo" :origin="cardCatalog.get(fullInfo.code)" :unit="unit"
       @close="fullInfo = null" />
+    <div v-if="error || assetError" class="source-error" role="alert">
+      <span class="source-error-text">{{ error || assetError }}</span>
+      <button type="button" @click="emit('refresh')">重试同步</button>
+      <button type="button" class="source-error-close" aria-label="关闭错误提示" @click="assetError = ''; emit('dismiss-error')">×</button>
+    </div>
   </section>
 </template>
 
@@ -889,6 +891,7 @@ const emit = defineEmits<{
   focus: [card: NativeCard];
   counter: [index: number, value: number];
   refresh: [];
+  'dismiss-error': [];
   settings: [];
   debug: [];
   'close-list': [];
@@ -2474,12 +2477,30 @@ header button {
 }
 .source-error {
   position: absolute;
-  top: 15%;
-  left: 25%;
-  max-width: 60%;
-  background: #541b1bed;
-  padding: 12px;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: min(820px, calc(100% - 24px));
+  margin: 0;
+  background: #541b1bf5;
+  border: 1px solid #f08a8a;
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
   pointer-events: auto;
+}
+.source-error-text {
+  flex: 1 1 auto;
+}
+.source-error-close {
+  padding: 4px 10px;
+  line-height: 1;
 }
 .source-result {
   text-align: center;

@@ -14,12 +14,14 @@ import {
   type ParsedDiyPack,
 } from './YpkParser';
 import type { DiyWorkerCard, DiyWorkerPool } from './DiyPool';
+import { builtinDiyArtUrl, getBuiltinDiyPacks } from './BuiltinDiyPacks';
 
 export interface DiyPackRecord {
   readonly id: string;
   readonly name: string;
   readonly fileName: string;
   readonly sha256: string;
+  readonly builtin?: boolean;
   readonly enabled: boolean;
   readonly importedAt: number;
   readonly cards: readonly CdbCardRow[];
@@ -36,6 +38,7 @@ export interface DiyPackSummary {
   readonly name: string;
   readonly fileName: string;
   readonly sha256: string;
+  readonly builtin?: boolean;
   readonly enabled: boolean;
   readonly importedAt: number;
   readonly cardCount: number;
@@ -66,6 +69,7 @@ const STORE_ART = 'art';
 const SYNC_CHANNEL = 'mdpro3-st-diy-sync-v1';
 
 // In-memory state (works identically when IndexedDB is unavailable, e.g. in tests or restricted sandboxes)
+let includeBuiltinPacks = true;
 let loaded = false;
 let loadPromise: Promise<void> | undefined;
 let packs = new Map<string, DiyPackRecord>();
@@ -278,6 +282,14 @@ function rebuildActiveSnapshot() {
           url: createArtUrl(artEntry.bytes, artEntry.mime),
           mode: artEntry.mode,
         });
+      } else if (pack.builtin) {
+        const builtinUrl = builtinDiyArtUrl(row.id);
+        if (builtinUrl) {
+          artMap.set(row.id, {
+            url: builtinUrl,
+            mode: pack.artMeta[row.id]?.mode ?? 'art',
+          });
+        }
       }
     }
     for (const [path, source] of Object.entries(pack.scripts)) {
@@ -303,10 +315,22 @@ function rebuildActiveSnapshot() {
   activePoolVersion = ordered.map(p => `${p.id}:${p.sha256.slice(0, 12)}`).join('|');
 }
 
+function ensureBuiltinPacksMerged() {
+  if (!includeBuiltinPacks) return;
+  for (const builtinPack of getBuiltinDiyPacks()) {
+    const existing = packs.get(builtinPack.id);
+    packs.set(builtinPack.id, {
+      ...builtinPack,
+      enabled: existing ? existing.enabled : builtinPack.enabled,
+    });
+  }
+}
+
 async function reloadDiyCardsFromStorage(): Promise<void> {
   const db = await openDb();
   if (!db) {
     loaded = true;
+    ensureBuiltinPacksMerged();
     rebuildActiveSnapshot();
     emitChange(false);
     return;
@@ -329,11 +353,15 @@ async function reloadDiyCardsFromStorage(): Promise<void> {
       ]),
     );
     loaded = true;
+    ensureBuiltinPacksMerged();
     rebuildActiveSnapshot();
     emitChange(false);
   } catch (error) {
     console.warn('[DiyCardStore] Failed to hydrate DIY packs from IndexedDB', error);
     loaded = true;
+    ensureBuiltinPacksMerged();
+    rebuildActiveSnapshot();
+    emitChange(false);
   } finally {
     db.close();
   }
@@ -365,6 +393,7 @@ export function getDiyPacks(): DiyPackSummary[] {
       name: p.name,
       fileName: p.fileName,
       sha256: p.sha256,
+      builtin: p.builtin === true,
       enabled: p.enabled,
       importedAt: p.importedAt,
       cardCount: p.cards.length,
@@ -535,7 +564,8 @@ export async function setDiyPackEnabled(packId: string, enabled: boolean): Promi
 
 export async function removeDiyPack(packId: string): Promise<boolean> {
   await ensureDiyCardsLoaded();
-  if (!packs.has(packId)) return false;
+  const existing = packs.get(packId);
+  if (!existing || existing.builtin) return false;
   const db = await openDb();
   if (db) {
     try {
@@ -573,17 +603,19 @@ export async function clearAllDiyPacks(): Promise<void> {
   }
   packs.clear();
   memoryArt.clear();
+  ensureBuiltinPacksMerged();
   rebuildActiveSnapshot();
   emitChange(true);
 }
 
 /** Internal test helper to cleanly reset module state without leaving stale ObjectURLs. */
-export function _resetDiyCardStoreForTests(): void {
+export function _resetDiyCardStoreForTests(options?: { includeBuiltin?: boolean }): void {
   revokeOwnedUrls();
   if (syncChannel) {
     try { syncChannel.close(); } catch { /* ignore */ }
     syncChannel = undefined;
   }
+  includeBuiltinPacks = options?.includeBuiltin === true;
   loaded = false;
   loadPromise = undefined;
   packs.clear();

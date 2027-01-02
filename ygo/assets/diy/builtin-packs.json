@@ -1,0 +1,67 @@
+{
+  "schema": "mdpro3-builtin-diy-packs-1",
+  "packs": [
+    {
+      "id": "builtin-orichalcos-tenshindou",
+      "name": "奥利哈刚天神荡（内置）",
+      "fileName": "奥利哈刚天神荡.ypk",
+      "sha256": "67e296bbacb41ae2ecaecec7455b2b05a2ba3f77d7da861b8c6ea4d06da167da",
+      "builtin": true,
+      "enabled": true,
+      "importedAt": 1,
+      "cards": [
+        {
+          "id": 99900777,
+          "ot": 4,
+          "alias": 0,
+          "setcode": "1911",
+          "type": 65538,
+          "atk": 0,
+          "def": 0,
+          "level": 0,
+          "race": 0,
+          "attribute": 0,
+          "category": 5,
+          "name": "奥利哈刚天神荡",
+          "desc": "①：发动此卡，将对方的手卡·场上·墓地·卡组·额外卡组的所有卡全部破坏并里侧表示除外。\n②：这张卡的发动和效果不会被无效化，也不能对应这张卡的发动把魔法·陷阱·怪兽的效果发动，这张卡不受对方的效果影响。\n※传说的童年神级假卡（ZCG 典藏复刻 DIY）。",
+          "strings": [
+            "发动奥利哈刚天神荡",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        }
+      ],
+      "scripts": {
+        "script/c99900777.lua": "-- 奥利哈刚天神荡 (DIY)\nfunction c99900777.initial_effect(c)\n\t-- Activate: destroy & banish face-down everything the opponent owns across all zones\n\tlocal e1=Effect.CreateEffect(c)\n\te1:SetDescription(aux.Stringid(99900777,0))\n\te1:SetCategory(CATEGORY_DESTROY+CATEGORY_REMOVE)\n\te1:SetType(EFFECT_TYPE_ACTIVATE)\n\te1:SetCode(EVENT_FREE_CHAIN)\n\te1:SetProperty(EFFECT_FLAG_CANNOT_INACTIVATE+EFFECT_FLAG_CANNOT_DISABLE)\n\te1:SetHintTiming(0,TIMINGS_CHECK_MONSTER+TIMING_END_PHASE)\n\te1:SetTarget(c99900777.target)\n\te1:SetOperation(c99900777.activate)\n\tc:RegisterEffect(e1)\n\t-- Unaffected by opponent effects\n\tlocal e2=Effect.CreateEffect(c)\n\te2:SetType(EFFECT_TYPE_SINGLE)\n\te2:SetProperty(EFFECT_FLAG_SINGLE_RANGE)\n\te2:SetRange(LOCATION_SZONE)\n\te2:SetCode(EFFECT_IMMUNE_EFFECT)\n\te2:SetValue(c99900777.efilter)\n\tc:RegisterEffect(e2)\nend\nfunction c99900777.efilter(e,te)\n\treturn te:GetOwnerPlayer()~=e:GetHandlerPlayer()\nend\nfunction c99900777.target(e,tp,eg,ep,ev,re,r,rp,chk)\n\tlocal locs=LOCATION_ONFIELD+LOCATION_HAND+LOCATION_GRAVE+LOCATION_DECK+LOCATION_EXTRA\n\tif chk==0 then return Duel.GetFieldGroupCount(tp,0,locs)>0 end\n\tlocal g=Duel.GetFieldGroup(tp,0,locs)\n\tDuel.SetOperationInfo(0,CATEGORY_DESTROY,g,g:GetCount(),0,0)\n\tDuel.SetOperationInfo(0,CATEGORY_REMOVE,g,g:GetCount(),0,0)\n\tif e:IsHasType(EFFECT_TYPE_ACTIVATE) then\n\t\tDuel.SetChainLimit(aux.FALSE)\n\tend\nend\nfunction c99900777.activate(e,tp,eg,ep,ev,re,r,rp)\n\tlocal g1=Duel.GetFieldGroup(tp,0,LOCATION_ONFIELD+LOCATION_HAND)\n\tif g1:GetCount()>0 then\n\t\tDuel.Destroy(g1,REASON_EFFECT,LOCATION_REMOVED)\n\tend\n\tlocal locs=LOCATION_ONFIELD+LOCATION_HAND+LOCATION_GRAVE+LOCATION_DECK+LOCATION_EXTRA\n\tlocal g2=Duel.GetFieldGroup(tp,0,locs)\n\tif g2:GetCount()>0 then\n\t\tDuel.Remove(g2,POS_FACEDOWN,REASON_EFFECT)\n\tend\nend\n"
+      },
+      "setNames": [
+        {
+          "code": 1911,
+          "name": "奥利哈刚"
+        }
+      ],
+      "counters": {},
+      "systemStrings": {},
+      "artMeta": {
+        "99900777": {
+          "mode": "art",
+          "mime": "image/webp"
+        }
+      },
+      "warnings": []
+    }
+  ]
+}

@@ -1191,6 +1191,14 @@ p {
   gap: 8px;
   cursor: pointer;
 }
+.diy-builtin-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(86, 179, 255, 0.22);
+  border: 1px solid rgba(126, 206, 255, 0.55);
+  color: #bce6ff;
+}
 .diy-pack-actions {
   display: flex;
   gap: 6px;

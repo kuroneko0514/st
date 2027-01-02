@@ -23,6 +23,7 @@ const { parseSqliteCdb } = await import('../src/core/diy/SqliteCdbReader.ts');
 const { parseDiyPackage, probeImageDimensions, inferDiyArtMode } = await import('../src/core/diy/YpkParser.ts');
 const { withDiyPool } = await import('../src/core/diy/DiyPool.ts');
 const {
+  ensureDiyCardsLoaded,
   importDiyPackageBytes,
   setDiyPackEnabled,
   removeDiyPack,
@@ -590,4 +591,102 @@ test('updated OCG 2026-12-31 + superpre 31.1 card pool, 2027.1 banlist, supersed
   );
   assert.ok(store.banlists.some(b => b.name === '2026.7'), 'remote historical banlists preserved');
   assert.ok(store.db.has(101308001) && store.db.has(19832229) && store.db.has(101307062));
+});
+
+test('built-in DIY pack ships 奥利哈刚天神荡 (99900777) enabled by default and executes cleanly in ocgcore.wasm', async () => {
+  _resetDiyCardStoreForTests({ includeBuiltin: true });
+  try {
+    await ensureDiyCardsLoaded();
+    const packs = getDiyPacks();
+    const builtin = packs.find(p => p.id === 'builtin-orichalcos-tenshindou');
+    assert.ok(builtin, 'built-in 奥利哈刚天神荡 pack should auto-hydrate');
+    assert.equal(builtin.builtin, true);
+    assert.equal(builtin.enabled, true);
+    assert.equal(builtin.cardCount, 1);
+    assert.equal(builtin.scriptCount, 1);
+    assert.equal(builtin.artCount, 1);
+
+    const card = getActiveDiyCards().find(c => c.id === 99900777);
+    assert.ok(card, '奥利哈刚天神荡 should be active out of the box');
+    assert.equal(card.name, '奥利哈刚天神荡');
+    assert.equal(diyArtAsset(99900777)?.mode, 'art');
+    assert.match(diyArtAsset(99900777)?.url ?? '', /99900777\.webp/);
+    assert.ok(diySetNames().some(s => s.code === 0x0777 && s.name === '奥利哈刚'));
+    assert.equal(diyDescription(99900777 * 16), '发动奥利哈刚天神荡');
+
+    // Built-in pack cannot be deleted, but can be toggled off and back on
+    assert.equal(await removeDiyPack(builtin.id), false);
+    assert.equal(await setDiyPackEnabled(builtin.id, false), true);
+    assert.equal(getActiveDiyCardIdSet().has(99900777), false);
+    assert.equal(await setDiyPackEnabled(builtin.id, true), true);
+    assert.equal(getActiveDiyCardIdSet().has(99900777), true);
+
+    // Execute script/c99900777.lua inside real ocgcore.wasm
+    const diyPool = buildActiveDiyWorkerPool();
+    assert.ok(diyPool?.cards.some(c => c.id === 99900777));
+    assert.ok(diyPool?.scripts['script/c99900777.lua']);
+
+    const baseAssets = await withPrereleasePool(loadWasmBaseAssets());
+    const assets = await withDiyPool(baseAssets, diyPool);
+    const p0Deck = {
+      main: filler(baseAssets.data.indices, new DataView(baseAssets.data.cards.buffer), [99900777, 99900777, 99900777]),
+      extra: [],
+      side: [],
+    };
+    const p1Deck = {
+      main: filler(baseAssets.data.indices, new DataView(baseAssets.data.cards.buffer), []),
+      extra: [],
+      side: [],
+    };
+    assert.doesNotThrow(() => browserDeck(ydk(p0Deck.main), assets.data));
+
+    const host = await CoreHost.create(assets.data);
+    try {
+      const handle = host.createDuel(777);
+      host.startDuel(handle, [p0Deck, p1Deck], (5 << 16) | 0x10);
+
+      let activated = false;
+      let oppRemovedCount = 0;
+      for (let step = 0; step < 60; step++) {
+        const res = host.process(handle);
+        let prompt = null;
+        for (const msg of splitMessages(res.bytes)) {
+          assert.notEqual(msg.opcode, 1, 'Core must never RETRY on built-in 奥利哈刚天神荡');
+          const raw = Uint8Array.from(msg.raw.match(/../g), h => parseInt(h, 16));
+          const dv = new DataView(raw.buffer);
+          if (msg.opcode === 70 && dv.getUint32(1, true) === 99900777) activated = true;
+          if (msg.opcode === 50 && raw.length >= 11 && raw[9] === 1 && raw[10] === 0x20) oppRemovedCount++;
+          if (msg.prompt) prompt = msg.prompt;
+        }
+        if (activated && oppRemovedCount >= 35) break;
+        if (res.done) break;
+        if (!prompt) continue;
+        if (prompt.opcode === 11 && prompt.player === 0) {
+          const cast = prompt.choices.find(c => c.card?.code === 99900777 && (c.value & 0xffff) === 5);
+          if (cast && !activated) {
+            host.respond(handle, responseBytes(prompt, { value: cast.value }));
+            continue;
+          }
+          const endTurn = prompt.choices.find(c => c.value === 7) ?? prompt.choices[prompt.choices.length - 1];
+          host.respond(handle, responseBytes(prompt, { value: endTurn.value }));
+        } else if (prompt.opcode === 16 && prompt.player === 0 && !activated) {
+          const cast = prompt.choices.find(c => c.card?.code === 99900777);
+          host.respond(handle, responseBytes(prompt, { value: cast ? cast.value : -1 }));
+        } else if (prompt.kind === 'places') {
+          host.respond(handle, responseBytes(prompt, { indices: [0] }));
+        } else {
+          const pass = prompt.choices?.find(c => c.value === -1) ?? prompt.choices?.[0];
+          host.respond(handle, responseBytes(prompt, { value: pass ? pass.value : -1 }));
+        }
+      }
+      assert.equal(activated, true, '奥利哈刚天神荡 must activate from hand');
+      assert.ok(oppRemovedCount >= 35, `opponent cards should be banished face-down (got ${oppRemovedCount})`);
+      assert.deepEqual(host.logs, [], 'Lua execution must produce zero engine errors');
+      host.endDuel(handle);
+    } finally {
+      host.dispose();
+    }
+  } finally {
+    _resetDiyCardStoreForTests();
+  }
 });

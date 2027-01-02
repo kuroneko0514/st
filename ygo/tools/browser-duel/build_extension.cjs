@@ -112,6 +112,12 @@ config.module.rules = [
     type: 'asset/resource',
     generator: { filename: 'prerelease-art/[name].[contenthash:12][ext]' },
   },
+  {
+    test: /\.webp$/,
+    include: path.join(root, 'assets/diy/art'),
+    type: 'asset/resource',
+    generator: { filename: 'diy-art/[name].[contenthash:12][ext]' },
+  },
   { test: /KTX2Loader\.js$/, parser: { url: false } },
 ];
 config.plugins = config.plugins.filter(plugin => !(plugin instanceof HtmlWebpackPlugin));
