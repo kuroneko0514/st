@@ -736,9 +736,11 @@
     <SourceCardInfoDetail v-if="fullInfo && canPreview && canInspect(fullInfo)" :card="fullInfo" :origin="cardCatalog.get(fullInfo.code)" :unit="unit"
       @close="fullInfo = null" />
     <div v-if="error || assetError" class="source-error" role="alert">
-      <span class="source-error-text">{{ error || assetError }}</span>
-      <button type="button" @click="emit('refresh')">重试同步</button>
-      <button type="button" class="source-error-close" aria-label="关闭错误提示" @click="assetError = ''; emit('dismiss-error')">×</button>
+      <div class="source-error-text">{{ error || assetError }}</div>
+      <div class="source-error-actions">
+        <button type="button" @click="emit('refresh')">重试同步</button>
+        <button type="button" class="source-error-close" aria-label="关闭错误提示" @click="assetError = ''; emit('dismiss-error')">×</button>
+      </div>
     </div>
   </section>
 </template>
@@ -2482,10 +2484,11 @@ header button {
   transform: translateX(-50%);
   z-index: 9999;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
+  width: min(820px, calc(100% - 24px));
   max-width: min(820px, calc(100% - 24px));
+  max-height: min(45vh, 320px);
   margin: 0;
   background: #541b1bf5;
   border: 1px solid #f08a8a;
@@ -2497,6 +2500,17 @@ header button {
 }
 .source-error-text {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.source-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
 }
 .source-error-close {
   padding: 4px 10px;

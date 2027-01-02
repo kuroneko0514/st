@@ -106,7 +106,11 @@ export class LiveDuel {
       const snapshot=costHint?null:this.querySnapshot();
       this.operations.push({kind:'process',status:actual.status,raw:hex(actual.bytes),...(hex(native.bytes)!==hex(actual.bytes)?{coreRaw:hex(native.bytes)}:{}),stateSha256:snapshot===null?null:await sha256(new TextEncoder().encode(JSON.stringify(snapshot)))});
       if(actual.bytes.length){const chunk={status:actual.status,raw:hex(actual.bytes)};this.chunks.push(chunk);for(const message of splitMessages(actual.bytes))this.record(message);}
-      if(this.host.logs.length)throw new Error(this.host.logs.map((x:{message:string})=>x.message).join('\n'));
+      if(this.host.logs.length){
+        const counts=new Map<string,number>();
+        for(const x of this.host.logs){const m=String((x as {message:string}).message);counts.set(m,(counts.get(m)??0)+1);}
+        throw new Error([...counts.entries()].map(([m,n])=>n>1?`${m} (×${n})`:m).join('\n'));
+      }
       if(this.prompt?.opcode===16&&!this.prompt.choices.some(c=>c.card)){this.send(intBytes(-1),'automatic');continue;}
       if(this.prompt||this.winner)return;
       if(actual.status&0x20000000)throw new Error('Core ended without a native WIN');

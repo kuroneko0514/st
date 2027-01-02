@@ -3,6 +3,160 @@ import effects from '../../../../assets/prerelease/scripts.json' with { type: 'j
 import baseRules from '../../../../assets/prerelease/base-rule-codes.json' with { type: 'json' };
 import stringsPack from '../../../../assets/prerelease/strings.json' with { type: 'json' };
 
+/**
+ * Runtime Lua compatibility shim appended to `script/utility.lua` for the
+ * pinned W-04 `ocgcore.wasm` build.
+ *
+ * Newer upstream YGOPro scripts (both base `scripts.bin` updates and bundled
+ * prerelease cards) rely on `Card.*CardType*` C++ methods, constants, and
+ * `Auxiliary` helpers added after the W-04 WASM binary was compiled.
+ */
+export const CORE_LUA_COMPAT_VERSION = 'w04-lua-compat-v1';
+
+export const CORE_LUA_COMPAT_SCRIPT = `
+-- ${CORE_LUA_COMPAT_VERSION}: forward-compatibility shim for pinned W-04 ocgcore.wasm
+EFFECT_ADD_CARD_TYPE=EFFECT_ADD_CARD_TYPE or 377
+EFFECT_REMOVE_CARD_TYPE=EFFECT_REMOVE_CARD_TYPE or 378
+EFFECT_CHANGE_CARD_TYPE=EFFECT_CHANGE_CARD_TYPE or 379
+EFFECT_OPPO_SELECT_SPSUMMON_ZONE=EFFECT_OPPO_SELECT_SPSUMMON_ZONE or 380
+EFFECT_SYNCHRO_MATERIAL_REQUIRE=EFFECT_SYNCHRO_MATERIAL_REQUIRE or 381
+CATEGORY_DECK_SPSUMMON=CATEGORY_DECK_SPSUMMON or 0x800000000
+
+do
+	local card_type_temp={}
+	local function resolve_card_type_effects(c,val)
+		local e_add=c:IsHasEffect(EFFECT_ADD_CARD_TYPE)
+		local e_rem=c:IsHasEffect(EFFECT_REMOVE_CARD_TYPE)
+		local e_chg=c:IsHasEffect(EFFECT_CHANGE_CARD_TYPE)
+		if not e_add and not e_rem and not e_chg then return val end
+		local effects={}
+		local function collect(code)
+			local list={c:IsHasEffect(code)}
+			for i=1,#list do
+				local eff=list[i]
+				if eff then effects[#effects+1]=eff end
+			end
+		end
+		if e_add then collect(EFFECT_ADD_CARD_TYPE) end
+		if e_rem then collect(EFFECT_REMOVE_CARD_TYPE) end
+		if e_chg then collect(EFFECT_CHANGE_CARD_TYPE) end
+		if #effects>1 then
+			table.sort(effects,function(a,b) return a:GetFieldID()<b:GetFieldID() end)
+		end
+		card_type_temp[c]=val
+		for i=1,#effects do
+			local eff=effects[i]
+			local code=eff:GetCode()
+			local ev=eff:GetValue()
+			if type(ev)=="function" then ev=ev(eff,c) end
+			ev=tonumber(ev) or 0
+			if code==EFFECT_ADD_CARD_TYPE then
+				val=val|ev
+			elseif code==EFFECT_REMOVE_CARD_TYPE then
+				val=val&(~ev)
+			elseif code==EFFECT_CHANGE_CARD_TYPE then
+				val=ev
+			end
+			card_type_temp[c]=val
+		end
+		card_type_temp[c]=nil
+		return val
+	end
+
+	if not Card.GetCardType then
+		function Card.GetCardType(c)
+			local cached=card_type_temp[c]
+			if cached~=nil then return cached end
+			return resolve_card_type_effects(c,c:GetOriginalType())
+		end
+	end
+	if not Card.IsCardType then
+		function Card.IsCardType(c,ttype)
+			return (c:GetCardType()&ttype)~=0
+		end
+	end
+	if not Card.IsAllCardTypes then
+		function Card.IsAllCardTypes(c,ttype)
+			return (c:GetCardType()&ttype)==ttype
+		end
+	end
+	if not Card.GetPreviousCardTypeOnField then
+		function Card.GetPreviousCardTypeOnField(c)
+			return c:GetPreviousTypeOnField()
+		end
+	end
+	if not Card.IsPreviousCardTypeOnField then
+		function Card.IsPreviousCardTypeOnField(c,ttype)
+			return (c:GetPreviousCardTypeOnField()&ttype)~=0
+		end
+	end
+end
+
+if not Auxiliary.mzctcheckgroup then
+	function Auxiliary.mzctcheckgroup(g,tp,min)
+		min=min or 1
+		return #g>=min and Duel.GetMZoneCount(tp,g)>0
+	end
+end
+
+Auxiliary.SynchroRequireState=Auxiliary.SynchroRequireState or {}
+if not Auxiliary.SynchroRequireSummonLimit then
+	function Auxiliary.SynchroRequireSummonLimit(e,c,sump,sumtype,sumpos,targetp,se)
+		return c:IsLocation(LOCATION_EXTRA) and sumtype&SUMMON_TYPE_SYNCHRO~=SUMMON_TYPE_SYNCHRO
+	end
+end
+if not Auxiliary.SynchroRequireTunerLimit then
+	function Auxiliary.SynchroRequireTunerLimit(f)
+		return function(e,c)
+			return c:IsType(TYPE_TUNER) and not f(c)
+		end
+	end
+end
+if not Auxiliary.SynchroRequireMaterialLimit then
+	function Auxiliary.SynchroRequireMaterialLimit(e,sc)
+		local tp=e:GetHandlerPlayer()
+		return sc:GetControler()==tp and Auxiliary.SynchroRequireState[tp]==nil
+	end
+end
+if not Auxiliary.SynchroRequireCheck then
+	function Auxiliary.SynchroRequireCheck(tp,g)
+		local reqs=Auxiliary.SynchroRequireState[tp] or {Duel.IsPlayerAffectedByEffect(tp,EFFECT_SYNCHRO_MATERIAL_REQUIRE)}
+		for _,te in ipairs(reqs) do
+			if not g or not g:IsExists(te:GetValue(),1,nil) then return false end
+		end
+		return true
+	end
+end
+if not Auxiliary.RegisterSynchroMaterialRequire then
+	function Auxiliary.RegisterSynchroMaterialRequire(c,tp,f,reset)
+		local e1=Effect.CreateEffect(c)
+		e1:SetType(EFFECT_TYPE_FIELD)
+		e1:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON)
+		e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+		e1:SetTargetRange(1,0)
+		e1:SetTarget(Auxiliary.SynchroRequireSummonLimit)
+		e1:SetReset(reset)
+		Duel.RegisterEffect(e1,tp)
+		local e2=Effect.CreateEffect(c)
+		e2:SetType(EFFECT_TYPE_FIELD)
+		e2:SetCode(EFFECT_CANNOT_BE_SYNCHRO_MATERIAL)
+		e2:SetProperty(EFFECT_FLAG_IGNORE_RANGE+EFFECT_FLAG_IGNORE_IMMUNE)
+		e2:SetTarget(Auxiliary.SynchroRequireTunerLimit(f))
+		e2:SetValue(Auxiliary.SynchroRequireMaterialLimit)
+		e2:SetReset(reset)
+		Duel.RegisterEffect(e2,tp)
+		local e3=Effect.CreateEffect(c)
+		e3:SetType(EFFECT_TYPE_FIELD)
+		e3:SetCode(EFFECT_SYNCHRO_MATERIAL_REQUIRE)
+		e3:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+		e3:SetTargetRange(1,0)
+		e3:SetValue(f)
+		e3:SetReset(reset)
+		Duel.RegisterEffect(e3,tp)
+	end
+end
+`;
+
 const encoder = new TextEncoder();
 const digest = async (bytes: Uint8Array<ArrayBuffer>) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
   n => n.toString(16).padStart(2, '0')).join('');
@@ -15,7 +169,7 @@ function concatenate(parts: Uint8Array[]) {
 
 /** Add the bundled cards after the base resources have passed their own hashes. */
 export async function withPrereleasePool(assets: any) {
-  if (assets.data.manifest.prerelease?.sha256 === pack.package_sha256&&assets.data.manifest.prerelease?.compatibility===baseRules.compatibility) return assets;
+  if (assets.data.manifest.prerelease?.sha256 === pack.package_sha256 && assets.data.manifest.prerelease?.compatibility === baseRules.compatibility && assets.data.manifest.prerelease?.luaCompat === CORE_LUA_COMPAT_VERSION) return assets;
   const added = pack.cards.filter(card => !assets.data.indices.has(card.id));
   // These reviewed cards share a rules name but own distinct effect scripts.
   // The pinned core loads alias's script; its separate rule_code keeps the
@@ -73,10 +227,20 @@ export async function withPrereleasePool(assets: any) {
     botRows.push(JSON.stringify([card.id, card.ot, card.alias, '__SETCODE__', card.type, card.atk, card.def,
       card.level, card.race, card.attribute, card.name, card.desc]).replace('"__SETCODE__"', card.setcode));
   }
+  const utilityEntry = scriptIndex['script/utility.lua'];
+  if (utilityEntry && assets.data.manifest.prerelease?.luaCompat !== CORE_LUA_COMPAT_VERSION) {
+    const baseUtility = assets.data.scripts.subarray(utilityEntry[0], utilityEntry[0] + utilityEntry[1]);
+    const compatBytes = encoder.encode(CORE_LUA_COMPAT_SCRIPT);
+    const patchedUtility = concatenate([baseUtility, compatBytes]);
+    const patchedSha = await digest(patchedUtility);
+    scriptIndex['script/utility.lua'] = [offset, patchedUtility.length, patchedSha];
+    scripts.push(patchedUtility);
+    offset += patchedUtility.length;
+  }
   const cards = concatenate(records), scriptBytes = concatenate(scripts);
   const manifest = { ...assets.data.manifest, cardCount: indices.size, scripts: scriptIndex,
     scriptsBytes: scriptBytes.length, cardsSha256: await digest(cards), scriptsSha256: await digest(scriptBytes),
-    prerelease: { version: pack.version, sha256: pack.package_sha256, addedIds: [...new Set([...(assets.data.manifest.prerelease?.addedIds??[]),...added.map(card => card.id)])],compatibility:baseRules.compatibility,
+    prerelease: { version: pack.version, sha256: pack.package_sha256, addedIds: [...new Set([...(assets.data.manifest.prerelease?.addedIds??[]),...added.map(card => card.id)])],compatibility:baseRules.compatibility, luaCompat: CORE_LUA_COMPAT_VERSION,
       ruleCodes: {...pack.rule_codes,...baseRules.rule_codes}, baseCardsSha256: assets.data.manifest.cardsSha256,
       baseScriptsSha256: assets.data.manifest.scriptsSha256 } };
   let cardsJson = assets.cardsJson;
