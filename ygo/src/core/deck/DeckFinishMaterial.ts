@@ -1,10 +1,17 @@
-import { cardLevel, type Card } from './DeckEditorModel';
+import { type Card } from './DeckEditorModel';
+import { cardStarCount } from './CardFaceLayout';
 import type { CardFinish } from './SourceCardFinish';
 import type { FinishMaterial, TextureRecord } from './DeckFinishShader';
 
 export type FinishCatalog = { materials: Record<string, FinishMaterial>; overrides: Record<string, TextureRecord> };
+export type CardFinishMaterialOptions = { fullCustomArt?: boolean };
 /** MaterialLoader.GetCardMaterial and its Gold/Millennium overrides. */
-export function cardFinishMaterial(catalog: FinishCatalog, card: Card, finish: CardFinish): FinishMaterial {
+export function cardFinishMaterial(
+  catalog: FinishCatalog,
+  card: Card,
+  finish: CardFinish,
+  options?: CardFinishMaterialOptions,
+): FinishMaterial {
   const original = catalog.materials[finish === 2 ? 'ShineStyleUI' : 'RoyalStyleUI'];
   const m = { ...original, floats: { ...original.floats }, colors: { ...original.colors }, textures: { ...original.textures } };
   if (finish === 8) {
@@ -25,7 +32,8 @@ export function cardFinishMaterial(catalog: FinishCatalog, card: Card, finish: C
           : card.attribute & 1 ? [.8,.8,.8,1] : card.attribute & 8 ? [0,1,0,1] : [1,1,0,1];
   }
   m.floats._AttributeTile = card.type & 2 ? 7 : card.type & 4 ? 8 : ({16:0,32:1,2:2,4:3,1:4,8:5,64:6}[card.attribute] ?? 0);
-  m.floats._LevelRankValue = card.type & 1 && !(card.type & 0x4000000) ? cardLevel(card) * (card.type & 0x800000 ? -1 : 1) : 0;
+  const stars = options?.fullCustomArt ? 0 : cardStarCount(card);
+  m.floats._LevelRankValue = stars ? stars * (card.type & 0x800000 ? -1 : 1) : 0;
   const suffix = card.type & 0x4000000 ? 'Link' : card.type & 0x1000000 ? 'Pendulum' : '';
   if (suffix) {
     m.textures._CardMask = catalog.overrides[`cardFrameMask${suffix}`];

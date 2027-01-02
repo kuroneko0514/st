@@ -76,9 +76,12 @@ const hooks = registerHooks({
 const {
   CARD_LINK_MARKERS,
   cardArtBox,
+  cardStarBoxes,
+  cardStarCount,
   classifyCardArtShape,
   overframeDescBox,
 } = await import('../src/core/deck/CardFaceLayout.ts');
+const { cardFinishMaterial } = await import('../src/core/deck/DeckFinishMaterial.ts');
 const DeckCard = (await import('../src/components/DeckCard.vue')).default;
 const { rasterDeckCard } = await import('../src/core/deck/DeckCardRaster.ts');
 const { NativeCardFaces } = await import('../src/core/duel/NativeCardFaces.ts');
@@ -240,6 +243,7 @@ test('DeckCard renders art beneath frame, aligns Link arrows, and switches Over-
     [normalImages[artIdx].props.x, normalImages[artIdx].props.y, normalImages[artIdx].props.width, normalImages[artIdx].props.height],
     [90, 196, 544, 544],
   );
+  assert.equal(normal.all('text').some(el => `${el.text ?? ''}${(el.children ?? []).map(c => c.text).join('')}`.includes('★')), false);
   assert.equal(normalImages[frameIdx].props.opacity, undefined);
   assert.equal(normalImages[frameIdx].props['data-clip-rect'], undefined);
   const linkImages = normalImages.filter(el => el.props['data-resource-url']?.includes('/LinkMarkers/'));
@@ -435,4 +439,83 @@ test('NativeCardFaces.render handles Over-Frame Link/Pendulum full-bleed art, pr
   assert.deepEqual(ofPendArt.args, [0, 0, 724, 1054]);
   assert.ok(ofPendOps.some(o => o.op === 'rect' && o.x === 42 && o.y === 651 && o.w === 641 && o.h === 350));
   assert.ok(ofPendOps.some(o => o.op === 'strokeText' && o.value === CARD_ARCRAY_PENDULUM_OVERFRAME.name && o.strokeStyle === '#fff' && o.lineWidth === 7));
+});
+
+test('Level/Rank star icons align with CardBuilderOCG layout.json and Shine/Royal shader bounds without duplicate text stars', async t => {
+  const layout = JSON.parse(read('../assets/native-card-faces/layout.json'));
+  const catalog = JSON.parse(read('../assets/deck-editor/finish/programs.json'));
+  const WIDTH = 724;
+  const HEIGHT = 1054;
+  const rect = node => {
+    const w = node.size.x * node.scale.x;
+    const h = node.size.y * node.scale.y;
+    return [
+      WIDTH * node.anchor.x + node.position.x - node.pivot.x * w,
+      HEIGHT * (1 - node.anchor.y) - node.position.y - (1 - node.pivot.y) * h,
+      w,
+      h,
+    ];
+  };
+  const levelRow = rect(layout.nodes.Level);
+  const rankRow = rect(layout.nodes.Rank);
+  assert.deepEqual(levelRow, [37, 128, 650, 50]);
+  assert.deepEqual(rankRow, [37, 128, 650, 50]);
+
+  const cardTrueBlueEyes = {
+    id: 101308029,
+    alias: 0,
+    type: 0x61, // Monster | Effect | Fusion
+    atk: 4500,
+    def: 3800,
+    level: 12,
+    race: 8192,
+    attribute: 16,
+    name: '真青眼超究极龙',
+    desc: '测试效果',
+  };
+  const level12 = cardStarBoxes(cardTrueBlueEyes);
+  assert.equal(level12.length, 12);
+  assert.equal(level12[0].x, 612);
+  assert.equal(level12[11].x, 62);
+  assert.ok(level12.every(s => s.y === 128 && s.w === 50 && s.h === 50 && s.file === 'GUI_T_Icon1_Other_Level.png'));
+
+  const rank4 = cardStarBoxes({ id: 100, alias: 0, type: 0x800021, level: 4 });
+  assert.equal(rank4.length, 4);
+  assert.deepEqual(rank4.map(s => s.x), [62, 112, 162, 212]);
+  assert.ok(rank4.every(s => s.y === 128 && s.file === 'GUI_T_Icon1_Other_Rank.png'));
+
+  const rank13 = cardStarBoxes({ id: 101, alias: 0, type: 0x800021, level: 13 });
+  assert.equal(rank13.length, 13);
+  assert.equal(rank13[0].x, 37);
+  assert.equal(rank13[12].x, 637);
+
+  // Level-0 special monster and Link monster emit 0 stars both in layout and finish shader material.
+  const tzolkin = { id: 1686814, alias: 0, type: 0x2021, level: 12, attribute: 32, race: 8192, atk: 0, def: 0, name: '究极神', desc: '' };
+  assert.equal(cardStarCount(tzolkin), 0);
+  assert.deepEqual(cardStarBoxes(tzolkin), []);
+  assert.equal(cardFinishMaterial(catalog, tzolkin, 2).floats._LevelRankValue, 0);
+  assert.equal(cardFinishMaterial(catalog, cardTrueBlueEyes, 2).floats._LevelRankValue, 12);
+  assert.equal(cardFinishMaterial(catalog, cardTrueBlueEyes, 4).floats._LevelRankValue, 12);
+  assert.equal(cardFinishMaterial(catalog, cardTrueBlueEyes, 4, { fullCustomArt: true }).floats._LevelRankValue, 0);
+  assert.equal(cardFinishMaterial(catalog, { ...cardTrueBlueEyes, type: 0x800021, level: 13 }, 4).floats._LevelRankValue, -13);
+
+  // DeckCard renders 12 official 50x50 Level icon <image>s and zero Unicode '★' text nodes, with ATK/DEF inside description box.
+  const root = createElement('root');
+  const app = renderer.createApp({
+    render: () => h(DeckCard, { card: cardTrueBlueEyes, code: cardTrueBlueEyes.id, base: 'https://r2.test/assets/deck-editor', finish: 4 }),
+  });
+  app.provide('deckFinishRenderer', () => ({ observe: () => () => {} }));
+  app.mount(root);
+  t.after(() => app.unmount());
+  await flush();
+  const images = collectNodes(root).filter(n => n.type === 'image');
+  const starImages = images.filter(el => el.props['data-resource-url']?.endsWith('/native-card-faces/Texture/Icons_Types/GUI_T_Icon1_Other_Level.png'));
+  assert.equal(starImages.length, 12);
+  assert.deepEqual([starImages[0].props.x, starImages[0].props.y, starImages[0].props.width, starImages[0].props.height], [612, 128, 50, 50]);
+  assert.deepEqual([starImages[11].props.x, starImages[11].props.y, starImages[11].props.width, starImages[11].props.height], [62, 128, 50, 50]);
+  const texts = collectNodes(root).filter(n => n.type === 'text');
+  const nodeText = el => `${el.text ?? ''}${(el.children ?? []).map(c => c.text).join('')}`;
+  assert.equal(texts.some(el => nodeText(el).includes('★')), false);
+  const atkText = texts.find(el => nodeText(el).includes('ATK/'));
+  assert.ok(atkText && Number(atkText.props.y) <= 985, `ATK/DEF text y (${atkText?.props.y}) must sit inside description box`);
 });

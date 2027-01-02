@@ -12,6 +12,40 @@ export interface CardLinkMarkerBox extends CardRect {
   file: string;
 }
 
+export interface CardStarBox extends CardRect {
+  kind: 'level' | 'rank';
+  file: 'GUI_T_Icon1_Other_Level.png' | 'GUI_T_Icon1_Other_Rank.png';
+}
+
+/** SpecialCards.cs LevelZeroMonsters (matched through original/alias ID). */
+export const LEVEL_ZERO_MONSTER_IDS: ReadonlySet<number> = new Set([
+  1686814, 90884403, 26973555, 43490025, 65305468, 52653092, 41522092,
+]);
+
+export function cardStarCount(card: { id: number; alias?: number; type: number; level?: number }): number {
+  if (!(card.type & 1) || (card.type & 0x4000000)) return 0;
+  if (LEVEL_ZERO_MONSTER_IDS.has(card.alias || card.id)) return 0;
+  const raw = (card.level ?? 0) & 0xff;
+  return Math.max(0, Math.min(raw, card.type & 0x800000 ? 13 : 12));
+}
+
+/** Exact CardBuilderOCG.prefab Level / Rank 50x50 icon rects in 724x1054 card space
+ * (Level/Rank row x=37, y=128, w=650, h=50). Matches ShineStyleUI/RoyalStyleUI
+ * _LevelRankValue UV bounds (<0.5px) so foil star highlights align cleanly. */
+export function cardStarBoxes(card: { id: number; alias?: number; type: number; level?: number }): CardStarBox[] {
+  const count = cardStarCount(card);
+  if (!count) return [];
+  const xyz = !!(card.type & 0x800000);
+  const kind: 'level' | 'rank' = xyz ? 'rank' : 'level';
+  const file = xyz ? 'GUI_T_Icon1_Other_Rank.png' : 'GUI_T_Icon1_Other_Level.png';
+  const boxes: CardStarBox[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = xyz ? (count > 12 ? 37 : 62) + i * 50 : 662 - (i + 1) * 50;
+    boxes.push({ x, y: 128, w: 50, h: 50, kind, file });
+  }
+  return boxes;
+}
+
 /** Classify card artwork geometry by natural aspect ratio:
  * - Full-card Over-Frame (e.g. 220x320, ratio ~0.6875 vs 724/1054 = 0.6869)
  * - Pendulum tall (e.g. 251x320, ratio ~0.784 vs 610/782 = 0.780)

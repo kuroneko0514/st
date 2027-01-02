@@ -80,20 +80,21 @@
           :height="marker.h"
         />
       </template>
-      <text
-        v-if="card.type & 1 && !(card.type & 0x4000000)"
-        :x="card.type & 0x800000 ? 80 : 644"
-        y="175"
-        :text-anchor="card.type & 0x800000 ? 'start' : 'end'"
-        fill="#ffd458"
-        font-size="35"
-      >
-        {{ '★'.repeat(Math.min(cardLevel(card), 13)) }}
-      </text>
+      <template v-if="stars.length">
+        <image
+          v-for="(star, idx) in stars"
+          :key="`${star.kind}-${idx}`"
+          v-bind="imageResource(`${base}/../native-card-faces/Texture/Icons_Types/${star.file}`)"
+          :x="star.x"
+          :y="star.y"
+          :width="star.w"
+          :height="star.h"
+        />
+      </template>
       <text v-else-if="!(card.type & 1)" x="635" y="169" text-anchor="end" fill="#171313" font-size="31">
         【{{ describeType(card) }}】
       </text>
-      <foreignObject x="51" :y="pendulum ? 810 : 790" width="622" :height="pendulum ? 162 : 183">
+      <foreignObject x="51" :y="pendulum ? 810 : 790" width="622" :height="card.type & 1 ? (pendulum ? 144 : 164) : 188">
         <div
           xmlns="http://www.w3.org/1999/xhtml"
           class="card-print"
@@ -114,7 +115,7 @@
       <text
         v-if="card.type & 1"
         x="665"
-        y="1000"
+        y="982"
         text-anchor="end"
         fill="#131313"
         font-size="25"
@@ -149,6 +150,7 @@ import artOverrides from '../../assets/deck-editor/art2.json';
 import {
   CARD_LINK_MARKERS,
   cardArtBox,
+  cardStarBoxes,
   classifyCardArtShape,
   overframeDescBox,
   type CardArtShape,
@@ -207,15 +209,16 @@ const resolvedArtHref = computed(() => (artURL.value ? resourceImageURL(artURL.v
 const artShape = ref<CardArtShape>(artShapeCache.get(artURL.value) ?? 'square');
 const getRenderer = inject<() => DeckFinishRenderer>('deckFinishRenderer');
 watch(
-  [svg, finishCanvas, () => props.card, () => props.finish, () => props.base, () => props.card?.id, artShape],
+  [svg, finishCanvas, () => props.card, () => props.finish, () => props.base, () => props.card?.id, artShape, fullDiyArt],
   ([source, canvas, card, finish], _, onCleanup) => {
     finishError.value = false;
     if (finish === 1 || !card || !getRenderer || !source || !canvas) return;
     try {
       let active = true;
+      const variant = fullDiyArt.value ? 'diy-full' : artShape.value;
       const detach = getRenderer().observe(canvas, () => source, card, finish, failed => {
         if (active) finishError.value = failed;
-      }, artShape.value);
+      }, variant);
       onCleanup(() => {
         active = false;
         detach();
@@ -279,6 +282,7 @@ const attributeIcon = computed(() =>
   ).padStart(2, '0'),
 );
 const markers = CARD_LINK_MARKERS;
+const stars = computed(() => (props.card ? cardStarBoxes(props.card) : []));
 const race = computed(() => raceNames[Math.log2(props.card?.race || 1)] ?? '');
 const stat = (n: number) => (n < 0 ? '?' : n);
 </script>

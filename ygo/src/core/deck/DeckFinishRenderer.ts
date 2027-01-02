@@ -22,6 +22,7 @@ type Slot = {
   source: () => SVGSVGElement;
   card: Card;
   finish: CardFinish;
+  variant: string;
   key: string;
   setError: (failed: boolean) => void;
   visible: boolean;
@@ -261,7 +262,7 @@ export class DeckFinishRenderer {
   ) {
     this.unobserve(canvas);
     const key = variant ? `${card.id}:${finish}:${variant}` : `${card.id}:${finish}`;
-    const slot: Slot = { canvas, source, card, finish, setError, key, visible: false };
+    const slot: Slot = { canvas, source, card, finish, variant, setError, key, visible: false };
     this.slots.set(canvas, slot);
     this.observer.observe(canvas);
     return () => {
@@ -292,7 +293,7 @@ export class DeckFinishRenderer {
     this.sharedFinishes.set(slot.key, shared);
     slot.shared = shared;
     const generation = this.generation;
-    void this.prepare(slot.card, slot.finish, shared).then(assets => {
+    void this.prepare(slot.card, slot.finish, shared, slot.variant).then(assets => {
       if (shared.controller.signal.aborted) {
         if (generation === this.generation) this.releaseAssets(assets);
         return;
@@ -311,11 +312,11 @@ export class DeckFinishRenderer {
     });
   }
 
-  private async prepare(card: Card, finish: CardFinish, shared: SharedFinish): Promise<FinishAssets> {
+  private async prepare(card: Card, finish: CardFinish, shared: SharedFinish, variant = ''): Promise<FinishAssets> {
     const signal = shared.controller.signal;
     const catalog = await this.loadCatalog();
     signal.throwIfAborted();
-    const material = cardFinishMaterial(catalog, card, finish);
+    const material = cardFinishMaterial(catalog, card, finish, { fullCustomArt: variant === 'diy-full' });
     const textures = new Map<string, WebGLTexture>();
     await Promise.all(Object.entries(material.textures).filter(([key]) => key !== '_CardExtensionNormal')
       .map(async ([key, record]) => textures.set(key, await this.loadTexture(record))));

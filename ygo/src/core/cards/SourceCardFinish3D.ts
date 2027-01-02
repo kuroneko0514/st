@@ -4,6 +4,7 @@ import { bindCardTexture, CardModelLibrary, cardSceneInputs, cardTextureInUse, t
 import type { Card } from '../deck/DeckEditorModel';
 import { FinishSchema, finishStorageKey, getCardFinish } from '../deck/SourceCardFinish';
 import { cardFinishMaterial, type FinishCatalog } from '../deck/DeckFinishMaterial';
+import { diyArtAsset } from '../diy/DiyCardStore';
 import type { FinishMaterial } from '../deck/DeckFinishShader';
 import { sourceGraveMaterial, sourceGraveProgram, type SourceGraveSceneInputs } from '../renderer/SourceGraveMaterial';
 let nameFontReady: Promise<unknown> | undefined;
@@ -82,7 +83,7 @@ export class SourceCardFinish3D {
     const finish = this.finish(card.id);
     if (finish === 1) return this.normal.material(this.normal.document.front_material!, this.inputs(), true) as THREE.ShaderMaterial;
     const record = this.library.document.materials[this.keys[finish === 2 ? 'ShineStyle3D' : 'RoyalStyle3D']];
-    const modified = cardFinishMaterial(this.catalog, card, finish);
+    const modified = cardFinishMaterial(this.catalog, card, finish, { fullCustomArt: diyArtAsset(card.id)?.mode === 'full' });
     const rule = { ...record.rule, render_queue: 3000, floats: modified.floats, colors: modified.colors };
     rule.colors._CardExtensionNormal_TexelSize = [1 / 724, 1 / 175, 724, 175];
     const maps = Object.fromEntries(Object.entries(record.textures).map(([name, texture]) => [name, this.library.textures.get(texture.image.path)!]));
