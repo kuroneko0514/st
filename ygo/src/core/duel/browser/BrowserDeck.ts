@@ -24,7 +24,7 @@ export function browserDeck(text: string, data: { cards: Uint8Array; indices: Ma
     if (!Number.isSafeInteger(at) || at < 0 || at % 80 || at + 80 > view.byteLength || view.getUint32(at, true) !== code)
       throw Error(`卡片索引无效：${code} (${section})`);
     const type = view.getUint32(at + 40, true);
-    const alias = view.getUint32(at + 4, true) || view.getUint32(at + 76, true) || code;
+    const alias = view.getUint32(at + 76, true) || view.getUint32(at + 4, true) || code;
     if (type & 0x4000) throw Error('衍生物不能加入卡组');
     const extra = !!(type & (0x40 | 0x2000 | 0x800000 | 0x4000000));
     if (section !== 'side' && extra !== (section === 'extra')) throw Error(`卡片区域不符：${code}`);

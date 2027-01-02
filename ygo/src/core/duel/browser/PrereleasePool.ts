@@ -158,6 +158,15 @@ end
 `;
 
 const encoder = new TextEncoder();
+const CARD_ARTWORK_VERSIONS_OFFSET = 20;
+const isAlternativeArtwork = (code: number, alias: number) =>
+  alias > 0 && alias < code + CARD_ARTWORK_VERSIONS_OFFSET && code < alias + CARD_ARTWORK_VERSIONS_OFFSET;
+const isRulesNameAlias = (code: number, alias: number, type: number, hasOwnScript: boolean) => {
+  if (!alias || alias === code) return false;
+  if (code === 5405695) return true;
+  if (hasOwnScript) return true;
+  return (type & 0x4000) === 0 && !isAlternativeArtwork(code, alias);
+};
 const digest = async (bytes: Uint8Array<ArrayBuffer>) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
   n => n.toString(16).padStart(2, '0')).join('');
 function concatenate(parts: Uint8Array[]) {
@@ -177,9 +186,22 @@ export async function withPrereleasePool(assets: any) {
   const baseCards = new Uint8Array(assets.data.cards);
   if (baseCards.length % 80) throw Error('基础卡库记录长度不正确');
   const baseView = new DataView(baseCards.buffer);
-  for(const [code,name] of Object.entries(baseRules.rule_codes)){
-    const at=assets.data.indices.get(Number(code));
-    if(at!==undefined&&baseView.getUint32(at+4,true)===name){baseView.setUint32(at+4,0,true);baseView.setUint32(at+76,name,true);}
+  const autoRuleCodes: Record<string, number> = { ...pack.rule_codes, ...baseRules.rule_codes };
+  // Mirror upstream ygopro/gframe/data_manager.cpp: move non-alternative / own-script
+  // rules-name aliases from alias (offset +4) to rule_code (offset +76) automatically
+  // so every card keeps its own script while preserving its rules name.
+  for (let at = 0; at < baseCards.length; at += 80) {
+    const code = baseView.getUint32(at, true);
+    const alias = baseView.getUint32(at + 4, true);
+    const existingRule = baseView.getUint32(at + 76, true);
+    const type = baseView.getUint32(at + 40, true);
+    const explicitRule = (baseRules.rule_codes as Record<string, number>)[String(code)] ?? 0;
+    const hasOwnScript = Boolean(assets.data.manifest.scripts?.[`script/c${code}.lua`]);
+    if (!existingRule && alias && (explicitRule === alias || isRulesNameAlias(code, alias, type, hasOwnScript))) {
+      baseView.setUint32(at + 4, 0, true);
+      baseView.setUint32(at + 76, alias, true);
+      autoRuleCodes[String(code)] = alias;
+    }
   }
   const records: Uint8Array[] = [baseCards], scripts: Uint8Array[] = [assets.data.scripts];
   const scriptIndex = { ...assets.data.manifest.scripts };
@@ -195,7 +217,12 @@ export async function withPrereleasePool(assets: any) {
   let offset = assets.data.scripts.length;
   for (const card of added) {
     const record = new Uint8Array(80), view = new DataView(record.buffer);
-    const ruleCode = (pack.rule_codes as Record<string, number>)[String(card.id)] ?? 0;
+    const ownScriptName = `script/c${card.id}.lua`;
+    const hasOwnScript = Boolean((effects as Record<string, unknown>)[ownScriptName] || scriptIndex[ownScriptName]);
+    const explicitRule = (pack.rule_codes as Record<string, number>)[String(card.id)] ?? 0;
+    const ruleCode = explicitRule || (isRulesNameAlias(card.id, card.alias, card.type, hasOwnScript) ? card.alias : 0);
+    if (ruleCode) autoRuleCodes[String(card.id)] = ruleCode;
+    const inheritedRuleCode = !ruleCode && card.alias ? (autoRuleCodes[String(card.alias)] ?? 0) : 0;
     view.setUint32(0, card.id, true);
     view.setUint32(4, ruleCode ? 0 : card.alias, true);
     const words: number[] = [];
@@ -208,7 +235,7 @@ export async function withPrereleasePool(assets: any) {
     view.setUint32(64, card.level >>> 24, true);
     view.setUint32(68, (card.level >>> 16) & 255, true);
     view.setUint32(72, card.type & 0x4000000 ? card.def : 0, true);
-    view.setUint32(76, ruleCode, true);
+    view.setUint32(76, ruleCode || inheritedRuleCode, true);
     indices.set(card.id, assets.data.cards.length + (records.length - 1)*80);
     records.push(record);
     const name = `script/c${card.id}.lua`, effect = (effects as Record<string, { source: string; sha256: string }>)[name];
@@ -241,7 +268,7 @@ export async function withPrereleasePool(assets: any) {
   const manifest = { ...assets.data.manifest, cardCount: indices.size, scripts: scriptIndex,
     scriptsBytes: scriptBytes.length, cardsSha256: await digest(cards), scriptsSha256: await digest(scriptBytes),
     prerelease: { version: pack.version, sha256: pack.package_sha256, addedIds: [...new Set([...(assets.data.manifest.prerelease?.addedIds??[]),...added.map(card => card.id)])],compatibility:baseRules.compatibility, luaCompat: CORE_LUA_COMPAT_VERSION,
-      ruleCodes: {...pack.rule_codes,...baseRules.rule_codes}, baseCardsSha256: assets.data.manifest.cardsSha256,
+      ruleCodes: autoRuleCodes, baseCardsSha256: assets.data.manifest.cardsSha256,
       baseScriptsSha256: assets.data.manifest.scriptsSha256 } };
   let cardsJson = assets.cardsJson;
   if (typeof assets.cardsJson === 'string') {

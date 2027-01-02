@@ -58,10 +58,14 @@ function encodeCardRecord(card: DiyWorkerCard, hasOwnScript: boolean): Uint8Arra
   // place the rules-name in rule_code (offset 76) and leave alias (offset 4) zero so OCGCore loads
   // script/c<id>.lua rather than script/c<alias>.lua.
   const explicitRuleCode = card.ruleCode && card.ruleCode > 0 ? card.ruleCode >>> 0 : 0;
+  const id = card.id >>> 0;
   const alias = card.alias >>> 0;
-  const useRuleCode = explicitRuleCode || (hasOwnScript && alias > 0 && alias !== (card.id >>> 0) ? alias : 0);
+  const type = card.type >>> 0;
+  const isAltArt = alias > 0 && alias < id + 20 && id < alias + 20;
+  const isRulesName = alias > 0 && alias !== id && (hasOwnScript || id === 5405695 || ((type & 0x4000) === 0 && !isAltArt));
+  const useRuleCode = explicitRuleCode || (isRulesName ? alias : 0);
 
-  view.setUint32(0, card.id >>> 0, true);
+  view.setUint32(0, id, true);
   view.setUint32(4, useRuleCode ? 0 : alias, true);
 
   let setcode = 0n;
@@ -78,7 +82,6 @@ function encodeCardRecord(card: DiyWorkerCard, hasOwnScript: boolean): Uint8Arra
   }
   words.slice(0, 16).forEach((word, i) => view.setUint16(8 + 2 * i, word, true));
 
-  const type = card.type >>> 0;
   const level = card.level >>> 0;
   const isLink = (type & 0x4000000) !== 0;
 

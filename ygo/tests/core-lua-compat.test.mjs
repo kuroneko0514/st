@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withPrereleasePool, CORE_LUA_COMPAT_VERSION } from '../src/core/duel/browser/PrereleasePool.ts';
+import { browserDeck } from '../src/core/duel/browser/BrowserDeck.ts';
 import { CoreHost } from '../work/browser-duel/20261029-W04/site/core-host.mjs';
 import { splitMessages, responseBytes } from '../experiments/browser-duel/live/protocol.ts';
 
@@ -189,4 +190,115 @@ test('SourceDuelUI error banner keeps actions pinned and scrolls long error text
   assert.match(vue, /\.source-error\s*\{[\s\S]*max-height:\s*min\(45vh,\s*320px\);/);
   assert.match(vue, /\.source-error-text\s*\{[\s\S]*overflow-y:\s*auto;[\s\S]*white-space:\s*pre-wrap;/);
   assert.match(vue, /class="source-error-actions"/);
+});
+
+test('Pacifis (2819435) and all Umi/Harpie/rule-name base cards load their own scripts while retaining rules names and 3-copy limits', async () => {
+  const fixture = `
+Debug.ReloadFieldBegin(5*65536+16)
+Debug.SetPlayerInfo(0,8000,0,0)
+Debug.SetPlayerInfo(1,8000,0,0)
+local pacifis=Debug.AddCard(2819435,0,0,LOCATION_SZONE,5,POS_FACEUP)
+local atlantis=Debug.AddCard(295517,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+local megalo=Debug.AddCard(81823360,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+local battle=Debug.AddCard(61397885,0,0,LOCATION_DECK,0,POS_FACEDOWN)
+local blsNormal=Debug.AddCard(5405695,0,0,LOCATION_HAND,0,POS_FACEDOWN)
+local altKing=Debug.AddCard(59128242,0,0,LOCATION_EXTRA,0,POS_FACEDOWN)
+${Array.from({ length: 20 }, () => 'Debug.AddCard(89631139,0,0,LOCATION_DECK,0,POS_FACEDOWN)').join('\n')}
+${Array.from({ length: 20 }, () => 'Debug.AddCard(89631139,1,1,LOCATION_DECK,0,POS_FACEDOWN)').join('\n')}
+Debug.ReloadFieldEnd()
+assert(pacifis:GetOriginalCode()==2819435,'Pacifis must load its own script, not Umi')
+assert(pacifis:IsCode(22702055),'Pacifis must still be treated as Umi by rules')
+assert(atlantis:GetOriginalCode()==295517,'A Legendary Ocean must load its own script')
+assert(atlantis:IsCode(22702055),'A Legendary Ocean must still be treated as Umi by rules')
+assert(blsNormal:GetOriginalCode()==5405695 and blsNormal:IsCode(5405694),'Normal BLS keeps own identity and BLS rules name')
+assert(altKing:GetOriginalCode()==59128241 and altKing:IsCode(41463181),'Alt-art prerelease rule card inherits rules name and base script')
+`;
+  const host = await CoreHost.create(data, { 'script/compat-pacifis-fixture.lua': fixture });
+  let summoned = false;
+  let searched = false;
+  try {
+    const handle = host.createDuel(2029);
+    assert.equal(host.preload(handle, 'script/compat-pacifis-fixture.lua'), 1, JSON.stringify(host.logs));
+    const loaded = host.loadedScripts();
+    assert.ok(loaded['script/c2819435.lua'], 'Pacifis own script must be loaded');
+    assert.ok(loaded['script/c295517.lua'], 'Atlantis own script must be loaded');
+    assert.equal(loaded['script/c22702055.lua'], undefined, 'Original Umi script must NOT be loaded');
+    assert.equal(loaded['script/c5405694.lua'], undefined, 'Ritual BLS script must NOT be loaded for Normal BLS');
+    assert.ok(loaded['script/c59128241.lua'], 'Alt-art 59128242 must load 59128241 script');
+
+    host.module._start_duel(handle, (5 << 16) | 0x10);
+    for (let budget = 0; budget < 200; budget++) {
+      const current = host.process(handle);
+      let prompt;
+      for (const message of splitMessages(current.bytes)) {
+        assert.notEqual(message.opcode, 1, 'Native RETRY');
+        if (message.prompt) prompt = message.prompt;
+      }
+      assert.deepEqual(host.logs, []);
+      if (!prompt) continue;
+      let answer;
+      if (prompt.opcode === 11) {
+        if (summoned) break;
+        const ns = prompt.choices.find(c => c.label === '通常召唤' && c.card?.code === 81823360);
+        assert.ok(ns, 'Megalosmasher X should be Normal Summonable');
+        summoned = true;
+        answer = { value: ns.value };
+      } else if (prompt.opcode === 15) {
+        const idx = prompt.cards.findIndex(c => c.code === 61397885);
+        assert.ok(idx >= 0, 'Pacifis trigger must offer Phantasm Spiral Battle (61397885) to search');
+        searched = true;
+        answer = { indices: [idx] };
+      } else if (prompt.kind === 'places') {
+        answer = { indices: [0] };
+      } else if (prompt.opcode === 16 && !prompt.forced) {
+        answer = { value: -1 };
+      } else {
+        throw Error(`Unexpected Pacifis prompt: ${JSON.stringify(prompt)}`);
+      }
+      host.respond(handle, responseBytes(prompt, answer));
+    }
+    assert.ok(summoned && searched, 'Pacifis must actually trigger and search a Phantasm Spiral card');
+  } finally {
+    host.dispose();
+  }
+
+  // 3-copy limit must still combine Umi + Pacifis + Atlantis, and 59128242 + 59128241 + 41463181
+  const filler = [];
+  for (const [code, at] of indices) {
+    if (view.getUint32(at + 40, true) === 17 && view.getUint32(at + 44, true) <= 4 && !view.getUint32(at + 4, true)) {
+      for (let i = 0; i < 3 && filler.length < 36; i++) filler.push(code);
+    }
+  }
+  const ydk = (main, extra = []) => `#main\n${main.join('\n')}\n#extra\n${extra.join('\n')}\n!side\n`;
+  assert.doesNotThrow(() => browserDeck(ydk([...filler, 2819435, 295517, 22702055, 89631139]), data));
+  assert.throws(() => browserDeck(ydk([...filler, 2819435, 2819435, 295517, 22702055]), data), /同名卡最多三张/);
+  assert.doesNotThrow(() => browserDeck(ydk([...filler, 89631139, 89631139, 89631139, 2819435], [59128242, 59128241, 41463181]), data));
+  assert.throws(() => browserDeck(ydk([...filler, 89631139, 89631139, 89631139, 2819435], [59128242, 59128242, 59128241, 41463181]), data), /同名卡最多三张/);
+});
+
+test('general ygopro data_manager rule automatically distinguishes rules-name cards from alt-art cards without hand-maintained lists', async () => {
+  const synthCards = new Uint8Array(160);
+  const sv = new DataView(synthCards.buffer);
+  // Card 1: brand-new unlisted rules-name card (id=77777777, alias=22702055, non-token Field Spell)
+  sv.setUint32(0, 77777777, true);
+  sv.setUint32(4, 22702055, true);
+  sv.setUint32(40, 0x80002, true);
+  // Card 2: genuine alt-art card (id=89631140, alias=89631139, diff=1 < 20, no own script)
+  sv.setUint32(80, 89631140, true);
+  sv.setUint32(84, 89631139, true);
+  sv.setUint32(120, 0x11, true);
+  const merged = await withPrereleasePool({
+    data: {
+      cards: synthCards,
+      indices: new Map([[77777777, 0], [89631140, 80]]),
+      scripts: new Uint8Array(0),
+      manifest: { scripts: {} },
+    },
+    texts: { cards: {} },
+  });
+  const mv = new DataView(merged.data.cards.buffer);
+  assert.equal(mv.getUint32(4, true), 0, 'unlisted rules-name card must clear alias');
+  assert.equal(mv.getUint32(76, true), 22702055, 'unlisted rules-name card must auto-populate rule_code');
+  assert.equal(mv.getUint32(84, true), 89631139, 'genuine alt-art card must retain alias');
+  assert.equal(mv.getUint32(156, true), 0, 'genuine alt-art card must keep rule_code=0');
 });
